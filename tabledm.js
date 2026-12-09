@@ -116,6 +116,15 @@ function words(s, n) {
     const n = s.match(/(\d+(?:\.\d+)?)/);
     return n ? +n[1] : 1;
   }
+  function snapCR(cr) {
+    const ladder = [0, 0.125, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
+    let best = 0, gap = 99;
+    for (const k of ladder) {
+      const d = Math.abs(k - cr);
+      if (d < gap) { gap = d; best = k; }
+    }
+    return best;
+  }
   function parseMon(sec) {
     const x = sec.x || '';
     const name = String(sec.s || '').replace(/^\d+\.\s*/, '').trim();
@@ -136,11 +145,13 @@ function words(s, n) {
       attacks = { two: 2, three: 3, four: 4 }[w] || Math.min(4, +w || 2);
     }
     const dice = dmg ? dmg[1].replace(/−/g, '-').replace(/\s/g, '') : '1d6+1';
-    return {
+    const mon = {
       name, ac, hp: Math.max(1, hp), atk: atk ? +atk[1] : 3,
       dmg: dice, attacks, dex: abil ? +abil[2] : 10,
-      cr, lore: prose(lore, 22), chapter: sec.c || ''
+      cr, lore: prose(lore, 22), chapter: sec.c || '', raw: x
     };
+    mon.rated = rateBlock(x).cr;
+    return mon;
   }
   async function bestiary(world, mode) {
     const keys = [GM[world][mode], GM[world].CORE].filter((k, i, a) => k && a.indexOf(k) === i);
@@ -193,16 +204,17 @@ function words(s, n) {
     } catch (e) { return null; }
   }
 
-  const XP_BY_CR = { 0: 10, 0.125: 25, 0.25: 50, 0.5: 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900, 8: 3900, 9: 5000, 10: 5900, 11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000, 18: 20000, 19: 22000, 20: 25000, 21: 33000, 22: 41000, 23: 50000, 24: 62000, 30: 155000 };
+  const XP_BY_CR = { 0: 10, 0.125: 25, 0.25: 50, 0.5: 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900, 8: 3900, 9: 5000, 10: 5900, 11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000, 18: 20000, 19: 22000, 20: 25000, 21: 33000, 22: 41000, 23: 50000, 24: 62000, 25: 75000, 26: 90000, 27: 105000, 28: 120000, 29: 135000, 30: 155000 };
   const MED_XP = [0, 50, 100, 150, 250, 500, 600, 750, 900, 1100, 1200, 1600, 2000, 2200, 2500, 2800, 3200, 3900, 4200, 4900, 5700];
   function xpOf(cr) {
-    const c = crNum(cr);
-    let best = 1, gap = 99;
-    for (const k of Object.keys(XP_BY_CR)) {
-      const d = Math.abs(+k - c);
-      if (d < gap) { gap = d; best = +k; }
-    }
-    return XP_BY_CR[best] || 200;
+    const s = snapCR(crNum(cr));
+    return XP_BY_CR[s] != null ? XP_BY_CR[s] : 10;
+  }
+  function partyXP(pack, chars) {
+    const total = (pack || []).reduce((sum, m) => sum + xpOf(m && (m.eff != null ? m.eff : (m.rated != null ? m.rated : m.cr))), 0);
+    const who = (chars || []).filter(c => c && c.name).map(c => c.name);
+    const n = Math.max(1, who.length);
+    return { total, each: Math.floor(total / n), who };
   }
   // DMG monster-statistics midpoints: CR, hit points, damage per round, attack bonus, AC.
   const CR_BENCH = [[0, 4, 1, 3, 13], [0.125, 21, 3, 3, 13], [0.25, 42, 4, 3, 13], [0.5, 60, 7, 3, 13], [1, 78, 11, 3, 13], [2, 93, 17, 3, 13], [3, 108, 23, 4, 13], [4, 123, 29, 5, 14], [5, 138, 35, 6, 15], [6, 153, 41, 6, 15], [7, 168, 47, 6, 15], [8, 183, 53, 7, 16], [9, 198, 59, 7, 16], [10, 213, 65, 7, 16], [11, 228, 71, 8, 17], [12, 243, 77, 8, 17], [13, 258, 83, 8, 18], [14, 273, 89, 8, 18], [15, 288, 95, 8, 18], [16, 303, 101, 9, 18], [17, 318, 107, 10, 19], [18, 333, 113, 10, 19], [19, 348, 119, 10, 19], [20, 378, 131, 10, 19], [21, 423, 149, 11, 19], [24, 558, 203, 12, 21], [30, 828, 311, 14, 23]];
@@ -219,18 +231,245 @@ function words(s, n) {
     }
     return best;
   }
+  function countWord(w) {
+    const t = String(w || '').toLowerCase();
+    const map = { one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+    return map[t] || (+t || 0);
+  }
+  
+  function traitKinds(line) {
+    const s = String(line || '').toLowerCase();
+    const types = ['bludgeoning', 'piercing', 'slashing', 'acid', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'poison', 'psychic', 'radiant', 'thunder'];
+    return types.filter(t => s.includes(t));
+  }
+  function defenseTrait(text) {
+    const res = traitKinds((text.match(/KV Damage Resistances \| ([^\n]+)/) || [])[1]);
+    const imm = traitKinds((text.match(/KV Damage Immunities \| ([^\n]+)/) || [])[1]);
+    const vul = traitKinds((text.match(/KV Damage Vulnerabilities \| ([^\n]+)/) || [])[1]);
+    const bps = (arr) => ['bludgeoning', 'piercing', 'slashing'].every(t => arr.includes(t));
+    const situational = (arr) => arr.length && arr.every(t => t === 'poison' || t === 'psychic');
+    let kind = '';
+    if (bps(imm) || (imm.length >= 3 && !situational(imm))) kind = 'immune';
+    else if (bps(res) || (res.length >= 3 && !situational(res))) kind = 'resist';
+    if (bps(vul)) kind = 'vuln';
+    return kind;
+  }
+  function hpMult(cr, kind) {
+    if (!kind || kind === 'vuln') return kind === 'vuln' ? 0.5 : 1;
+    const c = snapCR(cr);
+    const resist = c <= 4 ? 2 : c <= 10 ? 1.5 : c <= 16 ? 1.25 : 1;
+    const immune = c <= 4 ? 2 : c <= 10 ? 2 : c <= 16 ? 1.5 : 1.25;
+    return kind === 'immune' ? immune : resist;
+  }
+  
+  function hitDamage(rest) {
+    let total = 0, any = false;
+    const re = /(\d+)\s*\(([^)]*\d+d\d+[^)]*)\)/g;
+    let m;
+    while ((m = re.exec(rest))) { total += +m[1]; any = true; }
+    if (!any) {
+      const d = String(rest).match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/);
+      if (d) total = diceAvg(d[1]);
+    }
+    return total;
+  }
+  function parseNamed(chunk) {
+    const attacks = [];
+    const re = /\*\*([^*]+)\.\*\*([^\n]*)/g;
+    let m;
+    while ((m = re.exec(chunk))) {
+      const name = m[1].trim();
+      const rest = m[2];
+      if (/^multiattack$/i.test(name)) continue;
+      const avg = hitDamage(rest);
+      if (!avg) continue;
+      const atk = (rest.match(/([+-]\d+)\s+to hit/) || [])[1];
+      const dc = (rest.match(/DC\s+(\d+)/) || [])[1];
+      attacks.push({
+        name: name.toLowerCase(),
+        avg,
+        atk: atk ? +atk : 0,
+        dc: dc ? +dc : 0,
+        area: /cone|radius|sphere|\bline\b|each creature|every creature/i.test(rest),
+        half: /half as much|or half/i.test(rest),
+        recharge: /recharge|\(1\/day\)|1\/day/i.test(name + ' ' + rest)
+      });
+    }
+    return attacks;
+  }
+  function parseAttacks(text) {
+    const src = String(text);
+    const acts = (src.split(/#### Actions/)[1] || '').split(/#### |KV Loot/)[0];
+    const attacks = parseNamed(acts);
+    const multi = (acts.match(/\*\*Multiattack\.\*\*([^\n]*)/i) || [])[1] || '';
+    const leg = (src.split(/#### Legendary Actions/)[1] || '').split(/#### |KV Loot/)[0];
+    const legendary = [];
+    const re = /\*\*([^*]+)\.\*\*([^\n]*)/g;
+    let m;
+    while ((m = re.exec(leg))) {
+      const name = m[1];
+      const rest = m[2];
+      const cost = +((name + rest).match(/costs?\s+(\d+)\s+actions?/i) || [])[1] || 1;
+      const ref = rest.match(/(?:makes|uses) (?:one |a |an )?([A-Za-z][A-Za-z' -]{2,40}?)(?:\s+attacks?)?(?:\.|,|$)/i);
+      let avg = 0, atk = 0;
+      if (ref) {
+        const label = ref[1].trim().toLowerCase();
+        const hit = attacks.find(a => label.includes(a.name) || a.name.includes(label.replace(/s$/, '')));
+        if (hit) { avg = hit.avg; atk = hit.atk; }
+      }
+      if (!avg) avg = hitDamage(rest);
+      if (avg) legendary.push({ avg, cost: Math.max(1, cost), atk });
+    }
+    return { attacks, multi, legendary };
+  }
+  
+  function findAttack(attacks, label) {
+    const needle = String(label || '').trim().toLowerCase().replace(/^(uses|makes|and)\s+/g, '').replace(/\s+s$/, '').replace(/s$/, '');
+    if (!needle) return null;
+    return attacks.find(a => needle.includes(a.name) || a.name.includes(needle) || a.name.startsWith(needle.slice(0, Math.min(6, needle.length))));
+  }
+  function bitsFrom(clause, attacks, heads) {
+    const bits = [];
+    const times = { once: 1, twice: 2, thrice: 3, 'three times': 3 };
+    let m;
+    const re1 = /\b([A-Za-z][A-Za-z' -]{2,32}?)\s+(once|twice|thrice|three times|\d+\s+times)\b/gi;
+    while ((m = re1.exec(clause))) {
+      const w = m[2].toLowerCase();
+      const n = times[w] || countWord(w);
+      const hit = findAttack(attacks, m[1]);
+      if (hit && n) bits.push({ n, a: hit });
+    }
+    const re2 = /\b(one|two|three|four|five|\d+)\s+([A-Za-z][A-Za-z' -]{2,40}?)attacks?/gi;
+    while ((m = re2.exec(clause))) {
+      const hit = findAttack(attacks, m[2]);
+      const n = countWord(m[1]);
+      if (hit && n) bits.push({ n, a: hit });
+    }
+    if (!bits.length && /\b(two|three|four|five|\d+)\b/i.test(clause)) {
+      const n = countWord((clause.match(/\b(two|three|four|five|\d+)\b/i) || [])[1]);
+      const main = attacks.find(a => a.atk && !a.recharge) || attacks.find(a => !a.recharge);
+      if (main && n) bits.push({ n, a: main });
+    }
+    if (heads && /each head/i.test(clause)) {
+      const bite = findAttack(attacks, 'bite') || attacks.find(a => !a.recharge);
+      if (bite) return [{ n: heads, a: bite }];
+    }
+    return bits;
+  }
+  function routine(attacks, multi, legendary, heads) {
+    const options = String(multi || '').split(/\bor\b/i);
+    let bits = [];
+    let best = -1;
+    for (const opt of (options.length ? options : [''])) {
+      const trial = bitsFrom(opt, attacks, heads);
+      const score = trial.reduce((s, b) => s + b.a.avg * b.n, 0);
+      if (score > best) { best = score; bits = trial; }
+    }
+    if (!bits.length) {
+      const main = attacks.filter(a => !a.recharge).sort((a, b) => b.avg - a.avg)[0];
+      if (main) bits.push({ n: 1, a: main });
+    }
+    let dpr = 0, atk = 0, dc = 0, area = false;
+    for (const b of bits) {
+      let d = b.a.avg * b.n;
+      if (b.a.area) d *= 2;
+      dpr += d;
+      atk = Math.max(atk, b.a.atk || 0);
+      dc = Math.max(dc, b.a.dc || 0);
+      area = area || b.a.area;
+    }
+    const burst = attacks.filter(a => a.recharge).sort((a, b) => b.avg - a.avg)[0];
+    if (burst) {
+      let extra = burst.avg * (burst.area ? 2 : 1);
+      if (burst.half) extra *= 0.75;
+      dpr += extra / 3;
+      if (!atk && burst.atk) atk = burst.atk;
+      if (burst.dc) dc = Math.max(dc, burst.dc);
+    }
+    if (legendary && legendary.length) {
+      const best = legendary.slice().sort((a, b) => (b.avg / b.cost) - (a.avg / a.cost))[0];
+      const uses = Math.floor(3 / best.cost);
+      dpr += best.avg * uses;
+      atk = Math.max(atk, best.atk || 0);
+    }
+    return { dpr, atk, dc };
+  }
+  
+  const CR_ROWS = [[0,1,6,13,0,1,3,13],[0.125,7,35,13,2,3,3,13],[0.25,36,49,13,4,5,3,13],[0.5,50,70,13,6,8,3,13],[1,71,85,13,9,14,3,13],[2,86,100,13,15,20,3,13],[3,101,115,13,21,26,4,13],[4,116,130,13,27,32,5,14],[5,131,145,15,33,38,6,15],[6,146,160,15,39,44,6,15],[7,161,175,15,45,50,6,15],[8,176,190,15,51,56,7,16],[9,191,205,16,57,62,7,16],[10,206,220,17,63,68,7,16],[11,221,235,17,69,74,8,17],[12,236,250,17,75,80,8,17],[13,251,265,18,81,86,8,18],[14,266,280,18,87,92,8,18],[15,281,295,18,93,98,8,18],[16,296,310,18,99,104,9,18],[17,311,325,19,105,110,10,19],[18,326,340,19,111,116,10,19],[19,341,355,19,117,122,10,19],[20,356,400,19,123,140,10,19],[21,401,445,19,141,158,11,20],[22,446,490,19,159,176,11,20],[23,491,535,19,177,194,11,20],[24,536,580,19,195,212,12,21],[25,581,625,19,213,230,12,21],[26,626,670,19,231,248,12,21],[27,671,715,19,249,266,13,22],[28,716,760,19,267,284,13,22],[29,761,805,19,285,302,13,22],[30,806,850,19,303,320,14,23]];
+  function crFromBand(value, minI, maxI) {
+    if (value <= CR_ROWS[0][maxI]) return CR_ROWS[0][0];
+    for (const r of CR_ROWS) if (value <= r[maxI]) return r[0];
+    return 30;
+  }
+  function rowFor(cr) {
+    const s = snapCR(cr);
+    return CR_ROWS.find(r => r[0] === s) || CR_ROWS[CR_ROWS.length - 1];
+  }
+  function stepCR(cr, n) {
+    const ladder = [0, 0.125, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
+    let i = ladder.indexOf(snapCR(cr));
+    if (i < 0) i = 0;
+    return ladder[Math.max(0, Math.min(ladder.length - 1, i + n))];
+  }
+  function defensiveCR(hp, ac, kind) {
+    let cr = crFromBand(Math.max(1, hp), 1, 2);
+    let ehp = hp;
+    for (let i = 0; i < 6; i++) {
+      ehp = hp * hpMult(cr, kind);
+      const next = crFromBand(Math.max(1, ehp), 1, 2);
+      if (next === cr) break;
+      cr = next;
+    }
+    const suggested = rowFor(cr)[3];
+    const delta = Math.trunc(((+ac || 13) - suggested) / 2);
+    return { cr: stepCR(cr, delta), ehp };
+  }
+  function offensiveCR(dpr, atk, dc) {
+    const base = crFromBand(Math.max(0, dpr), 4, 5);
+    const row = rowFor(base);
+    let delta = 0;
+    if (atk) delta = Math.trunc((atk - row[6]) / 2);
+    else if (dc) delta = Math.trunc((dc - row[7]) / 2);
+    return stepCR(base, delta);
+  }
+  function rateStats(stats) {
+    const hp = Math.max(1, +stats.hp || 1);
+    const def = defensiveCR(hp, stats.ac || 13, stats.trait || '');
+    const off = offensiveCR(stats.dpr || 1, stats.atk || 0, stats.dc || 0);
+    const avg = (def.cr + off) / 2;
+    return { cr: snapCR(avg), def: def.cr, off, ehp: def.ehp, dpr: stats.dpr || 0 };
+  }
+  function rateBlock(text) {
+    const x = String(text || '');
+    const hm = x.match(/^HP (\d+)d(\d+)(?:\s*\+\s*(\d+))?/m);
+    let hp = 8;
+    if (hm) hp = Math.floor(+hm[1] * (+hm[2] + 1) / 2) + (+hm[3] || 0);
+    const ac = +((x.match(/KV Armor Class \| (\d+)/) || [])[1] || 12);
+    const parsed = parseAttacks(x);
+    const headWord = (x.match(/starts with (\w+) heads/i) || [])[1];
+    const heads = countWord(headWord) || +headWord || 0;
+    const rout = routine(parsed.attacks, parsed.multi, parsed.legendary, heads);
+    const rated = rateStats({ hp, ac, dpr: rout.dpr || 1, atk: rout.atk, dc: rout.dc, trait: defenseTrait(x) });
+    return Object.assign(rated, { hp, ac, atk: rout.atk, dc: rout.dc });
+  }
+  
+  
   function effCR(m) {
     if (!m) return 0.25;
-    const hp = Math.max(1, +m.hp || 1);
-    const dpr = Math.max(1, numDice(m.dmg) * Math.max(1, +m.attacks || 1));
-    const def = nearestBench(hp, 1);
-    const off = nearestBench(dpr, 2);
-    const dcr = Math.max(0, Math.min(30, def[0] + Math.round(((+m.ac || 13) - def[4]) / 2)));
-    const ocr = Math.max(0, Math.min(30, off[0] + Math.round(((+m.atk || 3) - off[3]) / 2)));
-    let cr = (dcr + ocr) / 2;
+    let stats = m.rated;
+    if (stats == null && m.raw) stats = rateBlock(m.raw).cr;
+    if (stats == null) {
+      const hp = Math.max(1, +m.hp || 1);
+      const dpr = Math.max(1, numDice(m.dmg) * Math.max(1, +m.attacks || 1));
+      const def = nearestBench(hp, 1);
+      const off = nearestBench(dpr, 2);
+      const dcr = def[0] + Math.trunc(((+m.ac || 13) - def[4]) / 2);
+      const ocr = off[0] + Math.trunc(((+m.atk || 3) - off[3]) / 2);
+      stats = snapCR((dcr + ocr) / 2);
+    }
     const printed = crNum(m.cr);
-    if (printed) cr = Math.min(cr, printed + 2);
-    return Math.max(0, Math.round(cr * 4) / 4);
+    if (printed && Math.abs(printed - stats) <= 2) return snapCR(printed);
+    return stats;
   }
   function xpMult(n) {
     n = n | 0;
@@ -285,11 +524,15 @@ function words(s, n) {
       if (eff > Math.max(1, level) + 3) continue;
       const maxN = xp > bud * 1.2 ? 1 : capN;
       for (let n = 1; n <= maxN; n++) {
-        const adj = xp * n * xpMult(n);
+        const raw = xp * n;
+        const adj = raw * xpMult(n);
         if (n === 1 && xp > bud * 1.6) continue;
-        if (n > 1 && adj > bud * 1.4) break;
+        if (n > 1 && adj > bud * 1.55) break;
         const over = adj > bud ? (adj - bud) * 0.35 : 0;
-        cands.push({ m, n, eff, score: Math.abs(adj - bud) + over });
+        // Awarded XP is the unadjusted total. Weight that total so a
+        // monster (or pair) whose raw XP matches the medium budget beats
+        // a larger pack with the same adjusted XP.
+        cands.push({ m, n, eff, score: Math.abs(adj - bud) + over + Math.abs(raw - bud) * 2 });
       }
     }
     if (!cands.length) {
@@ -1387,7 +1630,8 @@ function words(s, n) {
       if (wiped) narration += ' The whole company is down.';
       location = here + ': the fight';
       goal = won ? 'Press the advantage' : 'Bind wounds and move';
-      return packGod({ narration, headline, location, goal, changes, loot, decision, major, joinEvent, meet, partyName, prompt, chars, wiped: wiped ? [partyName] : [] });
+      const xp = won ? partyXP(pack, party) : null;
+      return packGod({ narration, headline, location, goal, changes, loot, decision, major, joinEvent, meet, partyName, prompt, chars, wiped: wiped ? [partyName] : [], xp });
     } else if (kind === 'clue' || kind === 'social') {
       const npc = world === 'P' ? 'an outer disciple' : 'a holdfast watchman';
       narration = 'At ' + here + ', ' + partyName + ' corner ' + npc + '. ' + (quest ? 'The talk bends toward ' + words(quest, 16) + '. ' : '') + (chars[0] ? chars[0].name : 'Someone') + ' gets one solid fact: the trouble has a direction, and it is not behind them. Nobody draws.';
@@ -1427,7 +1671,7 @@ function words(s, n) {
   }
   function packGod(o) {
     const summary = summarize(prevStory(o.prompt), o.headline + '.');
-    return {
+    const out = {
       headline: words(o.headline, 18),
       narration: words(o.narration, 110),
       changes: (o.changes || []).filter(c => c && c.who),
@@ -1450,6 +1694,8 @@ function words(s, n) {
       scene: String(o.location || '').split(':')[0].slice(0, 40),
       summary
     };
+    if (o.xp && o.xp.total) out.xp = o.xp;
+    return out;
   }
 
   async function factionTurn(prompt, tools) {
@@ -1602,7 +1848,8 @@ function words(s, n) {
       const lair = lairFor(cat, enc[0], lairHay, level);
       const pack = enc.map(m => ({
         name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
-        dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, cr: m.cr
+        dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, cr: m.cr,
+        eff: m.eff != null ? m.eff : m.rated
       }));
       const pos = layoutOf(chars, pack, prompt, {});
       st.combat = {
@@ -1782,6 +2029,7 @@ function words(s, n) {
         summary: words((dead ? 'Defeated ' : 'Fighting ') + ((pack[0] && (pack[0].base || pack[0].name)) || 'a foe') + ' at ' + sceneName, 24),
         options: dead ? ['Search the bodies', 'Press on', 'Bind wounds'] : ['Press the attack', 'Fall back', 'Help the wounded'],
         changes, loot, requests,
+        xp: dead ? partyXP(pack, chars) : null,
         endCombat: dead,
         positions: dead ? null : pos,
         chars, hero, dive, watches
@@ -1906,6 +2154,7 @@ function words(s, n) {
       options: (o.options || []).slice(0, 3)
     };
     if (o.combatants) body.combatants = o.combatants;
+    if (o.xp && o.xp.total) body.xp = o.xp;
     if (o.endCombat) body.endCombat = true;
     if (o.dive && o.diveObj) body.dive = o.diveObj;
     else if (o.dive) body.dive = { floor: 1, watchesLeft: o.watches, watchesTotal: 6 };
