@@ -442,7 +442,7 @@ async function askJSON(prompt,tools){let r;try{r=await S.sample([{role:'user',co
   try{return JSONLY(r.text)}catch(e){const r2=await S.sample([{role:'user',content:prompt},{role:'assistant',content:r.text},{role:'user',content:'Reply again with ONLY the JSON object, nothing else.'}],{cache:false,modelTier:'default'});return JSONLY(r2.text)}}
 const JSONLY=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('no json');return JSON.parse(t.slice(a,b+1))};
 const sheet=c=>`${c.name} (${c.race} ${c.cls}${c.sub?' — '+c.sub:''}, level ${c.level}, ${c.tier}) HP ${c.hp}/${c.maxhp}, AC ${c.ac}; ${AB.map(a=>a.toUpperCase()+' '+c.stats[a]).join(' ')}; saves ${c.saves.join('/')}; skills ${c.skills.join(', ')}; ${c.res.map(r=>r.n+' '+r.c+'/'+r.m).join(', ')}${c.conds.length?'; conditions: '+c.conds.join(', '):''}${c.inv?'; gear: '+c.inv:''}${(()=>{const q=gearOf(c);return q.main||q.armor?'; EQUIPPED: '+[q.main&&'wielding '+q.main,q.off&&'off hand '+q.off,q.armor&&'wearing '+q.armor].filter(Boolean).join(', '):''})()}${c.notes?'; notes: '+c.notes:''}${(c.ach||[]).length?'; achievements: '+c.ach.join(', '):''}; played by ${c.ctrl==='ai'?'AI':'a human'}`;
-const recent=(n=30)=>S.log.filter(e=>e.k!=='ooc').slice(-n).map(e=>(e.k==='dm'?'DM':e.k==='roll'?'ROLL':e.k==='ach'?'ACHIEVEMENT':e.k==='sys'?'NOTE':e.who||'?')+': '+e.text).join('\n');
+const recent=(n=30)=>S.log.filter(e=>e.k!=='ooc').slice(-n).map(e=>(e.k==='dm'?'DM':e.k==='roll'?('ROLL'+(e.who&&!/^(DM|DM rolls|Initiative)$/.test(e.who)?': '+e.who:'')):e.k==='ach'?'ACHIEVEMENT':e.k==='sys'?'NOTE':e.who||'?')+': '+e.text).join('\n');
 function bookTools(keys,label){return[
   {name:'search_'+label,description:'Search the '+(label==='books'?"world's Player's Guide and Game Master's Guide":"world's Player's Guide (the only book you may use)")+'. Returns section ids, titles and snippets.',inputSchema:{type:'object',properties:{query:{type:'string'}},required:['query']},
     async execute({query}){const st=ST();if(st){st.q.push(String(query).slice(0,80));if(st.q.length>300)st.q=st.q.slice(-300)}const out=[];for(const k of keys){const b=await book(k);for(const s of search(b,query,4))out.push({id:k+':'+s.i,title:s.c+' > '+s.s,snippet:snippet(s.x,query)})}return out.slice(0,8)}},
@@ -1919,12 +1919,12 @@ function pxGrid(o){const W0=16,H0=22,g=Array.from({length:H0},()=>Array(W0).fill
  const dk=c=>{const n=parseInt(c.slice(1),16);const f=v=>Math.max(0,Math.floor(v*.65));return'#'+[n>>16,(n>>8)&255,n&255].map(f).map(v=>v.toString(16).padStart(2,'0')).join('')};
  if(rr.tail)R(12,ly-2,13,ly-1,rr.horns&&o.race==='Tiefling'?skin:(hair||'#a0522d')),P(14,ly-3,o.race==='Tiefling'?skin:hair);
  // legs & boots
- R(5,ly,7,19,cc.robe?cc.t:dk(cc.t));R(8,ly,10,19,cc.robe?cc.t:dk(cc.t));if(!cc.robe)P(7,ly,null),P(8,ly,null);R(5,20,7,21,'#3f2a1d');R(8,20,10,21,'#3f2a1d');if(cc.robe)R(4,ly,11,19,cc.t);
+ R(5,ly,7,19,cc.robe?cc.t:dk(cc.t));R(8,ly,10,19,cc.robe?cc.t:dk(cc.t));if(!cc.robe)P(7,ly,null),P(8,ly,null);R(5,20,7,21,'#3f2a1d');R(8,20,10,21,'#3f2a1d');P(4,21,'#3f2a1d');P(11,21,'#3f2a1d');R(5,20,7,20,'#5b3d2a');R(8,20,10,20,'#5b3d2a');if(cc.robe)R(4,ly,11,19,cc.t);
  // torso & arms
- R(4,ty,11,ty+th-1,cc.t);R(4,ty+th-1,11,ty+th-1,cc.a);const arm=cc.bare?skin:cc.t;R(3,ty,3,ty+th-2,arm);R(12,ty,12,ty+th-2,rr.metal||arm);P(3,ty+th-1,skin);P(12,ty+th-1,rr.metal||skin);if(rr.metal){P(12,ty+1,'#c0c6cf');P(12,ty+3,'#c0c6cf')}
+ R(4,ty,11,ty+th-1,cc.t);R(4,ty+th-1,11,ty+th-1,cc.a);if(!cc.robe)R(7,ty+th-1,8,ty+th-1,'#e5c07b');P(4,ty+th-1,null);P(11,ty+th-1,null);const arm=cc.bare?skin:cc.t;R(3,ty,3,ty+th-2,arm);R(12,ty,12,ty+th-2,rr.metal||arm);P(3,ty+th-1,skin);P(12,ty+th-1,rr.metal||skin);if(rr.metal){P(12,ty+1,'#c0c6cf');P(12,ty+3,'#c0c6cf')}
  if((o.cls==='Barbarian'||o.cls==='Gorger')&&!(G0&&G0.armor))R(6,ty+1,9,ty+th-2,skin),R(4,ty,5,ty+th-2,cc.t);if(G0&&G0.armor==='heavy'){R(5,ty+1,10,ty+1,'#d1d5db');P(4,ty,'#d1d5db');P(11,ty,'#d1d5db');R(7,ty+2,8,ty+th-2,'#6b7280')}if(G0&&G0.armor==='hide'){R(4,ty,11,ty,'#d7ccc8');P(4,ty+1,'#d7ccc8');P(11,ty+1,'#d7ccc8')}if(G0&&G0.armor==='leather'){P(6,ty+2,'#a16207');P(9,ty+2,'#a16207')}if(G0&&G0.amg){P(5,ty+2,'#a5f3fc');P(10,ty+3,'#a5f3fc')}if(o.cls==='Cleric'||o.cls==='Paladin')R(7,ty+1,8,ty+3,cc.a),R(6,ty+2,9,ty+2,cc.a);if(o.cls==='Cultivator')R(4,ty+2,11,ty+2,cc.a);
  // neck & head
- R(7,ty-1,8,ty-1,skin);R(5,hy,10,hy+5,skin);if(rr.dwarf)R(4,hy+1,11,hy+4,skin);
+ R(7,ty-1,8,ty-1,skin);R(5,hy,10,hy+5,skin);if(rr.dwarf)R(4,hy+1,11,hy+4,skin);else{P(5,hy+5,null);P(10,hy+5,null);R(4,hy+2,4,hy+3,skin);R(11,hy+2,11,hy+3,skin);P(4,hy+3,dk(skin));P(11,hy+3,dk(skin))}
  const eye=rr.eye||'#1f2937';P(6,hy+3,eye);P(9,hy+3,eye);if(rr.glow){P(4,hy+2,rr.glow);P(11,hy+4,rr.glow);P(13,hy,rr.glow)}
  if(rr.muzzle)R(6,hy+4,9,hy+5,dk(skin)),P(7,hy+4,'#1f1b18'),P(8,hy+4,'#1f1b18');else P(7,hy+5,dk(skin)),P(8,hy+5,dk(skin));
  if(rr.crack){P(6,hy+1,rr.crack);P(9,hy+5,rr.crack);P(5,ty+2,rr.crack);P(10,ty+4,rr.crack)}if(rr.seam){R(5,hy+2,5,hy+4,rr.seam)}if(rr.spark){P(5,hy,rr.spark);P(10,hy+4,rr.spark);P(4,ty+3,rr.spark);P(11,ty+1,rr.spark)}if(rr.code){P(7,ty-1,'#111');P(8,ty-1,'#ddd')}
@@ -1935,7 +1935,7 @@ function pxGrid(o){const W0=16,H0=22,g=Array.from({length:H0},()=>Array(W0).fill
  if(rr.beard)R(5,hy+4,10,ty,hair||'#5b3a1e'),P(7,hy+4,skin),P(8,hy+4,skin);
  if(rr.cap){R(3,hy-2,12,hy,rr.cap);R(4,hy-3,11,hy-3,rr.cap);P(5,hy-2,'#fff');P(9,hy-3,'#fff');P(11,hy-1,'#fff')}if(rr.leaves){R(5,hy-2,10,hy,'#4caf50');P(4,hy-1,'#66bb6a');P(11,hy,'#2e7d32');P(7,hy-3,'#81c784')}
  if(rr.pointy){P(4,hy+2,skin);P(3,hy+1,skin);P(11,hy+2,skin);P(12,hy+1,skin)}if(rr.bigears){R(3,hy+1,4,hy+3,skin);R(11,hy+1,12,hy+3,skin)}
- const ears=(o.race==='Beastblood'||o.race==='Splicekin'||o.race==='Scavkin');if(ears){const ec=rr.ears||hair;P(5,hy-2,ec);P(5,hy-1,ec);P(10,hy-2,ec);P(10,hy-1,ec)}
+ const ears=!cc.hood&&(o.race==='Beastblood'||o.race==='Splicekin'||o.race==='Scavkin');if(ears){const ec=rr.ears||hair;P(5,hy-2,ec);P(5,hy-1,ec);P(10,hy-2,ec);P(10,hy-1,ec)}
  if(rr.horns){P(5,hy-1,rr.horns);P(4,hy-2,rr.horns);P(10,hy-1,rr.horns);P(11,hy-2,rr.horns)}
  // class headgear
  if(cc.hood){R(4,hy-1,11,hy,cc.t);R(4,hy,4,hy+5,cc.t);R(11,hy,11,hy+5,cc.t)}if(cc.hat){R(4,hy-1,11,hy-1,cc.t);R(5,hy-2,10,hy-2,cc.t);R(6,hy-3,9,hy-3,cc.t);R(7,hy-5,8,hy-4,cc.t);P(7,hy-2,cc.a)}if(cc.goggles){R(5,hy+1,10,hy+1,'#374151');P(6,hy+1,'#fde68a');P(9,hy+1,'#fde68a')}
@@ -1960,9 +1960,121 @@ function pxGrid(o){const W0=16,H0=22,g=Array.from({length:H0},()=>Array(W0).fill
  if(G0&&G0.off==='dagger')R(2,hyy-2,2,hyy-1,'#e5e7eb');if(G0&&(G0.off==='sword'||G0.off==='axe'||G0.off==='mace'))R(2,hyy-5,2,hyy-1,'#e5e7eb');
  if(wp==='fist'){P(12,ty+th-1,'#f5f5f4');P(3,ty+th-1,'#f5f5f4')}
  if(cc.sh){R(0,ty+1,2,ty+4,cc.sh);P(1,ty+2,cc.a)}
+ if(o.raw)return{g,hy,ty,th,ly,rr};
  // outline
  const out=g.map(r=>r.slice());for(let y=0;y<H0;y++)for(let x=0;x<W0;x++)if(!g[y][x]&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>g[y+b]&&g[y+b][x+a]))out[y][x]='#141414';return out}
-function pxSVG(o,scale){const g=pxGrid(o),s=scale||6;let r='';g.forEach((row,y)=>row.forEach((c,x)=>{if(c)r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`}));return`<svg class="pxhero" viewBox="0 0 16 22" width="${16*s}" height="${22*s}" shape-rendering="crispEdges" role="img" aria-label="Pixel portrait">${r}</svg>`}
+/* Hi-res pixel portrait: the 16x22 sprite is doubled with EPX (smooths diagonals), then shaded
+   (light from the upper left), given eyes with highlights, a coloured outline and a ground shadow. */
+function pxHex(c){const n=parseInt(c.slice(1),16);return[n>>16,(n>>8)&255,n&255]}
+function pxMix(c,t,f){const a=pxHex(c),b=pxHex(t);return'#'+a.map((v,i)=>Math.round(v+(b[i]-v)*f)).map(v=>Math.max(0,Math.min(255,v)).toString(16).padStart(2,'0')).join('')}
+function pxShade(c,f){return f>0?pxMix(pxMix(c,'#fff2c4',f*.35),'#ffffff',f*.45):pxMix(pxMix(c,'#2a1b4a',-f*.55),'#000000',-f*.35)}
+/* Pixel portraits, 32x48, drawn natively (no upscaling). Same inputs as before:
+   race traits (PXR), class look (PXC) and equipped gear, so portraits still change with gear. */
+function pxGrid2(o){const W0=32,H0=48,g=Array.from({length:H0},()=>Array(W0).fill(null));
+ const P=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&x<W0&&y>=0&&y<H0)g[y][x]=c};
+ const R=(x0,y0,x1,y1,c)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)P(x,y,c)};
+ const E=(cx,cy,rx,ry,c,y0,y1)=>{for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++){if(y0!=null&&y<y0)continue;if(y1!=null&&y>y1)continue;for(let x=Math.floor(cx-rx);x<=Math.ceil(cx+rx);x++){const dx=(x-cx)/(rx+.35),dy=(y-cy)/(ry+.35);if(dx*dx+dy*dy<=1)P(x,y,c)}}};
+ const L=(x0,y0,x1,y1,c)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))||1;for(let i=0;i<=n;i++)P(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,c)};
+ const rr=PXR[o.race]||{},cc0=PXC[o.cls]||PXC.Fighter,G0=o.gear;const ARMC={heavy:'#9ca3af',hide:'#8d6e63',leather:'#7c4a25'};
+ const cc=G0?{...cc0,t:G0.armor&&ARMC[G0.armor]?ARMC[G0.armor]:cc0.t,wp:G0.wp||'none',sh:G0.sh?(cc0.sh||'#7f1d1d'):null,bare:!G0.armor&&cc0.bare,robe:G0.armor==='robe'||(!G0.armor&&cc0.robe)}:cc0;
+ const skin=rr.skin||o.skin||'#e0ac69',hair=o.hair||'#5b3a1e',sm=!!rr.small,dw=!!rr.dwarf;
+ const hy=sm?12:dw?9:5,cx=15.5,hr=sm?6:6.5,ty=hy+14,th=sm?8:dw?10:11,ly=ty+th,feet=44;
+ const dk=c=>pxShade(c,-.5),lt=c=>pxShade(c,.5);const bx0=dw?9:10,bx1=dw?22:21;
+ const hs=rr.nohair?-1:o.hs;
+ // tail and long hair go behind everything
+ if(rr.tail){const tc=o.race==='Tiefling'?skin:(rr.ears||hair);L(20,ly-1,25,ly+3,tc);L(21,ly-1,26,ly+3,tc);L(25,ly+3,27,ly,tc);if(o.race==='Tiefling'){P(27,ly-1,tc);P(28,ly-1,tc);P(27,ly-2,tc)}}
+ if(hs===1&&!cc.hood)R(8,hy+3,23,ty+5,hair),E(cx,ty+5,7.5,2,hair);
+ // legs and boots
+ const pant=cc.robe?cc.t:dk(cc.t),boot='#4a3122';
+ if(cc.robe){for(let y=ly-1;y<=feet-1;y++){const w=Math.round((y-ly)/5);R(bx0-w,y,bx1+w,y,cc.t)}R(bx0-2,feet-2,bx1+2,feet-1,cc.a)}
+ else{R(11,ly,14,feet-4,pant);R(17,ly,20,feet-4,pant);R(15,ly,16,ly+1,pant)}
+ R(10,feet-3,14,feet,boot);R(17,feet-3,21,feet,boot);P(9,feet,boot);P(22,feet,boot);R(10,feet-3,14,feet-3,'#6b4630');R(17,feet-3,21,feet-3,'#6b4630');
+ // arms (behind torso edges), hands
+ const arm=cc.bare?skin:cc.t,sl=rr.metal||arm;
+ R(7,ty+1,9,ty+th-2,arm);R(22,ty+1,24,ty+th-2,sl);R(7,ty+th-1,9,ty+th,skin);R(22,ty+th-1,24,ty+th,rr.metal||skin);
+ if(rr.metal){P(23,ty+3,'#e2e8f0');P(23,ty+6,'#e2e8f0');R(22,ty+4,24,ty+4,'#64748b')}
+ // torso
+ R(bx0,ty,bx1,ty+th-1,cc.t);R(bx0-1,ty,bx1+1,ty+1,cc.t);
+ if(!cc.robe){R(bx0,ty+th-2,bx1,ty+th-1,cc.a);R(15,ty+th-2,16,ty+th-1,'#e5c07b');P(15,ty+th-2,'#fff1c1')}
+ else{R(bx0,ty+th-3,bx1,ty+th-3,cc.a);R(14,ty,17,ty+3,cc.a);P(15,ty+4,cc.a);P(16,ty+4,cc.a)}
+ if((o.cls==='Barbarian'||o.cls==='Gorger')&&!(G0&&G0.armor)){R(12,ty+1,19,ty+th-3,skin);L(12,ty,19,ty+th-3,cc.t);L(13,ty,20,ty+th-3,cc.t);P(14,ty+4,dk(skin));P(17,ty+4,dk(skin));P(15,ty+6,dk(skin));P(16,ty+6,dk(skin))}
+ if(G0&&G0.armor==='heavy'){E(9,ty+1,2.5,2,'#d1d5db');E(22,ty+1,2.5,2,'#d1d5db');R(12,ty+2,19,ty+th-3,'#a3aab5');R(15,ty+2,16,ty+th-3,'#6b7280');R(12,ty+5,19,ty+5,'#7b8494');P(13,ty+3,'#f1f5f9')}
+ if(G0&&G0.armor==='hide'){E(cx,ty,7,1.6,'#e7dccf');for(let x=bx0;x<=bx1;x+=2)P(x,ty+2,'#d7ccc8')}
+ if(G0&&G0.armor==='leather'){L(bx0+1,ty+1,bx1-1,ty+th-3,'#5a3416');R(12,ty+4,13,ty+5,'#a16207')}
+ if(G0&&G0.amg){P(12,ty+3,'#a5f3fc');P(19,ty+6,'#a5f3fc');P(14,ty+8,'#a5f3fc')}
+ if(o.cls==='Cleric'||o.cls==='Paladin'){R(15,ty+2,16,ty+7,'#f5d76e');R(13,ty+3,18,ty+4,'#f5d76e')}
+ if(o.cls==='Cultivator')L(bx0,ty,bx1,ty+th-3,cc.a),L(bx0+1,ty,bx1+1,ty+th-3,cc.a);
+ // neck, ears, head
+ R(14,ty-2,17,ty,dk(skin));R(14,ty-2,17,ty-2,skin);
+ if(!rr.pointy&&!rr.bigears&&!cc.hood){R(8,hy+6,9,hy+8,skin);R(22,hy+6,23,hy+8,skin);P(9,hy+7,dk(skin));P(22,hy+7,dk(skin))}
+ if(rr.pointy&&!cc.hood){L(9,hy+6,6,hy+3,skin);L(9,hy+7,7,hy+5,skin);L(22,hy+6,25,hy+3,skin);L(22,hy+7,24,hy+5,skin)}
+ if(rr.bigears){E(7,hy+6,2,3,skin);E(24,hy+6,2,3,skin);E(7,hy+6,1,1.6,dk(skin));E(24,hy+6,1,1.6,dk(skin))}
+ E(cx,hy+6.5,hr,hr,skin);if(dw)E(cx,hy+7,hr+1,hr-.5,skin);R(12,hy+12,19,hy+12,skin);
+ // face
+ const ey=hy+7,eye=rr.eye||'#1f2937',glowE=!!rr.eye;
+ for(const ex of [12,18]){if(glowE){R(ex,ey,ex+1,ey+1,eye);P(ex,ey,lt(eye))}else{R(ex,ey,ex+1,ey+1,'#f8fafc');P(ex+1,ey,'#0b0f19');P(ex+1,ey+1,eye);P(ex,ey+1,'#cbd5e1')}}
+ if(!rr.nohair&&hs!==-1){R(12,ey-2,13,ey-2,dk(hair));R(18,ey-2,19,ey-2,dk(hair))}
+ if(rr.muzzle){E(cx,hy+10,3,1.8,lt(skin));R(15,hy+9,16,hy+9,'#1f1b18');P(15,hy+11,'#7a2e2e');P(16,hy+11,'#7a2e2e')}
+ else{P(15,hy+9,dk(skin));R(15,hy+11,16,hy+11,pxMix(skin,'#7a2e2e',.55));if(!glowE){P(11,hy+9,pxMix(skin,'#f87171',.3));P(20,hy+9,pxMix(skin,'#f87171',.3))}}
+ if(rr.tusks){P(13,hy+11,'#fff');P(13,hy+10,'#fff');P(18,hy+11,'#fff');P(18,hy+10,'#fff')}
+ if(rr.glow){P(7,hy+3,rr.glow);P(25,hy+8,rr.glow);P(27,hy+1,rr.glow);P(5,ty+4,rr.glow);P(26,ty+8,rr.glow)}
+ if(rr.crack){L(11,hy+3,13,hy+5,rr.crack);L(19,hy+9,20,hy+11,rr.crack);L(12,ty+3,13,ty+6,rr.crack);L(19,ty+7,18,ty+9,rr.crack)}
+ if(rr.seam){R(10,hy+5,10,hy+9,rr.seam);R(14,hy+2,17,hy+2,rr.seam)}
+ if(rr.spark){P(11,hy+1,rr.spark);P(21,hy+9,rr.spark);P(8,ty+5,rr.spark);P(24,ty+2,rr.spark)}
+ if(rr.code){R(14,ty-2,17,ty-2,'#111');P(15,ty-2,'#ddd');P(17,ty-2,'#ddd')}
+ if(rr.spots){P(12,hy+2,rr.spots);P(20,hy+5,rr.spots);P(11,hy+10,rr.spots);P(19,hy+2,rr.spots)}
+ if(rr.crystal){R(10,hy+9,11,hy+10,rr.crystal);P(20,hy+7,rr.crystal);R(22,ty+2,23,ty+3,rr.crystal)}
+ if(rr.scales){for(const[a,b]of[[11,hy+9],[20,hy+9],[19,hy+11],[12,hy+11]])P(a,b,rr.scales)}
+ if(rr.fins){L(9,hy+4,6,hy+2,rr.fins);L(9,hy+6,6,hy+5,rr.fins);L(22,hy+4,25,hy+2,rr.fins);L(22,hy+6,25,hy+5,rr.fins)}
+ // hair
+ if(hs===0||hs===1||hs===4){E(cx,hy+3,hr+.5,4,hair,null,hy+4);R(9,hy+3,10,hy+6,hair);R(21,hy+3,22,hy+6,hair);P(13,hy+5,hair);P(18,hy+5,hair);P(12,hy+1,lt(hair));P(13,hy,lt(hair))}
+ if(hs===1){R(8,hy+5,9,ty+3,hair);R(22,hy+5,23,ty+3,hair)}
+ if(hs===2){R(14,hy-3,17,hy+3,hair);R(15,hy-4,16,hy-4,hair);P(15,hy-3,lt(hair))}
+ if(hs===4){E(cx,hy-2,2.5,2,hair);P(15,hy-3,lt(hair))}
+ if(rr.beard){E(cx,hy+11,6,4,hair||'#5b3a1e',hy+9);R(14,hy+10,17,hy+11,skin);R(15,hy+11,16,hy+11,pxMix(skin,'#7a2e2e',.55));P(15,hy+15,dk(hair));P(16,hy+15,dk(hair))}
+ if(rr.cap){E(cx,hy+1,10,4,rr.cap,null,hy+2);for(const[a,b]of[[10,hy-1],[19,hy-2],[23,hy+1],[14,hy-2],[7,hy+1]])P(a,b,'#fff');R(13,hy+3,18,ty-2,'#f1e9d2')}
+ if(rr.leaves){E(cx,hy+1,8,3.5,'#4caf50',null,hy+2);P(8,hy+1,'#66bb6a');P(23,hy+2,'#2e7d32');P(15,hy-3,'#81c784');P(12,hy-2,'#81c784');P(19,hy-1,'#388e3c')}
+ const ears=!cc.hood&&(o.race==='Beastblood'||o.race==='Splicekin'||o.race==='Scavkin');if(ears){const ec=rr.ears||hair;for(const s of[0,1]){const x=s?20:10;L(x,hy+1,x+(s?2:-2),hy-4,ec);L(x+1,hy+1,x+(s?3:-1),hy-4,ec);L(x+(s?-1:1),hy+1,x+(s?1:-3),hy-3,ec);P(x+(s?2:-1),hy-2,'#f9a8d4')}}
+ if(rr.horns){L(11,hy+1,8,hy-3,rr.horns);L(12,hy+1,9,hy-3,rr.horns);P(8,hy-4,lt(rr.horns));L(20,hy+1,23,hy-3,rr.horns);L(19,hy+1,22,hy-3,rr.horns);P(23,hy-4,lt(rr.horns))}
+ // class headgear
+ if(cc.hood){E(cx,hy+5,hr+2,hr+1.5,cc.t,null,hy+9);R(7,hy+5,9,ty+1,cc.t);R(22,hy+5,24,ty+1,cc.t);E(cx,hy+7,hr-.5,hr-1.5,skin,hy+4,hy+12);
+  const e2=hy+7;for(const ex of[12,18]){if(glowE){R(ex,e2,ex+1,e2+1,eye)}else{R(ex,e2,ex+1,e2+1,'#f8fafc');P(ex+1,e2,'#0b0f19');P(ex+1,e2+1,eye)}}R(10,hy+4,21,hy+5,dk(cc.t))}
+ if(cc.hat){R(6,hy+2,25,hy+3,cc.t);E(cx,hy+1,7,2,cc.t);for(let i=0;i<7;i++)R(11+Math.floor(i*.6),hy-1-i,20-Math.floor(i*.9),hy-1-i,cc.t);P(20,hy-8,cc.t);P(21,hy-8,cc.t);R(9,hy+1,22,hy+1,cc.a);P(15,hy-3,'#fde68a')}
+ if(cc.goggles){R(9,hy+4,22,hy+5,'#374151');E(12.5,hy+4.5,2,1.5,'#fde68a');E(18.5,hy+4.5,2,1.5,'#fde68a');P(12,hy+4,'#fff');P(18,hy+4,'#fff')}
+ if(cc.win){R(24,hy-4,31,hy+1,'#0ea5e9');R(25,hy-3,30,hy,'#e0f2fe');R(26,hy-2,29,hy-2,'#38bdf8');R(26,hy,28,hy,'#38bdf8')}
+ // weapons, right hand at (23, ty+th)
+ const hx=23,hyy=ty+th,wp=cc.wp,steel='#e5e7eb',wood='#92400e';
+ if(wp==='sword'){R(hx,hyy-13,hx+1,hyy-2,steel);R(hx,hyy-13,hx,hyy-2,'#ffffff');P(hx,hyy-14,steel);R(hx-2,hyy-1,hx+3,hyy-1,'#b8860b');R(hx,hyy,hx+1,hyy+2,wood)}
+ if(wp==='bigsword'){const sin=o.cls==='Sinful One';R(hx,hyy-17,hx+2,hyy-2,sin?'#7f1d1d':'#94a3b8');R(hx,hyy-17,hx,hyy-2,sin?'#ef4444':'#e2e8f0');R(hx-2,hyy-1,hx+4,hyy-1,sin?'#111827':'#b8860b');R(hx+1,hyy,hx+1,hyy+3,sin?'#111827':wood)}
+ if(wp==='axe'){R(hx+1,hyy-13,hx+1,hyy+3,wood);E(hx+4,hyy-11,2.5,3,'#cbd5e1');R(hx+5,hyy-14,hx+6,hyy-8,'#e2e8f0')}
+ if(wp==='mace'){R(hx+1,hyy-7,hx+1,hyy+3,wood);E(hx+1,hyy-9,2.5,2.5,'#9ca3af');P(hx-1,hyy-11,'#d1d5db');P(hx+3,hyy-11,'#d1d5db');P(hx+1,hyy-12,'#d1d5db')}
+ if(wp==='staff'){const gc=o.cls==='Druid'?'#22c55e':'#60a5fa';R(hx+1,hyy-19,hx+1,hyy+6,'#78350f');E(hx+1,hyy-21,1.6,1.6,gc);P(hx+1,hyy-22,'#ffffff');P(hx-1,hyy-23,gc);P(hx+3,hyy-20,gc)}
+ if(wp==='bow'){for(let i=-6;i<=6;i++)P(hx+3+Math.round(2*Math.cos(i/4)),hyy-6+i,wood);R(hx+1,hyy-12,hx+1,hyy,steel)}
+ if(wp==='dagger'){R(hx+1,hyy-5,hx+1,hyy-1,steel);R(hx,hyy,hx+2,hyy,'#1f2937');R(7,hyy-5,7,hyy-1,steel);P(7,hyy,'#1f2937')}
+ if(wp==='lute'){E(hx+1,hyy-2,2.5,3,'#b45309');P(hx+1,hyy-2,'#3b1d06');R(hx+1,hyy-10,hx+1,hyy-5,'#78350f');R(hx,hyy-11,hx+2,hyy-11,'#78350f')}
+ if(wp==='orb'){E(hx+1,hyy-3,2,2,'#f87171');P(hx,hyy-4,'#fecaca');P(hx+3,hyy-6,'#fca5a5')}
+ if(wp==='flame'){E(hx+1,hyy-3,1.5,2.2,'#22c55e');P(hx+1,hyy-6,'#86efac');P(hx+2,hyy-4,'#4ade80');P(hx+1,hyy-2,'#dcfce7')}
+ if(wp==='wrench'){R(hx+1,hyy-8,hx+1,hyy+2,'#9ca3af');R(hx-1,hyy-10,hx+3,hyy-9,'#9ca3af');P(hx+1,hyy-10,null)}
+ if(wp==='gun'){R(hx-1,hyy-3,hx+5,hyy-2,'#4b5563');R(hx-1,hyy-1,hx,hyy+1,'#1f2937');P(hx+5,hyy-4,'#9ca3af');R(hx+1,hyy-3,hx+3,hyy-3,'#6b7280')}
+ if(wp==='xbow'){R(hx-2,hyy-6,hx+4,hyy-6,wood);R(hx+1,hyy-8,hx+1,hyy,wood);L(hx-2,hyy-6,hx+1,hyy-3,steel);L(hx+4,hyy-6,hx+1,hyy-3,steel)}
+ if(wp==='spear'){R(hx+1,hyy-19,hx+1,hyy+6,wood);R(hx,hyy-21,hx+2,hyy-20,steel);P(hx+1,hyy-23,steel);P(hx+1,hyy-22,steel)}
+ if(G0&&G0.mg&&wp!=='none'){const mc=G0.mgc||'#c4b5fd';for(const[a,b]of[[3,-12],[-1,-9],[4,-5],[5,-10],[-1,-3]])P(hx+a,hyy+b,mc)}
+ if(G0&&G0.off==='dagger')R(7,hyy-5,7,hyy-1,steel);if(G0&&(G0.off==='sword'||G0.off==='axe'||G0.off==='mace'))R(7,hyy-11,7,hyy-1,steel),R(6,hyy,9,hyy,'#b8860b');
+ if(wp==='fist'){R(22,hyy-1,24,hyy,'#f5f5f4');R(7,hyy-1,9,hyy,'#f5f5f4')}
+ if(cc.sh){E(5,ty+5,3.5,5,cc.sh);E(5,ty+5,2.5,4,lt(cc.sh));E(5,ty+5,1.2,1.6,cc.a)}
+ return{g,hy}}
+function pxHiGrid(o){const B=pxGrid2(o),base=B.g,H2=base.length,W2=base[0].length,g=base.map(r=>r.slice()),get=(x,y)=>(y>=0&&y<H2&&x>=0&&x<W2)?base[y][x]:null;
+ for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){const c=base[y][x];if(!c)continue;
+  const ul=get(x-1,y)!==c||get(x,y-1)!==c,dr=get(x+1,y)!==c||get(x,y+1)!==c,dr2=get(x+2,y)!==c||get(x,y+2)!==c;
+  if(ul&&!dr)g[y][x]=pxShade(c,.4);else if(dr)g[y][x]=pxShade(c,-.38);else if(dr2)g[y][x]=pxShade(c,-.15)}
+ const out=g.map(r=>r.slice());
+ for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){if(base[y][x])continue;let n=null;for(const[a,b]of[[0,1],[1,0],[-1,0],[0,-1]]){const c=get(x+a,y+b);if(c){n=c;if(b===-1)break}}
+  if(n)out[y][x]=pxMix(pxMix(n,'#1a1030',.72),'#000',y>H2*.7?.45:.28)}
+ return out}
+function pxSVG(o,scale){const g=pxHiGrid(o),s=(scale||6)/2,H2=g.length,W2=g[0].length;let r='';
+ r+=`<defs><radialGradient id="pxbg" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#3b4b5c"/><stop offset="1" stop-color="#121a22"/></radialGradient></defs><rect x="-2" y="-2" width="${W2+4}" height="${H2+4}" rx="4" fill="url(#pxbg)"/>`;r+=`<ellipse cx="${W2/2}" cy="${H2-1.2}" rx="${W2*.34}" ry="1.6" fill="#000" opacity=".28"/>`;
+ g.forEach((row,y)=>{let x=0;while(x<W2){const c=row[x];if(!c){x++;continue}let e=x;while(e+1<W2&&row[e+1]===c)e++;r+=`<rect x="${x}" y="${y}" width="${e-x+1.02}" height="1.02" fill="${c}"/>`;x=e+1}});
+ return`<svg class="pxhero" viewBox="0 0 ${W2} ${H2}" width="${W2*s}" height="${H2*s}" shape-rendering="crispEdges" role="img" aria-label="Pixel portrait">${r}</svg>`}
 /* ---------- equipment → portrait ---------- */
 const GWP=[['gun',/\b(gun|pistol|rifle|shotgun|blaster|revolver|carbine|musket)\b/i],['xbow',/crossbow|bolt-?thrower/i],['bow',/\bbow\b|longbow|shortbow/i],['bigsword',/greatsword|great sword|two-handed sword|zweihander|claymore|sin weapon/i],['axe',/axe|hatchet/i],['spear',/spear|javelin|glaive|halberd|pike|trident|lance|naginata/i],['staff',/staff|quarterstaff|\bpole\b/i],['mace',/mace|hammer|club|maul|flail|morningstar/i],['wrench',/wrench/i],['dagger',/dagger|knife|shiv|throwing needle|stiletto|dart/i],['sword',/sword|blade|jian|\bdao\b|cleaver|machete|scimitar|rapier|katana|saber|sabre/i],['lute',/lute|guitar|flute|guqin|instrument|fiddle|drum/i],['orb',/\borb\b|crystal shard|arcane focus|wand|rod/i]];
 const GAR=[['heavy',/plate|chain|scale|lamellar|splint|ring mail|\bmail\b|half plate|power armor|breastplate/i],['hide',/hide armor|fur armor|hide\b/i],['leather',/leather|leathers|studded|padded|riveted/i],['robe',/robe|vestments/i]];

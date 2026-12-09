@@ -320,29 +320,69 @@ function words(s, n) {
     }
     return items;
   }
+  function cleanDice(s) {
+    const m = String(s || '').replace(/−/g, '-').match(/(\d+)\s*d\s*(\d+)(?:\s*([+-])\s*(\d+))?/i);
+    if (!m) return '';
+    return m[1] + 'd' + m[2] + (m[4] ? m[3] + m[4] : '');
+  }
+  function realmLevel(n) {
+    n = +n || 1;
+    return n <= 1 ? 1 : n * 2 - 1;
+  }
+  function actionGate(text) {
+    const t = String(text || '');
+    let minLevel = 0, maxLevel = 0, summonCR = 0;
+    const lower = t.match(/(\d+)(?:st|nd|rd|th)\s+level\s+or\s+lower/i);
+    if (lower) maxLevel = +lower[1];
+    const higher = t.match(/(\d+)(?:st|nd|rd|th)\s+level\s+or\s+higher/i);
+    if (higher) minLevel = +higher[1];
+    const realm = t.match(/(\d+)(?:st|nd|rd|th)\s+realm\s+or\s+higher/i);
+    if (realm) {
+      const lv = realmLevel(+realm[1]);
+      if (/isn'?t|not a|unless/i.test(t)) maxLevel = maxLevel || Math.max(1, lv - 1);
+      else minLevel = minLevel || lv;
+    }
+    const cr = t.match(/\bCR\s+(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)/i);
+    if (cr) summonCR = crNum(cr[1]);
+    return { minLevel, maxLevel, summonCR, summonMax: /CR\s+[\d./]+\s+or\s+lower/i.test(t) };
+  }
+  function challengeOf(book, godName) {
+    const n = normName(godName);
+    if (!n) return 0;
+    for (const s of book || []) {
+      if (!/KV Challenge/.test(s.x || '')) continue;
+      const name = normName(String(s.s || '').replace(/^\d+\.\s*/, ''));
+      if (name === n) return crNum((s.x.match(/KV Challenge \| ([^\n]+)/) || [])[1] || '');
+    }
+    return 0;
+  }
   function parseLairBlock(text, dc) {
     const src = String(text || '');
     const chunk = (src.split(/Regional Effects/)[0].split(/Lair Actions/)[1] || '');
     const actions = [];
+    const bookDC = dc || 13;
     for (const line of chunk.split('\n')) {
       const t = line.replace(/^[\s>*-]+/, '').replace(/\*\*/g, '').trim();
       if (t.length < 16 || /^Lair Actions/.test(t)) continue;
       const saveM = t.match(/\(([A-Za-z]+)\)|\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\b/i);
       const ability = saveM ? (saveM[1] || saveM[2]) : '';
       const needsSave = /save|succeed/i.test(t) && ability;
-      const dmgM = t.match(/\(([^)]*\d+d\d+[^)]*)\)/) || t.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/);
-      let dmg = '';
-      if (dmgM) dmg = (dmgM[1] || '').replace(/−/g, '-').replace(/\s/g, '');
-      if (dmg && !/\d+d\d+/.test(dmg)) dmg = '';
-      const condM = t.match(/\b(stunned|prone|poisoned|restrained|blinded|frightened|paralyzed)\b/i);
+      const harmful = /\bdamage\b|\b(take|takes|taking)\b/i.test(t);
+      const dmgM = harmful ? (t.match(/\(([^)]*\d+d\d+[^)]*)\)/) || t.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/)) : null;
+      const dmg = dmgM ? cleanDice(dmgM[1] || '') : '';
+      const condM = t.match(/\b(stunned|prone|poisoned|restrained|blinded|frightened|paralyzed|unconscious|petrified|deafened)\b/i);
       actions.push({
         text: t,
+        bookText: t,
         summary: blurb(t, 1),
         save: needsSave ? ability[0].toUpperCase() + ability.slice(1).toLowerCase() + ' save' : '',
-        dc: dc || 13,
-        dmg: /\d+d\d+/.test(dmg) ? dmg : '',
+        dc: bookDC,
+        bookDC,
+        dmg,
+        bookDmg: dmg,
         half: /half/i.test(t),
-        condition: /exhaustion/i.test(t) ? 'exhaustion' : (condM ? condM[1].toLowerCase() : '')
+        condition: /exhaustion/i.test(t) ? 'exhaustion' : (condM ? condM[1].toLowerCase() : ''),
+        gate: actionGate(t)
       });
     }
     return actions;
@@ -354,18 +394,158 @@ function words(s, n) {
       const m = String(s.s || '').match(/^(.+?)\s+[—-]\s+(.+?)\s+\(DC\s+(\d+)\)/);
       if (!m) continue;
       const actions = parseLairBlock(s.x, +m[3]);
-      if (actions.length) out.push({ god: m[1].trim(), place: m[2].trim(), dc: +m[3], actions });
+      if (actions.length) out.push({
+        god: m[1].trim(), place: m[2].trim(), dc: +m[3], bookDC: +m[3],
+        writtenCR: challengeOf(book, m[1].trim()), actions
+      });
     }
     return out;
   }
-  function lairFor(cat, foe, text) {
+  // 5e (2014) save: 8 + proficiency + a small bonus from the book's DC.
+  // A god's Challenge rating is the level the lair is written for; at that
+  // level (never past 17, since the books' gods sit above 20) the book's DC stands.
+  function fullEffectLevel(lair) {
+    const cr = lair && +lair.writtenCR || 0;
+    if (cr >= 1) return Math.min(17, Math.max(1, Math.round(cr)));
+    return 17;
+  }
+  function lairTierBonus(bookDC) {
+    const dc = +bookDC || 13;
+    if (dc >= 25) return 3;
+    if (dc >= 23) return 2;
+    return 1;
+  }
+  function scaledSaveDC(bookDC, level, lair) {
+    const lv = Math.max(1, Math.min(20, Math.round(+level || 1)));
+    const book = Math.max(10, +bookDC || 13);
+    const fullAt = fullEffectLevel(lair);
+    if (lv >= fullAt) return book;
+    const scaled = 8 + prof(lv) + lairTierBonus(book);
+    const rampFrom = Math.max(13, fullAt - 4);
+    if (lv >= rampFrom && scaled < book) {
+      const t = (lv - (rampFrom - 1)) / (fullAt - (rampFrom - 1));
+      return Math.min(book, Math.round(scaled + (book - scaled) * Math.min(1, t) * 0.55));
+    }
+    return Math.min(book, scaled);
+  }
+  function scaleDice(expr, level, fullAt) {
+    const lv = Math.max(1, Math.min(20, Math.round(+level || 1)));
+    const cap = Math.max(1, fullAt || 17);
+    const raw = String(expr || '').replace(/\s/g, '');
+    const m = raw.match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+    if (!m) return String(expr || '');
+    const n = +m[1], die = +m[2], flat = m[3] ? +m[3] : 0;
+    const bare = n + 'd' + die + (flat ? (flat > 0 ? '+' : '') + flat : '');
+    if (lv >= cap) return bare;
+    if (lv <= 2) return '1d' + Math.min(die, 6);
+    if (lv <= 4) return '1d' + Math.min(die, 8);
+    const frac = lv <= 8 ? 0.5 : lv <= 12 ? 0.67 : (lv / cap);
+    const nn = Math.max(1, Math.min(n, Math.round(n * frac)));
+    const f = Math.round(flat * frac);
+    return nn + 'd' + die + (f ? (f > 0 ? '+' : '') + f : '');
+  }
+  function crForParty(level) {
+    const lv = Math.max(1, Math.round(+level || 1));
+    if (lv <= 2) return 0.25;
+    if (lv <= 4) return 0.5;
+    if (lv <= 7) return 1;
+    if (lv <= 10) return 2;
+    if (lv <= 13) return 4;
+    if (lv <= 16) return 6;
+    return 8;
+  }
+  function crText(n) {
+    if (n <= 0.25) return '1/4';
+    if (n <= 0.5) return '1/2';
+    return String(Math.max(1, Math.round(n)));
+  }
+  function scaledHit(book, level, fullAt) {
+    const lv = Math.max(1, Math.min(20, Math.round(+level || 1)));
+    const cap = fullAt || 17;
+    const n = Math.abs(+book || 0);
+    if (lv >= cap) return n;
+    const low = prof(lv) + 2;
+    const t = (lv - 1) / Math.max(1, cap - 1);
+    return Math.min(n, Math.max(low, Math.round(low + (n - (prof(1) + 2)) * t)));
+  }
+  function diceAvg(expr) {
+    const m = String(expr || '').replace(/\s/g, '').match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+    if (!m) return '';
+    return String(Math.max(1, Math.floor(+m[1] * (+m[2] + 1) / 2 + (m[3] ? +m[3] : 0))));
+  }
+  function presentLairText(text, dc, bookDmg, dmg, fromCond, toCond, level, fullAt, summonCR, summonLabel) {
+    let t = String(text || '');
+    t = t.replace(/\b(\d+)\s*\((\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?)\)/gi, (all, avg, dice) => {
+      const scaled = scaleDice(cleanDice(dice), level, fullAt);
+      const show = diceAvg(scaled);
+      return (show || avg) + ' (' + scaled + ')';
+    });
+    if (bookDmg && dmg) {
+      const src = String(bookDmg).replace(/\s/g, '');
+      const loose = src.replace(/([+-])/g, '\\s*$1\\s*');
+      t = t.replace(new RegExp(loose, 'g'), dmg);
+    }
+    t = t.replace(/\bDC\s+\d+/gi, 'DC ' + dc);
+    t = t.replace(/([+-])(\d+)\s+to hit/g, (a, s, num) => {
+      const hit = scaledHit(+num, level, fullAt);
+      return (s === '-' && hit ? '-' : '+') + hit + ' to hit';
+    });
+    if (fromCond && toCond && fromCond !== toCond) t = t.replace(new RegExp('\\b' + fromCond + '\\b', 'i'), toCond);
+    if (summonLabel && summonCR) t = t.replace(/\bCR\s+\d+\s*\/\s*\d+|\bCR\s+\d+(?:\.\d+)?/i, 'CR ' + summonLabel);
+    return t;
+  }
+  function scaleLairAction(act, lair, level) {
+    if (!act) return null;
+    const lv = Math.max(1, Math.min(20, Math.round(+level || (lair && lair.level) || 1)));
+    const fullAt = fullEffectLevel(lair);
+    const gate = act.gate || actionGate(act.bookText || act.text);
+    if (gate.maxLevel && lv > gate.maxLevel) return null;
+    if (gate.minLevel && lv < gate.minLevel) return null;
+    const bookDmg = act.bookDmg || '';
+    const pureSummon = !!(gate.summonCR && !act.save && !bookDmg && !act.condition);
+    if (pureSummon && !gate.summonMax && lv + 4 < gate.summonCR) return null;
+    const bookDC = act.bookDC || act.dc || (lair && (lair.bookDC || lair.dc)) || 13;
+    const dc = scaledSaveDC(bookDC, lv, lair);
+    const dmg = bookDmg ? scaleDice(bookDmg, lv, fullAt) : '';
+    const bookCond = act.condition || '';
+    let condition = bookCond;
+    if (lv < 5 && /^(stunned|paralyzed|unconscious|petrified)$/.test(condition)) condition = 'prone';
+    let summonLabel = '';
+    if (gate.summonCR) {
+      const fit = lv >= fullAt ? gate.summonCR : Math.min(gate.summonCR, crForParty(lv));
+      if (fit + 0.01 < gate.summonCR) summonLabel = crText(fit);
+    }
+    const text = presentLairText(act.bookText || act.text, dc, bookDmg, dmg, bookCond, condition, lv, fullAt, gate.summonCR, summonLabel);
+    let summary = blurb(text, 1);
+    if (!summary || summary.length < 8) summary = words(text, 22);
+    if (act.save && !new RegExp('DC\\s+' + dc + '\\b').test(summary)) {
+      const extra = 'DC ' + dc + (dmg && summary.indexOf(dmg) < 0 ? ', ' + dmg : '');
+      summary = summary.replace(/[.\s…]+$/, '') + ' (' + extra + ').';
+    }
+    return { text, summary, save: act.save || '', dc, dmg, half: !!act.half, condition, bookDC, bookDmg };
+  }
+  function bindLair(found, level) {
+    if (!found) return null;
+    const lv = Math.max(1, Math.min(20, Math.round(+(level == null ? found.level : level) || 1)));
+    const bookDC = found.bookDC || found.dc || 13;
+    return {
+      god: found.god,
+      place: found.place,
+      bookDC,
+      dc: scaledSaveDC(bookDC, lv, found),
+      writtenCR: found.writtenCR || 0,
+      level: lv,
+      actions: found.actions
+    };
+  }
+  function lairFor(cat, foe, text, level) {
     const lairs = (cat && cat.lairs) || [];
     const hay = ((foe && (foe.base || foe.name)) + ' ' + (text || '')).toLowerCase();
     const named = lairs.find(l => hay.includes(l.god.toLowerCase()) || hay.includes(l.place.toLowerCase()));
-    if (named) return named;
+    if (named) return bindLair(named, level);
     if (/Lair Actions/.test(text || '')) {
       const actions = parseLairBlock(text, 14);
-      if (actions.length) return { god: (foe && foe.name) || 'the place', place: 'its lair', dc: 14, actions };
+      if (actions.length) return bindLair({ god: (foe && foe.name) || 'the place', place: 'its lair', dc: 14, bookDC: 14, writtenCR: 0, actions }, level);
     }
     return null;
   }
@@ -571,10 +751,17 @@ function words(s, n) {
     for (const r of rows) if (r && !r.who && seq[i]) r.who = seq[i++];
     return rows;
   }
-  function nextLairAct(lair, last) {
+  function nextLairAct(lair, last, level) {
     if (!lair || !lair.actions || !lair.actions.length) return null;
-    const i = ((last == null ? -1 : last) + 1) % lair.actions.length;
-    return { i, act: lair.actions[i] };
+    const lv = level == null ? (lair.level || 1) : level;
+    const n = lair.actions.length;
+    const start = last == null ? -1 : last;
+    for (let step = 1; step <= n; step++) {
+      const i = (start + step) % n;
+      const act = scaleLairAction(lair.actions[i], lair, lv);
+      if (act) return { i, act };
+    }
+    return null;
   }
 
   async function adventureBeats(world, mode, title) {
@@ -987,21 +1174,20 @@ function words(s, n) {
         res.pos = step.pos;
         if (step.dead || !party.some(c => c.hp > 0)) break;
         const cat = await catalog(world);
-        const lair = lairFor(cat, foe, here + ' ' + (foe.base || foe.name));
-        const act = lair && nextLairAct(lair, round - 1);
+        const lair = lairFor(cat, foe, here + ' ' + (foe.base || foe.name), level);
+        const act = lair && nextLairAct(lair, round - 1, level);
         if (act && act.act.save) {
           for (const c of party.filter(x => x.hp > 0)) {
             const bonus = mod(c.stats[act.act.save.slice(0, 3).toLowerCase()] || c.stats.dex) + prof(c.level);
             const sv = await dice(tools, '1d20' + sg(bonus), c.name + ' ' + act.act.save);
-            if (sv.total < act.act.dc) {
-              if (act.act.dmg) {
-                const dmg = await dice(tools, act.act.dmg, 'lair');
-                hurt(c, -Math.max(1, act.act.half ? Math.floor(dmg.total / 2) : dmg.total), flags, res.changes);
-              } else if (act.act.condition) {
-                res.changes.push({ who: c.name, hp: 0, addCondition: act.act.condition });
-              }
-              res.lines.push(c.name + ' fails the lair save (' + sv.total + ' vs DC ' + act.act.dc + ').');
-            } else res.lines.push(c.name + ' weathers the lair (' + sv.total + ' vs DC ' + act.act.dc + ').');
+            const failed = sv.total < act.act.dc;
+            if (act.act.dmg && (failed || act.act.half)) {
+              const dmg = await dice(tools, act.act.dmg, 'lair');
+              const dealt = failed ? dmg.total : Math.floor(dmg.total / 2);
+              if (dealt > 0) hurt(c, -dealt, flags, res.changes);
+            }
+            if (failed && act.act.condition) res.changes.push({ who: c.name, hp: 0, addCondition: act.act.condition });
+            res.lines.push(c.name + (failed ? ' fails the lair save (' : ' weathers the lair (') + sv.total + ' vs DC ' + act.act.dc + ').');
           }
           res.lines.unshift(act.act.summary);
         }
@@ -1236,7 +1422,7 @@ function words(s, n) {
       if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight);
       if (!enc.length) enc = [{ name: 'Scavenger', base: 'Scavenger', ac: 12, hp: 9, atk: 4, dmg: '1d6+2', cr: '1/4', attacks: 1, dex: 12, lore: '' }];
       const cat = await catalog(world);
-      const lair = lairFor(cat, enc[0], beatBlob);
+      const lair = lairFor(cat, enc[0], beatBlob, level);
       const pack = enc.map(m => ({
         name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
         dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, cr: m.cr
@@ -1244,7 +1430,7 @@ function words(s, n) {
       const pos = layoutOf(chars, pack, prompt, {});
       st.combat = {
         pack, cr: enc[0].cr, round: 0, pos,
-        lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, actions: lair.actions, last: -1 } : null,
+        lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, bookDC: lair.bookDC, writtenCR: lair.writtenCR || 0, level, actions: lair.actions, last: -1 } : null,
         pending: null
       };
       st.phase = 'attack';
@@ -1315,18 +1501,20 @@ function words(s, n) {
         for (const sv of saveRolls) {
           const c = chars.find(x => x.name === sv.who);
           if (!c) continue;
-          if (sv.total < pend.dc) {
-            if (pend.dmg) {
-              const dmg = await dice(tools, pend.dmg, 'lair');
-              const dealt = pend.half ? Math.max(1, Math.floor(dmg.total / 2)) : Math.max(1, dmg.total);
+          const failed = sv.total < pend.dc;
+          if (pend.dmg && (failed || pend.half)) {
+            const dmg = await dice(tools, pend.dmg, 'lair');
+            const dealt = failed ? Math.max(1, dmg.total) : Math.floor(dmg.total / 2);
+            if (dealt > 0) {
               c.hp -= dealt;
-              changes.push({ who: c.name, hp: -dealt, addCondition: c.hp <= 0 ? 'unconscious' : (pend.condition || '') });
-              lines.push(c.name + ' fails the lair save (' + sv.total + ' vs DC ' + pend.dc + ') and takes ' + dealt + '.');
-            } else if (pend.condition) {
-              changes.push({ who: c.name, addCondition: pend.condition });
-              lines.push(c.name + ' fails (' + sv.total + ' vs DC ' + pend.dc + ') and is ' + pend.condition + '.');
-            } else lines.push(c.name + ' fails the lair save (' + sv.total + ' vs DC ' + pend.dc + ').');
-          } else lines.push(c.name + ' resists the lair (' + sv.total + ' vs DC ' + pend.dc + ').');
+              changes.push({ who: c.name, hp: -dealt, addCondition: c.hp <= 0 ? 'unconscious' : (failed ? (pend.condition || '') : '') });
+              lines.push(c.name + (failed ? ' fails the lair save (' : ' saves for half (') + sv.total + ' vs DC ' + pend.dc + ') and takes ' + dealt + '.');
+            } else lines.push(c.name + ' resists the lair (' + sv.total + ' vs DC ' + pend.dc + ').');
+          } else if (failed && pend.condition) {
+            changes.push({ who: c.name, addCondition: pend.condition });
+            lines.push(c.name + ' fails (' + sv.total + ' vs DC ' + pend.dc + ') and is ' + pend.condition + '.');
+          } else if (failed) lines.push(c.name + ' fails the lair save (' + sv.total + ' vs DC ' + pend.dc + ').');
+          else lines.push(c.name + ' resists the lair (' + sv.total + ' vs DC ' + pend.dc + ').');
         }
         foe.pending = null;
       }
@@ -1365,7 +1553,7 @@ function words(s, n) {
             } else lines.push(m.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tgt.ac + ').');
           }
         }
-        const lairPick = foe.lair && living.some(m => m.hp > 0) && nextLairAct(foe.lair, foe.lair.last);
+        const lairPick = foe.lair && living.some(m => m.hp > 0) && nextLairAct(foe.lair, foe.lair.last, level);
         if (lairPick) {
           foe.lair.last = lairPick.i;
           const act = lairPick.act;
