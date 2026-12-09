@@ -150,7 +150,11 @@ function words(s, n) {
         const b = await loadBook(k);
         for (const s of b) {
           const m = parseMon(s);
-          if (m && m.hp < 200) out.push(m);
+          if (!m) continue;
+          if (crNum(m.cr) >= 21) continue;
+          if (/ascendant|sovereign|heavenly lord|star-eater/i.test(s.c || '')) continue;
+          m.eff = effCR(m);
+          out.push(m);
         }
       } catch (e) {}
     }
@@ -200,37 +204,115 @@ function words(s, n) {
     }
     return XP_BY_CR[best] || 200;
   }
-  function encounterBudget(level, count, solo) {
+  // DMG monster-statistics midpoints: CR, hit points, damage per round, attack bonus, AC.
+  const CR_BENCH = [[0, 4, 1, 3, 13], [0.125, 21, 3, 3, 13], [0.25, 42, 4, 3, 13], [0.5, 60, 7, 3, 13], [1, 78, 11, 3, 13], [2, 93, 17, 3, 13], [3, 108, 23, 4, 13], [4, 123, 29, 5, 14], [5, 138, 35, 6, 15], [6, 153, 41, 6, 15], [7, 168, 47, 6, 15], [8, 183, 53, 7, 16], [9, 198, 59, 7, 16], [10, 213, 65, 7, 16], [11, 228, 71, 8, 17], [12, 243, 77, 8, 17], [13, 258, 83, 8, 18], [14, 273, 89, 8, 18], [15, 288, 95, 8, 18], [16, 303, 101, 9, 18], [17, 318, 107, 10, 19], [18, 333, 113, 10, 19], [19, 348, 119, 10, 19], [20, 378, 131, 10, 19], [21, 423, 149, 11, 19], [24, 558, 203, 12, 21], [30, 828, 311, 14, 23]];
+  function numDice(expr) {
+    const m = String(expr || '').replace(/\s/g, '').match(/(\d+)d(\d+)([+-]\d+)?/i);
+    if (!m) return 0;
+    return +m[1] * (+m[2] + 1) / 2 + (m[3] ? +m[3] : 0);
+  }
+  function nearestBench(value, idx) {
+    let best = CR_BENCH[0], gap = 1e9;
+    for (const row of CR_BENCH) {
+      const d = Math.abs(row[idx] - value);
+      if (d < gap) { gap = d; best = row; }
+    }
+    return best;
+  }
+  function effCR(m) {
+    if (!m) return 0.25;
+    const hp = Math.max(1, +m.hp || 1);
+    const dpr = Math.max(1, numDice(m.dmg) * Math.max(1, +m.attacks || 1));
+    const def = nearestBench(hp, 1);
+    const off = nearestBench(dpr, 2);
+    const dcr = Math.max(0, Math.min(30, def[0] + Math.round(((+m.ac || 13) - def[4]) / 2)));
+    const ocr = Math.max(0, Math.min(30, off[0] + Math.round(((+m.atk || 3) - off[3]) / 2)));
+    let cr = (dcr + ocr) / 2;
+    const printed = crNum(m.cr);
+    if (printed) cr = Math.min(cr, printed + 2);
+    return Math.max(0, Math.round(cr * 4) / 4);
+  }
+  function xpMult(n) {
+    n = n | 0;
+    if (n <= 1) return 1;
+    if (n === 2) return 1.5;
+    if (n <= 6) return 2;
+    if (n <= 10) return 2.5;
+    if (n <= 14) return 3;
+    return 4;
+  }
+  function encounterBudget(level, count, solo, tilt) {
     const lv = Math.max(1, Math.min(20, level | 0));
     const per = MED_XP[lv] || 50;
-    if (solo || count <= 1) return Math.round(per * 1.4);
-    return per * count;
+    const base = (solo || count <= 1) ? per : per * Math.max(1, count);
+    return Math.round(base * (tilt || 1));
   }
-  function pickEncounter(mons, level, count, solo) {
-    const bud = encounterBudget(level, count, solo);
-    const capN = solo || count <= 1 ? 1 : Math.min(4, Math.max(2, count));
-    const pool = (mons || []).filter(m => m && m.hp > 0 && xpOf(m.cr) <= bud * 1.35 && crNum(m.cr) <= Math.max(level + 2, 1));
-    const src = pool.length ? pool : (mons || []).filter(m => crNum(m.cr) <= Math.max(1, level));
-    const list = src.length ? src : (mons || []);
+  function diveTilt(floor, watchesLeft) {
+    const f = Math.max(1, Math.min(9, +floor || 1));
+    const left = watchesLeft == null || watchesLeft === '' ? 99 : +watchesLeft;
+    let t = 1 + Math.min(0.2, (f - 1) * 0.025);
+    if (left <= 2) t *= 1.25;
+    return t;
+  }
+  function onHit(m) { return numDice(m && m.dmg) * Math.max(1, (m && m.attacks) || 1); }
+  function soloCeiling(level) {
+    const lv = Math.max(1, level | 0);
+    if (lv <= 2) return 7;
+    if (lv <= 4) return 8;
+    if (lv <= 7) return 16;
+    if (lv <= 10) return 24;
+    if (lv <= 14) return 36;
+    return 48;
+  }
+  function soloHpCap(level) {
+    const lv = Math.max(1, level | 0);
+    const strikes = lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+    const per = 5 + Math.floor((lv + 3) / 4);
+    const rounds = lv <= 4 ? 3 : 4;
+    return Math.max(8, Math.round(strikes * per * 0.65 * rounds));
+  }
+  function pickEncounter(mons, level, count, solo, tilt) {
+    const bud = encounterBudget(level, count, solo, tilt);
+    const capN = solo || count <= 1 ? 1 : Math.min(6, Math.max(2, count | 0));
+    const alone = !!(solo || count <= 1);
+    const list = (mons || []).filter(m => m && m.hp > 0);
     if (!list.length) return [];
     const cands = [];
     for (const m of list) {
-      const xp = xpOf(m.cr);
-      let n = Math.max(1, Math.round(bud / Math.max(25, xp)));
-      n = Math.min(capN, n);
-      if (n > 1 && xp * n > bud * 1.15) n = Math.max(1, Math.floor((bud * 1.05) / xp));
-      const total = xp * Math.max(1, n);
-      cands.push({ m, n: Math.max(1, n), score: Math.abs(total - bud) });
+      const eff = m.eff != null ? m.eff : effCR(m);
+      const xp = xpOf(eff);
+      if (alone && (onHit(m) > soloCeiling(level) || m.hp > soloHpCap(level))) continue;
+      if (eff > Math.max(1, level) + 3) continue;
+      const maxN = xp > bud * 1.2 ? 1 : capN;
+      for (let n = 1; n <= maxN; n++) {
+        const adj = xp * n * xpMult(n);
+        if (n === 1 && xp > bud * 1.6) continue;
+        if (n > 1 && adj > bud * 1.4) break;
+        const over = adj > bud ? (adj - bud) * 0.35 : 0;
+        cands.push({ m, n, eff, score: Math.abs(adj - bud) + over });
+      }
+    }
+    if (!cands.length) {
+      const pool = alone ? list.filter(m => onHit(m) <= soloCeiling(level) && m.hp <= soloHpCap(level)) : list;
+      const src = pool.length ? pool : list;
+      const weak = src.slice().sort((a, b) => (alone ? onHit(a) - onHit(b) : 0) || (a.eff || effCR(a)) - (b.eff || effCR(b)) || a.hp - b.hp)[0];
+      const one = Object.assign({}, weak);
+      one.base = weak.name;
+      one.eff = weak.eff != null ? weak.eff : effCR(weak);
+      if (alone) one.hp = Math.max(1, Math.min(one.hp, soloHpCap(level)));
+      return [one];
     }
     cands.sort((a, b) => a.score - b.score);
-    const best = cands[0] ? cands[0].score : 0;
-    const band = cands.filter(c => c.score <= best + Math.max(40, bud * 0.15)).slice(0, 8);
+    const best = cands[0].score;
+    const band = cands.filter(c => c.score <= best + Math.max(30, bud * 0.12)).slice(0, 8);
     const choice = pick(band.length ? band : cands.slice(0, 1));
     const out = [];
     for (let i = 0; i < choice.n; i++) {
       const m = Object.assign({}, choice.m);
       m.name = choice.n > 1 ? choice.m.name + ' ' + (i + 1) : choice.m.name;
       m.base = choice.m.name;
+      m.eff = choice.eff;
+      if (alone) m.hp = Math.max(1, Math.min(m.hp, soloHpCap(level)));
       out.push(m);
     }
     return out;
@@ -826,6 +908,7 @@ function words(s, n) {
         max: +m[6],
         ac: +m[7],
         stats: Object.assign({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, stats),
+        saves: ((m[8].match(/saves\s+([a-z/]+)/i) || [])[1] || '').toLowerCase().split('/').filter(Boolean),
         human: /played by a human/i.test(m[8])
       });
     }
@@ -1019,6 +1102,53 @@ function words(s, n) {
     return words('When the dust settled, the world kept the dents these companies had made in it. ' + (quest ? 'The great quest, ' + quest + ', did not belong to any one banner. ' : '') + bits.join(' ') + ' A road is already wearing itself in past the Veil, and the next band to walk it will hear these names still spoken.', 220);
   }
 
+  function strikeCount(c) {
+    const lv = Math.max(1, +(c && c.level) || 1);
+    const cls = String((c && c.cls) || '');
+    if (/fighter/i.test(cls)) return lv >= 20 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+    if (/wizard|sorcerer|warlock|bard|cleric|druid|sinful/i.test(cls)) return lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+    if (/rogue/i.test(cls)) return 1;
+    return lv >= 5 ? 2 : 1;
+  }
+  function strikeExpr(c) {
+    c = c || {};
+    const lv = Math.max(1, +c.level || 1);
+    const cls = String(c.cls || '');
+    const s = c.stats || {};
+    const best = Math.max(s.str || 10, s.dex || 10, s.int || 10, s.wis || 10, s.cha || 10);
+    if (/wizard|sorcerer|warlock|bard|cleric|druid|sinful/i.test(cls)) return '1d10' + sg(mod(best));
+    if (/rogue/i.test(cls)) {
+      const dice = Math.max(1, Math.ceil(lv / 2));
+      return '1d8+' + dice + 'd6' + sg(mod(Math.max(s.dex || 10, s.str || 10)));
+    }
+    let flat = mod(Math.max(s.str || 10, s.dex || 10));
+    if (/barbarian/i.test(cls)) flat += lv >= 16 ? 4 : lv >= 9 ? 3 : 2;
+    return '1d' + (lv >= 11 ? 10 : 8) + sg(flat);
+  }
+  function attackBonus(c) {
+    const s = (c && c.stats) || {};
+    const best = Math.max(s.str || 10, s.dex || 10, s.int || 10, s.wis || 10, s.cha || 10);
+    return mod(best) + prof((c && c.level) || 1);
+  }
+  function saveBonus(c, saveName) {
+    const key = String(saveName || '').slice(0, 3).toLowerCase();
+    const stat = (c && c.stats && c.stats[key]) || 10;
+    const proficient = c && c.saves && c.saves.indexOf(key) >= 0;
+    return mod(stat) + (proficient ? prof(c.level || 1) : 0);
+  }
+  function attackAsks(chars, ac, reason) {
+    const live = (chars || []).filter(c => c && c.hp > 0).slice(0, 6);
+    const src = live.length ? live : (chars || []).slice(0, 1);
+    const req = [];
+    for (const c of src) {
+      const n = strikeCount(c);
+      for (let i = 0; i < n; i++) {
+        req.push({ who: c.name, roll: 'attack', dc: ac, adv: null, reason: reason });
+        if (req.length >= 16) return req;
+      }
+    }
+    return req;
+  }
   function hurt(c, delta, flags, changes) {
     if (c.hp + delta <= 0 && flags && (flags.gentle || flags.gatedDeaths)) {
       delta = Math.max(delta, 1 - c.hp);
@@ -1036,16 +1166,20 @@ function words(s, n) {
     const pos = positions || {};
     for (const c of chars) {
       if (c.hp <= 0) continue;
-      const foe = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
-      if (!foe) break;
-      const bonus = mod(Math.max(c.stats.str, c.stats.dex)) + prof(c.level);
-      const hit = await dice(tools, '1d20' + sg(bonus), c.name + ' attack');
-      if (hit.total >= foe.ac) {
-        hits++;
-        const dmg = await dice(tools, '1d8' + sg(mod(Math.max(c.stats.str, c.stats.dex))), c.name + ' damage');
-        foe.hp -= Math.max(1, dmg.total);
-        lines.push(c.name + ' hits ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ', ' + dmg.total + ').');
-      } else lines.push(c.name + ' misses ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ').');
+      const swings = strikeCount(c);
+      const expr = strikeExpr(c);
+      const bonus = attackBonus(c);
+      for (let i = 0; i < swings; i++) {
+        const foe = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
+        if (!foe) break;
+        const hit = await dice(tools, '1d20' + sg(bonus), c.name + ' attack');
+        if (hit.total >= foe.ac) {
+          hits++;
+          const dmg = await dice(tools, expr, c.name + ' damage');
+          foe.hp -= Math.max(1, dmg.total);
+          lines.push(c.name + ' hits ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ', ' + dmg.total + ').');
+        } else lines.push(c.name + ' misses ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ').');
+      }
     }
     for (const foe of pack) {
       if (foe.hp <= 0) continue;
@@ -1088,7 +1222,8 @@ function words(s, n) {
     const solo = chars.length <= 1;
     const mons = await bestiary(world, mode);
     const level = chars.length ? Math.round(chars.reduce((a, c) => a + c.level, 0) / chars.length) : 1;
-    const enc = pickEncounter(mons, level, chars.length || 1, solo);
+    const tilt = mode === 'DIVE' ? diveTilt((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1, (prompt.match(/(\d+) of \d+ watches/) || [])[1]) : 1;
+    const enc = pickEncounter(mons, level, chars.length || 1, solo, tilt);
     const foe = enc[0] || { name: 'a scavenger', ac: 12, hp: 8, atk: 3, dmg: '1d6+1', cr: '1/4', lore: '', attacks: 1 };
 
     let location = here;
@@ -1165,7 +1300,7 @@ function words(s, n) {
       const party = chars.length ? chars : [{ name: 'The hero', hp: 10, max: 10, ac: 14, level: 1, stats: { str: 14, dex: 14 } }];
       const pack = enc.map(m => Object.assign({}, m));
       const res = { changes: [], lines: [], hits: 0, dead: false, pos: layoutOf(party, pack, prompt, {}) };
-      for (let round = 0; round < 6 && pack.some(m => m.hp > 0) && party.some(c => c.hp > 0); round++) {
+      for (let round = 0; round < 8 && pack.some(m => m.hp > 0) && party.some(c => c.hp > 0); round++) {
         const step = await clash(party, pack, tools, flags, res.pos);
         res.changes = res.changes.concat(step.changes);
         res.lines = res.lines.concat(step.lines);
@@ -1178,7 +1313,7 @@ function words(s, n) {
         const act = lair && nextLairAct(lair, round - 1, level);
         if (act && act.act.save) {
           for (const c of party.filter(x => x.hp > 0)) {
-            const bonus = mod(c.stats[act.act.save.slice(0, 3).toLowerCase()] || c.stats.dex) + prof(c.level);
+            const bonus = saveBonus(c, act.act.save);
             const sv = await dice(tools, '1d20' + sg(bonus), c.name + ' ' + act.act.save);
             const failed = sv.total < act.act.dc;
             if (act.act.dmg && (failed || act.act.half)) {
@@ -1200,7 +1335,7 @@ function words(s, n) {
       narration = openHook + (loreBit ? loreBit + ' ' : '') + partyName + ' fight ' + lead + ' at ' + here + '. ' + res.lines.slice(0, 6).join(' ') + (won ? ' The foe drops.' : ' It breaks off, bleeding.');
       headline = partyName + (won ? ' defeat ' : ' survive ') + (foe.base || foe.name);
       if (won || fled) {
-        const hoard = await rollHoard(world, foe.cr, tools);
+        const hoard = await rollHoard(world, foe.eff != null ? foe.eff : foe.cr, tools);
         const who = (party.find(c => c.hp > 0) || party[0] || {}).name;
         if (who) loot.push({ who, item: hoard.coins + ' gp' });
         if (won && who && hoard.item) {
@@ -1416,30 +1551,33 @@ function words(s, n) {
 
     async function startFight(bridge) {
       const mons = await bestiary(world, mode);
-      const bud = encounterBudget(level, Math.max(1, chars.length), soloFight);
-      const named = mons.filter(m => beatBlob.toLowerCase().includes(m.name.toLowerCase()) && xpOf(m.cr) <= bud * 1.2);
-      let enc = pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight);
-      if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight);
-      if (!enc.length) enc = [{ name: 'Scavenger', base: 'Scavenger', ac: 12, hp: 9, atk: 4, dmg: '1d6+2', cr: '1/4', attacks: 1, dex: 12, lore: '' }];
+      const diveFloor = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
+      const diveLeft = (prompt.match(/(\d+) of \d+ watches/) || [])[1];
+      const tilt = dive ? diveTilt(diveFloor, diveLeft == null ? watches : diveLeft) : 1;
+      const bud = encounterBudget(level, Math.max(1, chars.length), soloFight, tilt);
+      const named = mons.filter(m => {
+        const nm = String(m.name || '').toLowerCase();
+        return nm.length > 4 && beatBlob.toLowerCase().includes(nm) && xpOf(m.eff != null ? m.eff : effCR(m)) <= bud * 1.5;
+      });
+      let enc = pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
+      if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, tilt);
+      if (!enc.length) enc = [{ name: 'Scavenger', base: 'Scavenger', ac: 12, hp: 9, atk: 4, dmg: '1d6+2', cr: '1/4', eff: 0.25, attacks: 1, dex: 12, lore: '' }];
       const cat = await catalog(world);
-      const lair = lairFor(cat, enc[0], beatBlob, level);
+      const lairHay = sceneName + ' ' + (enc[0].base || enc[0].name);
+      const lair = lairFor(cat, enc[0], lairHay, level);
       const pack = enc.map(m => ({
         name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
         dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, cr: m.cr
       }));
       const pos = layoutOf(chars, pack, prompt, {});
       st.combat = {
-        pack, cr: enc[0].cr, round: 0, pos,
+        pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
         lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, bookDC: lair.bookDC, writtenCR: lair.writtenCR || 0, level, actions: lair.actions, last: -1 } : null,
         pending: null
       };
       st.phase = 'attack';
       const lead = pack.map(m => m.name).join(', ');
-      const fighters = chars.filter(c => c.hp > 0);
-      const requests = (fighters.length ? fighters : [{ name: names[0] || 'Hero' }]).slice(0, 6).map(c => ({
-        who: c.name, roll: 'attack', dc: pack[0].ac, adv: null,
-        reason: 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit the Table DM rolls damage and applies it through changes.'
-      }));
+      const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit the Table DM rolls damage and applies it through changes.');
       st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
       remember();
       const hook = bridge ? words(bridge, 40) : (enc[0].lore ? words(enc[0].lore, 16) : '');
@@ -1525,8 +1663,7 @@ function words(s, n) {
         if (!tgt) tgt = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
         if (!tgt) continue;
         if (r.total >= tgt.ac) {
-          const bonus = c ? mod(Math.max(c.stats.str, c.stats.dex)) : 2;
-          const dmg = await dice(tools, '1d8' + sg(bonus), r.who + ' damage');
+          const dmg = await dice(tools, strikeExpr(c), r.who + ' damage');
           tgt.hp -= Math.max(1, dmg.total);
           lines.push(r.who + ' hits ' + tgt.name + ' for ' + dmg.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
         } else lines.push(r.who + ' misses ' + tgt.name + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
@@ -1595,10 +1732,7 @@ function words(s, n) {
         st.combat = foe;
         if (!requests.length) {
           const ac = (living[0] || pack[0]).ac;
-          requests = chars.filter(c => c.hp > 0).slice(0, 6).map(c => ({
-            who: c.name, roll: 'attack', dc: ac, adv: null,
-            reason: 'Against ' + living.map(m => m.name + ' (AC ' + m.ac + ', ' + Math.max(0, m.hp) + ' hp)').join(', ') + '.'
-          }));
+          requests = attackAsks(chars, ac, 'Against ' + living.map(m => m.name + ' (AC ' + m.ac + ', ' + Math.max(0, m.hp) + ' hp)').join(', ') + '.');
           st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
         }
         lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + ' hit points').join('. ') + '.');
@@ -1625,10 +1759,7 @@ function words(s, n) {
       else {
         const pos = layoutOf(chars, pack, prompt, st.combat.pos);
         st.combat.pos = pos;
-        const again = chars.filter(c => c.hp > 0).slice(0, 6).map(c => ({
-          who: c.name, roll: 'attack', dc: pack[0].ac, adv: null,
-          reason: 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.'
-        }));
+        const again = attackAsks(chars, pack[0].ac, 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
         st.asked = again.map(q => ({ who: q.who, roll: q.roll }));
         remember();
         return finishTable({
@@ -1789,4 +1920,11 @@ function words(s, n) {
     return c.p === 'local' || !!(c.key && String(c.key).length > 8);
   };
   ['TG', 'PG'].forEach(k => { loadBook(k).catch(() => {}); });
+  if (typeof GOC_BALANCE !== 'undefined' && GOC_BALANCE) {
+    window.gocBalance = {
+      xpOf, crNum, effCR, xpMult, encounterBudget, diveTilt, pickEncounter,
+      bestiary, rollHoard, scaledSaveDC, catalog, lairFor, strikeCount, strikeExpr,
+      attackBonus, saveBonus, prof, mod, numDice
+    };
+  }
 })();
