@@ -1008,7 +1008,14 @@ function words(s, n) {
     };
     const gear = () => (cat.gear && cat.gear.length ? pick(cat.gear) : null);
     const implant = () => (cat.implants && cat.implants.length ? pick(cat.implants) : null);
-    let item = '', rarity = '';
+    const items = [];
+    const add = (text, rarity) => {
+      const item = String(text || '').trim();
+      if (!item) return;
+      const needsGod = rarity === 'rare' || rarity === 'veryrare' || rarity === 'legendary' || rarity === 'relic';
+      items.push({ item, rarity: rarity || '', needsGod });
+    };
+    const stack = (n, text, rarity) => add((n > 1 ? n + ' ' : '') + text, rarity);
     const tech = () => {
       const g = gear();
       if (g) return { item: itemLine({ name: g.name, stat: g.effect }, 'tech'), rarity: 'tech' };
@@ -1016,32 +1023,67 @@ function words(s, n) {
       return w ? { item: itemLine(w, 'uncommon'), rarity: 'uncommon' } : { item: '', rarity: '' };
     };
     if (tier === 0) {
-      if (roll <= 3) { item = ''; }
-      else if (roll <= 5) { const t = tech(); item = t.item; rarity = t.rarity; }
-      else if (roll <= 7) { const n = (await dice(tools, '1d4', 'stim-packs')).total; item = n + ' stim-packs and a gas mask'; rarity = 'tech'; }
-      else if (roll <= 9) { const w = bag('weapon', 'uncommon'); item = itemLine(w, 'uncommon weapon'); rarity = 'uncommon'; }
-      else { const w = bag('wondrous', 'uncommon'); item = itemLine(w, 'uncommon'); rarity = 'uncommon'; }
+      if (roll <= 3) { /* coins only */ }
+      else if (roll <= 5) { const t = tech(); add(t.item, t.rarity); }
+      else if (roll <= 7) {
+        const n = (await dice(tools, '1d4', 'stim-packs')).total;
+        add(n + ' stim-packs', 'tech');
+        add('Gas mask', 'tech');
+      } else if (roll <= 9) add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
+      else add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
     } else if (tier === 1) {
-      if (roll <= 2) { const n = (await dice(tools, '1d4', 'tech gear')).total; const t = tech(); item = t.item ? n + ' × ' + t.item : ''; rarity = t.rarity; }
-      else if (roll <= 4) { const w = bag('weapon', 'uncommon'); const n = (await dice(tools, '1d4', 'stim-packs')).total; item = itemLine(w, 'uncommon weapon'); if (item) item = (item + ' and ' + n + ' stim-packs').slice(0, 110); rarity = 'uncommon'; }
-      else if (roll <= 6) { const w = bag('wondrous', 'uncommon'); const im = implant(); item = itemLine(w, 'uncommon'); if (im) item = ((item ? item + '; ' : '') + itemLine({ name: im.name, stat: im.effect }, 'implant')).slice(0, 110); rarity = 'uncommon'; }
-      else if (roll <= 8) { item = itemLine(bag('weapon', 'rare'), 'rare weapon'); rarity = 'rare'; }
-      else if (roll === 9) { item = itemLine(bag('wondrous', 'rare'), 'rare'); rarity = 'rare'; }
-      else { const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : bag('weapon', 'legendary'); item = itemLine(r, 'Divine Relic, Dormant'); rarity = 'relic'; }
+      if (roll <= 2) {
+        const n = (await dice(tools, '1d4', 'tech gear')).total;
+        const t = tech();
+        if (t.item) stack(n, t.item, t.rarity);
+      } else if (roll <= 4) {
+        const n = (await dice(tools, '1d4', 'stim-packs')).total;
+        add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
+        add(n + ' stim-packs', 'tech');
+      } else if (roll <= 6) {
+        add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
+        const im = implant();
+        if (im) add(itemLine({ name: im.name, stat: im.effect }, 'implant'), 'uncommon');
+      } else if (roll <= 8) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
+      else if (roll === 9) add(itemLine(bag('wondrous', 'rare'), 'rare'), 'rare');
+      else {
+        const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : bag('weapon', 'legendary');
+        add(itemLine(r, 'Divine Relic, Dormant'), 'relic');
+      }
     } else if (tier === 2) {
-      if (roll <= 2) { item = itemLine(bag('weapon', 'rare'), 'rare weapon'); rarity = 'rare'; }
-      else if (roll <= 4) { item = itemLine(bag('wondrous', 'rare'), 'rare'); rarity = 'rare'; }
-      else if (roll <= 6) { item = itemLine(bag('weapon', 'veryrare'), 'very rare weapon'); rarity = 'veryrare'; }
-      else if (roll <= 8) { item = itemLine(bag('wondrous', 'veryrare'), 'very rare'); rarity = 'veryrare'; }
-      else { const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : null; item = r ? itemLine(r, 'Divine Relic, Dormant') : itemLine(bag('wondrous', 'rare'), 'rare'); rarity = r ? 'relic' : 'rare'; }
+      if (roll <= 2) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
+      else if (roll <= 4) add(itemLine(bag('wondrous', 'rare'), 'rare'), 'rare');
+      else if (roll <= 6) add(itemLine(bag('weapon', 'veryrare'), 'very rare weapon'), 'veryrare');
+      else if (roll <= 8) add(itemLine(bag('wondrous', 'veryrare'), 'very rare'), 'veryrare');
+      else {
+        const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : null;
+        add(r ? itemLine(r, 'Divine Relic, Dormant') : itemLine(bag('wondrous', 'rare'), 'rare'), r ? 'relic' : 'rare');
+      }
     } else {
-      if (roll <= 3) { item = itemLine(bag('weapon', 'veryrare'), 'very rare weapon'); rarity = 'veryrare'; }
-      else if (roll <= 6) { item = itemLine(bag('weapon', 'legendary'), 'legendary weapon'); rarity = 'legendary'; }
-      else if (roll <= 8) { item = itemLine(bag('wondrous', 'legendary'), 'legendary'); rarity = 'legendary'; }
-      else { const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : bag('weapon', 'legendary'); item = itemLine(r, 'Divine Relic'); rarity = 'relic'; }
+      if (roll <= 3) add(itemLine(bag('weapon', 'veryrare'), 'very rare weapon'), 'veryrare');
+      else if (roll <= 6) add(itemLine(bag('weapon', 'legendary'), 'legendary weapon'), 'legendary');
+      else if (roll <= 8) add(itemLine(bag('wondrous', 'legendary'), 'legendary'), 'legendary');
+      else {
+        const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : bag('weapon', 'legendary');
+        add(itemLine(r, 'Divine Relic'), 'relic');
+      }
     }
-    const needsGod = rarity === 'rare' || rarity === 'veryrare' || rarity === 'legendary' || rarity === 'relic';
-    return { coins, item, rarity, needsGod };
+    const rank = { '': 0, tech: 1, uncommon: 2, rare: 3, veryrare: 4, legendary: 5, relic: 6 };
+    let rarity = '';
+    for (const it of items) if ((rank[it.rarity] || 0) >= (rank[rarity] || 0)) rarity = it.rarity;
+    const needsGod = items.some(it => it.needsGod);
+    const item = items.map(it => it.item).join(' and ');
+    return { coins, items, item, rarity, needsGod };
+  }
+  function takeHoard(loot, coinWho, itemWho, hoard, gate) {
+    const held = [];
+    if (coinWho) loot.push({ who: coinWho, item: hoard.coins + ' gp' });
+    for (const it of hoard.items || []) {
+      if (!it || !it.item || !itemWho) continue;
+      if (gate && it.needsGod) held.push(it.item);
+      else loot.push({ who: itemWho, item: it.item });
+    }
+    return held;
   }
   function readPositions(prompt) {
     const m = String(prompt || '').match(/MAP POSITIONS[^:\n]*:\s*([^\n]+)/);
@@ -1615,11 +1657,9 @@ function words(s, n) {
       if (won || fled) {
         const hoard = await rollHoard(world, foe.eff != null ? foe.eff : foe.cr, tools);
         const who = (party.find(c => c.hp > 0) || party[0] || {}).name;
-        if (who) loot.push({ who, item: hoard.coins + ' gp' });
-        if (won && who && hoard.item) {
-          if (hoard.needsGod && gated.rewards) {
-            decision = { kind: 'reward', question: partyName + ' found ' + hoard.item + ' on ' + (foe.base || foe.name) + '. Do you let them keep it?', options: ['They keep it', 'It crumbles to scrap', 'A rival company claims it first'] };
-          } else loot.push({ who, item: hoard.item });
+        const held = takeHoard(loot, who, won ? who : '', hoard, gated.rewards);
+        if (held.length) {
+          decision = { kind: 'reward', question: partyName + ' found ' + held.join(', ') + ' on ' + (foe.base || foe.name) + '. Do you let them keep it?', options: ['They keep it', 'It crumbles to scrap', 'A rival company claims it first'] };
         }
         major = won && style !== 'loot' ? { title: partyName + ' slay ' + (foe.base || foe.name) } : null;
       }
@@ -1649,11 +1689,8 @@ function words(s, n) {
       const who = (chars[0] || {}).name;
       const hoard = await rollHoard(world, Math.max(1, level / 2), tools);
       narration = partyName + ' crack a cache at ' + here + '. Inside: ' + hoard.coins + ' gp' + (hoard.item ? ' and ' + hoard.item : '') + '. They do not linger.';
-      if (who) loot.push({ who, item: hoard.coins + ' gp' });
-      if (who && hoard.item) {
-        if (hoard.needsGod && gated.rewards) decision = { kind: 'reward', question: 'The cache also held ' + hoard.item + '. May ' + partyName + ' claim it?', options: ['Yes, it is theirs', 'No, it is claimed by the place', 'Yes, but it is cursed until they atone'] };
-        else loot.push({ who, item: hoard.item });
-      }
+      const held = takeHoard(loot, who, who, hoard, gated.rewards);
+      if (held.length) decision = { kind: 'reward', question: 'The cache also held ' + held.join(', ') + '. May ' + partyName + ' claim it?', options: ['Yes, it is theirs', 'No, it is claimed by the place', 'Yes, but it is cursed until they atone'] };
       headline = partyName + ' loot a cache at ' + here;
     } else {
       const nxt = nextPlace(places, here);
@@ -2002,8 +2039,7 @@ function words(s, n) {
         const alive = chars.filter(c => c.hp > 0);
         const who = (alive[0] || chars[0] || {}).name;
         const who2 = (alive[1] || alive[0] || chars[0] || {}).name;
-        if (who) loot.push({ who, item: hoard.coins + ' gp' });
-        if (who2 && hoard.item) loot.push({ who: who2, item: hoard.item });
+        takeHoard(loot, who, who2, hoard, false);
         st.combat = null;
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
         lines.push((pack[0] ? pack.map(m => m.name).join(', ') : 'The foe') + ' drops.');
