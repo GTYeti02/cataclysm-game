@@ -35,7 +35,102 @@ async function sampleAnthropic(E,messages,tools){const msgs=messages.map(m=>({ro
   return{text:''}}
 const sample=async(messages,opts)=>{const E=eff();if(E.kind==='none')throw err('not_granted','No AI chosen; the Table DM is playing.');if(!E.model){openSettings('Pick a model name for '+E.name+'.');throw err('not_granted','No AI model chosen.')}if(!E.key&&E.p!=='local'){openSettings('Add your AI key to play. The game needs an AI to be the Dungeon Master.');throw err('not_granted','No AI key yet.')}
   return E.kind==='anthropic'?sampleAnthropic(E,messages,opts&&opts.tools):sampleOpenAI(E,messages,opts&&opts.tools)};
-const tts={speak:(text,o)=>new Promise((res,rej)=>{try{const u=new SpeechSynthesisUtterance(text);const vs=speechSynthesis.getVoices();const pick={glassy:/Daniel|Google UK|Alex/i,rounded:/Samantha|Google US|Karen/i,airy:/Moira|Tessa|Fiona/i}[o&&o.voice];const v=pick&&vs.find(x=>pick.test(x.name));if(v)u.voice=v;u.onend=res;u.onerror=res;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){rej(e)}})};
+/* ---------- narration voice (rewritten by Grok (Builder), 2026-12-09: Jonathan asked for a less robotic voice) ----------
+   Picks the most natural English voice on the device, splits long text into short sentence chunks (iOS cuts off long
+   utterances), strips markdown/emoji, and honours a saved voice in localStorage['goc-voice']. */
+let voiceCache=[],voiceLoading=null;
+function readVoices(){try{const v=speechSynthesis.getVoices()||[];if(v.length)voiceCache=v}catch(e){}return voiceCache}
+if('speechSynthesis' in window){readVoices();try{speechSynthesis.addEventListener('voiceschanged',readVoices)}catch(e){speechSynthesis.onvoiceschanged=readVoices}}
+function voicesReady(){if(readVoices().length)return Promise.resolve(voiceCache);
+  if(voiceLoading)return voiceLoading;
+  voiceLoading=new Promise(res=>{let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(t);try{speechSynthesis.removeEventListener('voiceschanged',chk)}catch(e){}voiceLoading=null;res(readVoices())};
+    const chk=()=>{if(readVoices().length)fin()};let t=setTimeout(fin,1500);
+    try{speechSynthesis.addEventListener('voiceschanged',chk)}catch(e){}});
+  return voiceLoading}
+const VNOVELTY=/\b(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Ralph|Kathy|Princess|Hysterical|Deranged)\b/i;
+const VGOOD=/\b(Ava|Zoe|Evan|Nathan|Joelle|Noelle|Tom|Allison|Susan|Serena|Jamie|Matilda|Isha|Oliver)\b/i;
+const VMALE=/\b(Daniel|Alex|Aaron|Arthur|Evan|Nathan|Tom|Oliver|Gordon|Lee|Rishi|Guy|Ryan|Christopher|Eric|Andrew|Brian|James|George|Thomas)\b/i;
+const VFEMALE=/\b(Samantha|Karen|Moira|Tessa|Fiona|Ava|Zoe|Joelle|Noelle|Allison|Susan|Serena|Matilda|Isha|Kate|Martha|Nicky|Catherine|Victoria|Jenny|Aria|Emma|Michelle|Libby|Sonia|Natasha|Clara|Veena|Zira|Hazel)\b/i;
+function vKey(v){return (v.name||'')+' '+(v.voiceURI||'')}
+function vLang(v){return String(v.lang||'').replace('_','-').toLowerCase()}
+function isEnglish(v){return /^en(-|$)/.test(vLang(v))}
+function isBad(v){const k=vKey(v);return /compact/i.test(k)||VNOVELTY.test(k)}
+function isGood(v){const k=vKey(v);return VGOOD.test(k)&&!/compact/i.test(k)}
+/* quality tier: 3 = Premium/Enhanced/Neural/Natural/Siri, 2 = known good voices, 1 = Google voices, 0 = other English, -1 = non-English */
+function tier(v){const k=vKey(v);
+  if(!isEnglish(v))return -1;
+  if(/premium|enhanced|neural|natural|siri/i.test(k))return 3;
+  if(isGood(v))return 2;
+  if(/google/i.test(k))return 1;
+  return 0}
+function quality(v){if(isBad(v))return -1000;
+  const t=tier(v);let s=t*100;
+  if(/^en-(us|gb)\b/.test(vLang(v)))s+=10;
+  if(/eloquence/i.test(vKey(v)))s-=40;
+  return s}
+function moodScore(v,mood){const k=vKey(v),gb=/^en-gb/.test(vLang(v));
+  if(mood==='glassy')return(VMALE.test(k)?12:0)+(gb?8:0)+(/\b(Daniel|Arthur|Oliver|George|Ryan|Thomas|Alex)\b/i.test(k)?4:0);
+  if(mood==='rounded')return(VFEMALE.test(k)?12:0)+(/\b(Samantha|Karen|Allison|Susan|Joelle|Noelle|Ava|Serena|Jenny|Aria)\b/i.test(k)?4:0);
+  if(mood==='airy')return(VFEMALE.test(k)?12:0)+(/\b(Moira|Tessa|Fiona|Zoe|Matilda|Isha|Kate|Nicky|Libby|Sonia)\b/i.test(k)?4:0);
+  return 0}
+function rankedVoices(){let vs=readVoices().filter(v=>!isBad(v));
+  if(!vs.some(isEnglish)){const c=readVoices().filter(v=>isEnglish(v)&&!VNOVELTY.test(vKey(v)));if(c.length)vs=vs.concat(c)}
+  if(vs.some(isEnglish))vs=vs.filter(isEnglish);
+  return vs.slice().sort((a,b)=>quality(b)-quality(a)||(b.default?1:0)-(a.default?1:0))}
+function pickVoice(mood){const vs=readVoices();if(!vs.length)return null;
+  let ov=null;try{ov=localStorage.getItem('goc-voice')}catch(e){}
+  if(ov){const m=vs.find(v=>v.name===ov)||vs.find(v=>v.voiceURI===ov);if(m)return m}
+  const ranked=rankedVoices();if(!ranked.length)return null;
+  const top=tier(ranked[0]);
+  /* mood preferences only within the best quality tier */
+  const t=ranked.filter(v=>tier(v)===top);
+  return t.slice().sort((a,b)=>moodScore(b,mood)-moodScore(a,mood)||quality(b)-quality(a))[0]}
+window.gocVoices=()=>rankedVoices().map(v=>v.name);
+function cleanSpeech(t){let s=String(t==null?'':t);
+  s=s.replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1');
+  s=s.replace(/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/gm,' ');
+  s=s.replace(/\s*\|\s*/g,', ').replace(/(^|\n)\s*,\s*/g,'$1').replace(/,\s*(?=\n|$)/g,'');
+  s=s.replace(/^\s{0,3}#{1,6}\s*/gm,'').replace(/^\s*>\s?/gm,'').replace(/^\s*[-+*]\s+/gm,'');
+  s=s.replace(/[*_#`~]/g,'');
+  try{s=s.replace(/\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator}|[\uFE0F\u200D\u20E3]/gu,'')}catch(e){s=s.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]/g,'')}
+  s=s.replace(/\s+,/g,',').replace(/,(?:\s*,)+/g,',').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim();
+  return s}
+function speechChunks(s,max){max=max||200;const out=[];
+  const parts=s.split(/(?<=[.!?…]["'”’)]?)\s+|\n+/).map(x=>x.trim()).filter(Boolean);
+  const push=(x)=>{if(out.length&&(out[out.length-1]+' '+x).length<=max)out[out.length-1]+=' '+x;else out.push(x)};
+  for(const p of parts){if(p.length<=max){push(p);continue}
+    let buf='';for(const c of p.split(/(?<=[,;:—–])\s+/)){if((buf+' '+c).trim().length<=max){buf=(buf+' '+c).trim();continue}
+      if(buf){push(buf);buf=''}
+      if(c.length<=max){buf=c;continue}
+      let w='';for(const word of c.split(/\s+/)){if((w+' '+word).trim().length<=max)w=(w+' '+word).trim();else{if(w)push(w);w=word}}buf=w}
+    if(buf)push(buf)}
+  return out}
+let speakToken=0,held=[];
+let activeDone=null;
+function endActive(){if(activeDone){const r=activeDone;activeDone=null;r()}}
+function startSpeaking(text,o,my,res){
+  const chunks=speechChunks(cleanSpeech(text));if(!chunks.length||my!==speakToken){res();return}
+  const voice=pickVoice(o&&o.voice);held=[];
+  /* iOS: queue every chunk in the same turn so playback continues without a JS callback between sentences */
+  chunks.forEach((c,i)=>{const u=new SpeechSynthesisUtterance(c);if(voice){u.voice=voice;u.lang=voice.lang||'en-US'}else u.lang='en-US';
+    u.rate=0.95;u.pitch=1.0;u.volume=1;
+    const last=i===chunks.length-1;
+    u.onend=()=>{if(last)res()};
+    u.onerror=()=>{if(last)res()};
+    held.push(u);speechSynthesis.speak(u)})}
+const tts={
+  speak:(text,o)=>new Promise(res=>{
+    endActive();const my=++speakToken;activeDone=res;
+    const done=()=>{if(activeDone===res)activeDone=null;res()};
+    /* iOS drops an utterance queued right after cancel(), so only cancel when something is actually playing */
+    let busy=false;try{busy=speechSynthesis.speaking||speechSynthesis.pending}catch(e){}
+    if(busy)try{speechSynthesis.cancel()}catch(e){}
+    try{
+      if(readVoices().length)startSpeaking(text,o,my,done);
+      else voicesReady().then(()=>startSpeaking(text,o,my,done),done);
+    }catch(e){done()}}),
+  stop:()=>{speakToken++;held=[];try{speechSynthesis.cancel()}catch(e){}endActive()}
+};
 const downloads={save:async({filename,data})=>{const b=new Blob([data],{type:'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename||'download.txt';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}};
 window.claude={use:async cap=>{if(cap==='sample')return sample;if(cap==='tts')return'speechSynthesis' in window?tts:null;if(cap==='downloads')return downloads;return null}};
 /* ---------- settings panel ---------- */
