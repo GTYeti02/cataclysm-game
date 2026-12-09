@@ -7,4 +7,4 @@ On an iPhone, open the link in Safari, tap **Share**, then **Add to Home Screen*
 It starts in **No AI** mode, where the built-in Dungeon Master runs on your phone. You can connect your own AI key from the Dungeon Master card on the home menu.
 
 ## About this repo
-This repo is generated from the `standalone/` folder of the private repo `GTYeti02/god-of-the-cataclysm` (source ref `origin/main`, commit `94786d5`). Don't edit files here by hand; they get overwritten on the next publish. Make changes in the private repo, then run `publish-game.sh`.
+This repo is generated from the `standalone/` folder of the private repo `GTYeti02/god-of-the-cataclysm` (source ref `origin/main`, commit `381ddfc`). Don't edit files here by hand; they get overwritten on the next publish. Make changes in the private repo, then run `publish-game.sh`.
