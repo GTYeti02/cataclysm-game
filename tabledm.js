@@ -687,16 +687,44 @@ function words(s, n) {
     }
     return out;
   }
+  function parseQuestHooks(book) {
+    const quests = [];
+    const rumors = [];
+    for (const s of book || []) {
+      const title = String(s.s || '').trim();
+      const x = s.x || '';
+      const chapter = String(s.c || '');
+      if (/Rumor Table/i.test(title)) {
+        for (const line of x.split('\n')) {
+          const h = line.match(/^\|\s*(\d+)\s*\|\s*(.+?)\s*\|?\s*$/);
+          if (h && +h[1] >= 1 && +h[1] <= 20) rumors.push({ n: +h[1], text: h[2].replace(/\*\*/g, '').trim() });
+        }
+        continue;
+      }
+      if (!/Side Quest|Quest Line/i.test(chapter)) continue;
+      if (!/\*\*Hook\.\*\*/.test(x)) continue;
+      const level = ((x.match(/\*\*Level\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
+      const giver = ((x.match(/\*\*Quest giver\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
+      const hook = ((x.match(/\*\*Hook\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
+      if (title && hook) quests.push({ title, level, giver, hook, chapter });
+    }
+    return { quests, rumors };
+  }
   async function catalog(world) {
     const key = 'cat:' + world;
     if (cache[key]) return cache[key];
-    const empty = { lairs: [], events: [], factions: [], settlements: [], gods: [], items: parseItems([]), gear: [], implants: [] };
+    const empty = { lairs: [], events: [], factions: [], settlements: [], gods: [], items: parseItems([]), gear: [], implants: [], quests: [], rumors: [] };
     try {
       const gm = await loadBook(GM[world].CORE);
       let pg = [];
       try { pg = await loadBook(PG[world]); } catch (e) {}
       const gearSec = (pg || []).find(s => /Old World Technology|Gear/.test(s.s));
       const impSec = (pg || []).find(s => s.s === 'Implants');
+      let more = [];
+      for (const code of [GM[world].ASC, GM[world].DIVE]) {
+        try { more = more.concat(await loadBook(code)); } catch (e) {}
+      }
+      const hooks = parseQuestHooks(gm.concat(pg || [], more));
       const cat = {
         lairs: parseLairs(gm),
         events: parseEvents(gm),
@@ -705,7 +733,9 @@ function words(s, n) {
         gods: parseGods(gm),
         items: parseItems(gm.concat(pg || [])),
         gear: gearRows(gearSec && gearSec.x),
-        implants: gearRows(impSec && impSec.x)
+        implants: gearRows(impSec && impSec.x),
+        quests: hooks.quests,
+        rumors: hooks.rumors
       };
       cache[key] = cat;
       return cat;
@@ -1074,13 +1104,18 @@ function words(s, n) {
     const facBook = findNamed(facBooks, facName);
     const party = parties.length ? parties[turn % parties.length] : '';
     const focus = turn % 4;
+    const rumors = cat.rumors || [];
+    const rumor = rumors.length ? rumors[turn % rumors.length] : null;
+    const posted = (cat.quests || []).length ? cat.quests[(turn + 3) % cat.quests.length] : null;
     let body;
     if (focus === 0) {
       body = (facName || 'A faction') + ' moves at ' + settle.name + (facBook && facBook.agenda ? ', still bent on this: ' + words(facBook.agenda, 14) : '') + '. ' + (settle.trouble ? 'The local trouble is ' + settle.trouble + '. ' : '') + (party ? party + ' is the company closest to it.' : 'No company is close enough to matter yet.');
     } else if (focus === 1) {
       body = settle.name + (settle.region ? ' (' + settle.region + ')' : '') + ' is the place I keep looking at. ' + (settle.desc ? settle.desc.replace(/[.\s]+$/, '') + '. ' : '') + (settle.trouble ? 'What will break first: ' + settle.trouble.replace(/[.\s]+$/, '') + '. ' : '') + (party ? 'I would send ' + party + ' there before the trouble picks its own heroes.' : 'It can wait one more night.');
+      if (posted && posted.hook) body += ' A posted job: ' + words(posted.title + '. ' + posted.hook, 18);
     } else if (focus === 2) {
       body = 'The old story called ' + ev.name + ' is stirring' + (settle ? ' near ' + settle.name : '') + '. ' + (ev.text ? words(ev.text, 28) + ' ' : '') + (factions[0] ? factions[0] + ' will try to own it. ' : '') + tone;
+      if (rumor) body += ' A rumor from the books: ' + words(rumor.text, 14);
     } else {
       body = (god ? god.name + (god.title ? ', ' + god.title + ', ' : ' ') + 'showed a sign' + (god.lore ? ': ' + words(god.lore, 20) : '') + '. ' : 'The sky was ordinary. ') + (party ? party + ' walked under it. ' : '') + tone;
     }
