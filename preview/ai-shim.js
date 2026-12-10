@@ -6,7 +6,7 @@ const LSK='goc-ai';
 const PRESETS={
   none:{name:'No AI (Table DM)',kind:'none',url:'',model:'-',keyHint:'(not needed)',help:'The Table DM runs every mode from the books and real dice. No key, no cost.'},
   grok:{name:'Grok (xAI)',kind:'openai',url:'https://api.x.ai/v1/chat/completions',model:'grok-4',keyHint:'xai-…',help:'Make a key at console.x.ai'},
-  claude:{name:'Claude (Anthropic)',kind:'anthropic',url:'https://api.anthropic.com/v1/messages',model:'claude-sonnet-5-5',keyHint:'sk-ant-…',help:'Make a key at console.anthropic.com'},
+  claude:{name:'Claude (Anthropic)',kind:'anthropic',url:'https://api.anthropic.com/v1/messages',model:'claude-sonnet-5-5',keyHint:'sk-ant-…',help:'Make a key at platform.claude.com/settings/keys'},
   openai:{name:'OpenAI',kind:'openai',url:'https://api.openai.com/v1/chat/completions',model:'',keyHint:'sk-…',help:'Make a key at platform.openai.com'},
   openrouter:{name:'OpenRouter (many models)',kind:'openai',url:'https://openrouter.ai/api/v1/chat/completions',model:'x-ai/grok-4',keyHint:'sk-or-…',help:'Make a key at openrouter.ai'},
   local:{name:'Local AI (Ollama, LM Studio)',kind:'openai',url:'http://localhost:11434/v1/chat/completions',model:'llama3.1',keyHint:'(usually none)',help:'Run a local server that speaks the OpenAI chat format'}};
