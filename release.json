@@ -1,7 +1,16 @@
 {
  "version": "20261210141736",
  "date": "2026-12-10T14:17:36Z",
- "notes": [],
+ "notes": [
+  {
+   "id": "2026-12-10-05",
+   "text": "Equipment! Open the Me tab: armor, shield, weapons, rings, cloak, boots and more each get a slot. Tap a slot, tap an item and press Equip, or press and hold an item and drag it onto a slot. Your AC updates by the standard rules."
+  },
+  {
+   "id": "2026-12-10-06",
+   "text": "Subclass pictures: when you pick a class, the list of paths it can take now shows a picture for each one, and your Me tab shows yours."
+  }
+ ],
  "ids": [
   "2026-12-10-01",
   "2026-12-10-02",
