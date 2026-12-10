@@ -23,6 +23,10 @@
   {
    "id": "2026-12-10-06",
    "text": "Subclass pictures: when you pick a class, the list of paths it can take now shows a picture for each one, and your Me tab shows yours."
+  },
+  {
+   "id": "2026-12-10-07",
+   "text": "Every subclass, Cultivator sect and Player job now has its own picture."
   }
  ]
 }
