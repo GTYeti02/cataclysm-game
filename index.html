@@ -2103,7 +2103,7 @@ async function relJSON(path){try{const r=await fetch(path,{cache:'no-store'});re
 async function relCheck(){if(!window.gocStandalone)return;const T=window.gocTester||{};
  if(isPreview()){const live=await relJSON(relRoot()+'release.json')||{ids:[]},notes=(await relJSON('release-notes.json')||{}).notes||[],pend=notes.filter(n=>!(live.ids||[]).includes(n.id));S.relPending=pend;S.relLive=live;render();return}
  const rel=await relJSON('release.json');if(!rel||!rel.version)return;S.relLive=rel;let seen='';try{seen=localStorage.getItem('goc-seen-release')||''}catch(e){}
- if(!seen){try{localStorage.setItem('goc-seen-release',rel.version)}catch(e){}return}
+ if(!seen&&!window.GOC_RETURNING){try{localStorage.setItem('goc-seen-release',rel.version)}catch(e){}return}/* someone who played before this pop-up existed still gets it once */
  if(seen!==rel.version&&(rel.notes||[]).length){openModal(`<h2>✨ What's new</h2><p class="muted" style="margin-top:0">Update of ${esc(new Date(rel.date||Date.now()).toLocaleDateString())}</p><ul style="padding-left:18px;line-height:1.5">${rel.notes.map(n=>`<li>${esc(n.text)}</li>`).join('')}</ul><button class="pri" id="relOk" style="width:100%">Let's play</button>`)}else{try{localStorage.setItem('goc-seen-release',rel.version)}catch(e){}}}
 function relHTML(){if(!window.gocStandalone)return'';const T=window.gocTester||{};
  if(isPreview()){const P=S.relPending||[];return`<div class="card relbox prev"><b>🧪 Preview build</b><p style="margin:6px 0">Only owner links see this. Testers are on the last pushed update.</p>${P.length?`<div style="font-size:14px"><b>${P.length} change${P.length>1?'s':''} waiting for testers:</b><ul style="margin:4px 0 8px;padding-left:18px">${P.slice(-12).map(n=>`<li>${esc(n.text)}</li>`).join('')}</ul></div>`:'<p class="muted" style="font-size:13px">Nothing new since the last push.</p>'}<div class="row" style="gap:8px;flex-wrap:wrap"><a class="chip pri" href="${REL_ACTION}" target="_blank" rel="noopener">🚀 Push update to testers</a><a class="chip" href="${relRoot()}">Open the tester version</a></div><p class="muted" style="font-size:12px;margin:6px 0 0">The button opens GitHub: tap "Run workflow", then the green "Run workflow" button. Testers get the update within a minute or two.</p></div>`}
@@ -2708,6 +2708,7 @@ render();
   S.db=db;S.user=user;S.tts=tts;if(user){try{S.uid=(await user.id())||'local'}catch(e){}}
   const tableDM=window.gocTableDM;
   S.sample=async(msgs,opts)=>{const live=sample&&window.gocPreferAI&&window.gocPreferAI();if(live){try{return await sample(msgs,opts)}catch(e){if(tableDM&&e&&(e.code==='not_granted'||e.code==='network'))return tableDM(msgs,opts);throw e}}if(tableDM)return tableDM(msgs,opts);if(sample)return sample(msgs,opts);throw Object.assign(new Error('No Dungeon Master is available.'),{code:'not_granted'})};
+try{window.GOC_RETURNING=!!localStorage.getItem('ct-uid')}catch(e){}
   if(!db){try{S.uid=localStorage.getItem('ct-uid')||rid();localStorage.setItem('ct-uid',S.uid)}catch(e){}}
   setTimeout(()=>{try{relCheck()}catch(e){}},1500);
   const tm=setTimeout(()=>{S.dbNote='Saved games are taking a while to load.';S.gamesLoaded=true;if(!G())render()},10000);
