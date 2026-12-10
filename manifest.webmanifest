@@ -1,8 +1,16 @@
 {
+ "id": "./",
  "name": "God of the Cataclysm",
  "short_name": "Cataclysm",
+ "description": "A tabletop RPG you play on your phone: Machine Age and Primal Age, with or without AI.",
  "start_url": "./",
+ "scope": "./",
  "display": "standalone",
+ "orientation": "any",
+ "categories": [
+  "games",
+  "entertainment"
+ ],
  "background_color": "#0e171c",
  "theme_color": "#0e171c",
  "icons": [

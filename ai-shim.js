@@ -148,7 +148,10 @@ function openSettings(msg){let d=document.getElementById('aiset');if(!d){d=docum
   const read=()=>{const x=cfg();x.key=d.querySelector('#ai-k').value.trim();x.model=d.querySelector('#ai-m').value.trim();x.url=d.querySelector('#ai-u').value.trim();return x};
   d.querySelector('#ai-save').onclick=()=>{save(read());d.innerHTML='';if(window.render)try{render()}catch(e){}else location.reload()};d.querySelector('#ai-close').onclick=()=>{d.innerHTML=''};
   d.querySelector('#ai-test').onclick=async()=>{save(read());const o=d.querySelector('#ai-out');o.textContent='Testing…';try{const r=await sample([{role:'user',content:'Reply with the single word: ready'}],{});o.textContent='Works: '+String(r.text).slice(0,60)}catch(e){o.textContent='Not working yet: '+e.message}}}
-window.goc_openAI=openSettings;window.gocStandalone=true;window.gocAIName=()=>{const c=cfg();return(PRESETS[c.p]||PRESETS.none).name};
+window.goc_openAI=openSettings;
+/* Android (Chrome, Samsung Internet, Edge): keep the install prompt so the home menu can offer an Install app button. */
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.gocInstallEvt=e;try{window.render&&render()}catch(x){}});
+window.addEventListener('appinstalled',()=>{window.gocInstallEvt=null;try{window.render&&render()}catch(x){}});window.gocStandalone=true;window.gocAIName=()=>{const c=cfg();return(PRESETS[c.p]||PRESETS.none).name};
 const css=`#aibtn{position:fixed;right:10px;top:calc(6px + env(safe-area-inset-top));z-index:9998;border-radius:99px;padding:8px 12px;border:1px solid #fff3;background:#111a;color:#fff;font:600 13px system-ui;backdrop-filter:blur(6px)}
 .aiset-bg{position:fixed;inset:0;z-index:9999;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}.aiset{background:#152027;color:#e8eef0;border-radius:14px;padding:18px;max-width:440px;width:100%;max-height:90vh;overflow:auto;font:15px/1.5 system-ui}
 .aiset h2{margin:0 0 8px}.aiset label{display:block;margin:10px 0 2px;font-weight:600;font-size:13px}.aiset input,.aiset select{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #2c3b44;background:#0e171c;color:inherit;font-size:16px;margin-top:4px}
