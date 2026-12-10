@@ -953,6 +953,384 @@ function words(s, n) {
     }
     return { quests, rumors };
   }
+  /* ---------- Starter towns, local maps, travel and hidden maps (Grok, 2026-12-09) ----------
+     Content lives in books/src (Starter Town, Local Map and Travel Encounters chapters of each
+     GM book: TG/PG Classic, RM/SE Ascension, GS/TK Dungeon Dive). Nothing here is rewritten. */
+  const MODE_ALIAS = { core: 'CORE', classic: 'CORE', asc: 'ASC', ascension: 'ASC', dive: 'DIVE', 'dungeon dive': 'DIVE' };
+  const PLAYER_BOOK = { T: { CORE: 'TP', ASC: 'HH', DIVE: 'GD' }, P: { CORE: 'PP', ASC: 'CC', DIVE: 'TN' } };
+  function normMode(m) { const k = String(m || 'CORE'); return MODE_ALIAS[k.toLowerCase()] || (['CORE', 'ASC', 'DIVE'].includes(k) ? k : 'CORE'); }
+  function normWorld(w) { return /^p/i.test(String(w || 'T')) ? 'P' : 'T'; }
+  const EASY_T = [0, 25, 50, 75, 125, 250, 300, 350, 450, 550, 600, 800, 1000, 1100, 1250, 1400, 1600, 2000, 2100, 2400, 2800];
+  const HARD_T = [0, 75, 150, 225, 375, 750, 900, 1100, 1400, 1600, 1900, 2400, 3000, 3400, 3800, 4300, 4800, 5900, 6300, 7300, 8500];
+  const DEADLY_T = [0, 100, 200, 400, 500, 1100, 1400, 1700, 2100, 2400, 2800, 3600, 4500, 5100, 5700, 6400, 7200, 8800, 9500, 10900, 12700];
+  /* Hidden-map treasure cap: the Challenge 0-4 hoard (2d6 x 10 gp coins, 1d4 fuel cells or spirit stones,
+     and at most 1d4 stim-packs with a gas mask), the same tier rollHoard uses below CR 5. */
+  const MAP_BUDGET = { coins: 120 + 40, goods: 4 * 50 + 30, total: 160 + 230 };
+  const TRAVEL_BASE = { road: 19, open: 18, wild: 17, deep: 16, floor: 18 };
+  const TRAVEL_TILT = { road: 0.75, open: 0.9, wild: 1, deep: 1.1, floor: 1 };
+  function threshold(table, level, size) { return (table[Math.max(1, Math.min(20, level | 0))] || 0) * Math.max(1, size | 0); }
+  function difficultyOf(adj, level, size) {
+    if (adj >= threshold(DEADLY_T, level, size)) return 'deadly';
+    if (adj >= threshold(HARD_T, level, size)) return 'hard';
+    if (adj >= threshold(MED_XP, level, size)) return 'medium';
+    if (adj >= threshold(EASY_T, level, size)) return 'easy';
+    return 'trivial';
+  }
+  function priceGp(s) {
+    const m = String(s || '').match(/(\d[\d,]*(?:\.\d+)?)\s*(pp|gp|sp|cp)\b/i);
+    if (!m) return null;
+    const n = +m[1].replace(/,/g, '');
+    return n * ({ pp: 10, gp: 1, sp: 0.1, cp: 0.01 }[m[2].toLowerCase()]);
+  }
+  function partyOf(party) {
+    if (Array.isArray(party)) {
+      const cs = party.filter(Boolean);
+      const lv = cs.length ? Math.round(cs.reduce((a, c) => a + (+c.level || 1), 0) / cs.length) : 1;
+      return { level: Math.max(1, lv), size: Math.max(1, cs.length), names: cs.map(c => c.name).filter(Boolean) };
+    }
+    const p = party || {};
+    return { level: Math.max(1, +p.level || 1), size: Math.max(1, +p.size || 1), names: p.names || [] };
+  }
+  function kvOf(x, key) { return ((String(x || '').match(new RegExp('^KV ' + key + ' \\| ([^\\n]+)', 'm')) || [])[1] || '').trim(); }
+  function boldOf(x, key) { return ((String(x || '').match(new RegExp('\\*\\*' + key + '\\.\\*\\*\\s*([^\\n]+)')) || [])[1] || '').trim(); }
+  function subsOf(x) {
+    const parts = String(x || '').split(/\n### /);
+    const out = { _head: parts[0] };
+    parts.slice(1).forEach(p => { const nl = p.indexOf('\n'); out[(nl < 0 ? p : p.slice(0, nl)).trim()] = nl < 0 ? '' : p.slice(nl + 1); });
+    return out;
+  }
+  function bullets(text) { return String(text || '').split('\n').filter(l => /^- /.test(l)).map(l => l.slice(2).trim()); }
+  function parseStarterTownSec(sec) {
+    const x = sec.x || '';
+    const subs = subsOf(x);
+    const read = boldOf(x, 'Read-aloud');
+    const rows = (text, re) => bullets(text).map(l => l.match(re)).filter(Boolean);
+    const shops = [];
+    let cur = null;
+    for (const line of String(subs.Shops || '').split('\n')) {
+      const h = line.match(/^\*\*(.+?)\*\* \((.+?)\)\s*$/);
+      if (h) { cur = { id: normName(h[1]).replace(/ /g, '-'), name: h[1], keeper: h[2], items: [] }; shops.push(cur); continue; }
+      const r = line.match(/^\| (.+?) \| (.+?)\s*$/);
+      if (r && cur && r[1] !== 'Item') cur.items.push({ name: r[1].trim(), price: r[2].trim(), gp: priceGp(r[2]) });
+    }
+    const town = {
+      id: kvOf(x, 'Id'), name: sec.s, mode: kvOf(x, 'Mode'), levels: kvOf(x, 'Levels'), region: kvOf(x, 'Region'),
+      intro: read, desc: (read.split(/(?<=[.!?])\s+/)[0] || read).trim(),
+      safe: boldOf(x, 'Safe zone'), merchants: boldOf(x, 'Merchants').replace(/\.$/, ''), trouble: boldOf(x, 'Trouble'),
+      safeZone: true,
+      locations: rows(subs.Locations, /^\*\*(.+?)\*\* \((.+?)\) — (.+)$/).map(m => ({ name: m[1], type: m[2], text: m[3] })),
+      shops,
+      npcs: rows(subs.People, /^\*\*(.+?)\*\* — (.+?) Hook: (.+)$/).map(m => ({ name: m[1], role: m[2], hook: m[3] })),
+      board: rows(subs['Quest Board'], /^\*\*(.+?)\*\* — (.+)$/).map(m => ({ title: m[1], pitch: m[2] })),
+      rumors: bullets(subs.Rumors),
+      exits: rows(subs.Exits, /^\*\*(.+?)\*\* — (.+)$/).map(m => ({ name: m[1], text: m[2] }))
+    };
+    town.promptLine = 'STARTER TOWN: ' + town.name + '. ' + town.desc + ' Merchants: ' + (town.merchants || 'a trader') + '. Trouble: ' + (town.trouble || 'none known');
+    return town;
+  }
+  function parseLootPiece(piece) {
+    const p = String(piece || '').trim();
+    let m = p.match(/^(\d[\d,]*)\s*gp$/i);
+    if (m) { const n = +m[1].replace(/,/g, ''); return { kind: 'coin', name: 'gp', qty: n, each: 1, gp: n, row: n + ' gp' }; }
+    m = p.match(/^(?:(\d+)\s*[×x]\s*)?(.+?)\s*\((\d[\d,]*)\s*gp(?:\s*each)?\)$/);
+    if (!m) return null;
+    const qty = +(m[1] || 1), name = m[2].trim(), each = +m[3].replace(/,/g, '');
+    const cell = /fuel cell|spirit stone/i.test(name);
+    const plural = /(moss|resin|thread|paper|salve)$/i.test(name) ? 'portions of ' + name.toLowerCase()
+      : /s$/i.test(name) ? name.toLowerCase() : name.toLowerCase() + 's';
+    const row = qty > 1 ? qty + ' ' + plural : (cell ? '1 ' + name : name);
+    return { kind: cell ? 'cell' : 'good', name, qty, each, gp: qty * each, row };
+  }
+  function parseHiddenMap(text) {
+    const spots = [];
+    for (const line of String(text || '').split('\n')) {
+      const m = line.match(/^\| (.+?) \| (\d+) \| (.+?) \| (.+)$/);
+      if (!m || m[1] === 'Spot') continue;
+      const items = m[4].split(';').map(parseLootPiece).filter(Boolean);
+      const ab = m[3].match(/^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: \(([^)]+)\))?\s*(.*)$/);
+      spots.push({
+        name: m[1].trim(), dc: +m[2], check: m[3].trim(), ability: ab ? ab[1] : '', skill: ab && ab[2] || '', task: ab ? ab[3] : '',
+        items, rows: items.map(i => i.row),
+        value: items.reduce((a, i) => a + i.gp, 0),
+        coins: items.filter(i => i.kind !== 'good').reduce((a, i) => a + i.gp, 0),
+        goods: items.filter(i => i.kind === 'good').reduce((a, i) => a + i.gp, 0)
+      });
+    }
+    return spots;
+  }
+  function parseAreas(book) {
+    const out = [];
+    for (const s of book || []) {
+      if (!/^Local Map/.test(s.c || '') || s.s === s.c) continue;
+      const x = s.x || '';
+      const subs = subsOf(x);
+      const hmKey = Object.keys(subs).find(k => /^Hidden Map:/.test(k));
+      const lv = kvOf(x, 'Levels').match(/(\d+)\D+(\d+)/) || [];
+      const dist = kvOf(x, 'Distance').match(/(\d+)\s*(hour|day)/i) || [];
+      out.push({
+        id: kvOf(x, 'Id'), name: s.s, hours: dist[1] ? +dist[1] * (/day/i.test(dist[2]) ? 8 : 1) : 1,
+        distance: kvOf(x, 'Distance'), terrain: kvOf(x, 'Terrain'), travel: kvOf(x, 'Travel') || 'wild',
+        band: [+lv[1] || 1, +lv[2] || +lv[1] || 1],
+        enemies: kvOf(x, 'Enemies').split(';').map(e => e.trim().match(/^(\d+)\s+(.+)$/)).filter(Boolean).map(m => ({ count: +m[1], name: m[2].trim() })),
+        boss: kvOf(x, 'Boss'), desc: boldOf(x, 'Description'), bossNote: boldOf(x, 'Boss'),
+        hiddenMap: hmKey ? { name: hmKey.replace(/^Hidden Map:\s*/, ''), spots: parseHiddenMap(subs[hmKey]) } : null
+      });
+    }
+    return out;
+  }
+  function parseTravelBook(book) {
+    const t = { base: Object.assign({}, TRAVEL_BASE), table: [] };
+    for (const s of book || []) {
+      if (!/^Travel Encounters/.test(s.c || '') || s.s === s.c) continue;
+      for (const line of String(s.x || '').split('\n')) {
+        let m = line.match(/^\| (Road|Open|Wild|Deep|Floor) \| (\d+)\+ \|/);
+        if (m) { t.base[m[1].toLowerCase()] = +m[2]; continue; }
+        m = line.match(/^\| (\d+) \| (combat|trader|rumor|weather|omen|discovery) \| (.+?) \| (.+?) \| (.+?)\s*$/);
+        if (!m) continue;
+        const e = { n: +m[1], type: m[2], title: m[3], text: m[4], detail: m[5] };
+        const foes = m[5].match(/^foes: (.+)$/);
+        if (foes) e.foes = foes[1].split(',').map(f => f.trim()).filter(Boolean);
+        const chk = m[5].match(/DC (\d+) (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: \(([^)]+)\))?/);
+        if (chk) e.check = { dc: +chk[1], ability: chk[2], skill: chk[3] || '' };
+        const fnd = m[5].match(/find: (\d+) gp/);
+        if (fnd) e.findGp = +fnd[1];
+        if (/rest:/.test(m[5])) e.rest = true;
+        if (/trade:/.test(m[5])) e.trade = true;
+        t.table.push(e);
+      }
+    }
+    return t;
+  }
+  async function geoBooks(world, mode) {
+    const keys = [GM[world][mode], GM[world].CORE].filter((k, i, a) => k && a.indexOf(k) === i);
+    const out = {};
+    for (const k of keys) { try { out[k] = await loadBook(k); } catch (e) { out[k] = []; } }
+    return { keys, books: out };
+  }
+  async function geo(world, mode) {
+    world = normWorld(world); mode = normMode(mode);
+    const ck = 'geo:' + world + mode;
+    if (cache[ck]) return cache[ck];
+    const gb = await geoBooks(world, mode);
+    const own = gb.books[GM[world][mode]] || [];
+    const town = (own.map(s => /^Starter Town/.test(s.c || '') && s.s !== s.c ? parseStarterTownSec(s) : null).filter(Boolean))[0] || null;
+    const areas = parseAreas(own);
+    let travel = parseTravelBook(own);
+    if (!travel.table.length) travel = parseTravelBook(gb.books[GM[world].CORE] || []);
+    let qbooks = own.concat(gb.books[GM[world].CORE] || []);
+    try { qbooks = qbooks.concat(await loadBook(PLAYER_BOOK[world][mode])); } catch (e) {}
+    const hooks = parseQuestHooks(qbooks);
+    if (town) {
+      town.board = town.board.map(b => {
+        const q = hooks.quests.find(x => x.title === b.title) || null;
+        return Object.assign({}, b, q ? { level: q.level, giver: q.giver, hook: q.hook, chapter: q.chapter } : {});
+      });
+    }
+    const modeRumors = [];
+    for (const k of gb.keys) {
+      const sub = parseQuestHooks(gb.books[k] || []);
+      sub.rumors.forEach(r => modeRumors.push(r.text));
+    }
+    try { parseQuestHooks(await loadBook(PLAYER_BOOK[world][mode])).rumors.forEach(r => modeRumors.push(r.text)); } catch (e) {}
+    const g = { world, mode, town, areas, travel, rumors: modeRumors, quests: hooks.quests };
+    cache[ck] = g;
+    return g;
+  }
+  function areaOf(g, id) {
+    const n = normName(id);
+    return (g.areas || []).find(a => a.id === id) || (g.areas || []).find(a => normName(a.name) === n) || null;
+  }
+  async function starterTown(world, mode) {
+    const g = await geo(world, mode);
+    return g.town ? Object.assign({ world: g.world, bookMode: g.mode }, g.town) : null;
+  }
+  function areaSummary(a, mons, level) {
+    const lookup = nm => findNamed(mons, nm);
+    const foes = a.enemies.map(e => { const m = lookup(e.name); return { name: e.name, count: e.count, cr: m ? m.eff : null, xp: m ? xpOf(m.eff) : null }; });
+    const bm = lookup(a.boss);
+    return Object.assign({}, a, { foes, bossInfo: bm ? { name: a.boss, cr: bm.eff, xp: xpOf(bm.eff), hp: bm.hp, ac: bm.ac } : { name: a.boss }, hiddenMap: undefined, hasHiddenMap: !!a.hiddenMap });
+  }
+  async function localMap(world, mode, party) {
+    const g = await geo(world, mode);
+    const mons = await bestiary(g.world, g.mode);
+    const P = party ? partyOf(party) : null;
+    const areas = g.areas.map(a => {
+      const s = areaSummary(a, mons);
+      if (P) s.fit = P.level < a.band[0] ? 'below' : P.level > a.band[1] ? 'above' : 'in';
+      return s;
+    }).sort((a, b) => a.hours - b.hours);
+    return { world: g.world, mode: g.mode, town: g.town ? { id: g.town.id, name: g.town.name } : null, areas, travel: { base: g.travel.base, table: g.travel.table.map(e => ({ n: e.n, type: e.type, title: e.title })) } };
+  }
+  function rosterOf(a, mons) {
+    const out = [];
+    for (const e of a.enemies) { const m = findNamed(mons, e.name); if (m) out.push(m); }
+    return out;
+  }
+  async function areaFight(world, mode, areaId, party, opts) {
+    const g = await geo(world, mode);
+    const a = areaOf(g, areaId);
+    if (!a) return null;
+    const P = partyOf(party);
+    const mons = await bestiary(g.world, g.mode);
+    const roster = rosterOf(a, mons);
+    const solo = P.size <= 1;
+    const tilt = g.mode === 'DIVE' ? diveTilt(1, 6) : 1;
+    const bud = encounterBudget(P.level, P.size, solo, tilt);
+    const boss = !!(opts && opts.boss);
+    let pack = [];
+    let weakened = false;
+    if (boss) {
+      const bm = findNamed(mons, a.boss);
+      if (!bm) return null;
+      const eff = bm.eff != null ? bm.eff : effCR(bm);
+      const b0 = Object.assign({}, bm, { eff, base: bm.name, boss: true });
+      const full = xpOf(eff);
+      let hp = b0.hp;
+      if (solo) hp = Math.min(hp, soloHpCap(P.level));
+      const hard = bud * 1.5;
+      if (full > hard) hp = Math.max(Math.ceil(b0.hp * 0.5), Math.ceil(Math.min(hp, b0.hp * hard / full)));
+      weakened = hp < b0.hp;
+      b0.hp = hp;
+      pack = [b0];
+      const minions = roster.filter(m => (m.eff != null ? m.eff : effCR(m)) <= eff / 2).sort((x, y) => (x.eff || 0) - (y.eff || 0));
+      const mm = minions[0];
+      if (mm && !solo) {
+        const bossXp = full * (hp / bm.hp);
+        for (let n = 1; n <= 3; n++) {
+          const adj = (bossXp + n * xpOf(mm.eff)) * xpMult(1 + n);
+          if (adj > bud * 1.4) break;
+          pack = [b0].concat(Array.from({ length: n }, (_, i) => Object.assign({}, mm, { name: mm.name + ' ' + (i + 1), base: mm.name, eff: mm.eff })));
+        }
+      }
+    } else {
+      pack = pickEncounter(roster.length ? roster : mons, P.level, P.size, solo, tilt);
+    }
+    const raw = pack.reduce((s, m, i) => s + xpOf(m.eff != null ? m.eff : effCR(m)) * (m.boss && weakened ? (m.hp / (findNamed(mons, a.boss) || m).hp) : 1), 0);
+    const adj = raw * xpMult(pack.length);
+    return {
+      area: a.id, areaName: a.name, boss, weakened, party: P,
+      pack, foes: pack.map(m => ({ name: m.name, base: m.base || m.name, cr: m.eff, hp: m.hp, ac: m.ac })),
+      xp: Math.round(raw), adjXp: Math.round(adj), difficulty: difficultyOf(adj, P.level, P.size),
+      band: a.band, fit: P.level < a.band[0] ? 'below' : P.level > a.band[1] ? 'above' : 'in'
+    };
+  }
+  async function travelLeg(world, mode, from, to, party, tools) {
+    const g = await geo(world, mode);
+    const P = partyOf(party);
+    const isTown = x => !x || /^town$/i.test(x) || (g.town && (x === g.town.id || normName(x) === normName(g.town.name)));
+    const fa = isTown(from) ? null : areaOf(g, from);
+    const ta = isTown(to) ? null : areaOf(g, to);
+    const res = { world: g.world, mode: g.mode, from: fa ? fa.id : 'town', to: ta ? ta.id : 'town', hours: 0, watches: 0, rolls: [], encounter: null, safe: false };
+    if (!fa && !ta) { res.safe = true; res.note = 'Travel inside town is safe. No rolls.'; return res; }
+    const wild = ta || fa;
+    res.hours = fa && ta ? Math.max(1, Math.abs(fa.hours - ta.hours)) : wild.hours;
+    res.watches = Math.max(1, Math.ceil(res.hours / 4));
+    res.terrain = wild.travel;
+    const base = (g.travel.base[wild.travel] || TRAVEL_BASE.wild) + (res.hours <= 2 ? 1 : 0);
+    res.dc = base;
+    for (let i = 1; i <= res.watches; i++) {
+      const r = await dice(tools, '1d20', 'travel watch ' + i);
+      const hit = r.total >= base;
+      res.rolls.push({ watch: i, d20: r.total, dc: base, encounter: hit });
+      if (hit) { res.encounter = await travelEncounter(g, wild, P, tools); break; }
+    }
+    return res;
+  }
+  async function travelEncounter(g, wild, P, tools) {
+    const table = g.travel.table;
+    if (!table.length) return null;
+    const r = await dice(tools, '1d' + table.length, 'travel encounter');
+    const e = table[Math.max(0, Math.min(table.length - 1, r.total - 1))];
+    const out = { n: e.n, kind: e.type, title: e.title, text: e.text };
+    if (e.type === 'combat') {
+      const mons = await bestiary(g.world, g.mode);
+      const roster = (e.foes || []).map(nm => findNamed(mons, nm)).filter(Boolean);
+      const solo = P.size <= 1;
+      const tilt = (TRAVEL_TILT[wild.travel] || 1) * (g.mode === 'DIVE' ? diveTilt(1, 6) : 1);
+      let pack = pickEncounter(roster.length ? roster : mons, P.level, P.size, solo, tilt);
+      let adj = 0;
+      const rate = pk => { const rw = pk.reduce((s, m) => s + xpOf(m.eff != null ? m.eff : effCR(m)), 0); return Math.round(rw * xpMult(pk.length)); };
+      adj = rate(pack);
+      // never hand a tiny party a deadly road fight: try the roster again, then the whole bestiary, then let them slip past
+      for (let tries = 0; tries < 6 && difficultyOf(adj, P.level, P.size) === 'deadly'; tries++) {
+        pack = pickEncounter(tries < 3 && roster.length ? roster : mons, P.level, P.size, solo, 0.5);
+        adj = rate(pack);
+      }
+      if (difficultyOf(adj, P.level, P.size) === 'deadly') {
+        out.kind = 'skill';
+        out.text += ' The party is small, so they spot it first. DC ' + (10 + Math.min(5, P.level)) + ' Dexterity (Stealth) to slip past; on a fail it is a scrap, not a slaughter.';
+        out.check = { dc: 10 + Math.min(5, P.level), ability: 'Dexterity', skill: 'Stealth' };
+        out.avoided = pack.map(m => m.name);
+        return out;
+      }
+      const raw = pack.reduce((s, m) => s + xpOf(m.eff != null ? m.eff : effCR(m)), 0);
+      out.pack = pack;
+      out.foes = pack.map(m => ({ name: m.name, base: m.base || m.name, cr: m.eff, hp: m.hp, ac: m.ac }));
+      out.xp = raw;
+      out.adjXp = Math.round(raw * xpMult(pack.length));
+      out.difficulty = difficultyOf(out.adjXp, P.level, P.size);
+    } else {
+      if (e.check) out.check = e.check;
+      if (e.findGp) out.findGp = e.findGp;
+      if (e.rest) out.rest = true;
+      if (e.trade) out.trade = true;
+      if (e.type === 'rumor' && g.rumors.length) out.rumor = pick(g.rumors);
+    }
+    return out;
+  }
+  async function bossMapDrop(world, mode, areaId) {
+    const g = await geo(world, mode);
+    const a = areaOf(g, areaId);
+    if (!a || !a.hiddenMap) return null;
+    const spots = a.hiddenMap.spots.map((s, i) => Object.assign({ id: a.id + '#' + (i + 1) }, s));
+    return {
+      area: a.id, areaName: a.name, name: a.hiddenMap.name, band: a.band, spots,
+      value: spots.reduce((x, s) => x + s.value, 0),
+      coins: spots.reduce((x, s) => x + s.coins, 0), goods: spots.reduce((x, s) => x + s.goods, 0),
+      budget: MAP_BUDGET
+    };
+  }
+  function harvestSpot(spot, total) {
+    const ok = total >= spot.dc;
+    return { ok, dc: spot.dc, total, rows: ok ? spot.rows.slice() : [] };
+  }
+  function shopMatch(town, text, shopName) {
+    const t = normName(text);
+    if (!t || !town) return null;
+    let best = null;
+    for (const shop of town.shops) {
+      if (shopName && normName(shop.name) !== normName(shopName)) continue;
+      for (const it of shop.items) {
+        const n = normName(it.name.replace(/\([^)]*\)/g, ''));
+        if (!n || it.gp == null) continue;
+        if (t.includes(n) || n.includes(t) || n.split(' ').every(w => t.includes(w.replace(/s$/, '')))) {
+          if (!best || n.length > best.n.length) best = { n, shop, item: it };
+        }
+      }
+    }
+    return best ? { shop: best.shop, item: best.item } : null;
+  }
+  async function shopQuote(world, mode, text, action, qty) {
+    const g = await geo(world, mode);
+    const hit = shopMatch(g.town, text);
+    if (!hit) return null;
+    const q = Math.max(1, qty | 0 || 1);
+    const sell = action === 'sell';
+    const unit = sell ? Math.floor(hit.item.gp * 50) / 100 : hit.item.gp;
+    return { action: sell ? 'sell' : 'buy', shop: hit.shop.name, keeper: hit.shop.keeper, item: hit.item.name, qty: q, unitGp: unit, totalGp: Math.round(unit * q * 100) / 100, priceText: hit.item.price };
+  }
+  async function townRumor(world, mode, tools) {
+    const g = await geo(world, mode);
+    const local = (g.town && g.town.rumors) || [];
+    const pool = g.rumors.length ? g.rumors : [];
+    const useTable = pool.length && (!local.length || (await dice(tools, '1d4', 'rumor source')).total > 1);
+    return useTable ? pick(pool) : (local.length ? pick(local) : '');
+  }
+  function fmtGp(n) {
+    if (n >= 1 || n === 0) return (Math.round(n * 100) / 100) + ' gp';
+    if (n >= 0.1) return Math.round(n * 10) + ' sp';
+    return Math.round(n * 100) + ' cp';
+  }
   async function catalog(world) {
     const key = 'cat:' + world;
     if (cache[key]) return cache[key];
@@ -1733,6 +2111,7 @@ function words(s, n) {
       summary
     };
     if (o.xp && o.xp.total) out.xp = o.xp;
+    out.changes = xpChangeRows(o.xp, out.changes);
     return out;
   }
 
@@ -1868,7 +2247,9 @@ function words(s, n) {
 
     function remember() { states[key] = st; saveStates(states); }
 
-    async function startFight(bridge) {
+    async function startFight(bridge, opts) {
+      opts = opts || {};
+      const scn = opts.scene || sceneName;
       const mons = await bestiary(world, mode);
       const diveFloor = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
       const diveLeft = (prompt.match(/(\d+) of \d+ watches/) || [])[1];
@@ -1878,11 +2259,11 @@ function words(s, n) {
         const nm = String(m.name || '').toLowerCase();
         return nm.length > 4 && beatBlob.toLowerCase().includes(nm) && xpOf(m.eff != null ? m.eff : effCR(m)) <= bud * 1.5;
       });
-      let enc = pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
+      let enc = opts.pack && opts.pack.length ? opts.pack : pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
       if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, tilt);
       if (!enc.length) enc = [{ name: 'Scavenger', base: 'Scavenger', ac: 12, hp: 9, atk: 4, dmg: '1d6+2', cr: '1/4', eff: 0.25, attacks: 1, dex: 12, lore: '' }];
       const cat = await catalog(world);
-      const lairHay = sceneName + ' ' + (enc[0].base || enc[0].name);
+      const lairHay = scn + ' ' + (enc[0].base || enc[0].name);
       const lair = lairFor(cat, enc[0], lairHay, level);
       const pack = enc.map(m => ({
         name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
@@ -1893,7 +2274,7 @@ function words(s, n) {
       st.combat = {
         pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
         lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, bookDC: lair.bookDC, writtenCR: lair.writtenCR || 0, level, actions: lair.actions, last: -1 } : null,
-        pending: null
+        pending: null, geo: opts.geo || null
       };
       st.phase = 'attack';
       const lead = pack.map(m => m.name).join(', ');
@@ -1903,8 +2284,8 @@ function words(s, n) {
       const hook = bridge ? words(bridge, 40) : (enc[0].lore ? words(enc[0].lore, 16) : '');
       return finishTable({
         narration: (hook ? hook + ' ' : '') + lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.',
-        scene: sceneName,
-        summary: 'Fighting ' + (enc[0].base || enc[0].name) + ' at ' + sceneName + '.',
+        scene: scn,
+        summary: 'Fighting ' + (enc[0].base || enc[0].name) + ' at ' + scn + '.',
         options: ['Press the attack', 'Fall back', 'Protect an ally'],
         requests,
         combatants: pack.map(m => ({ name: m.name, init: mod(m.dex) })),
@@ -1916,8 +2297,115 @@ function words(s, n) {
     /* Starter town (Claude, 2026-12-09, at Jonathan's request): the page sends a STARTER TOWN line on the opening turn.
        The story begins there with no fight; the first fight starts when the party leaves town or takes the job. */
     const townM = prompt.match(/STARTER TOWN: ([^.\n]+)\.\s*([^\n]*?)\s*Merchants: ([^\n]*?)\.\s*Trouble: ([^\n]*)/);
-    if (opening && townM) st.town = { name: townM[1].trim(), desc: townM[2].trim(), merch: townM[3].trim(), trouble: townM[4].trim() };
+    if (opening && townM) { st.town = { name: townM[1].trim(), desc: townM[2].trim(), merch: townM[3].trim(), trouble: townM[4].trim() }; st.geo = { at: 'town', maps: [], cleared: {}, dest: null }; }
     const leaving = /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward)\b/.test(said);
+    /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
+       The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
+       which hidden maps they own and which spots are searched. Travel in town is safe. The DM rolls the travel d20s. */
+    let G = null;
+    if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area')) { try { G = await geo(world, mode); } catch (e) { G = null; } }
+    if (G && G.areas.length) {
+      if (!st.geo) st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
+      const geoParty = { level, size: Math.max(1, chars.length) };
+      const sorted = G.areas.slice().sort((a, b) => a.hours - b.hours);
+      const here = st.phase === 'area' ? areaOf(G, st.geo.at) : null;
+      const tn = G.town || { name: st.town.name, shops: [], board: [], locations: [] };
+      const pickArea = (txt) => {
+        const t = normName(txt);
+        let hit = sorted.find(a => t.includes(normName(a.name).replace(/^the /, '')));
+        if (!hit) hit = sorted.find(a => t.includes(normName(a.boss)));
+        if (!hit && /\b(nearest|closest|easiest|first)\b/.test(t)) hit = sorted[0];
+        if (!hit && /\b(farthest|furthest|hardest|last)\b/.test(t)) hit = sorted[sorted.length - 1];
+        return hit || null;
+      };
+      const mapTxt = () => sorted.map(a => a.name + ' (' + a.hours + 'h, ' + String(a.terrain || '').split(',')[0].toLowerCase() + ', levels ' + a.band[0] + '-' + a.band[1] + ')').join('; ');
+      const mapOpts = () => ['Travel to ' + sorted[0].name, 'Travel to ' + sorted[Math.min(2, sorted.length - 1)].name, 'Stay in ' + st.town.name];
+      const geoSay = (o) => { st.watches = watches; remember(); return finishTable(Object.assign({ chars, hero, dive, watches }, o)); };
+      const areaOpts = (a) => ['Face the boss: ' + a.boss, 'Hunt the local ' + (a.enemies[0] ? a.enemies[0].name.toLowerCase() : 'foes'), st.geo.maps.some(m => m.area === a.id) ? 'Search the hidden map' : 'Return to ' + st.town.name];
+      const wantsMap = /\b(map|areas|destinations?|where can|where to|places? (?:to|nearby))\b/.test(said);
+      const goVerb = /\b(travel|go|head|journey|set out|depart|walk|march|explore|visit|ride|trek)\b/.test(said);
+      const target = pickArea(said);
+
+      const doTravel = async (fromId, toId) => {
+        const leg = await travelLeg(world, mode, fromId, toId, geoParty, tools);
+        if (dive) watches = Math.max(0, watches - (leg.watches || 0));
+        const dest = toId === 'town' ? null : areaOf(G, toId);
+        const rolls = leg.rolls.map(r => 'watch ' + r.watch + ': d20 ' + r.d20 + ' vs ' + r.dc + (r.encounter ? ' (encounter)' : '')).join('; ');
+        const lead = 'The party ' + (dest ? 'sets out for ' + dest.name : 'heads back to ' + st.town.name) + ' (' + leg.hours + 'h, ' + leg.watches + ' watch' + (leg.watches > 1 ? 'es' : '') + '). The DM rolls: ' + rolls + '. ';
+        const travel = { from: leg.from, to: leg.to, hours: leg.hours, watches: leg.watches, dc: leg.dc, terrain: leg.terrain, rolls: leg.rolls, encounter: leg.encounter ? { kind: leg.encounter.kind, title: leg.encounter.title, difficulty: leg.encounter.difficulty || null } : null };
+        const e = leg.encounter;
+        if (e && e.kind === 'combat' && e.pack && e.pack.length) {
+          st.geo.dest = toId;
+          const bridge = lead + e.title + '. ' + e.text;
+          const body = await startFight(bridge, { pack: e.pack, scene: 'On the road: ' + (dest ? dest.name : st.town.name), geo: { travelTo: toId, from: fromId } });
+          body.travel = travel;
+          return body;
+        }
+        st.geo.at = toId; st.geo.dest = null;
+        st.phase = dest ? 'area' : 'town';
+        let extra = '';
+        if (e) {
+          extra = e.title + '. ' + e.text;
+          if (e.check) extra += ' (DC ' + e.check.dc + ' ' + e.check.ability + (e.check.skill ? ' (' + e.check.skill + ')' : '') + ')';
+          if (e.findGp) extra += ' Worth about ' + e.findGp + ' gp.';
+          if (e.rest) extra += ' A safe place to rest a watch.';
+        } else extra = 'The road is quiet.';
+        if (dest) return geoSay({ narration: lead + extra + ' ' + words(dest.desc || '', 28), scene: dest.name, summary: 'Reached ' + dest.name + ', ' + dest.terrain + '.', options: areaOpts(dest), travel, trade: e && e.trade ? { kind: 'travelling trader' } : undefined });
+        return geoSay({ narration: lead + extra + ' ' + st.town.name + ' is safe again.', scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Visit the shops', 'Check the quest board', 'Rest for the night'], travel });
+      };
+      const sayMap = () => geoSay({ narration: 'The local map shows: ' + mapTxt() + '. Easy ground is close to town and harder ground is farther. Travel in town is safe; the DM rolls a d20 each watch on the road (18 or more is an encounter on open ground).', scene: st.town.name, summary: 'Looked at the local map.', options: mapOpts(), map: { town: st.town.name, areas: sorted.map(a => ({ id: a.id, name: a.name, hours: a.hours, terrain: a.terrain, band: a.band, boss: a.boss, enemies: a.enemies.map(x => x.name), cleared: !!st.geo.cleared[a.id] })) } });
+
+      if (st.phase === 'area' && here) {
+        if (/\b(return|go back|head back|back to|leave)\b/.test(said) && !(target && target.id !== here.id)) return doTravel(here.id, 'town');
+        if (target && target.id !== here.id && goVerb) return doTravel(here.id, target.id);
+        const map = st.geo.maps.find(m => m.area === here.id);
+        if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map) {
+          const open = map.spots.filter(s => !s.done);
+          const num = +((said.match(/\b(?:spot|number|#)?\s*([1-6])\b/) || [])[1] || 0);
+          let spot = (num && map.spots[num - 1] && !map.spots[num - 1].done) ? map.spots[num - 1] : open.find(s => said.includes(normName(s.name).split(' ').slice(-2).join(' '))) || open[0];
+          if (!spot) return geoSay({ narration: 'Every spot on ' + map.name + ' is searched. The map is spent.', scene: here.name, summary: 'Hidden map spent.', options: ['Return to ' + st.town.name, 'Hunt the local foes', 'Look at the local map'] });
+          const searcher = (chars.find(c => c.hp > 0) || chars[0] || {});
+          const bonus = Math.floor((level - 1) / 4) + 2 + 1;
+          const r = await dice(tools, '1d20+' + bonus, 'search ' + spot.name);
+          const res = harvestSpot(spot, r.total);
+          if (res.ok) spot.done = true;
+          const lootRows = res.rows.map(x => ({ who: searcher.name, item: x })).filter(x => x.who);
+          const left = map.spots.filter(s => !s.done).length;
+          return geoSay({ narration: (searcher.name || 'Someone') + ' searches ' + spot.name + ' (' + spot.check + ', DC ' + spot.dc + '): ' + r.total + '. ' + (res.ok ? 'Found ' + res.rows.join(', ') + '.' : 'Nothing yet; they can try again.') + ' ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on the map.', scene: here.name, summary: 'Searched ' + spot.name + '.', options: left ? ['Search the hidden map', 'Hunt the local foes', 'Return to ' + st.town.name] : ['Return to ' + st.town.name, 'Hunt the local foes', 'Look at the local map'], loot: lootRows, hiddenMap: { area: map.area, name: map.name, spots: map.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, done: !!s.done })) } });
+        }
+        const bossWords = normName(here.boss);
+        if (/\b(boss|face|lair|heart)\b/.test(said) || normName(said).includes(bossWords)) {
+          const f = await areaFight(world, mode, here.id, geoParty, { boss: true });
+          if (f) return startFight(f.areaName + '. ' + words(here.bossNote || '', 30), { pack: f.pack, scene: here.name + ': the boss', geo: { area: here.id, boss: true } });
+        }
+        if (/\b(hunt|fight|attack|clear|scout|explore|battle|patrol)\b/.test(said)) {
+          const f = await areaFight(world, mode, here.id, geoParty, {});
+          if (f) return startFight(words(here.desc || '', 28), { pack: f.pack, scene: here.name, geo: { area: here.id, boss: false } });
+        }
+        if (wantsMap) return sayMap();
+        return geoSay({ narration: 'The party holds at ' + here.name + '. ' + words(here.desc || '', 36) + (st.geo.cleared[here.id] ? ' The boss is down.' : ' ' + words(here.bossNote || '', 24)), scene: here.name, summary: 'At ' + here.name + '.', options: areaOpts(here) });
+      }
+      if (st.phase === 'town') {
+        if (target && goVerb && !/\bshop|buy|sell\b/.test(said)) return doTravel('town', target.id);
+        if (wantsMap && !/\bquest\b/.test(said)) return sayMap();
+        if (/\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|shop|store|merchant|gear|supplies)\b/.test(said)) {
+          const act = /\bsell\b/.test(said) ? 'sell' : 'buy';
+          const qty = +((said.match(/\b(\d+)\s*(?:x|×)?\s+[a-z]/) || [])[1] || 1);
+          const q = await shopQuote(world, mode, said, act, qty);
+          if (q) return geoSay({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + q.totalGp + ' gp for ' + (qty > 1 ? qty + ' ' : 'a ') + q.item.toLowerCase() + (qty > 1 ? ' (' + q.unitGp + ' gp each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: ['Buy it', 'Sell something', 'Head out: ' + words(st.adv || 'the road', 6)], trade: q });
+          const sh = tn.shops[0];
+          if (sh) return geoSay({ narration: tn.shops.slice(0, 2).map(s => s.keeper + ' at ' + s.name + ' sells ' + s.items.slice(0, 4).map(i => i.name + ' (' + i.price + ')').join(', ') + '.').join(' ') + ' Shops pay half price for goods.', scene: st.town.name, summary: 'Browsed the shops in ' + st.town.name + '.', options: ['Buy something', 'Sell something', 'Look at the local map'] });
+        }
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && tn.board.length) {
+          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + tn.board.map(b => b.title + ' (' + words(b.pitch || '', 12).replace(/\.$/, '') + ')').join('; ') + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(tn.board[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: tn.board.map(b => ({ title: b.title, level: b.level })) } });
+        }
+        if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
+          const ru = await townRumor(world, mode);
+          const npc = tn.npcs && tn.npcs.length ? tn.npcs[Math.floor(Math.random() * tn.npcs.length)] : null;
+          return geoSay({ narration: (ru ? 'Rumor (d20 table): ' + words(ru, 30) + ' ' : '') + (npc ? npc.name + ' (' + words(npc.role || '', 6) + ') says: ' + words(npc.hook || '', 24) : '') + ' The trouble in town: ' + words(st.town.trouble, 24), scene: st.town.name, summary: 'Asked around in ' + st.town.name + '.', options: ['Check the quest board', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] });
+        }
+      }
+    }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
       const T = st.town, who = names.length ? names.join(', ') : 'The party';
       const merch = T.merch.split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
@@ -1929,7 +2417,7 @@ function words(s, n) {
       else narration = `${T.name} goes about its day around you. ${T.desc}`;
       st.phase = 'town';
       remember();
-      const opts = ['Head out: ' + words(st.adv || 'the road', 6), merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
+      const opts = ['Head out: ' + words(st.adv || 'the road', 6), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
       return finishTable({ narration, scene: T.name, summary: 'In ' + T.name + ', the starter town.', options: opts, chars, hero, dive, watches });
     }
     const leftTown = st.phase === 'town' && leaving;
@@ -1952,8 +2440,10 @@ function words(s, n) {
 
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r))) {
       const gone = (st.combat.pack || []).map(m => m.name).join(', ') || 'The foe';
+      const fgeo = st.combat.geo;
       st.combat = null;
       st.phase = '';
+      if (fgeo && st.geo) { st.geo.dest = null; st.phase = st.geo.at === 'town' ? 'town' : 'area'; }
       remember();
       return finishTable({
         narration: 'You break off. ' + gone + ' do not follow far.',
@@ -2057,6 +2547,24 @@ function words(s, n) {
       }
       const dead = !pack.length || pack.every(m => m.hp <= 0);
       let loot = [];
+      let geoDrop = null, geoPhase = '';
+      if (st.geo && foe.geo) geoPhase = (foe.geo.travelTo ? foe.geo.travelTo !== 'town' : !!foe.geo.area) ? 'area' : 'town';
+      if (dead && foe.geo && st.geo) {
+        if (foe.geo.travelTo) st.geo.at = foe.geo.travelTo;
+        st.geo.dest = null;
+        if (foe.geo.area) st.geo.at = foe.geo.area;
+        if (foe.geo.boss) {
+          st.geo.cleared[foe.geo.area] = true;
+          geoDrop = await bossMapDrop(world, mode, foe.geo.area);
+          if (geoDrop) {
+            st.geo.maps = st.geo.maps.filter(m => m.area !== geoDrop.area);
+            st.geo.maps.push({ area: geoDrop.area, name: geoDrop.name, spots: geoDrop.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, rows: s.rows, done: false })) });
+            lines.push('The boss drops a hidden map: ' + geoDrop.name + ', ' + geoDrop.spots.length + ' spots marked.');
+          }
+        }
+      } else if (!dead && foe.geo && st.geo) {
+        st.geo.dest = null;
+      }
       if (dead) {
         const hoard = await rollHoard(world, foe.cr || 1, tools);
         const alive = chars.filter(c => c.hp > 0);
@@ -2078,7 +2586,7 @@ function words(s, n) {
         }
         lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + ' hit points').join('. ') + '.');
       }
-      st.phase = '';
+      st.phase = dead && geoPhase ? geoPhase : '';
       if (dive) watches = Math.max(0, watches - 1);
       st.watches = watches;
       remember();
@@ -2086,7 +2594,8 @@ function words(s, n) {
         narration: lines.join(' '),
         scene: sceneName,
         summary: words((dead ? 'Defeated ' : 'Fighting ') + ((pack[0] && (pack[0].base || pack[0].name)) || 'a foe') + ' at ' + sceneName, 24),
-        options: dead ? ['Search the bodies', 'Press on', 'Bind wounds'] : ['Press the attack', 'Fall back', 'Help the wounded'],
+        hiddenMap: geoDrop ? { area: geoDrop.area, name: geoDrop.name, spots: geoDrop.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, done: false })) } : undefined,
+        options: dead ? (geoDrop ? ['Search the hidden map', 'Return to town', 'Bind wounds'] : geoPhase ? ['Search the bodies', 'Look at the local map', 'Bind wounds'] : ['Search the bodies', 'Press on', 'Bind wounds']) : ['Press the attack', 'Fall back', 'Help the wounded'],
         changes, loot, requests,
         xp: dead ? partyXP(pack, chars) : null,
         endCombat: dead,
@@ -2199,13 +2708,24 @@ function words(s, n) {
       diveObj
     });
   }
+  /* Fight XP as a changes row (Grok, 2026-12-09, answering Claude): when a fight is won the result also carries
+     changes: [{ who, xp: each }] so a page that applies changes can add each amount to c.xp. The xp field stays. */
+  function xpChangeRows(xp, changes) {
+    if (!xp || !xp.total) return changes;
+    const rows = changes.slice();
+    for (const who of xp.who || []) {
+      if (!who || rows.some(c => c.who === who && typeof c.xp === 'number')) continue;
+      rows.push({ who, xp: xp.each });
+    }
+    return rows;
+  }
   function finishTable(o) {
     const names = (o.chars || []).map(c => c.name).join(', ');
     const summary = o.summary || words(o.narration, 24);
     const body = {
       narration: words(o.narration, 140),
       requests: o.requests || [],
-      changes: (o.changes || []).filter(c => c && c.who && (c.hp || c.addCondition || c.removeCondition)),
+      changes: (o.changes || []).filter(c => c && c.who && (c.hp || c.addCondition || c.removeCondition || typeof c.xp === 'number')),
       loot: (o.loot || []).filter(x => x && x.who && x.item),
       achievement: null,
       scene: o.scene || 'the wastes',
@@ -2214,7 +2734,13 @@ function words(s, n) {
     };
     if (o.combatants) body.combatants = o.combatants;
     if (o.xp && o.xp.total) body.xp = o.xp;
+    body.changes = xpChangeRows(o.xp, body.changes);
     if (o.endCombat) body.endCombat = true;
+    if (o.map) body.map = o.map;
+    if (o.travel) body.travel = o.travel;
+    if (o.trade) body.trade = o.trade;
+    if (o.hiddenMap) body.hiddenMap = o.hiddenMap;
+    if (o.town) body.town = o.town;
     if (o.dive && o.diveObj) body.dive = o.diveObj;
     else if (o.dive) body.dive = { floor: 1, watchesLeft: o.watches, watchesTotal: 6 };
     if (o.positions) body.positions = o.positions;
@@ -2262,12 +2788,19 @@ function words(s, n) {
     if (!c.p) return false;
     return c.p === 'local' || !!(c.key && String(c.key).length > 8);
   };
+  /* Public API for the page (Claude renders it; Grok owns the data and rules).
+     starterTown(world, mode) -> town; localMap(world, mode, party?) -> areas; areaFight(world, mode, areaId, party, {boss});
+     travelLeg(world, mode, from, to, party) -> {rolls, encounter|null}; bossMapDrop(world, mode, areaId) -> hidden map;
+     harvestSpot(spot, total) -> {ok, rows}; shopQuote(world, mode, text, 'buy'|'sell', qty); townRumor(world, mode).
+     mode is CORE (Classic), ASC (Ascension) or DIVE (Dungeon Dive). */
+  window.gocTown = { starterTown, localMap, areaFight, travelLeg, bossMapDrop, harvestSpot, shopQuote, townRumor, normMode };
   ['TG', 'PG'].forEach(k => { loadBook(k).catch(() => {}); });
   if (typeof GOC_BALANCE !== 'undefined' && GOC_BALANCE) {
     window.gocBalance = {
       xpOf, crNum, effCR, xpMult, encounterBudget, diveTilt, pickEncounter,
       bestiary, rollHoard, scaledSaveDC, catalog, lairFor, strikeCount, strikeExpr,
-      attackBonus, saveBonus, prof, mod, numDice
+      attackBonus, saveBonus, prof, mod, numDice,
+      geo, difficultyOf, MAP_BUDGET, partyOf, parseLootPiece, shopMatch, threshold, EASY_T, HARD_T, DEADLY_T
     };
   }
 })();
