@@ -2046,7 +2046,7 @@ function inviteHTML(){const T=window.gocTester,show=!window.gocStandalone||(T&&T
 async function inviteMake(){const f=($('#invF').value||'').trim(),l=($('#invL').value||'').trim(),o=$('#invOut');if(!f||!l){o.innerHTML='<p class="tutno">Type a first and last name.</p>';return}
  const slug=invSlug(f,l),owner=false,code=slug+'.'+(await invSig(slug,owner?'owner':'tester'))+(owner?'.o':''),url=INVITE_BASE+'?invite='+code,name=f+' '+l;
  const L=invMade().filter(x=>x.url!==url);L.push({name,url,owner,at:Date.now()});try{localStorage.setItem('goc-invites-made',JSON.stringify(L.slice(-60)))}catch(e){}
- const msg=`${f}, you're invited to test God of the Cataclysm! Open this link on your phone: ${url}\n\niPhone: open it in Safari, then Share → Add to Home Screen (paste the link once in the home-screen app).\nAndroid/Samsung: open it in Chrome or Samsung Internet, then tap Install app (or menu → Add to Home screen).`;
+ const msg=`${f}, you're invited to test God of the Cataclysm! Open this link on your phone: ${url}\n\niPhone: open it in Safari, then Share → Add to Home Screen (if it asks for the link there, paste it once).\nAndroid/Samsung: open it in Chrome or Samsung Internet, then tap Install app (or menu → Add to Home screen).`;
  o.innerHTML=`<div class="tutres"><b>Link for ${esc(name)}</b><div style="word-break:break-all;font-size:13px;margin:6px 0">${esc(url)}</div><div class="row" style="gap:8px"><button class="pri" data-invcopy="${esc(url)}">Copy link</button>${navigator.share?`<button data-invshare="${esc(msg)}">Share…</button>`:''}<button data-invcopy="${esc(msg)}">Copy invite message</button></div></div>`}
 /* Subclass preview (Grok's handoff, 2026-12-09): every subclass of the chosen class for this world, with the level it is
    chosen at, a one-line theme from the books, focus stats and signature features by level. */
@@ -2078,7 +2078,7 @@ async function fbAct(a,t){const pop=document.getElementById('invPop');if(a==='cl
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isAndroid=()=>/Android/.test(navigator.userAgent),isSamsung=()=>/SamsungBrowser/.test(navigator.userAgent);
 const isInstalled=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-function installTip(){if(isInstalled())return'';if(isIOS())return'On iPhone/iPad: in Safari tap Share → Add to Home Screen. The first time you open it from the home screen, paste your invite link once (copy it below).';
+function installTip(){if(isInstalled())return'';if(isIOS())return'On iPhone/iPad: in Safari tap Share → Add to Home Screen. If the home-screen app asks for your invite link, paste it once (copy it below); it remembers you after that.';
  if(isAndroid())return isSamsung()?'On Samsung Internet: tap the menu (☰) → Add page to → Home screen, or tap the install icon in the address bar.':'On Android: tap Install app below, or in Chrome tap ⋮ → Add to Home screen (or Install app).';return'On a phone, add it to your home screen to keep it like an app.'}
 function installBtnHTML(){return window.gocInstallEvt&&!isInstalled()?'<button class="chip pri" id="installApp">📲 Install app</button>':''}
 /* Android Back button: step back inside the game (close a panel, leave a game, go to the home menu) instead of closing the app. */
