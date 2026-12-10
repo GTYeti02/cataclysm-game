@@ -2580,7 +2580,7 @@ render();
   const tm=setTimeout(()=>{S.dbNote='Saved games are taking a while to load.';S.gamesLoaded=true;if(!G())render()},10000);
   store().collection('games').orderBy('updated','desc').limit(50).onSnapshot(q=>{clearTimeout(tm);S.dbNote='';S.gamesLoaded=true;S.games=q.docs.map(x=>x.data());if(!G())render()},e=>{clearTimeout(tm);S.gamesLoaded=true;S.dbNote='Saved games could not be loaded on this device.';render()});
   render()})();
-window.__ct={pxSVG,W,CL,PXSKIN,PXHAIR,G,S,aiDM,aiParty,favorResolve,factionStep,saveWorld,godResolve,godStep,openGame,home,godRule:typeof godRule!=="undefined"?godRule:null};
+window.__ct={pxSVG,W,CL,PXSKIN,PXHAIR,G,S,aiDM,aiParty,saveGame,favorResolve,factionStep,saveWorld,godResolve,godStep,openGame,home,godRule:typeof godRule!=="undefined"?godRule:null};
 }
 </script>
 </body>

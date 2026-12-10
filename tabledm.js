@@ -1590,7 +1590,7 @@ function words(s, n) {
         const mm = p.match(/(STR|DEX|CON|INT|WIS|CHA)\s+(\d+)/i);
         if (mm) stats[mm[1].toLowerCase()] = +mm[2];
       }
-      const id = m[2].split('—')[0].trim().split(/\s+/);
+      const id = m[2].split('—')[0].trim().replace(/^(male|female)\s+/i, '').split(/\s+/);  /* Claude: the page now writes 'female Elf Fighter' */
       out.push({
         name: m[1].trim(),
         race: id[0] || 'Human',
@@ -1716,7 +1716,7 @@ function words(s, n) {
       who: c.name,
       text: (hero
         ? c.name + ' stays with ' + hero + ' and ' + (QUIP[c.cls] ? pick(QUIP[c.cls]) : 'watches their lead')
-        : c.name + ' ' + pick(QUIP[c.cls] || QUIP.Fighter)) + (human ? ', following: ' + words(human, 14) : ' at ' + scene.split(':')[0]) + '.'
+        : c.name + ' ' + pick(QUIP[c.cls] || QUIP.Fighter)) + (human && !/\?\s*$/.test(words(human, 14)) ? ', following: ' + words(human, 14) : ' at ' + scene.split(':')[0]) + '.'
     }));
     return { actions };
   }
@@ -1836,7 +1836,7 @@ function words(s, n) {
   }
   function attackAsks(chars, ac, reason) {
     const live = (chars || []).filter(c => c && c.hp > 0).slice(0, 6);
-    const src = live.length ? live : (chars || []).slice(0, 1);
+    const src = live;  /* Claude, 2026-12-09: never ask a downed character to attack; a downed party gets the rescue scene in tableDM */
     const req = [];
     for (const c of src) {
       const n = strikeCount(c);
@@ -2257,7 +2257,7 @@ function words(s, n) {
       const bud = encounterBudget(level, Math.max(1, chars.length), soloFight, tilt);
       const named = mons.filter(m => {
         const nm = String(m.name || '').toLowerCase();
-        return nm.length > 4 && beatBlob.toLowerCase().includes(nm) && xpOf(m.eff != null ? m.eff : effCR(m)) <= bud * 1.5;
+        return nm.length > 4 && beatBlob.toLowerCase().includes(nm) && xpOf(m.eff != null ? m.eff : effCR(m)) <= bud * (level <= 2 ? 1 : 1.5);  /* Claude: no stretch at levels 1-2 */
       });
       let enc = opts.pack && opts.pack.length ? opts.pack : pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
       if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, tilt);
@@ -2296,6 +2296,19 @@ function words(s, n) {
 
     /* Starter town (Claude, 2026-12-09, at Jonathan's request): the page sends a STARTER TOWN line on the opening turn.
        The story begins there with no fight; the first fight starts when the party leaves town or takes the job. */
+    /* Downed party (Claude, 2026-12-09, tester prep): if every character is at 0 HP, end the fight with a rescue
+       instead of more attack rolls. They wake in the starter town (or a safe spot) at 1 HP, some coin lost. */
+    if (st.combat && chars.length && chars.every(c => c.hp <= 0)) {
+      const foe = (st.combat.pack && st.combat.pack[0] && (st.combat.pack[0].base || st.combat.pack[0].name)) || 'the enemy';
+      const safe = st.town ? st.town.name : 'a safe camp';
+      st.combat = null; st.phase = st.town ? 'town' : ''; st.beat = 0;
+      remember();
+      return finishTable({
+        narration: `Everything goes dark. ${foe} leaves you for dead, but you are found by passing scavengers and carried back to ${safe}. You wake hours later, bruised and alive, with 1 hit point each. Some of your coin is gone. Rest, regroup, and try again.`,
+        scene: safe, summary: 'The party was defeated and rescued; recovering in ' + safe + '.',
+        options: ['Rest for the night', 'Head out again', 'Ask around about the trouble'],
+        changes: chars.map(c => ({ who: c.name, hp: 1, removeCondition: 'unconscious' })), chars, hero, dive, watches });
+    }
     const townM = prompt.match(/STARTER TOWN: ([^.\n]+)\.\s*([^\n]*?)\s*Merchants: ([^\n]*?)\.\s*Trouble: ([^\n]*)/);
     if (opening && townM) { st.town = { name: townM[1].trim(), desc: townM[2].trim(), merch: townM[3].trim(), trouble: townM[4].trim() }; st.geo = { at: 'town', maps: [], cleared: {}, dest: null }; }
     const leaving = /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward)\b/.test(said);
@@ -2408,17 +2421,18 @@ function words(s, n) {
     }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
       const T = st.town, who = names.length ? names.join(', ') : 'The party';
-      const merch = T.merch.split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
+      let restHeal = [];
+      const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
       let narration;
       if (opening) narration = `${who} arrive in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
       else if (/shop|buy|sell|trade|merchant|store|gear|supplies/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
-      else if (/rest|sleep|inn|bed|recover/.test(said)) narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested.`;
+      else if (/rest|sleep|inn|bed|recover/.test(said)) { narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested, at full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); }
       else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
       else narration = `${T.name} goes about its day around you. ${T.desc}`;
       st.phase = 'town';
       remember();
       const opts = ['Head out: ' + words(st.adv || 'the road', 6), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
-      return finishTable({ narration, scene: T.name, summary: 'In ' + T.name + ', the starter town.', options: opts, chars, hero, dive, watches });
+      return finishTable({ narration, scene: T.name, summary: 'In ' + T.name + ', the starter town.', options: opts, changes: restHeal, chars, hero, dive, watches });
     }
     const leftTown = st.phase === 'town' && leaving;
     if (leftTown) { st.phase = ''; st.beat = 0; }
@@ -2668,7 +2682,7 @@ function words(s, n) {
       remember();
       const who = (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
       return finishTable({
-        narration: (blurb(ruleBeat.text, 2) || 'You look closer.') + ' This calls for a ' + skill.toLowerCase() + '.',
+        narration: (blurb(ruleBeat.text, 2) || 'You look closer.') + ' This calls for ' + (/^[aeiou]/i.test(skill) ? 'an ' : 'a ') + skill.toLowerCase() + '.',
         scene: sceneName,
         summary: words(sceneName + ': a ' + skill + ' at DC ' + dc, 24),
         options: ['Try a different approach', 'Help with the check', 'Back away'],
