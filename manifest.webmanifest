@@ -17,9 +17,10 @@
    "type": "image/png"
   },
   {
-   "src": "icon.svg",
-   "sizes": "any",
-   "type": "image/svg+xml"
+   "src": "icon-512-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
   }
  ]
 }
