@@ -8,10 +8,13 @@ async function sig(slug,role){const b=new TextEncoder().encode(SECRET+'|'+slug+'
 window.gocInviteSig=sig;
 const css=document.createElement('style');css.textContent='html.gocgate body>*:not(#gocLock){display:none!important}#gocLock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e171c;color:#e8eef0;font:16px/1.5 system-ui;text-align:center;z-index:99999}#gocLock h1{font-size:24px;margin:0 0 8px}';
 document.head.appendChild(css);document.documentElement.classList.add('gocgate');
-function lock(msg){const show=()=>{let d=document.getElementById('gocLock');if(!d){d=document.createElement('div');d.id='gocLock';document.body.appendChild(d)}d.innerHTML='<div><h1>God of the Cataclysm</h1><p>'+msg+'</p></div>'};if(document.body)show();else document.addEventListener('DOMContentLoaded',show)}
+function lock(msg){const show=()=>{let d=document.getElementById('gocLock');if(!d){d=document.createElement('div');d.id='gocLock';document.body.appendChild(d)}
+ d.innerHTML='<div style="max-width:420px;width:100%"><h1>God of the Cataclysm</h1><p>'+msg+'</p><label for="gocInv" style="display:block;text-align:left;font-size:14px;margin:18px 0 6px">Paste your invite link</label><input id="gocInv" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…?invite=…" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #2c3b44;background:#152027;color:#e8eef0;font-size:16px"><button id="gocGo" style="width:100%;margin-top:10px;min-height:48px;border-radius:10px;border:0;background:#2fb5b0;color:#04201f;font-weight:700;font-size:16px">Open the game</button><p style="font-size:13px;opacity:.7;margin-top:14px">On iPhone the home-screen app keeps its own storage, so paste your link here once and it will remember you.</p></div>';
+ d.querySelector('#gocGo').onclick=()=>{const v=d.querySelector('#gocInv').value.trim(),m=v.match(/invite=([^&#\s]+)/),c=m?decodeURIComponent(m[1]):v;if(!c)return;location.replace(location.pathname+'?invite='+encodeURIComponent(c))}};
+ if(document.body)show();else document.addEventListener('DOMContentLoaded',show)}
 (async()=>{try{
  const u=new URL(location.href),p=u.searchParams.get('invite');let code=p||localStorage.getItem(K)||'';
- if(!code){lock('This game is in private testing. Open it from the invite link you were sent.');return}
+ if(!code){lock('This game is in private testing. Open it from the invite link you were sent, or paste that link below.');return}
  const m=code.match(/^([a-z0-9-]{2,60})\.([0-9a-f]{10})(\.o)?$/);if(!m){lock('That invite link is not valid. Ask for a new one.');return}
  const role=m[3]?'owner':'tester';if(await sig(m[1],role)!==m[2]){lock('That invite link is not valid. Ask for a new one.');return}
  let rev=[];try{const r=await fetch('invites.json',{cache:'no-store'});if(r.ok)rev=((await r.json()).revoked||[]).map(x=>String(x).toLowerCase())}catch(e){}
