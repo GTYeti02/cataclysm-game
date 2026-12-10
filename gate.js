@@ -19,6 +19,7 @@ function lock(msg){const show=()=>{let d=document.getElementById('gocLock');if(!
  const role=m[3]?'owner':'tester';if(await sig(m[1],role)!==m[2]){lock('That invite link is not valid. Ask for a new one.');return}
  let rev=[];try{const r=await fetch('invites.json',{cache:'no-store'});if(r.ok)rev=((await r.json()).revoked||[]).map(x=>String(x).toLowerCase())}catch(e){}
  if(rev.includes(m[1])){localStorage.removeItem(K);lock('This invite link has been switched off. Ask for a new one if you should still have access.');return}
+ if(/\/preview\//.test(location.pathname)&&role!=='owner'){lock('This is the private preview build. <a style="color:#2fb5b0" href="'+location.pathname.replace(/preview\/.*$/,'')+'">Open the game</a> instead.');return}
  localStorage.setItem(K,code);window.gocTester={slug:m[1],name:m[1].split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' '),owner:role==='owner'};
  if(p){u.searchParams.delete('invite');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash)}
  document.documentElement.classList.remove('gocgate');const l=document.getElementById('gocLock');if(l)l.remove();

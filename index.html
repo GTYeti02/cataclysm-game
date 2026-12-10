@@ -351,6 +351,7 @@ button.gsl:hover{border-color:var(--acc)}
 .invitebox summary{cursor:pointer;min-height:44px;padding:4px 0;line-height:1.4}.invrow{align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
 .subprev summary{cursor:pointer;min-height:44px;padding:4px 0;line-height:1.4}.subrow{padding:10px 0;border-top:1px dashed var(--line)}.subfeat{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.45}
 .welcomebox{border-left:4px solid #2dd4bf}.fbbtn{display:block;margin:0 auto 10px}
+.relbox{border-left:4px solid #a78bfa}.relbox.prev{border-left-color:#f59e0b;background:color-mix(in srgb,#f59e0b 8%,var(--panel))}.relbox a.chip{text-decoration:none;display:inline-flex;align-items:center;padding:8px 14px;border-radius:999px;border:1px solid var(--line,#ccc);color:inherit;font-weight:600}.relbox a.chip.pri{background:#f59e0b;border-color:#f59e0b;color:#1a1200}
 </style>
 </head>
 <body>
@@ -584,7 +585,7 @@ function table(){const L=tlay(),r=role(),D=desk(),Wd=wide(),ck=isDM()?'dmsay':'c
     if(D){m.innerHTML=`<div class="tbl ${Wd&&B.length?'three':''}">${stage}${dock(A,S.ta,'a')}${Wd?dock(B,S.tb,'b'):''}</div>`;
       [ 'story',ck,S.ta,Wd?S.tb:null].filter(Boolean).forEach(k=>fillW(k,true))}
     else{const cur=S.mt,isStory=cur==='story';const more=cur==='more';
-      m.innerHTML=`<div class="tbl mob">${isStory?stage:more?`<section class="dock"><div class="dhead"><b>More</b></div><div class="pb dbody"><div class="moregrid">${[...A,...B].filter(k=>!mob.includes(k)).map(k=>`<button data-mt="${k}"><span>${ICON[k]||''}</span>${esc(SHORT[k]||WG[k].t)}</button>`).join('')+(window.gocTester?'<button id="fbOpen"><span>💬</span>Feedback</button>':'')}<button id="layoutBtn2"><span>⚙️</span>Customize</button></div></div></section>`:`<section class="dock"><div class="dhead"><b>${esc(WG[cur].t)}</b></div><div class="pb dbody" id="pb-${cur}"></div></section>`}
+      m.innerHTML=`<div class="tbl mob">${isStory?stage:more?`<section class="dock"><div class="dhead"><b>More</b></div><div class="pb dbody"><div class="moregrid">${[...A,...B].filter(k=>!mob.includes(k)).map(k=>`<button data-mt="${k}"><span>${ICON[k]||''}</span>${esc(SHORT[k]||WG[k].t)}</button>`).join('')+(window.gocTester?'<button id="fbOpen"><span>💬</span>Feedback</button><button id="logExport"><span>📤</span>Export log</button>':'')}<button id="layoutBtn2"><span>⚙️</span>Customize</button></div></div></section>`:`<section class="dock"><div class="dhead"><b>${esc(WG[cur].t)}</b></div><div class="pb dbody" id="pb-${cur}"></div></section>`}
       <nav class="mbar">${['story',...mob,'more'].map(k=>`<button data-mt="${k}" aria-current="${k===cur||(k==='more'&&![ 'story',...mob].includes(cur))}"><span>${ICON[k]}</span>${esc(k==='more'?'More':SHORT[k])}</button>`).join('')}</nav></div>`;
       if(isStory){fillW('story',true);fillW(ck,true)}else if(!more)fillW(cur,true)}
     const st=$('#strip');if(st)st.innerHTML=stripHTML();cmapFill();
@@ -830,7 +831,7 @@ function menuView(){$('#title').textContent='Home menu';const m=$('#main');m.cla
  const cont=recentGames.length?`<div class="card"><h3 style="margin-top:0">Continue</h3>${recentGames.map(g=>`<button class="gsl" data-open="${esc(g.id)}">${g.type==='god'?'🌌':'🗡️'} <b>${esc(g.title)}</b> <span class="muted">${esc((W[g.world]||{}).name||'')} · ${esc((MODES[gmode(g)]||{}).name||'')}</span></button>`).join('')}</div>`:'';
  const fileWarn=location.protocol==='file:'?'<div class="card">Open this through a web address (GitHub Pages, or a local server started in the app folder). A file link cannot load the books.</div>':'';
  m.innerHTML=`<div class="view"><div class="wrap"><img class="homeart" src="art/ui/UI-007.jpg" onerror="this.onerror=null;this.src='art/MP-001.jpg'" alt="The world after the Cataclysm"><div style="text-align:center;margin:6px 0 14px"><h1 style="margin:0">God of the Cataclysm</h1><p class="muted" style="margin:4px 0 0">Machine Age and Primal Age. Single Player, Party, DM, World and Pantheon. Your save stays on this phone.</p></div>${fileWarn}${S.dbNote?`<div class="card">${esc(S.dbNote)}</div>`:''}${cont}
- ${welcomeHTML()}<button class="mbtn mlearn" data-mm="learn"><span class="mt"><span class="mi">🎓</span>New to tabletop games?${tutDone()?'<span class="mcount">✓ done</span>':''}</span><span class="md">Learn to play in about ten minutes: dice, checks, combat and your first fight. No experience needed.</span><span class="mx">Tutorial · start here if you have never played</span></button>
+ ${relHTML()}${welcomeHTML()}<button class="mbtn mlearn" data-mm="learn"><span class="mt"><span class="mi">🎓</span>New to tabletop games?${tutDone()?'<span class="mcount">✓ done</span>':''}</span><span class="md">Learn to play in about ten minutes: dice, checks, combat and your first fight. No experience needed.</span><span class="mx">Tutorial · start here if you have never played</span></button>
  <div class="mmenu">${MMODES.map(([k,i,n,d,x])=>{const c=menuCount(k);return`<button class="mbtn" data-mm="${k}"><span class="mt"><span class="mi">${i}</span>${n}${c?`<span class="mcount">${c}</span>`:''}</span><span class="md">${d}</span><span class="mx">${x}</span></button>`}).join('')}</div>
  <div class="row" style="justify-content:center;margin-top:14px"><button class="ghost" id="openBooks">📚 Read the books</button></div>
  ${testerHTML()}${aiModeHTML()}${inviteHTML()}<p class="muted" style="text-align:center;font-size:13px">${S.db?'Shared worlds: everyone who opens this table on claude.ai sees the same games.':'Your games stay in this browser.'}</p></div></div>`}
@@ -2072,7 +2073,7 @@ function fbOpen(){const g=G(),ctx=[`Tester: ${(window.gocTester||{}).name||'unkn
  <label for="fbKind">What kind?</label><select id="fbKind"><option>Something broke</option><option>Something was confusing</option><option>Idea or wish</option><option>I loved this</option></select>
  <label for="fbText" style="margin-top:8px">What happened? What did you expect?</label><textarea id="fbText" rows="4" placeholder="I tapped … and then …"></textarea>
  <p class="muted" style="font-size:12px;margin:6px 0">Sent along: ${esc(ctx.join(' · '))}</p>
- <div class="row" style="gap:8px">${navigator.share?'<button class="pri" data-fb="share">Share…</button>':''}<button ${navigator.share?'':'class="pri"'} data-fb="copy">Copy text</button></div><p class="muted" style="font-size:12px;margin:6px 0 0">Send it to Jonathan by text, email or chat.</p></div>`;S.fbCtx=ctx}
+ <div class="row" style="gap:8px">${navigator.share?'<button class="pri" data-fb="share">Share…</button>':''}<button ${navigator.share?'':'class="pri"'} data-fb="copy">Copy text</button></div><p class="muted" style="font-size:12px;margin:6px 0 0">Send it to Jonathan by text, email or chat.</p>${G()?'<button class="chip" id="logExport" style="margin-top:8px">📤 Also send my game log (a file)</button>':''}</div>`;S.fbCtx=ctx}
 async function fbAct(a,t){const pop=document.getElementById('invPop');if(a==='close'){if(pop)pop.innerHTML='';return}const txt=`God of the Cataclysm feedback\n${$('#fbKind').value}: ${$('#fbText').value.trim()||'(no details)'}\n\n${(S.fbCtx||[]).join('\n')}`;
  if(a==='share'){try{await navigator.share({title:'God of the Cataclysm feedback',text:txt});if(pop)pop.innerHTML=''}catch(e){}return}
  try{await navigator.clipboard.writeText(txt);t.textContent='Copied ✓ — paste it in a message'}catch(e){t.textContent='Press and hold the text box to copy'}}
@@ -2088,6 +2089,29 @@ function navDeep(){return!!(document.getElementById('invPop')||{}).innerHTML||!!
 function navSync(){if(!window.gocStandalone)return;try{if(navDeep()&&!(history.state&&history.state.goc))history.pushState({goc:1},'')}catch(e){}}
 document.addEventListener('click',()=>setTimeout(navSync,30),true);
 window.addEventListener('popstate',()=>{if(!window.gocStandalone)return;const pop=document.getElementById('invPop');if(pop&&pop.innerHTML){pop.innerHTML='';document.body.classList.remove('invopen')}else if($('#modal')&&$('#modal').innerHTML){$('#modal').innerHTML=''}else if(G()){home()}else if(S.menu&&S.menu!=='home'){S.menu='home';S.pvKey='';render0()}setTimeout(navSync,50)});
+/* Staged releases (phone version). The tester build lives at the site root; every change first goes to /preview/,
+   which only owner links open. "Push update to testers" (a GitHub Action in cataclysm-game) copies the preview to the root
+   and writes release.json; testers then see a What's new pop-up once. */
+const REL_ACTION='https://github.com/GTYeti02/cataclysm-game/actions/workflows/promote.yml';
+const isPreview=()=>/\/preview\//.test(location.pathname);
+const relRoot=()=>isPreview()?location.pathname.replace(/preview\/.*$/,''):location.pathname.replace(/[^/]*$/,'');
+async function relJSON(path){try{const r=await fetch(path,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}}
+async function relCheck(){if(!window.gocStandalone)return;const T=window.gocTester||{};
+ if(isPreview()){const live=await relJSON(relRoot()+'release.json')||{ids:[]},notes=(await relJSON('release-notes.json')||{}).notes||[],pend=notes.filter(n=>!(live.ids||[]).includes(n.id));S.relPending=pend;S.relLive=live;render();return}
+ const rel=await relJSON('release.json');if(!rel||!rel.version)return;S.relLive=rel;let seen='';try{seen=localStorage.getItem('goc-seen-release')||''}catch(e){}
+ if(!seen){try{localStorage.setItem('goc-seen-release',rel.version)}catch(e){}return}
+ if(seen!==rel.version&&(rel.notes||[]).length){openModal(`<h2>✨ What's new</h2><p class="muted" style="margin-top:0">Update of ${esc(new Date(rel.date||Date.now()).toLocaleDateString())}</p><ul style="padding-left:18px;line-height:1.5">${rel.notes.map(n=>`<li>${esc(n.text)}</li>`).join('')}</ul><button class="pri" id="relOk" style="width:100%">Let's play</button>`)}else{try{localStorage.setItem('goc-seen-release',rel.version)}catch(e){}}}
+function relHTML(){if(!window.gocStandalone)return'';const T=window.gocTester||{};
+ if(isPreview()){const P=S.relPending||[];return`<div class="card relbox prev"><b>🧪 Preview build</b><p style="margin:6px 0">Only owner links see this. Testers are on the last pushed update.</p>${P.length?`<div style="font-size:14px"><b>${P.length} change${P.length>1?'s':''} waiting for testers:</b><ul style="margin:4px 0 8px;padding-left:18px">${P.slice(-12).map(n=>`<li>${esc(n.text)}</li>`).join('')}</ul></div>`:'<p class="muted" style="font-size:13px">Nothing new since the last push.</p>'}<div class="row" style="gap:8px;flex-wrap:wrap"><a class="chip pri" href="${REL_ACTION}" target="_blank" rel="noopener">🚀 Push update to testers</a><a class="chip" href="${relRoot()}">Open the tester version</a></div><p class="muted" style="font-size:12px;margin:6px 0 0">The button opens GitHub: tap "Run workflow", then the green "Run workflow" button. Testers get the update within a minute or two.</p></div>`}
+ if(T.owner)return`<div class="card relbox"><b>🧪 Owner</b> <span class="muted" style="font-size:13px">You're on the tester version${S.relLive&&S.relLive.date?' (pushed '+esc(new Date(S.relLive.date).toLocaleDateString())+')':''}.</span><div class="row" style="gap:8px;margin-top:6px"><a class="chip pri" href="${relRoot()}preview/">Open preview</a></div></div>`;return''}
+/* Export my game log: a file testers can send to Jonathan (share sheet on phones, download elsewhere). */
+async function exportLog(){const g=G();if(!g){note('Open a game first, then export its log.');return}
+ const T=window.gocTester||{},data={exported:new Date().toISOString(),tester:T.name||null,build:document.lastModified,release:(S.relLive||{}).version||null,preview:isPreview(),device:{ua:navigator.userAgent,w:innerWidth,h:innerHeight,installed:isInstalled()},
+  game:{title:g.title,world:g.world,mode:gmode(g),style:(PS(g)||{}).n,dm:g.dm&&g.dm.type,scene:g.scene,summary:g.summary,town:g.town||null,created:g.created||null,chars:(g.chars||[]).map(c=>({name:c.name,race:c.race,cls:c.cls,sub:c.sub,level:c.level,xp:c.xp||0,hp:c.hp,maxhp:c.maxhp,ac:c.ac,stats:c.stats,inv:c.inv,eq:c.eq,ctrl:c.ctrl==='ai'?'ai':'player',conds:c.conds}))},
+  log:(S.log||[]).map(e=>({t:e.ts,k:e.k,who:e.who,text:e.text})),events:((g.stats||{}).ev||[]).slice(-1500)};
+ const txt=JSON.stringify(data,null,1),fn=`cataclysm-log-${(T.slug||'player')}-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;
+ try{const f=new File([txt],fn,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'God of the Cataclysm game log',text:`Game log from ${T.name||'a tester'}: ${g.title}`});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);note('Game log saved as '+fn+'. Send that file to Jonathan.')}
 function giveStarter(c,w,bg){const B=BGS[w][bg]?bg:bgSug(c.cls,w);const D=BGS[w][B];c.bg=B;c.skills=[...new Set([...(c.skills||[]),...D.sk.filter(x=>SK[x])])];c.inv=invNorm([...kitOf(c.cls,w),...D.eq,D.gp+' gp'].join('; '));c.notes=`Background: ${B}${D.tl?' (tools: '+D.tl+')':''}. ${D.ft}`+(c.notes?' | '+c.notes:'');return c}
 function seatsSync(n){S.ngSeats=S.ngSeats||[];while(S.ngSeats.length<n)S.ngSeats.push({me:S.ngSeats.length===0&&S.menu==='player',bg:''});S.ngSeats.length=n;return S.ngSeats}
 function seatsHTML(k){const hw=S.homeWorld||'T',n=+(($('#ng-n')||{}).value||S.ngN||4),l=+(($('#ng-l')||{}).value||1);const seats=seatsSync(n);const prev=presetParty(hw,n,l,S.homeMode||'CORE');const mine=seats.filter(x=>x.me).length;
@@ -2508,6 +2532,8 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('button,a
   if(t.id==='installApp'&&window.gocInstallEvt){const e=window.gocInstallEvt;window.gocInstallEvt=null;try{e.prompt();await e.userChoice}catch(x){}render();return}
   if(t.id==='welcomeOk'){try{localStorage.setItem('goc-welcomed',(window.gocTester||{}).slug||'1')}catch(e){}const w0=t.closest('.welcomebox');if(w0)w0.remove();return}
   if(t.id==='fbOpen'){return fbOpen()}
+  if(t.id==='logExport'){return exportLog()}
+  if(t.id==='relOk'){try{localStorage.setItem('goc-seen-release',(S.relLive||{}).version||'')}catch(e){}$('#modal').innerHTML='';return}
   if(t.dataset&&t.dataset.fb){return fbAct(t.dataset.fb,t)}
   if(t.dataset&&t.dataset.tut&&S.tut){return tutAct(t.dataset.tut,t)}
   if(t.dataset&&(t.dataset.lk==='pxa'||t.dataset.lk==='pxr')&&G()){const box=t.closest('[data-lkid]'),c=box&&G().chars.find(x=>x.id===box.dataset.lkid);if(!c)return;const cur=pxCur(c);delete cur.gear;let nx={...cur};if(t.dataset.lk==='pxa')nx[t.dataset.k]=pxStep(cur,t.dataset.k,+t.dataset.d);else Object.assign(nx,pxRandom(c.race));c.px={skin:nx.skin,hair:nx.hair,hs:nx.hs,eye:nx.eye,rv:nx.rv,mk:nx.mk,sx:nx.sx};S.lookOpen=c.id;box.innerHTML=`<summary>🎨 Change look</summary>${pxPickHTML(pxCur(c),'lk')}`;box.open=true;const eb=box.closest('.eqbox'),sv=eb&&eb.querySelector(':scope>svg');if(sv)sv.outerHTML=pxSVG(pxOf(c),4);await saveGame({chars:G().chars});return}
@@ -2592,6 +2618,7 @@ render();
   const tableDM=window.gocTableDM;
   S.sample=async(msgs,opts)=>{const live=sample&&window.gocPreferAI&&window.gocPreferAI();if(live){try{return await sample(msgs,opts)}catch(e){if(tableDM&&e&&(e.code==='not_granted'||e.code==='network'))return tableDM(msgs,opts);throw e}}if(tableDM)return tableDM(msgs,opts);if(sample)return sample(msgs,opts);throw Object.assign(new Error('No Dungeon Master is available.'),{code:'not_granted'})};
   if(!db){try{S.uid=localStorage.getItem('ct-uid')||rid();localStorage.setItem('ct-uid',S.uid)}catch(e){}}
+  setTimeout(()=>{try{relCheck()}catch(e){}},1500);
   const tm=setTimeout(()=>{S.dbNote='Saved games are taking a while to load.';S.gamesLoaded=true;if(!G())render()},10000);
   store().collection('games').orderBy('updated','desc').limit(50).onSnapshot(q=>{clearTimeout(tm);S.dbNote='';S.gamesLoaded=true;S.games=q.docs.map(x=>x.data());if(!G())render()},e=>{clearTimeout(tm);S.gamesLoaded=true;S.dbNote='Saved games could not be loaded on this device.';render()});
   render()})();

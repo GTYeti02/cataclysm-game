@@ -1,10 +1,21 @@
-# God of the Cataclysm (web game)
+# God of the Cataclysm — standalone app
 
-Play it: **https://gtyeti02.github.io/cataclysm-game/**
+The same game as the Claude artifact, running on its own in any browser, installable to a phone home screen.
 
-On an iPhone, open the link in Safari, tap **Share**, then **Add to Home Screen**. The game gets its own icon and opens full screen. Saves stay in your browser on that device.
+## Play
+1. Open the hosted page (or `index.html` from a local web server — e.g. `python3 -m http.server` in this folder).
+2. Tap **⚙️ AI** (bottom left), pick a provider, paste your API key, tap **Test**, then **Save**.
+   - **Grok (xAI)** is the default — make a key at console.x.ai.
+   - Also works with Claude (Anthropic), OpenAI, OpenRouter, or a local AI (Ollama / LM Studio).
+3. On a phone: browser menu → **Add to Home Screen** to install it like an app.
 
-It starts in **No AI** mode, where the built-in Dungeon Master runs on your phone. You can connect your own AI key from the Dungeon Master card on the home menu.
+Your key stays in this browser only (localStorage) and is sent only to the provider you picked. You pay that provider for what you use. Saves are kept in this browser too.
 
-## About this repo
-This repo is generated from the `standalone/` folder of the private repo `GTYeti02/god-of-the-cataclysm` (source ref `origin/main`, commit `3c5317a`). Don't edit files here by hand; they get overwritten on the next publish. Make changes in the private repo, then run `publish-game.sh`.
+## What's different from the Claude artifact
+- AI comes from your own key instead of Claude.
+- Cloud **Autopilot** is hidden (it needs Claude's scheduler). The in-game ▶ Play autoplay still works while the page is open.
+- Voice narration uses the browser's built-in voices.
+- No shared online tables between people yet; each device keeps its own games.
+
+## Don't edit this folder
+It is generated. Edit `app/` (the game) or `standalone-src/` (the AI connector), then run `books/build/build_standalone.py`.

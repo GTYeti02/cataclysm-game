@@ -159,5 +159,5 @@ const css=`#aibtn{position:fixed;right:10px;top:calc(6px + env(safe-area-inset-t
 .aiset-help{font-size:12.5px;opacity:.75;margin:4px 0}.aiset-msg{background:#3b2a12;border-radius:8px;padding:8px}`;
 function boot(){const s=document.createElement('style');s.textContent=css;document.head.appendChild(s)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/\/preview\//.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

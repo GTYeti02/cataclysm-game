@@ -1,0 +1,3009 @@
+/* Table DM — on-device Dungeon Master for God of the Cataclysm.
+   Plays every mode from the book JSON in data/ and real dice, with no server
+   and no API key. If the player later saves an AI key (standalone AI settings),
+   the page can prefer that model; this file stays the fallback.
+   Book text is read, never rewritten. */
+(function () {
+  const cache = {};
+  const GM = { T: { CORE: 'TG', ASC: 'RM', DIVE: 'GS' }, P: { CORE: 'PG', ASC: 'SE', DIVE: 'TK' } };
+  const PG = { T: 'TP', P: 'PP' };
+
+  function d(n) {
+    if (window.crypto && crypto.getRandomValues) {
+      const a = new Uint32Array(1);
+      crypto.getRandomValues(a);
+      return 1 + (a[0] % n);
+    }
+    return 1 + Math.floor(Math.random() * n);
+  }
+  function localRoll(expr) {
+    const e = String(expr || '1d20').replace(/\s/g, '').toLowerCase();
+    let tot = 0;
+    const parts = [];
+    const re = /([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/g;
+    let m;
+    while ((m = re.exec(e))) {
+      if (m[3]) {
+        const n = Math.min(+(m[2] || 1), 40);
+        const f = +m[3];
+        const sgn = m[1] === '-' ? -1 : 1;
+        const rs = [];
+        for (let i = 0; i < n; i++) rs.push(d(Math.max(1, f)));
+        const s = rs.reduce((a, b) => a + b, 0);
+        tot += sgn * s;
+        parts.push((sgn < 0 ? '-' : '') + n + 'd' + f + '[' + rs.join(',') + ']');
+      } else if (m[5]) {
+        const v = (m[4] === '-' ? -1 : 1) * +m[5];
+        tot += v;
+        parts.push((v >= 0 ? '+' : '') + v);
+      }
+    }
+    if (!parts.length) { tot = d(20); parts.push('1d20[' + tot + ']'); }
+    return { total: tot, detail: parts.join('') };
+  }
+  async function dice(tools, expr, label) {
+    const t = (tools || []).find(x => x && x.name === 'roll_dice');
+    if (t && t.execute) {
+      try {
+        const r = await t.execute({ expr, label });
+        if (r && typeof r.total === 'number') return r;
+      } catch (e) {}
+    }
+    const r = localRoll(expr);
+    return r;
+  }
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function mod(v) { return Math.floor(((+v || 10) - 10) / 2); }
+  function prof(l) { return 2 + Math.floor(((+l || 1) - 1) / 4); }
+  function sg(n) { n = +n || 0; return (n >= 0 ? '+' : '') + n; }
+  function forPlayers(x, n) {
+  let raw = String(x || '').split(/The truth\s*:/i)[0].split(/\b(?:GM note|For the GM|Don't tell|Do not tell)\b/i)[0];
+  const clean = prose(raw, 500);
+  const bits = clean.split(/(?<=[.!?])\s+/).filter(s => s && !/stat block|statistics|secretly|use the .+ statistics|A short adventure for|characters should reach|ready for the .+ dungeon/i.test(s));
+  return words(bits.join(' '), n || 80);
+}
+function placeFrom(text, fallback) {
+  const known = ['Dimwater', 'Brightgate', 'Last Light', 'Rustport', 'Axiom', 'the Rift Fields', 'the Glow', 'Jade River Town', 'the Thousand Peaks', 'Heavenly Sword Peak', 'the Sacred Tree', 'Blood Moon Valley', 'the Mall at Midnight', 'the Paddies of the Blood Moon'];
+  const hay = String(text || '');
+  for (const p of known) if (hay.includes(p)) return p;
+  const m = hay.match(/\b([A-Z][A-Za-z'’.-]+(?: [A-Z][A-Za-z'’.-]+){0,3}) is (?:a|an|the)\b/);
+  return (m && m[1]) || fallback;
+}
+function words(s, n) {
+    const w = String(s || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    if (w.length <= n) return w.join(' ');
+    return w.slice(0, n).join(' ') + '…';
+  }
+  /* a / an (Grok, 2026-12-09): pick the article by sound, not by spelling alone. */
+  const A_SOUND = /^(uni|use|usu|uti|ubi|eu|ewe|one|once)/i;
+  const AN_SOUND = /^(hour|honest|honou?r|heir)/i;
+  function an(word) {
+    const w = String(word || '').trim().replace(/^[^A-Za-z0-9]+/, '');
+    if (!w) return 'a';
+    if (AN_SOUND.test(w)) return 'an';
+    if (/^[A-Z]{2,}\b/.test(w)) return /^[AEFHILMNORSX]/.test(w) ? 'an' : 'a';
+    if (/^[aeiou]/i.test(w) && !A_SOUND.test(w)) return 'an';
+    return 'a';
+  }
+  function withArticle(word) { return an(word) + ' ' + String(word || '').trim(); }
+  /* Safety net for generated text: fix "a" before a vowel-sound word. Skips all-caps words. */
+  function fixArticles(text) {
+    return String(text == null ? '' : text).replace(/\b([Aa]) (?=([A-Za-z][A-Za-z'’-]*))/g, (m, art, _w, off, whole) => {
+      const w = (whole.slice(off + 2).match(/^[A-Za-z][A-Za-z'’-]*/) || [''])[0];
+      if (!w || /^[A-Z]{2,}$/.test(w)) return m;
+      return an(w) === 'an' && !/^[Aa]n$/.test(art) ? art + 'n ' : m;
+    });
+  }
+  /* Short description that always ends on a full sentence (never cut mid-sentence). */
+  function shortDesc(text, max) {
+    let t = String(text || '').replace(/\*\*?([^*]+)\*\*?/g, '$1').replace(/\s+/g, ' ').replace(/[….]{2,}$/, '').trim();
+    if (!t) return '';
+    const sents = t.split(/(?<=[.!?])\s+(?=[A-Z0-9“"(])/).map(x => x.trim()).filter(Boolean);
+    let out = '';
+    for (const sn of sents) {
+      const next = out ? out + ' ' + sn : sn;
+      if (next.length > max) break;
+      out = next;
+    }
+    if (!out) {
+      const clause = (sents[0] || t).split(/;\s+/)[0].replace(/[,:]+$/, '');
+      if (clause.length <= max && clause.length >= 8 && !/[(\[]$/.test(clause) && (clause.match(/\(/g) || []).length === (clause.match(/\)/g) || []).length) out = clause;
+    }
+    if (!out) return '';
+    return /[.!?]$/.test(out) ? out : out + '.';
+  }
+  function prose(x, n) {
+    let t = String(x || '')
+      .replace(/^(KV|HP|ABIL|SUB|LORE|IMG|TITLE|SUBTITLE|COVERIMG) .+$/gm, '')
+      .replace(/^#{1,6} /gm, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/\*/g, '')
+      .replace(/^>\s?/gm, '')
+      .replace(/^[\s]*[-*]\s+/gm, '')
+      .replace(/\|/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return words(t, n || 80);
+  }
+  function section(prompt, start, end) {
+    const i = prompt.indexOf(start);
+    if (i < 0) return '';
+    const rest = prompt.slice(i + start.length);
+    if (!end) return rest;
+    const j = rest.indexOf(end);
+    return j < 0 ? rest : rest.slice(0, j);
+  }
+  async function loadBook(k) {
+    if (cache[k]) return cache[k];
+    const r = await fetch('data/' + k + '.json');
+    if (!r.ok) throw new Error('book ' + k);
+    cache[k] = await r.json();
+    return cache[k];
+  }
+  function worldOf(p) { return /Primal Age/.test(p) ? 'P' : 'T'; }
+  function modeOf(p) {
+    if (/Dungeon Dive/.test(p)) return 'DIVE';
+    if (/Ascension/.test(p)) return 'ASC';
+    return 'CORE';
+  }
+  function crNum(cr) {
+    const s = String(cr || '');
+    const f = s.match(/(\d+)\s*\/\s*(\d+)/);
+    if (f) return +f[1] / +f[2];
+    const n = s.match(/(\d+(?:\.\d+)?)/);
+    return n ? +n[1] : 1;
+  }
+  function snapCR(cr) {
+    const ladder = [0, 0.125, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
+    let best = 0, gap = 99;
+    for (const k of ladder) {
+      const d = Math.abs(k - cr);
+      if (d < gap) { gap = d; best = k; }
+    }
+    return best;
+  }
+  function parseMon(sec) {
+    const x = sec.x || '';
+    const name = String(sec.s || '').replace(/^\d+\.\s*/, '').trim();
+    if (!name || !/KV Challenge/.test(x)) return null;
+    const ac = +((x.match(/KV Armor Class \| (\d+)/) || [])[1] || 12);
+    const hpM = x.match(/^HP (\d+)d(\d+)(?:\s*[+]\s*(\d+))?/m);
+    let hp = 8;
+    if (hpM) hp = Math.floor(+hpM[1] * (+hpM[2] + 1) / 2) + (+hpM[3] || 0);
+    const atk = x.match(/([+-]\d+) to hit/);
+    const dmg = x.match(/Hit:\s*\d+\s*\(([^)]+)\)/) || x.match(/Hit:\s*(\d+d\d+(?:\s*[+-]\s*\d+)?)/);
+    const cr = (x.match(/KV Challenge \| ([^\n]+)/) || [])[1] || '1';
+    const lore = (x.match(/^LORE (.+)$/m) || [])[1] || '';
+    const abil = x.match(/^ABIL\s+(\d+)\s+(\d+)/m);
+    let attacks = 1;
+    const multi = x.match(/\*\*Multiattack\.\*\*[^\n]*\b(two|three|four|\d+)\b/i);
+    if (multi) {
+      const w = multi[1].toLowerCase();
+      attacks = { two: 2, three: 3, four: 4 }[w] || Math.min(4, +w || 2);
+    }
+    const dice = dmg ? dmg[1].replace(/−/g, '-').replace(/\s/g, '') : '1d6+1';
+    const mon = {
+      name, ac, hp: Math.max(1, hp), atk: atk ? +atk[1] : 3,
+      dmg: dice, attacks, dex: abil ? +abil[2] : 10,
+      cr, lore: prose(lore, 22), chapter: sec.c || '', raw: x
+    };
+    mon.rated = rateBlock(x).cr;
+    return mon;
+  }
+  /* Player-facing titles (subclasses, races, classes, backgrounds...) from the player book. A stat block that shares a
+     name with one of them (Relic Runner, Shadow Sect Assassin) is an NPC title, never a random foe. */
+  async function playerTitles(world) {
+    const ck = 'titles:' + world;
+    if (cache[ck]) return cache[ck];
+    const set = new Set();
+    try {
+      const pb = await loadBook(PG[world]);
+      for (const sec of pb) {
+        if (/KV Challenge/.test(sec.x || '')) continue;
+        const nm = String(sec.s || '').replace(/^\d+\.\s*/, '').trim();
+        if (!nm) continue;
+        set.add(normName(nm));
+        if (nm.includes(':')) set.add(normName(nm.split(':').slice(1).join(':').replace(/^\s*the\s+/i, '')));
+      }
+    } catch (e) {}
+    cache[ck] = set;
+    return set;
+  }
+  async function bestiary(world, mode) {
+    const titles = await playerTitles(world);
+    const keys = [GM[world][mode], GM[world].CORE].filter((k, i, a) => k && a.indexOf(k) === i);
+    const out = [];
+    for (const k of keys) {
+      try {
+        const b = await loadBook(k);
+        for (const s of b) {
+          const m = parseMon(s);
+          if (!m) continue;
+          if (titles.has(normName(m.name))) continue;
+          if (crNum(m.cr) >= 21) continue;
+          if (/ascendant|sovereign|heavenly lord|star-eater/i.test(s.c || '')) continue;
+          m.eff = effCR(m);
+          out.push(m);
+        }
+      } catch (e) {}
+    }
+    if (out.length) return out;
+    return world === 'P'
+      ? [
+          { name: 'Spirit Rat', ac: 12, hp: 7, atk: 4, dmg: '1d4+2', cr: '1/8', lore: 'A lean spirit beast that nests in shrine eaves.' },
+          { name: 'Outer Disciple', ac: 13, hp: 11, atk: 4, dmg: '1d6+2', cr: '1/4', lore: 'A sect student with more pride than training.' }
+        ]
+      : [
+          { name: 'Mutant Rat', ac: 12, hp: 7, atk: 4, dmg: '1d4+2', cr: '1/8', lore: 'A radiation-swollen rat from the service tunnels.' },
+          { name: 'Tin Soldier', ac: 16, hp: 16, atk: 4, dmg: '1d8+2', cr: '1/2', lore: 'A rusted security drone that still follows its last order.' }
+        ];
+  }
+  function pickFoe(mons, level, solo) {
+    const target = Math.max(0.125, solo ? Math.max(0.125, level / 4) : Math.min(level, 1 + level / 2));
+    let pool = mons.filter(m => {
+      const c = crNum(m.cr);
+      return c <= target + 0.6 && c + 0.15 >= Math.min(target, 0.25) && m.hp <= (solo ? 18 + level * 6 : 14 + level * 10);
+    });
+    if (!pool.length) pool = mons.filter(m => m.hp <= 12 + level * 8 && crNum(m.cr) <= target + 1);
+    return pick(pool.length ? pool : mons);
+  }
+  async function itemNames(world) {
+    try {
+      const b = await loadBook(GM[world].CORE);
+      const sec = b.find(s => /Weapons by Rarity/.test(s.s));
+      if (!sec) return null;
+      const names = [];
+      for (const line of sec.x.split('\n')) {
+        if (!line.startsWith('| ') || /d12|Uncommon/.test(line)) continue;
+        const cells = line.slice(2).split('|').map(c => c.trim()).filter(Boolean);
+        if (cells[1]) names.push(cells[1]);
+      }
+      return names.length ? names : null;
+    } catch (e) { return null; }
+  }
+
+  const XP_BY_CR = { 0: 10, 0.125: 25, 0.25: 50, 0.5: 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900, 8: 3900, 9: 5000, 10: 5900, 11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000, 18: 20000, 19: 22000, 20: 25000, 21: 33000, 22: 41000, 23: 50000, 24: 62000, 25: 75000, 26: 90000, 27: 105000, 28: 120000, 29: 135000, 30: 155000 };
+  const EASY_XP = [0, 25, 50, 75, 125, 250, 300, 350, 450, 550, 600, 800, 1000, 1100, 1250, 1400, 1600, 2000, 2100, 2400, 2800];
+  const MED_XP = [0, 50, 100, 150, 250, 500, 600, 750, 900, 1100, 1200, 1600, 2000, 2200, 2500, 2800, 3200, 3900, 4200, 4900, 5700];
+  function xpOf(cr) {
+    const s = snapCR(crNum(cr));
+    return XP_BY_CR[s] != null ? XP_BY_CR[s] : 10;
+  }
+  function partyXP(pack, chars) {
+    const total = (pack || []).reduce((sum, m) => sum + xpOf(m && (m.eff != null ? m.eff : (m.rated != null ? m.rated : m.cr))), 0);
+    const who = (chars || []).filter(c => c && c.name).map(c => c.name);
+    const n = Math.max(1, who.length);
+    return { total, each: Math.floor(total / n), who };
+  }
+  // DMG monster-statistics midpoints: CR, hit points, damage per round, attack bonus, AC.
+  const CR_BENCH = [[0, 4, 1, 3, 13], [0.125, 21, 3, 3, 13], [0.25, 42, 4, 3, 13], [0.5, 60, 7, 3, 13], [1, 78, 11, 3, 13], [2, 93, 17, 3, 13], [3, 108, 23, 4, 13], [4, 123, 29, 5, 14], [5, 138, 35, 6, 15], [6, 153, 41, 6, 15], [7, 168, 47, 6, 15], [8, 183, 53, 7, 16], [9, 198, 59, 7, 16], [10, 213, 65, 7, 16], [11, 228, 71, 8, 17], [12, 243, 77, 8, 17], [13, 258, 83, 8, 18], [14, 273, 89, 8, 18], [15, 288, 95, 8, 18], [16, 303, 101, 9, 18], [17, 318, 107, 10, 19], [18, 333, 113, 10, 19], [19, 348, 119, 10, 19], [20, 378, 131, 10, 19], [21, 423, 149, 11, 19], [24, 558, 203, 12, 21], [30, 828, 311, 14, 23]];
+  function numDice(expr) {
+    const m = String(expr || '').replace(/\s/g, '').match(/(\d+)d(\d+)([+-]\d+)?/i);
+    if (!m) return 0;
+    return +m[1] * (+m[2] + 1) / 2 + (m[3] ? +m[3] : 0);
+  }
+  function nearestBench(value, idx) {
+    let best = CR_BENCH[0], gap = 1e9;
+    for (const row of CR_BENCH) {
+      const d = Math.abs(row[idx] - value);
+      if (d < gap) { gap = d; best = row; }
+    }
+    return best;
+  }
+  function countWord(w) {
+    const t = String(w || '').toLowerCase();
+    const map = { one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+    return map[t] || (+t || 0);
+  }
+  
+  function traitKinds(line) {
+    const s = String(line || '').toLowerCase();
+    const types = ['bludgeoning', 'piercing', 'slashing', 'acid', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'poison', 'psychic', 'radiant', 'thunder'];
+    return types.filter(t => s.includes(t));
+  }
+  function defenseTrait(text) {
+    const res = traitKinds((text.match(/KV Damage Resistances \| ([^\n]+)/) || [])[1]);
+    const imm = traitKinds((text.match(/KV Damage Immunities \| ([^\n]+)/) || [])[1]);
+    const vul = traitKinds((text.match(/KV Damage Vulnerabilities \| ([^\n]+)/) || [])[1]);
+    const bps = (arr) => ['bludgeoning', 'piercing', 'slashing'].every(t => arr.includes(t));
+    const situational = (arr) => arr.length && arr.every(t => t === 'poison' || t === 'psychic');
+    let kind = '';
+    if (bps(imm) || (imm.length >= 3 && !situational(imm))) kind = 'immune';
+    else if (bps(res) || (res.length >= 3 && !situational(res))) kind = 'resist';
+    if (bps(vul)) kind = 'vuln';
+    return kind;
+  }
+  function hpMult(cr, kind) {
+    if (!kind || kind === 'vuln') return kind === 'vuln' ? 0.5 : 1;
+    const c = snapCR(cr);
+    const resist = c <= 4 ? 2 : c <= 10 ? 1.5 : c <= 16 ? 1.25 : 1;
+    const immune = c <= 4 ? 2 : c <= 10 ? 2 : c <= 16 ? 1.5 : 1.25;
+    return kind === 'immune' ? immune : resist;
+  }
+  
+  function hitDamage(rest) {
+    let total = 0, any = false;
+    const re = /(\d+)\s*\(([^)]*\d+d\d+[^)]*)\)/g;
+    let m;
+    while ((m = re.exec(rest))) { total += +m[1]; any = true; }
+    if (!any) {
+      const d = String(rest).match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/);
+      if (d) total = diceAvg(d[1]);
+    }
+    return total;
+  }
+  function parseNamed(chunk) {
+    const attacks = [];
+    const re = /\*\*([^*]+)\.\*\*([^\n]*)/g;
+    let m;
+    while ((m = re.exec(chunk))) {
+      const name = m[1].trim();
+      const rest = m[2];
+      if (/^multiattack$/i.test(name)) continue;
+      const avg = hitDamage(rest);
+      if (!avg) continue;
+      const atk = (rest.match(/([+-]\d+)\s+to hit/) || [])[1];
+      const dc = (rest.match(/DC\s+(\d+)/) || [])[1];
+      attacks.push({
+        name: name.toLowerCase(),
+        avg,
+        atk: atk ? +atk : 0,
+        dc: dc ? +dc : 0,
+        area: /cone|radius|sphere|\bline\b|each creature|every creature/i.test(rest),
+        half: /half as much|or half/i.test(rest),
+        recharge: /recharge|\(1\/day\)|1\/day/i.test(name + ' ' + rest)
+      });
+    }
+    return attacks;
+  }
+  function parseAttacks(text) {
+    const src = String(text);
+    const acts = (src.split(/#### Actions/)[1] || '').split(/#### |KV Loot/)[0];
+    const attacks = parseNamed(acts);
+    const multi = (acts.match(/\*\*Multiattack\.\*\*([^\n]*)/i) || [])[1] || '';
+    const leg = (src.split(/#### Legendary Actions/)[1] || '').split(/#### |KV Loot/)[0];
+    const legendary = [];
+    const re = /\*\*([^*]+)\.\*\*([^\n]*)/g;
+    let m;
+    while ((m = re.exec(leg))) {
+      const name = m[1];
+      const rest = m[2];
+      const cost = +((name + rest).match(/costs?\s+(\d+)\s+actions?/i) || [])[1] || 1;
+      const ref = rest.match(/(?:makes|uses) (?:one |a |an )?([A-Za-z][A-Za-z' -]{2,40}?)(?:\s+attacks?)?(?:\.|,|$)/i);
+      let avg = 0, atk = 0;
+      if (ref) {
+        const label = ref[1].trim().toLowerCase();
+        const hit = attacks.find(a => label.includes(a.name) || a.name.includes(label.replace(/s$/, '')));
+        if (hit) { avg = hit.avg; atk = hit.atk; }
+      }
+      if (!avg) avg = hitDamage(rest);
+      if (avg) legendary.push({ avg, cost: Math.max(1, cost), atk });
+    }
+    return { attacks, multi, legendary };
+  }
+  
+  function findAttack(attacks, label) {
+    const needle = String(label || '').trim().toLowerCase().replace(/^(uses|makes|and)\s+/g, '').replace(/\s+s$/, '').replace(/s$/, '');
+    if (!needle) return null;
+    return attacks.find(a => needle.includes(a.name) || a.name.includes(needle) || a.name.startsWith(needle.slice(0, Math.min(6, needle.length))));
+  }
+  function bitsFrom(clause, attacks, heads) {
+    const bits = [];
+    const times = { once: 1, twice: 2, thrice: 3, 'three times': 3 };
+    let m;
+    const re1 = /\b([A-Za-z][A-Za-z' -]{2,32}?)\s+(once|twice|thrice|three times|\d+\s+times)\b/gi;
+    while ((m = re1.exec(clause))) {
+      const w = m[2].toLowerCase();
+      const n = times[w] || countWord(w);
+      const hit = findAttack(attacks, m[1]);
+      if (hit && n) bits.push({ n, a: hit });
+    }
+    const re2 = /\b(one|two|three|four|five|\d+)\s+([A-Za-z][A-Za-z' -]{2,40}?)attacks?/gi;
+    while ((m = re2.exec(clause))) {
+      const hit = findAttack(attacks, m[2]);
+      const n = countWord(m[1]);
+      if (hit && n) bits.push({ n, a: hit });
+    }
+    if (!bits.length && /\b(two|three|four|five|\d+)\b/i.test(clause)) {
+      const n = countWord((clause.match(/\b(two|three|four|five|\d+)\b/i) || [])[1]);
+      const main = attacks.find(a => a.atk && !a.recharge) || attacks.find(a => !a.recharge);
+      if (main && n) bits.push({ n, a: main });
+    }
+    if (heads && /each head/i.test(clause)) {
+      const bite = findAttack(attacks, 'bite') || attacks.find(a => !a.recharge);
+      if (bite) return [{ n: heads, a: bite }];
+    }
+    return bits;
+  }
+  function routine(attacks, multi, legendary, heads) {
+    const options = String(multi || '').split(/\bor\b/i);
+    let bits = [];
+    let best = -1;
+    for (const opt of (options.length ? options : [''])) {
+      const trial = bitsFrom(opt, attacks, heads);
+      const score = trial.reduce((s, b) => s + b.a.avg * b.n, 0);
+      if (score > best) { best = score; bits = trial; }
+    }
+    if (!bits.length) {
+      const main = attacks.filter(a => !a.recharge).sort((a, b) => b.avg - a.avg)[0];
+      if (main) bits.push({ n: 1, a: main });
+    }
+    let dpr = 0, atk = 0, dc = 0, area = false;
+    for (const b of bits) {
+      let d = b.a.avg * b.n;
+      if (b.a.area) d *= 2;
+      dpr += d;
+      atk = Math.max(atk, b.a.atk || 0);
+      dc = Math.max(dc, b.a.dc || 0);
+      area = area || b.a.area;
+    }
+    const burst = attacks.filter(a => a.recharge).sort((a, b) => b.avg - a.avg)[0];
+    if (burst) {
+      let extra = burst.avg * (burst.area ? 2 : 1);
+      if (burst.half) extra *= 0.75;
+      dpr += extra / 3;
+      if (!atk && burst.atk) atk = burst.atk;
+      if (burst.dc) dc = Math.max(dc, burst.dc);
+    }
+    if (legendary && legendary.length) {
+      const best = legendary.slice().sort((a, b) => (b.avg / b.cost) - (a.avg / a.cost))[0];
+      const uses = Math.floor(3 / best.cost);
+      dpr += best.avg * uses;
+      atk = Math.max(atk, best.atk || 0);
+    }
+    return { dpr, atk, dc };
+  }
+  
+  const CR_ROWS = [[0,1,6,13,0,1,3,13],[0.125,7,35,13,2,3,3,13],[0.25,36,49,13,4,5,3,13],[0.5,50,70,13,6,8,3,13],[1,71,85,13,9,14,3,13],[2,86,100,13,15,20,3,13],[3,101,115,13,21,26,4,13],[4,116,130,13,27,32,5,14],[5,131,145,15,33,38,6,15],[6,146,160,15,39,44,6,15],[7,161,175,15,45,50,6,15],[8,176,190,15,51,56,7,16],[9,191,205,16,57,62,7,16],[10,206,220,17,63,68,7,16],[11,221,235,17,69,74,8,17],[12,236,250,17,75,80,8,17],[13,251,265,18,81,86,8,18],[14,266,280,18,87,92,8,18],[15,281,295,18,93,98,8,18],[16,296,310,18,99,104,9,18],[17,311,325,19,105,110,10,19],[18,326,340,19,111,116,10,19],[19,341,355,19,117,122,10,19],[20,356,400,19,123,140,10,19],[21,401,445,19,141,158,11,20],[22,446,490,19,159,176,11,20],[23,491,535,19,177,194,11,20],[24,536,580,19,195,212,12,21],[25,581,625,19,213,230,12,21],[26,626,670,19,231,248,12,21],[27,671,715,19,249,266,13,22],[28,716,760,19,267,284,13,22],[29,761,805,19,285,302,13,22],[30,806,850,19,303,320,14,23]];
+  function crFromBand(value, minI, maxI) {
+    if (value <= CR_ROWS[0][maxI]) return CR_ROWS[0][0];
+    for (const r of CR_ROWS) if (value <= r[maxI]) return r[0];
+    return 30;
+  }
+  function rowFor(cr) {
+    const s = snapCR(cr);
+    return CR_ROWS.find(r => r[0] === s) || CR_ROWS[CR_ROWS.length - 1];
+  }
+  function stepCR(cr, n) {
+    const ladder = [0, 0.125, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
+    let i = ladder.indexOf(snapCR(cr));
+    if (i < 0) i = 0;
+    return ladder[Math.max(0, Math.min(ladder.length - 1, i + n))];
+  }
+  function defensiveCR(hp, ac, kind) {
+    let cr = crFromBand(Math.max(1, hp), 1, 2);
+    let ehp = hp;
+    for (let i = 0; i < 6; i++) {
+      ehp = hp * hpMult(cr, kind);
+      const next = crFromBand(Math.max(1, ehp), 1, 2);
+      if (next === cr) break;
+      cr = next;
+    }
+    const suggested = rowFor(cr)[3];
+    const delta = Math.trunc(((+ac || 13) - suggested) / 2);
+    return { cr: stepCR(cr, delta), ehp };
+  }
+  function offensiveCR(dpr, atk, dc) {
+    const base = crFromBand(Math.max(0, dpr), 4, 5);
+    const row = rowFor(base);
+    let delta = 0;
+    if (atk) delta = Math.trunc((atk - row[6]) / 2);
+    else if (dc) delta = Math.trunc((dc - row[7]) / 2);
+    return stepCR(base, delta);
+  }
+  function rateStats(stats) {
+    const hp = Math.max(1, +stats.hp || 1);
+    const def = defensiveCR(hp, stats.ac || 13, stats.trait || '');
+    const off = offensiveCR(stats.dpr || 1, stats.atk || 0, stats.dc || 0);
+    const avg = (def.cr + off) / 2;
+    return { cr: snapCR(avg), def: def.cr, off, ehp: def.ehp, dpr: stats.dpr || 0 };
+  }
+  function rateBlock(text) {
+    const x = String(text || '');
+    const hm = x.match(/^HP (\d+)d(\d+)(?:\s*\+\s*(\d+))?/m);
+    let hp = 8;
+    if (hm) hp = Math.floor(+hm[1] * (+hm[2] + 1) / 2) + (+hm[3] || 0);
+    const ac = +((x.match(/KV Armor Class \| (\d+)/) || [])[1] || 12);
+    const parsed = parseAttacks(x);
+    const headWord = (x.match(/starts with (\w+) heads/i) || [])[1];
+    const heads = countWord(headWord) || +headWord || 0;
+    const rout = routine(parsed.attacks, parsed.multi, parsed.legendary, heads);
+    const rated = rateStats({ hp, ac, dpr: rout.dpr || 1, atk: rout.atk, dc: rout.dc, trait: defenseTrait(x) });
+    return Object.assign(rated, { hp, ac, atk: rout.atk, dc: rout.dc });
+  }
+  
+  
+  function effCR(m) {
+    if (!m) return 0.25;
+    let stats = m.rated;
+    if (stats == null && m.raw) stats = rateBlock(m.raw).cr;
+    if (stats == null) {
+      const hp = Math.max(1, +m.hp || 1);
+      const dpr = Math.max(1, numDice(m.dmg) * Math.max(1, +m.attacks || 1));
+      const def = nearestBench(hp, 1);
+      const off = nearestBench(dpr, 2);
+      const dcr = def[0] + Math.trunc(((+m.ac || 13) - def[4]) / 2);
+      const ocr = off[0] + Math.trunc(((+m.atk || 3) - off[3]) / 2);
+      stats = snapCR((dcr + ocr) / 2);
+    }
+    const printed = crNum(m.cr);
+    if (printed && Math.abs(printed - stats) <= 2) return snapCR(printed);
+    return stats;
+  }
+  function xpMult(n) {
+    n = n | 0;
+    if (n <= 1) return 1;
+    if (n === 2) return 1.5;
+    if (n <= 6) return 2;
+    if (n <= 10) return 2.5;
+    if (n <= 14) return 3;
+    return 4;
+  }
+  function encounterBudget(level, count, solo, tilt) {
+    const lv = Math.max(1, Math.min(20, level | 0));
+    const per = MED_XP[lv] || 50;
+    const base = (solo || count <= 1) ? per : per * Math.max(1, count);
+    return Math.round(base * (tilt || 1));
+  }
+  function diveTilt(floor, watchesLeft) {
+    const f = Math.max(1, Math.min(9, +floor || 1));
+    const left = watchesLeft == null || watchesLeft === '' ? 99 : +watchesLeft;
+    let t = 1 + Math.min(0.2, (f - 1) * 0.025);
+    if (left <= 2) t *= 1.25;
+    return t;
+  }
+  function onHit(m) { return numDice(m && m.dmg) * Math.max(1, (m && m.attacks) || 1); }
+  function soloCeiling(level) {
+    const lv = Math.max(1, level | 0);
+    if (lv <= 2) return 7;
+    if (lv <= 4) return 8;
+    if (lv <= 7) return 16;
+    if (lv <= 10) return 24;
+    if (lv <= 14) return 36;
+    return 48;
+  }
+  function soloHpCap(level) {
+    const lv = Math.max(1, level | 0);
+    const strikes = lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+    const per = 5 + Math.floor((lv + 3) / 4);
+    const rounds = lv <= 4 ? 3 : 4;
+    return Math.max(8, Math.round(strikes * per * 0.65 * rounds));
+  }
+  function pickEncounter(mons, level, count, solo, tilt) {
+    const bud = encounterBudget(level, count, solo, tilt);
+    const capN = solo || count <= 1 ? 1 : Math.min(6, Math.max(2, count | 0));
+    const alone = !!(solo || count <= 1);
+    const list = (mons || []).filter(m => m && m.hp > 0);
+    if (!list.length) return [];
+    const cands = [];
+    for (const m of list) {
+      const eff = m.eff != null ? m.eff : effCR(m);
+      const xp = xpOf(eff);
+      if (alone && (onHit(m) > soloCeiling(level) || m.hp > soloHpCap(level))) continue;
+      if (eff > Math.max(1, level) + 3) continue;
+      const maxN = xp > bud * 1.2 ? 1 : capN;
+      for (let n = 1; n <= maxN; n++) {
+        const raw = xp * n;
+        const adj = raw * xpMult(n);
+        if (n === 1 && xp > bud * 1.6) continue;
+        if (n > 1 && adj > bud * 1.55) break;
+        const over = adj > bud ? (adj - bud) * 0.35 : 0;
+        // Awarded XP is the unadjusted total. Weight that total so a
+        // monster (or pair) whose raw XP matches the medium budget beats
+        // a larger pack with the same adjusted XP.
+        cands.push({ m, n, eff, score: Math.abs(adj - bud) + over + Math.abs(raw - bud) * 2 });
+      }
+    }
+    if (!cands.length) {
+      const pool = alone ? list.filter(m => onHit(m) <= soloCeiling(level) && m.hp <= soloHpCap(level)) : list;
+      const src = pool.length ? pool : list;
+      const weak = src.slice().sort((a, b) => (alone ? onHit(a) - onHit(b) : 0) || (a.eff || effCR(a)) - (b.eff || effCR(b)) || a.hp - b.hp)[0];
+      const one = Object.assign({}, weak);
+      one.base = weak.name;
+      one.eff = weak.eff != null ? weak.eff : effCR(weak);
+      if (alone) one.hp = Math.max(1, Math.min(one.hp, soloHpCap(level)));
+      return [one];
+    }
+    cands.sort((a, b) => a.score - b.score);
+    const best = cands[0].score;
+    const band = cands.filter(c => c.score <= best + Math.max(30, bud * 0.12)).slice(0, 8);
+    const choice = pick(band.length ? band : cands.slice(0, 1));
+    const out = [];
+    for (let i = 0; i < choice.n; i++) {
+      const m = Object.assign({}, choice.m);
+      m.name = choice.n > 1 ? choice.m.name + ' ' + (i + 1) : choice.m.name;
+      m.base = choice.m.name;
+      m.eff = choice.eff;
+      if (alone) m.hp = Math.max(1, Math.min(m.hp, soloHpCap(level)));
+      out.push(m);
+    }
+    return out;
+  }
+  /* First fight of a campaign for a fragile party (level 1-2): never harder than the middle of easy and medium. */
+  function firstFightCap(level, count, solo) {
+    const lv = Math.max(1, Math.min(20, level | 0));
+    const n = (solo || count <= 1) ? 1 : Math.max(1, count);
+    return Math.round((((EASY_XP[lv] || 25) + (MED_XP[lv] || 50)) / 2) * n);
+  }
+  function packRate(pack) {
+    const raw = (pack || []).reduce((s, m) => s + xpOf(m.eff != null ? m.eff : effCR(m)), 0);
+    return { raw, adj: Math.round(raw * xpMult((pack || []).length)) };
+  }
+  function packDpr(pack) { return (pack || []).reduce((s, m) => s + onHit(m), 0); }
+  /* Return the pack unchanged when it fits the first-fight cap; otherwise draw a gentler one from the bestiary. */
+  function gentleFirst(mons, pack, level, count, solo) {
+    const cap = firstFightCap(level, count, solo);
+    const dprCap = solo ? soloCeiling(level) : Math.max(7, Math.round((count || 1) * (level <= 1 ? 3.5 : 5)));
+    const fits = pk => pk.length && packRate(pk).adj <= cap && packDpr(pk) <= dprCap;
+    if (fits(pack)) return pack;
+    const pool = (mons || []).filter(m => m && m.hp > 0 && xpOf(m.eff != null ? m.eff : effCR(m)) <= cap && onHit(m) <= dprCap);
+    for (let i = 0; i < 12 && pool.length; i++) {
+      const pk = pickEncounter(pool, level, count, solo, i < 6 ? 0.75 : 0.5);
+      if (fits(pk)) return pk;
+    }
+    const weak = (pool.length ? pool : (mons || [])).slice().sort((a, b) => xpOf(a.eff != null ? a.eff : effCR(a)) - xpOf(b.eff != null ? b.eff : effCR(b)) || onHit(a) - onHit(b))[0];
+    if (!weak) return pack;
+    const one = Object.assign({}, weak);
+    one.base = weak.name;
+    one.eff = weak.eff != null ? weak.eff : effCR(weak);
+    return [one];
+  }
+  function normName(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function findNamed(list, name) {
+    const n = normName(name);
+    if (!n || !list) return null;
+    return list.find(x => normName(x.name) === n) || list.find(x => n.includes(normName(x.name)) || normName(x.name).includes(n)) || null;
+  }
+  function blurb(text, n) {
+    const raw = String(text || '');
+    const lore = (raw.match(/^LORE (.+)$/m) || [])[1];
+    if (lore) return words(prose(lore, 40), (n || 2) * 22);
+    let t = raw.split(/The truth\s*:/i)[0].split(/\b(?:GM note|For the GM|Don't tell|Do not tell)\b/i)[0];
+    const lines = t.split('\n').filter(line => {
+      const s = line.trim();
+      if (!s) return false;
+      if (/^(KV|HP|ABIL|SUB|LORE|IMG|TITLE|#{1,6}\s)/.test(s)) return false;
+      if (/^\|/.test(s)) return false;
+      if (/^[-*]\s+\*\*(?:Lair Actions|Regional Effects)/i.test(s)) return false;
+      if (/A short adventure for|characters should reach|ready for the/i.test(s)) return false;
+      return true;
+    });
+    const quote = lines.filter(l => /^>/.test(l.trim())).map(l => l.replace(/^>\s?/, ''));
+    const flavor = (quote.length ? quote : lines.filter(l => !/^[-*\d]/.test(l.trim()))).join(' ');
+    let clean = prose(flavor || lines.join(' '), 200);
+    const sents = clean.split(/(?<=[.!?])\s+/).filter(s => s && !/DC\s+\d+|saving throw|to hit|stat block|Lair Actions|Regional Effects|KV /i.test(s));
+    const take = (sents.length ? sents : clean.split(/(?<=[.!?])\s+/)).slice(0, n || 2).join(' ');
+    return words(take, (n || 2) * 28);
+  }
+  function ruleSentence(text) {
+    const raw = String(text || '');
+    const m = raw.match(/DC\s+(\d+)\s+([A-Za-z][A-Za-z /]{2,28}?)(?:\s+check|\s+save|\))/i);
+    if (!m) return null;
+    const idx = m.index;
+    const start = Math.max(raw.lastIndexOf('.', idx), raw.lastIndexOf('\n', idx));
+    let end = raw.indexOf('.', idx + m[0].length);
+    if (end < 0) end = Math.min(raw.length, idx + 180);
+    let sentence = prose(raw.slice(start + 1, end + 1), 40);
+    if (sentence.split(' ').length < 14 && end > 0) {
+      const nxt = raw.slice(end + 1).split(/(?<=[.!?])\s+/)[0] || '';
+      if (nxt && !/^(Level up|What's next)/i.test(nxt)) sentence = words(sentence + ' ' + prose(nxt, 30), 40);
+    }
+    const skill = m[2].replace(/\s+/g, ' ').trim();
+    const save = /save/i.test(raw.slice(idx, idx + 48));
+    return { dc: +m[1], roll: skill + (save ? ' save' : ' check'), sentence };
+  }
+  function gearRows(text) {
+    const out = [];
+    for (const line of String(text || '').split('\n')) {
+      if (!/^\s*\|/.test(line)) continue;
+      const cells = line.split('|').map(s => s.trim()).filter(Boolean);
+      if (cells.length < 2) continue;
+      if (/^(item|implant|d\d+|cost|effect)$/i.test(cells[0])) continue;
+      out.push({ name: cells[0].replace(/\*\*/g, ''), effect: shortDesc((cells[cells.length - 1] || '').replace(/\*\*/g, ''), 150) });
+    }
+    return out;
+  }
+  function rarityKey(meta) {
+    const s = String(meta || '').toLowerCase();
+    if (s.includes('legendary') || s.includes('artifact')) return 'legendary';
+    if (s.includes('very rare')) return 'veryrare';
+    if (s.includes('uncommon')) return 'uncommon';
+    if (s.includes('rare')) return 'rare';
+    return '';
+  }
+  function parseItems(book) {
+    const items = { weapon: { uncommon: [], rare: [], veryrare: [], legendary: [] }, wondrous: { uncommon: [], rare: [], veryrare: [], legendary: [] }, relic: [] };
+    let relic = false;
+    for (const sec of book || []) {
+      if (sec.c !== 'Magic Items' && !/Old World Tech|Spirit Artifacts|Surge Mutations/.test(sec.c + ' ' + sec.s)) continue;
+      relic = /Divine Relics/.test(sec.s);
+      for (const line of String(sec.x || '').split('\n')) {
+        if (/^##\s+Divine Relics/.test(line)) relic = true;
+        else if (/^##\s+/.test(line)) relic = false;
+        const m = line.match(/^\*\*([^*]+)\*\*\s+[—-]\s+\*([^*]+)\*\.?\s*(.*)$/);
+        if (!m) continue;
+        const rar = rarityKey(m[2]);
+        if (!rar) continue;
+        const kind = /weapon/i.test(m[2]) ? 'weapon' : 'wondrous';
+        const stat = shortDesc(prose(m[3], 400), 150);
+        const row = { name: m[1].trim(), stat, rarity: rar, relic };
+        if (relic) items.relic.push(row);
+        else if (items[kind][rar]) items[kind][rar].push(row);
+      }
+    }
+    return items;
+  }
+  function cleanDice(s) {
+    const m = String(s || '').replace(/−/g, '-').match(/(\d+)\s*d\s*(\d+)(?:\s*([+-])\s*(\d+))?/i);
+    if (!m) return '';
+    return m[1] + 'd' + m[2] + (m[4] ? m[3] + m[4] : '');
+  }
+  function realmLevel(n) {
+    n = +n || 1;
+    return n <= 1 ? 1 : n * 2 - 1;
+  }
+  function actionGate(text) {
+    const t = String(text || '');
+    let minLevel = 0, maxLevel = 0, summonCR = 0;
+    const lower = t.match(/(\d+)(?:st|nd|rd|th)\s+level\s+or\s+lower/i);
+    if (lower) maxLevel = +lower[1];
+    const higher = t.match(/(\d+)(?:st|nd|rd|th)\s+level\s+or\s+higher/i);
+    if (higher) minLevel = +higher[1];
+    const realm = t.match(/(\d+)(?:st|nd|rd|th)\s+realm\s+or\s+higher/i);
+    if (realm) {
+      const lv = realmLevel(+realm[1]);
+      if (/isn'?t|not a|unless/i.test(t)) maxLevel = maxLevel || Math.max(1, lv - 1);
+      else minLevel = minLevel || lv;
+    }
+    const cr = t.match(/\bCR\s+(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)/i);
+    if (cr) summonCR = crNum(cr[1]);
+    return { minLevel, maxLevel, summonCR, summonMax: /CR\s+[\d./]+\s+or\s+lower/i.test(t) };
+  }
+  function challengeOf(book, godName) {
+    const n = normName(godName);
+    if (!n) return 0;
+    for (const s of book || []) {
+      if (!/KV Challenge/.test(s.x || '')) continue;
+      const name = normName(String(s.s || '').replace(/^\d+\.\s*/, ''));
+      if (name === n) return crNum((s.x.match(/KV Challenge \| ([^\n]+)/) || [])[1] || '');
+    }
+    return 0;
+  }
+  function parseLairBlock(text, dc) {
+    const src = String(text || '');
+    const chunk = (src.split(/Regional Effects/)[0].split(/Lair Actions/)[1] || '');
+    const actions = [];
+    const bookDC = dc || 13;
+    for (const line of chunk.split('\n')) {
+      const t = line.replace(/^[\s>*-]+/, '').replace(/\*\*/g, '').trim();
+      if (t.length < 16 || /^Lair Actions/.test(t)) continue;
+      const saveM = t.match(/\(([A-Za-z]+)\)|\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\b/i);
+      const ability = saveM ? (saveM[1] || saveM[2]) : '';
+      const needsSave = /save|succeed/i.test(t) && ability;
+      const harmful = /\bdamage\b|\b(take|takes|taking)\b/i.test(t);
+      const dmgM = harmful ? (t.match(/\(([^)]*\d+d\d+[^)]*)\)/) || t.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/)) : null;
+      const dmg = dmgM ? cleanDice(dmgM[1] || '') : '';
+      const condM = t.match(/\b(stunned|prone|poisoned|restrained|blinded|frightened|paralyzed|unconscious|petrified|deafened)\b/i);
+      actions.push({
+        text: t,
+        bookText: t,
+        summary: blurb(t, 1),
+        save: needsSave ? ability[0].toUpperCase() + ability.slice(1).toLowerCase() + ' save' : '',
+        dc: bookDC,
+        bookDC,
+        dmg,
+        bookDmg: dmg,
+        half: /half/i.test(t),
+        condition: /exhaustion/i.test(t) ? 'exhaustion' : (condM ? condM[1].toLowerCase() : ''),
+        gate: actionGate(t)
+      });
+    }
+    return actions;
+  }
+  function parseLairs(book) {
+    const out = [];
+    for (const s of book || []) {
+      if (s.c !== 'Divine Lairs') continue;
+      const m = String(s.s || '').match(/^(.+?)\s+[—-]\s+(.+?)\s+\(DC\s+(\d+)\)/);
+      if (!m) continue;
+      const actions = parseLairBlock(s.x, +m[3]);
+      if (actions.length) out.push({
+        god: m[1].trim(), place: m[2].trim(), dc: +m[3], bookDC: +m[3],
+        writtenCR: challengeOf(book, m[1].trim()), actions
+      });
+    }
+    return out;
+  }
+  // 5e (2014) save: 8 + proficiency + a small bonus from the book's DC.
+  // A god's Challenge rating is the level the lair is written for; at that
+  // level (never past 17, since the books' gods sit above 20) the book's DC stands.
+  function fullEffectLevel(lair) {
+    const cr = lair && +lair.writtenCR || 0;
+    if (cr >= 1) return Math.min(17, Math.max(1, Math.round(cr)));
+    return 17;
+  }
+  function lairTierBonus(bookDC) {
+    const dc = +bookDC || 13;
+    if (dc >= 25) return 3;
+    if (dc >= 23) return 2;
+    return 1;
+  }
+  function scaledSaveDC(bookDC, level, lair) {
+    const lv = Math.max(1, Math.min(20, Math.round(+level || 1)));
+    const book = Math.max(10, +bookDC || 13);
+    const fullAt = fullEffectLevel(lair);
+    if (lv >= fullAt) return book;
+    const scaled = 8 + prof(lv) + lairTierBonus(book);
+    const rampFrom = Math.max(13, fullAt - 4);
+    if (lv >= rampFrom && scaled < book) {
+      const t = (lv - (rampFrom - 1)) / (fullAt - (rampFrom - 1));
+      return Math.min(book, Math.round(scaled + (book - scaled) * Math.min(1, t) * 0.55));
+    }
+    return Math.min(book, scaled);
+  }
+  function scaleDice(expr, level, fullAt) {
+    const lv = Math.max(1, Math.min(20, Math.round(+level || 1)));
+    const cap = Math.max(1, fullAt || 17);
+    const raw = String(expr || '').replace(/\s/g, '');
+    const m = raw.match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+    if (!m) return String(expr || '');
+    const n = +m[1], die = +m[2], flat = m[3] ? +m[3] : 0;
+    const bare = n + 'd' + die + (flat ? (flat > 0 ? '+' : '') + flat : '');
+    if (lv >= cap) return bare;
+    if (lv <= 2) return '1d' + Math.min(die, 6);
+    if (lv <= 4) return '1d' + Math.min(die, 8);
+    const frac = lv <= 8 ? 0.5 : lv <= 12 ? 0.67 : (lv / cap);
+    const nn = Math.max(1, Math.min(n, Math.round(n * frac)));
+    const f = Math.round(flat * frac);
+    return nn + 'd' + die + (f ? (f > 0 ? '+' : '') + f : '');
+  }
+  function crForParty(level) {
+    const lv = Math.max(1, Math.round(+level || 1));
+    if (lv <= 2) return 0.25;
+    if (lv <= 4) return 0.5;
+    if (lv <= 7) return 1;
+    if (lv <= 10) return 2;
+    if (lv <= 13) return 4;
+    if (lv <= 16) return 6;
+    return 8;
+  }
+  function crText(n) {
+    if (n <= 0.25) return '1/4';
+    if (n <= 0.5) return '1/2';
+    return String(Math.max(1, Math.round(n)));
+  }
+  function scaledHit(book, level, fullAt) {
+    const lv = Math.max(1, Math.min(20, Math.round(+level || 1)));
+    const cap = fullAt || 17;
+    const n = Math.abs(+book || 0);
+    if (lv >= cap) return n;
+    const low = prof(lv) + 2;
+    const t = (lv - 1) / Math.max(1, cap - 1);
+    return Math.min(n, Math.max(low, Math.round(low + (n - (prof(1) + 2)) * t)));
+  }
+  function diceAvg(expr) {
+    const m = String(expr || '').replace(/\s/g, '').match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+    if (!m) return '';
+    return String(Math.max(1, Math.floor(+m[1] * (+m[2] + 1) / 2 + (m[3] ? +m[3] : 0))));
+  }
+  function presentLairText(text, dc, bookDmg, dmg, fromCond, toCond, level, fullAt, summonCR, summonLabel) {
+    let t = String(text || '');
+    t = t.replace(/\b(\d+)\s*\((\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?)\)/gi, (all, avg, dice) => {
+      const scaled = scaleDice(cleanDice(dice), level, fullAt);
+      const show = diceAvg(scaled);
+      return (show || avg) + ' (' + scaled + ')';
+    });
+    if (bookDmg && dmg) {
+      const src = String(bookDmg).replace(/\s/g, '');
+      const loose = src.replace(/([+-])/g, '\\s*$1\\s*');
+      t = t.replace(new RegExp(loose, 'g'), dmg);
+    }
+    t = t.replace(/\bDC\s+\d+/gi, 'DC ' + dc);
+    t = t.replace(/([+-])(\d+)\s+to hit/g, (a, s, num) => {
+      const hit = scaledHit(+num, level, fullAt);
+      return (s === '-' && hit ? '-' : '+') + hit + ' to hit';
+    });
+    if (fromCond && toCond && fromCond !== toCond) t = t.replace(new RegExp('\\b' + fromCond + '\\b', 'i'), toCond);
+    if (summonLabel && summonCR) t = t.replace(/\bCR\s+\d+\s*\/\s*\d+|\bCR\s+\d+(?:\.\d+)?/i, 'CR ' + summonLabel);
+    return t;
+  }
+  function scaleLairAction(act, lair, level) {
+    if (!act) return null;
+    const lv = Math.max(1, Math.min(20, Math.round(+level || (lair && lair.level) || 1)));
+    const fullAt = fullEffectLevel(lair);
+    const gate = act.gate || actionGate(act.bookText || act.text);
+    if (gate.maxLevel && lv > gate.maxLevel) return null;
+    if (gate.minLevel && lv < gate.minLevel) return null;
+    const bookDmg = act.bookDmg || '';
+    const pureSummon = !!(gate.summonCR && !act.save && !bookDmg && !act.condition);
+    if (pureSummon && !gate.summonMax && lv + 4 < gate.summonCR) return null;
+    const bookDC = act.bookDC || act.dc || (lair && (lair.bookDC || lair.dc)) || 13;
+    const dc = scaledSaveDC(bookDC, lv, lair);
+    const dmg = bookDmg ? scaleDice(bookDmg, lv, fullAt) : '';
+    const bookCond = act.condition || '';
+    let condition = bookCond;
+    if (lv < 5 && /^(stunned|paralyzed|unconscious|petrified)$/.test(condition)) condition = 'prone';
+    let summonLabel = '';
+    if (gate.summonCR) {
+      const fit = lv >= fullAt ? gate.summonCR : Math.min(gate.summonCR, crForParty(lv));
+      if (fit + 0.01 < gate.summonCR) summonLabel = crText(fit);
+    }
+    const text = presentLairText(act.bookText || act.text, dc, bookDmg, dmg, bookCond, condition, lv, fullAt, gate.summonCR, summonLabel);
+    let summary = blurb(text, 1);
+    if (!summary || summary.length < 8) summary = words(text, 22);
+    if (act.save && !new RegExp('DC\\s+' + dc + '\\b').test(summary)) {
+      const extra = 'DC ' + dc + (dmg && summary.indexOf(dmg) < 0 ? ', ' + dmg : '');
+      summary = summary.replace(/[.\s…]+$/, '') + ' (' + extra + ').';
+    }
+    return { text, summary, save: act.save || '', dc, dmg, half: !!act.half, condition, bookDC, bookDmg };
+  }
+  function bindLair(found, level) {
+    if (!found) return null;
+    const lv = Math.max(1, Math.min(20, Math.round(+(level == null ? found.level : level) || 1)));
+    const bookDC = found.bookDC || found.dc || 13;
+    return {
+      god: found.god,
+      place: found.place,
+      bookDC,
+      dc: scaledSaveDC(bookDC, lv, found),
+      writtenCR: found.writtenCR || 0,
+      level: lv,
+      actions: found.actions
+    };
+  }
+  function lairFor(cat, foe, text, level) {
+    const lairs = (cat && cat.lairs) || [];
+    const hay = ((foe && (foe.base || foe.name)) + ' ' + (text || '')).toLowerCase();
+    const named = lairs.find(l => hay.includes(l.god.toLowerCase()) || hay.includes(l.place.toLowerCase()));
+    if (named) return bindLair(named, level);
+    if (/Lair Actions/.test(text || '')) {
+      const actions = parseLairBlock(text, 14);
+      if (actions.length) return bindLair({ god: (foe && foe.name) || 'the place', place: 'its lair', dc: 14, bookDC: 14, writtenCR: 0, actions }, level);
+    }
+    return null;
+  }
+  function parseEvents(book) {
+    const out = [];
+    for (const s of book || []) {
+      if (s.c !== 'Events' || s.s === 'Events' || /Running a|How to|Rules for/.test(s.s)) continue;
+      out.push({ name: s.s, text: blurb(s.x, 2) });
+    }
+    return out;
+  }
+  function parseFactions(book) {
+    const skip = /^(Factions of the Wastes|Renown|Faction Relations|Faction Turns)$/;
+    const out = [];
+    for (const s of book || []) {
+      if (s.c !== 'Factions of the Wastes' || skip.test(s.s)) continue;
+      const x = s.x || '';
+      const hooks = [];
+      for (const line of x.split('\n')) {
+        const h = line.match(/^\|\s*\d+\s*\|\s*(.+)$/);
+        if (h && /Hook/.test(x.slice(Math.max(0, x.indexOf(line) - 80), x.indexOf(line)))) hooks.push(h[1].replace(/\*\*/g, '').trim());
+      }
+      out.push({
+        name: s.s,
+        agenda: ((x.match(/KV Agenda \| ([^\n]+)/) || [])[1] || '').trim(),
+        home: ((x.match(/KV Headquarters \| ([^\n]+)/) || [])[1] || '').trim(),
+        enemies: ((x.match(/KV Enemies \| ([^\n]+)/) || [])[1] || '').trim(),
+        goals: blurb((x.split(/\*\*Goals\.\*\*/)[1] || '').split(/\n## |\n\*\*/)[0], 1),
+        hook: hooks[0] || ''
+      });
+    }
+    return out;
+  }
+  function parseSettlements(book) {
+    const sec = (book || []).find(s => s.s === 'New Settlements');
+    if (!sec) return [];
+    return sec.x.split(/^### /m).slice(1).map(p => {
+      const name = p.split('\n')[0].trim();
+      const region = ((p.match(/KV Region \| ([^\n]+)/) || [])[1] || '').trim();
+      const trouble = ((p.match(/\*\*Trouble\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
+      const described = ((p.match(/\*\*Description\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
+      const desc = (described.split(/(?<=[.!?])\s+/)[0] || '').trim();
+      return { name, region, trouble: words(trouble, 22), desc: desc || blurb(p, 1) };
+    }).filter(s => s.name);
+  }
+  function parseGods(book) {
+    const out = [];
+    for (const s of book || []) {
+      if (!/Ascendant|Sovereign|Heavenly Lord/.test(s.c)) continue;
+      if (!/KV Challenge/.test(s.x || '')) continue;
+      const name = String(s.s || '').replace(/^\d+\.\s*/, '').trim();
+      const title = ((s.x.match(/^SUB (.+)$/m) || [])[1] || '').trim();
+      const align = ((s.x.match(/KV Challenge \| [^\n]*—\s*([^\n]+)/) || [])[1] || '').trim();
+      const domains = ((s.x.match(/KV Domains \| ([^\n]+)/) || [])[1] || '').trim();
+      const lore = blurb(s.x, 1);
+      if (name) out.push({ name, title, align, domains, lore });
+    }
+    return out;
+  }
+  function parseQuestHooks(book) {
+    const quests = [];
+    const rumors = [];
+    for (const s of book || []) {
+      const title = String(s.s || '').trim();
+      const x = s.x || '';
+      const chapter = String(s.c || '');
+      if (/Rumor Table/i.test(title)) {
+        for (const line of x.split('\n')) {
+          const h = line.match(/^\|\s*(\d+)\s*\|\s*(.+?)\s*\|?\s*$/);
+          if (h && +h[1] >= 1 && +h[1] <= 20) rumors.push({ n: +h[1], text: h[2].replace(/\*\*/g, '').trim() });
+        }
+        continue;
+      }
+      if (!/Side Quest|Quest Line/i.test(chapter)) continue;
+      if (!/\*\*Hook\.\*\*/.test(x)) continue;
+      const level = ((x.match(/\*\*Level\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
+      const giver = ((x.match(/\*\*Quest giver\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
+      const hook = ((x.match(/\*\*Hook\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
+      if (title && hook) quests.push({ title, level, giver, hook, chapter });
+    }
+    return { quests, rumors };
+  }
+  /* ---------- Starter towns, local maps, travel and hidden maps (Grok, 2026-12-09) ----------
+     Content lives in books/src (Starter Town, Local Map and Travel Encounters chapters of each
+     GM book: TG/PG Classic, RM/SE Ascension, GS/TK Dungeon Dive). Nothing here is rewritten. */
+  const MODE_ALIAS = { core: 'CORE', classic: 'CORE', asc: 'ASC', ascension: 'ASC', dive: 'DIVE', 'dungeon dive': 'DIVE' };
+  const PLAYER_BOOK = { T: { CORE: 'TP', ASC: 'HH', DIVE: 'GD' }, P: { CORE: 'PP', ASC: 'CC', DIVE: 'TN' } };
+  function normMode(m) { const k = String(m || 'CORE'); return MODE_ALIAS[k.toLowerCase()] || (['CORE', 'ASC', 'DIVE'].includes(k) ? k : 'CORE'); }
+  function normWorld(w) { return /^p/i.test(String(w || 'T')) ? 'P' : 'T'; }
+  const EASY_T = [0, 25, 50, 75, 125, 250, 300, 350, 450, 550, 600, 800, 1000, 1100, 1250, 1400, 1600, 2000, 2100, 2400, 2800];
+  const HARD_T = [0, 75, 150, 225, 375, 750, 900, 1100, 1400, 1600, 1900, 2400, 3000, 3400, 3800, 4300, 4800, 5900, 6300, 7300, 8500];
+  const DEADLY_T = [0, 100, 200, 400, 500, 1100, 1400, 1700, 2100, 2400, 2800, 3600, 4500, 5100, 5700, 6400, 7200, 8800, 9500, 10900, 12700];
+  /* Hidden-map treasure cap: the Challenge 0-4 hoard (2d6 x 10 gp coins, 1d4 fuel cells or spirit stones,
+     and at most 1d4 stim-packs with a gas mask), the same tier rollHoard uses below CR 5. */
+  const MAP_BUDGET = { coins: 120 + 40, goods: 4 * 50 + 30, total: 160 + 230 };
+  const TRAVEL_BASE = { road: 19, open: 18, wild: 17, deep: 16, floor: 18 };
+  const TRAVEL_TILT = { road: 0.75, open: 0.9, wild: 1, deep: 1.1, floor: 1 };
+  function threshold(table, level, size) { return (table[Math.max(1, Math.min(20, level | 0))] || 0) * Math.max(1, size | 0); }
+  function difficultyOf(adj, level, size) {
+    if (adj >= threshold(DEADLY_T, level, size)) return 'deadly';
+    if (adj >= threshold(HARD_T, level, size)) return 'hard';
+    if (adj >= threshold(MED_XP, level, size)) return 'medium';
+    if (adj >= threshold(EASY_T, level, size)) return 'easy';
+    return 'trivial';
+  }
+  function priceGp(s) {
+    const m = String(s || '').match(/(\d[\d,]*(?:\.\d+)?)\s*(pp|gp|sp|cp)\b/i);
+    if (!m) return null;
+    const n = +m[1].replace(/,/g, '');
+    return n * ({ pp: 10, gp: 1, sp: 0.1, cp: 0.01 }[m[2].toLowerCase()]);
+  }
+  function partyOf(party) {
+    if (Array.isArray(party)) {
+      const cs = party.filter(Boolean);
+      const lv = cs.length ? Math.round(cs.reduce((a, c) => a + (+c.level || 1), 0) / cs.length) : 1;
+      return { level: Math.max(1, lv), size: Math.max(1, cs.length), names: cs.map(c => c.name).filter(Boolean) };
+    }
+    const p = party || {};
+    return { level: Math.max(1, +p.level || 1), size: Math.max(1, +p.size || 1), names: p.names || [] };
+  }
+  function kvOf(x, key) { return ((String(x || '').match(new RegExp('^KV ' + key + ' \\| ([^\\n]+)', 'm')) || [])[1] || '').trim(); }
+  function boldOf(x, key) { return ((String(x || '').match(new RegExp('\\*\\*' + key + '\\.\\*\\*\\s*([^\\n]+)')) || [])[1] || '').trim(); }
+  function subsOf(x) {
+    const parts = String(x || '').split(/\n### /);
+    const out = { _head: parts[0] };
+    parts.slice(1).forEach(p => { const nl = p.indexOf('\n'); out[(nl < 0 ? p : p.slice(0, nl)).trim()] = nl < 0 ? '' : p.slice(nl + 1); });
+    return out;
+  }
+  function bullets(text) { return String(text || '').split('\n').filter(l => /^- /.test(l)).map(l => l.slice(2).trim()); }
+  function parseStarterTownSec(sec) {
+    const x = sec.x || '';
+    const subs = subsOf(x);
+    const read = boldOf(x, 'Read-aloud');
+    const rows = (text, re) => bullets(text).map(l => l.match(re)).filter(Boolean);
+    const shops = [];
+    let cur = null;
+    for (const line of String(subs.Shops || '').split('\n')) {
+      const h = line.match(/^\*\*(.+?)\*\* \((.+?)\)\s*$/);
+      if (h) { cur = { id: normName(h[1]).replace(/ /g, '-'), name: h[1], keeper: h[2], items: [] }; shops.push(cur); continue; }
+      const r = line.match(/^\| (.+?) \| (.+?)\s*$/);
+      if (r && cur && r[1] !== 'Item') cur.items.push({ name: r[1].trim(), price: r[2].trim(), gp: priceGp(r[2]) });
+    }
+    const town = {
+      id: kvOf(x, 'Id'), name: sec.s, mode: kvOf(x, 'Mode'), levels: kvOf(x, 'Levels'), region: kvOf(x, 'Region'),
+      intro: read, desc: (read.split(/(?<=[.!?])\s+/)[0] || read).trim(),
+      safe: boldOf(x, 'Safe zone'), merchants: boldOf(x, 'Merchants').replace(/\.$/, ''), trouble: boldOf(x, 'Trouble'),
+      safeZone: true,
+      locations: rows(subs.Locations, /^\*\*(.+?)\*\* \((.+?)\) — (.+)$/).map(m => ({ name: m[1], type: m[2], text: m[3] })),
+      shops,
+      npcs: rows(subs.People, /^\*\*(.+?)\*\* — (.+?) Hook: (.+)$/).map(m => ({ name: m[1], role: m[2], hook: m[3] })),
+      board: rows(subs['Quest Board'], /^\*\*(.+?)\*\* — (.+)$/).map(m => ({ title: m[1], pitch: m[2] })),
+      rumors: bullets(subs.Rumors),
+      exits: rows(subs.Exits, /^\*\*(.+?)\*\* — (.+)$/).map(m => ({ name: m[1], text: m[2] }))
+    };
+    town.promptLine = 'STARTER TOWN: ' + town.name + '. ' + town.desc + ' Merchants: ' + (town.merchants || 'a trader') + '. Trouble: ' + (town.trouble || 'none known');
+    return town;
+  }
+  function parseLootPiece(piece) {
+    const p = String(piece || '').trim();
+    let m = p.match(/^(\d[\d,]*)\s*gp$/i);
+    if (m) { const n = +m[1].replace(/,/g, ''); return { kind: 'coin', name: 'gp', qty: n, each: 1, gp: n, row: n + ' gp' }; }
+    m = p.match(/^(?:(\d+)\s*[×x]\s*)?(.+?)\s*\((\d[\d,]*)\s*gp(?:\s*each)?\)$/);
+    if (!m) return null;
+    const qty = +(m[1] || 1), name = m[2].trim(), each = +m[3].replace(/,/g, '');
+    const cell = /fuel cell|spirit stone/i.test(name);
+    const plural = /(moss|resin|thread|paper|salve)$/i.test(name) ? 'portions of ' + name.toLowerCase()
+      : /s$/i.test(name) ? name.toLowerCase() : name.toLowerCase() + 's';
+    const row = qty > 1 ? qty + ' ' + plural : (cell ? '1 ' + name : name);
+    return { kind: cell ? 'cell' : 'good', name, qty, each, gp: qty * each, row };
+  }
+  function parseHiddenMap(text) {
+    const spots = [];
+    for (const line of String(text || '').split('\n')) {
+      const m = line.match(/^\| (.+?) \| (\d+) \| (.+?) \| (.+)$/);
+      if (!m || m[1] === 'Spot') continue;
+      const items = m[4].split(';').map(parseLootPiece).filter(Boolean);
+      const ab = m[3].match(/^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: \(([^)]+)\))?\s*(.*)$/);
+      spots.push({
+        name: m[1].trim(), dc: +m[2], check: m[3].trim(), ability: ab ? ab[1] : '', skill: ab && ab[2] || '', task: ab ? ab[3] : '',
+        items, rows: items.map(i => i.row),
+        value: items.reduce((a, i) => a + i.gp, 0),
+        coins: items.filter(i => i.kind !== 'good').reduce((a, i) => a + i.gp, 0),
+        goods: items.filter(i => i.kind === 'good').reduce((a, i) => a + i.gp, 0)
+      });
+    }
+    return spots;
+  }
+  function parseAreas(book) {
+    const out = [];
+    for (const s of book || []) {
+      if (!/^Local Map/.test(s.c || '') || s.s === s.c) continue;
+      const x = s.x || '';
+      const subs = subsOf(x);
+      const hmKey = Object.keys(subs).find(k => /^Hidden Map:/.test(k));
+      const lv = kvOf(x, 'Levels').match(/(\d+)\D+(\d+)/) || [];
+      const dist = kvOf(x, 'Distance').match(/(\d+)\s*(hour|day)/i) || [];
+      out.push({
+        id: kvOf(x, 'Id'), name: s.s, hours: dist[1] ? +dist[1] * (/day/i.test(dist[2]) ? 8 : 1) : 1,
+        distance: kvOf(x, 'Distance'), terrain: kvOf(x, 'Terrain'), travel: kvOf(x, 'Travel') || 'wild',
+        band: [+lv[1] || 1, +lv[2] || +lv[1] || 1],
+        enemies: kvOf(x, 'Enemies').split(';').map(e => e.trim().match(/^(\d+)\s+(.+)$/)).filter(Boolean).map(m => ({ count: +m[1], name: m[2].trim() })),
+        boss: kvOf(x, 'Boss'), desc: boldOf(x, 'Description'), bossNote: boldOf(x, 'Boss'),
+        hiddenMap: hmKey ? { name: hmKey.replace(/^Hidden Map:\s*/, ''), spots: parseHiddenMap(subs[hmKey]) } : null
+      });
+    }
+    return out;
+  }
+  function parseTravelBook(book) {
+    const t = { base: Object.assign({}, TRAVEL_BASE), table: [] };
+    for (const s of book || []) {
+      if (!/^Travel Encounters/.test(s.c || '') || s.s === s.c) continue;
+      for (const line of String(s.x || '').split('\n')) {
+        let m = line.match(/^\| (Road|Open|Wild|Deep|Floor) \| (\d+)\+ \|/);
+        if (m) { t.base[m[1].toLowerCase()] = +m[2]; continue; }
+        m = line.match(/^\| (\d+) \| (combat|trader|rumor|weather|omen|discovery) \| (.+?) \| (.+?) \| (.+?)\s*$/);
+        if (!m) continue;
+        const e = { n: +m[1], type: m[2], title: m[3], text: m[4], detail: m[5] };
+        const foes = m[5].match(/^foes: (.+)$/);
+        if (foes) e.foes = foes[1].split(',').map(f => f.trim()).filter(Boolean);
+        const chk = m[5].match(/DC (\d+) (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: \(([^)]+)\))?/);
+        if (chk) e.check = { dc: +chk[1], ability: chk[2], skill: chk[3] || '' };
+        const fnd = m[5].match(/find: (\d+) gp/);
+        if (fnd) e.findGp = +fnd[1];
+        if (/rest:/.test(m[5])) e.rest = true;
+        if (/trade:/.test(m[5])) e.trade = true;
+        t.table.push(e);
+      }
+    }
+    return t;
+  }
+  async function geoBooks(world, mode) {
+    const keys = [GM[world][mode], GM[world].CORE].filter((k, i, a) => k && a.indexOf(k) === i);
+    const out = {};
+    for (const k of keys) { try { out[k] = await loadBook(k); } catch (e) { out[k] = []; } }
+    return { keys, books: out };
+  }
+  async function geo(world, mode) {
+    world = normWorld(world); mode = normMode(mode);
+    const ck = 'geo:' + world + mode;
+    if (cache[ck]) return cache[ck];
+    const gb = await geoBooks(world, mode);
+    const own = gb.books[GM[world][mode]] || [];
+    const town = (own.map(s => /^Starter Town/.test(s.c || '') && s.s !== s.c ? parseStarterTownSec(s) : null).filter(Boolean))[0] || null;
+    const areas = parseAreas(own);
+    let travel = parseTravelBook(own);
+    if (!travel.table.length) travel = parseTravelBook(gb.books[GM[world].CORE] || []);
+    let qbooks = own.concat(gb.books[GM[world].CORE] || []);
+    try { qbooks = qbooks.concat(await loadBook(PLAYER_BOOK[world][mode])); } catch (e) {}
+    const hooks = parseQuestHooks(qbooks);
+    if (town) {
+      town.board = town.board.map(b => {
+        const q = hooks.quests.find(x => x.title === b.title) || null;
+        return Object.assign({}, b, q ? { level: q.level, giver: q.giver, hook: q.hook, chapter: q.chapter } : {});
+      });
+    }
+    const modeRumors = [];
+    for (const k of gb.keys) {
+      const sub = parseQuestHooks(gb.books[k] || []);
+      sub.rumors.forEach(r => modeRumors.push(r.text));
+    }
+    try { parseQuestHooks(await loadBook(PLAYER_BOOK[world][mode])).rumors.forEach(r => modeRumors.push(r.text)); } catch (e) {}
+    const g = { world, mode, town, areas, travel, rumors: modeRumors, quests: hooks.quests };
+    cache[ck] = g;
+    return g;
+  }
+  function areaOf(g, id) {
+    const n = normName(id);
+    return (g.areas || []).find(a => a.id === id) || (g.areas || []).find(a => normName(a.name) === n) || null;
+  }
+  async function starterTown(world, mode) {
+    const g = await geo(world, mode);
+    return g.town ? Object.assign({ world: g.world, bookMode: g.mode }, g.town) : null;
+  }
+  function areaSummary(a, mons, level) {
+    const lookup = nm => findNamed(mons, nm);
+    const foes = a.enemies.map(e => { const m = lookup(e.name); return { name: e.name, count: e.count, cr: m ? m.eff : null, xp: m ? xpOf(m.eff) : null }; });
+    const bm = lookup(a.boss);
+    return Object.assign({}, a, { foes, bossInfo: bm ? { name: a.boss, cr: bm.eff, xp: xpOf(bm.eff), hp: bm.hp, ac: bm.ac } : { name: a.boss }, hiddenMap: undefined, hasHiddenMap: !!a.hiddenMap });
+  }
+  async function localMap(world, mode, party) {
+    const g = await geo(world, mode);
+    const mons = await bestiary(g.world, g.mode);
+    const P = party ? partyOf(party) : null;
+    const areas = g.areas.map(a => {
+      const s = areaSummary(a, mons);
+      if (P) s.fit = P.level < a.band[0] ? 'below' : P.level > a.band[1] ? 'above' : 'in';
+      return s;
+    }).sort((a, b) => a.hours - b.hours);
+    return { world: g.world, mode: g.mode, town: g.town ? { id: g.town.id, name: g.town.name } : null, areas, travel: { base: g.travel.base, table: g.travel.table.map(e => ({ n: e.n, type: e.type, title: e.title })) } };
+  }
+  function rosterOf(a, mons) {
+    const out = [];
+    for (const e of a.enemies) { const m = findNamed(mons, e.name); if (m) out.push(m); }
+    return out;
+  }
+  async function areaFight(world, mode, areaId, party, opts) {
+    const g = await geo(world, mode);
+    const a = areaOf(g, areaId);
+    if (!a) return null;
+    const P = partyOf(party);
+    const mons = await bestiary(g.world, g.mode);
+    const roster = rosterOf(a, mons);
+    const solo = P.size <= 1;
+    const tilt = g.mode === 'DIVE' ? diveTilt(1, 6) : 1;
+    const bud = encounterBudget(P.level, P.size, solo, tilt);
+    const boss = !!(opts && opts.boss);
+    let pack = [];
+    let weakened = false;
+    if (boss) {
+      const bm = findNamed(mons, a.boss);
+      if (!bm) return null;
+      const eff = bm.eff != null ? bm.eff : effCR(bm);
+      const b0 = Object.assign({}, bm, { eff, base: bm.name, boss: true });
+      const full = xpOf(eff);
+      let hp = b0.hp;
+      if (solo) hp = Math.min(hp, soloHpCap(P.level));
+      const hard = bud * 1.5;
+      if (full > hard) hp = Math.max(Math.ceil(b0.hp * 0.5), Math.ceil(Math.min(hp, b0.hp * hard / full)));
+      weakened = hp < b0.hp;
+      b0.hp = hp;
+      pack = [b0];
+      const minions = roster.filter(m => (m.eff != null ? m.eff : effCR(m)) <= eff / 2).sort((x, y) => (x.eff || 0) - (y.eff || 0));
+      const mm = minions[0];
+      if (mm && !solo) {
+        const bossXp = full * (hp / bm.hp);
+        for (let n = 1; n <= 3; n++) {
+          const adj = (bossXp + n * xpOf(mm.eff)) * xpMult(1 + n);
+          if (adj > bud * 1.4) break;
+          pack = [b0].concat(Array.from({ length: n }, (_, i) => Object.assign({}, mm, { name: mm.name + ' ' + (i + 1), base: mm.name, eff: mm.eff })));
+        }
+      }
+    } else {
+      pack = pickEncounter(roster.length ? roster : mons, P.level, P.size, solo, tilt);
+    }
+    const raw = pack.reduce((s, m, i) => s + xpOf(m.eff != null ? m.eff : effCR(m)) * (m.boss && weakened ? (m.hp / (findNamed(mons, a.boss) || m).hp) : 1), 0);
+    const adj = raw * xpMult(pack.length);
+    return {
+      area: a.id, areaName: a.name, boss, weakened, party: P,
+      pack, foes: pack.map(m => ({ name: m.name, base: m.base || m.name, cr: m.eff, hp: m.hp, ac: m.ac })),
+      xp: Math.round(raw), adjXp: Math.round(adj), difficulty: difficultyOf(adj, P.level, P.size),
+      band: a.band, fit: P.level < a.band[0] ? 'below' : P.level > a.band[1] ? 'above' : 'in'
+    };
+  }
+  async function travelLeg(world, mode, from, to, party, tools) {
+    const g = await geo(world, mode);
+    const P = partyOf(party);
+    const isTown = x => !x || /^town$/i.test(x) || (g.town && (x === g.town.id || normName(x) === normName(g.town.name)));
+    const fa = isTown(from) ? null : areaOf(g, from);
+    const ta = isTown(to) ? null : areaOf(g, to);
+    const res = { world: g.world, mode: g.mode, from: fa ? fa.id : 'town', to: ta ? ta.id : 'town', hours: 0, watches: 0, rolls: [], encounter: null, safe: false };
+    if (!fa && !ta) { res.safe = true; res.note = 'Travel inside town is safe. No rolls.'; return res; }
+    const wild = ta || fa;
+    res.hours = fa && ta ? Math.max(1, Math.abs(fa.hours - ta.hours)) : wild.hours;
+    res.watches = Math.max(1, Math.ceil(res.hours / 4));
+    res.terrain = wild.travel;
+    const base = (g.travel.base[wild.travel] || TRAVEL_BASE.wild) + (res.hours <= 2 ? 1 : 0);
+    res.dc = base;
+    for (let i = 1; i <= res.watches; i++) {
+      const r = await dice(tools, '1d20', 'travel watch ' + i);
+      const hit = r.total >= base;
+      res.rolls.push({ watch: i, d20: r.total, dc: base, encounter: hit });
+      if (hit) { res.encounter = await travelEncounter(g, wild, P, tools); break; }
+    }
+    return res;
+  }
+  async function travelEncounter(g, wild, P, tools) {
+    const table = g.travel.table;
+    if (!table.length) return null;
+    const r = await dice(tools, '1d' + table.length, 'travel encounter');
+    const e = table[Math.max(0, Math.min(table.length - 1, r.total - 1))];
+    const out = { n: e.n, kind: e.type, title: e.title, text: e.text };
+    if (e.type === 'combat') {
+      const mons = await bestiary(g.world, g.mode);
+      const roster = (e.foes || []).map(nm => findNamed(mons, nm)).filter(Boolean);
+      const solo = P.size <= 1;
+      const tilt = (TRAVEL_TILT[wild.travel] || 1) * (g.mode === 'DIVE' ? diveTilt(1, 6) : 1);
+      let pack = pickEncounter(roster.length ? roster : mons, P.level, P.size, solo, tilt);
+      let adj = 0;
+      const rate = pk => { const rw = pk.reduce((s, m) => s + xpOf(m.eff != null ? m.eff : effCR(m)), 0); return Math.round(rw * xpMult(pk.length)); };
+      adj = rate(pack);
+      // never hand a tiny party a deadly road fight: try the roster again, then the whole bestiary, then let them slip past
+      for (let tries = 0; tries < 6 && difficultyOf(adj, P.level, P.size) === 'deadly'; tries++) {
+        pack = pickEncounter(tries < 3 && roster.length ? roster : mons, P.level, P.size, solo, 0.5);
+        adj = rate(pack);
+      }
+      if (difficultyOf(adj, P.level, P.size) === 'deadly') {
+        out.kind = 'skill';
+        out.text += ' The party is small, so they spot it first. DC ' + (10 + Math.min(5, P.level)) + ' Dexterity (Stealth) to slip past; on a fail it is a scrap, not a slaughter.';
+        out.check = { dc: 10 + Math.min(5, P.level), ability: 'Dexterity', skill: 'Stealth' };
+        out.avoided = pack.map(m => m.name);
+        return out;
+      }
+      const raw = pack.reduce((s, m) => s + xpOf(m.eff != null ? m.eff : effCR(m)), 0);
+      out.pack = pack;
+      out.foes = pack.map(m => ({ name: m.name, base: m.base || m.name, cr: m.eff, hp: m.hp, ac: m.ac }));
+      out.xp = raw;
+      out.adjXp = Math.round(raw * xpMult(pack.length));
+      out.difficulty = difficultyOf(out.adjXp, P.level, P.size);
+    } else {
+      if (e.check) out.check = e.check;
+      if (e.findGp) out.findGp = e.findGp;
+      if (e.rest) out.rest = true;
+      if (e.trade) out.trade = true;
+      if (e.type === 'rumor' && g.rumors.length) out.rumor = pick(g.rumors);
+    }
+    return out;
+  }
+  async function bossMapDrop(world, mode, areaId) {
+    const g = await geo(world, mode);
+    const a = areaOf(g, areaId);
+    if (!a || !a.hiddenMap) return null;
+    const spots = a.hiddenMap.spots.map((s, i) => Object.assign({ id: a.id + '#' + (i + 1) }, s));
+    return {
+      area: a.id, areaName: a.name, name: a.hiddenMap.name, band: a.band, spots,
+      value: spots.reduce((x, s) => x + s.value, 0),
+      coins: spots.reduce((x, s) => x + s.coins, 0), goods: spots.reduce((x, s) => x + s.goods, 0),
+      budget: MAP_BUDGET
+    };
+  }
+  function harvestSpot(spot, total) {
+    const ok = total >= spot.dc;
+    return { ok, dc: spot.dc, total, rows: ok ? spot.rows.slice() : [] };
+  }
+  function shopMatch(town, text, shopName) {
+    const t = normName(text);
+    if (!t || !town) return null;
+    let best = null;
+    for (const shop of town.shops) {
+      if (shopName && normName(shop.name) !== normName(shopName)) continue;
+      for (const it of shop.items) {
+        const n = normName(it.name.replace(/\([^)]*\)/g, ''));
+        if (!n || it.gp == null) continue;
+        if (t.includes(n) || n.includes(t) || n.split(' ').every(w => t.includes(w.replace(/s$/, '')))) {
+          if (!best || n.length > best.n.length) best = { n, shop, item: it };
+        }
+      }
+    }
+    return best ? { shop: best.shop, item: best.item } : null;
+  }
+  async function shopQuote(world, mode, text, action, qty) {
+    const g = await geo(world, mode);
+    const hit = shopMatch(g.town, text);
+    if (!hit) return null;
+    const q = Math.max(1, qty | 0 || 1);
+    const sell = action === 'sell';
+    const unit = sell ? Math.floor(hit.item.gp * 50) / 100 : hit.item.gp;
+    return { action: sell ? 'sell' : 'buy', shop: hit.shop.name, keeper: hit.shop.keeper, item: hit.item.name, qty: q, unitGp: unit, totalGp: Math.round(unit * q * 100) / 100, priceText: hit.item.price };
+  }
+  async function townRumor(world, mode, tools) {
+    const g = await geo(world, mode);
+    const local = (g.town && g.town.rumors) || [];
+    const pool = g.rumors.length ? g.rumors : [];
+    const useTable = pool.length && (!local.length || (await dice(tools, '1d4', 'rumor source')).total > 1);
+    return useTable ? pick(pool) : (local.length ? pick(local) : '');
+  }
+  function fmtGp(n) {
+    if (n >= 1 || n === 0) return (Math.round(n * 100) / 100) + ' gp';
+    if (n >= 0.1) return Math.round(n * 10) + ' sp';
+    return Math.round(n * 100) + ' cp';
+  }
+  async function catalog(world) {
+    const key = 'cat:' + world;
+    if (cache[key]) return cache[key];
+    const empty = { lairs: [], events: [], factions: [], settlements: [], gods: [], items: parseItems([]), gear: [], implants: [], quests: [], rumors: [] };
+    try {
+      const gm = await loadBook(GM[world].CORE);
+      let pg = [];
+      try { pg = await loadBook(PG[world]); } catch (e) {}
+      const gearSec = (pg || []).find(s => /Old World Technology|Gear/.test(s.s));
+      const impSec = (pg || []).find(s => s.s === 'Implants');
+      let more = [];
+      for (const code of [GM[world].ASC, GM[world].DIVE]) {
+        try { more = more.concat(await loadBook(code)); } catch (e) {}
+      }
+      const hooks = parseQuestHooks(gm.concat(pg || [], more));
+      const cat = {
+        lairs: parseLairs(gm),
+        events: parseEvents(gm),
+        factions: parseFactions(gm),
+        settlements: parseSettlements(gm),
+        gods: parseGods(gm),
+        items: parseItems(gm.concat(pg || [])),
+        gear: gearRows(gearSec && gearSec.x),
+        implants: gearRows(impSec && impSec.x),
+        quests: hooks.quests,
+        rumors: hooks.rumors
+      };
+      cache[key] = cat;
+      return cat;
+    } catch (e) {
+      cache[key] = empty;
+      return empty;
+    }
+  }
+  function itemLine(row, tag) {
+    if (!row) return '';
+    // The description is already a whole sentence (shortDesc); if it is empty, the line is just the name and tag.
+    const stat = row.stat ? shortDesc(row.stat, 150) : '';
+    return row.name + ' (' + tag + (stat ? ': ' + stat : '') + ')';
+  }
+  async function rollHoard(world, cr, tools) {
+    const cat = await catalog(world);
+    const c = crNum(cr);
+    const tier = c < 5 ? 0 : c < 11 ? 1 : c < 17 ? 2 : 3;
+    const spec = [[2, 6, 10], [4, 6, 25], [4, 6, 100], [6, 6, 250]][tier];
+    const coins = Math.max(1, (await dice(tools, spec[0] + 'd' + spec[1], 'coins')).total) * spec[2];
+    const roll = (await dice(tools, '1d10', 'hoard table')).total;
+    const W = cat.items.weapon, U = cat.items.wondrous;
+    const bag = (kind, rar) => {
+      const src = kind === 'weapon' ? W[rar] : U[rar];
+      return src && src.length ? pick(src) : null;
+    };
+    const gear = () => (cat.gear && cat.gear.length ? pick(cat.gear) : null);
+    const implant = () => (cat.implants && cat.implants.length ? pick(cat.implants) : null);
+    const items = [];
+    const add = (text, rarity) => {
+      const item = String(text || '').trim();
+      if (!item) return;
+      const needsGod = rarity === 'rare' || rarity === 'veryrare' || rarity === 'legendary' || rarity === 'relic';
+      items.push({ item, rarity: rarity || '', needsGod });
+    };
+    const stack = (n, text, rarity) => add((n > 1 ? n + ' ' : '') + text, rarity);
+    const tech = () => {
+      const g = gear();
+      if (g) return { item: itemLine({ name: g.name, stat: g.effect }, 'tech'), rarity: 'tech' };
+      const w = bag('wondrous', 'uncommon');
+      return w ? { item: itemLine(w, 'uncommon'), rarity: 'uncommon' } : { item: '', rarity: '' };
+    };
+    if (tier === 0) {
+      if (roll <= 3) { /* coins only */ }
+      else if (roll <= 5) { const t = tech(); add(t.item, t.rarity); }
+      else if (roll <= 7) {
+        const n = (await dice(tools, '1d4', 'stim-packs')).total;
+        add(n + ' stim-packs', 'tech');
+        add('Gas mask', 'tech');
+      } else if (roll <= 9) add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
+      else add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
+    } else if (tier === 1) {
+      if (roll <= 2) {
+        const n = (await dice(tools, '1d4', 'tech gear')).total;
+        const t = tech();
+        if (t.item) stack(n, t.item, t.rarity);
+      } else if (roll <= 4) {
+        const n = (await dice(tools, '1d4', 'stim-packs')).total;
+        add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
+        add(n + ' stim-packs', 'tech');
+      } else if (roll <= 6) {
+        add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
+        const im = implant();
+        if (im) add(itemLine({ name: im.name, stat: im.effect }, 'implant'), 'uncommon');
+      } else if (roll <= 8) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
+      else if (roll === 9) add(itemLine(bag('wondrous', 'rare'), 'rare'), 'rare');
+      else {
+        const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : bag('weapon', 'legendary');
+        add(itemLine(r, 'Divine Relic, Dormant'), 'relic');
+      }
+    } else if (tier === 2) {
+      if (roll <= 2) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
+      else if (roll <= 4) add(itemLine(bag('wondrous', 'rare'), 'rare'), 'rare');
+      else if (roll <= 6) add(itemLine(bag('weapon', 'veryrare'), 'very rare weapon'), 'veryrare');
+      else if (roll <= 8) add(itemLine(bag('wondrous', 'veryrare'), 'very rare'), 'veryrare');
+      else {
+        const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : null;
+        add(r ? itemLine(r, 'Divine Relic, Dormant') : itemLine(bag('wondrous', 'rare'), 'rare'), r ? 'relic' : 'rare');
+      }
+    } else {
+      if (roll <= 3) add(itemLine(bag('weapon', 'veryrare'), 'very rare weapon'), 'veryrare');
+      else if (roll <= 6) add(itemLine(bag('weapon', 'legendary'), 'legendary weapon'), 'legendary');
+      else if (roll <= 8) add(itemLine(bag('wondrous', 'legendary'), 'legendary'), 'legendary');
+      else {
+        const r = cat.items.relic && cat.items.relic.length ? pick(cat.items.relic) : bag('weapon', 'legendary');
+        add(itemLine(r, 'Divine Relic'), 'relic');
+      }
+    }
+    const rank = { '': 0, tech: 1, uncommon: 2, rare: 3, veryrare: 4, legendary: 5, relic: 6 };
+    let rarity = '';
+    for (const it of items) if ((rank[it.rarity] || 0) >= (rank[rarity] || 0)) rarity = it.rarity;
+    const needsGod = items.some(it => it.needsGod);
+    const item = items.map(it => it.item).join(' and ');
+    return { coins, items, item, rarity, needsGod };
+  }
+  function takeHoard(loot, coinWho, itemWho, hoard, gate) {
+    const held = [];
+    if (coinWho) loot.push({ who: coinWho, item: hoard.coins + ' gp' });
+    for (const it of hoard.items || []) {
+      if (!it || !it.item || !itemWho) continue;
+      if (gate && it.needsGod) held.push(it.item);
+      else loot.push({ who: itemWho, item: it.item });
+    }
+    return held;
+  }
+  function readPositions(prompt) {
+    const m = String(prompt || '').match(/MAP POSITIONS[^:\n]*:\s*([^\n]+)/);
+    const pos = {};
+    if (!m) return pos;
+    for (const part of m[1].split(';')) {
+      const mm = part.trim().match(/^(.+?)\s+(\d+)\s*,\s*(\d+)\s*$/);
+      if (mm) pos[mm[1].trim()] = [+mm[2], +mm[3]];
+    }
+    return pos;
+  }
+  function cheb(a, b) { return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); }
+  function stepToward(from, to, n) {
+    let x = from[0], y = from[1];
+    for (let i = 0; i < n && cheb([x, y], to) > 1; i++) {
+      const nx = Math.max(0, Math.min(15, x + Math.sign(to[0] - x)));
+      const ny = Math.max(0, Math.min(9, y + Math.sign(to[1] - y)));
+      if (nx === x && ny === y) break;
+      x = nx; y = ny;
+    }
+    return [x, y];
+  }
+  function pickTarget(chars, pos, from) {
+    const live = (chars || []).filter(c => c && c.hp > 0);
+    if (!live.length) return null;
+    if (from && pos) {
+      let best = null, bd = 99, bhp = 1e9;
+      for (const c of live) {
+        const p = pos[c.name];
+        if (!p) continue;
+        const dd = cheb(from, p);
+        if (dd < bd || (dd === bd && c.hp < bhp)) { best = c; bd = dd; bhp = c.hp; }
+      }
+      if (best) return best;
+    }
+    return live.slice().sort((a, b) => a.hp - b.hp || String(a.name).localeCompare(b.name))[0];
+  }
+  function layoutOf(chars, pack, prompt, prev) {
+    const pos = Object.assign({}, prev || {}, readPositions(prompt));
+    (chars || []).forEach((c, i) => { if (!pos[c.name]) pos[c.name] = [2, Math.min(8, 1 + i * 2)]; });
+    (pack || []).forEach((m, i) => { if (!pos[m.name]) pos[m.name] = [7, Math.min(8, 1 + (i % 4) * 2)]; });
+    return pos;
+  }
+  function parseRollLine(line) {
+    const named = String(line || '').match(/^([^:]+): ([^:]+): (\d+)/);
+    if (named && !/attack|save|check|roll/i.test(named[1])) return { who: named[1].trim(), what: named[2].trim(), total: +named[3] };
+    const bare = String(line || '').match(/^([^:]+): (\d+)/);
+    if (bare) return { who: '', what: bare[1].trim(), total: +bare[2] };
+    return null;
+  }
+  function attachRolls(rows, chars, asked) {
+    const need = rows.filter(r => r && !r.who);
+    if (!need.length) return rows;
+    const order = (asked && asked.length ? asked.map(a => a.who) : (chars || []).map(c => c.name));
+    const ai = [], human = [];
+    for (const name of order) {
+      const c = (chars || []).find(x => x.name === name);
+      (c && c.human ? human : ai).push(name);
+    }
+    const seq = ai.concat(human);
+    let i = 0;
+    for (const r of rows) if (r && !r.who && seq[i]) r.who = seq[i++];
+    return rows;
+  }
+  function nextLairAct(lair, last, level) {
+    if (!lair || !lair.actions || !lair.actions.length) return null;
+    const lv = level == null ? (lair.level || 1) : level;
+    const n = lair.actions.length;
+    const start = last == null ? -1 : last;
+    for (let step = 1; step <= n; step++) {
+      const i = (start + step) % n;
+      const act = scaleLairAction(lair.actions[i], lair, lv);
+      if (act) return { i, act };
+    }
+    return null;
+  }
+
+  async function adventureBeats(world, mode, title) {
+    const key = String(title || '').split('(')[0].replace(/^Floor 1:\s*/, '').replace(/^Free play:.*$/, '').trim();
+    const books = [GM[world][mode], GM[world].CORE, mode === 'DIVE' ? null : GM[world].DIVE].filter((k, i, a) => k && a.indexOf(k) === i);
+    let hits = [];
+    for (const bk of books) {
+      try {
+        const data = await loadBook(bk);
+        const found = data.filter(s => {
+          const hay = (s.c + ' ' + s.s);
+          if (!key) return false;
+          return hay.toLowerCase().includes(key.toLowerCase().slice(0, 28));
+        });
+        if (found.length > hits.length) hits = found;
+      } catch (e) {}
+    }
+    if (!hits.length) {
+      try {
+        const data = await loadBook(GM[world].CORE);
+        hits = data.filter(s => s.c === 'Events' || /Starter Adventure/.test(s.c)).slice(0, 8);
+      } catch (e) {}
+    }
+    return hits.map(s => ({ title: s.s, chapter: s.c, text: s.x || '' }));
+  }
+  function choicesFrom(text) {
+    text = String(text || '').split(/The truth\s*:/i)[0];
+    const opts = [];
+    const re = /\*\*([^*]{3,48})\*\*/g;
+    let m;
+    while ((m = re.exec(text || ''))) {
+      let t = m[1].replace(/\.$/, '').trim();
+      if (/^DC |^If the |^Level up|^What's next/i.test(t)) continue;
+      if (t.length > 42) t = t.slice(0, 40);
+      const line = /investigate|search|ask|talk|go|head|check/i.test(t) ? t : 'Look into ' + t;
+      if (!opts.includes(line)) opts.push(line);
+      if (opts.length >= 3) break;
+    }
+    const fall = ['Look around carefully', 'Ask who is in charge', 'Ready a weapon and move'];
+    while (opts.length < 3) opts.push(fall[opts.length]);
+    return opts.slice(0, 3);
+  }
+  function parseSheets(block) {
+    const out = [];
+    const re = /^(.+?) \((.+?), level (\d+), ([^)]+)\) HP (\d+)\/(\d+), AC (\d+);([^\n]*)/gm;
+    let m;
+    while ((m = re.exec(block || ''))) {
+      const stats = {};
+      const sm = m[8].match(/\b(STR|DEX|CON|INT|WIS|CHA)\s+(\d+)/gi) || [];
+      for (const p of sm) {
+        const mm = p.match(/(STR|DEX|CON|INT|WIS|CHA)\s+(\d+)/i);
+        if (mm) stats[mm[1].toLowerCase()] = +mm[2];
+      }
+      const id = m[2].split('—')[0].trim().replace(/^(male|female)\s+/i, '').split(/\s+/);  /* Claude: the page now writes 'female Elf Fighter' */
+      out.push({
+        name: m[1].trim(),
+        race: id[0] || 'Human',
+        cls: id.slice(1).join(' ') || 'Fighter',
+        level: +m[3],
+        tier: m[4],
+        hp: +m[5],
+        max: +m[6],
+        ac: +m[7],
+        stats: Object.assign({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, stats),
+        saves: ((m[8].match(/saves\s+([a-z/]+)/i) || [])[1] || '').toLowerCase().split('/').filter(Boolean),
+        human: /played by a human/i.test(m[8])
+      });
+    }
+    return out;
+  }
+  function sheetBlock(prompt, label) {
+    const i = prompt.indexOf(label);
+    if (i < 0) return '';
+    return prompt.slice(i, i + 4000);
+  }
+  const QUIP = {
+    Fighter: ['checks the ground and calls the angle', 'steps in front of the others with a weapon up'],
+    Barbarian: ['rolls a shoulder and grins at the danger', 'sniffs the air like a fight is close'],
+    Paladin: ['sets an oath under their breath', 'puts themselves between the weak and the dark'],
+    Rogue: ['slips to the shadow of the nearest wall', 'pockets a loose scrap and watches the exits'],
+    Ranger: ['reads the tracks and the wind', 'nocks a shot but does not loose it yet'],
+    Monk: ['settles into a quiet stance', 'breathes once and moves without noise'],
+    Cleric: ['touches a charm and whispers a ward', 'asks, softly, who here is hurt'],
+    Druid: ['listens to whatever still grows in this place', 'marks the wind the way a hunter marks a trail'],
+    Bard: ['hums a bar that makes the silence feel smaller', 'tries a joke that is only half a joke'],
+    Wizard: ['turns a page that is not a book', 'names the danger before anyone else sees it'],
+    Sorcerer: ['lets a little power leak, then shuts it down', 'feels the old surge itch under the skin'],
+    Warlock: ['glances at a patron only they can hear', 'speaks a bargain they do not finish'],
+    Artificer: ['taps a tool against a dead panel', 'mutters which piece is still good'],
+    'Sinful One': ['lets the sin warm their hands and keeps it leashed', 'smiles like the price is already paid'],
+    Gorger: ['eyes anything that used to be alive', 'swallows hunger and stays with the group'],
+    Player: ['checks a status only they can see', 'names the quest out loud so the System hears it'],
+    Cultivator: ['cycles a breath of qi and does not rush', 'bows, just enough, to the place itself']
+  };
+  function actLine(c, scene, loot, story) {
+    const q = QUIP[c.cls] || QUIP.Fighter;
+    const bit = pick(q);
+    if (loot) return c.name + ' ' + bit + ' at ' + scene + ', already looking for the next thing worth fighting or taking.';
+    if (story) return c.name + ' ' + bit + ', and speaks their mind about ' + scene + ' instead of rushing the moment.';
+    return c.name + ' ' + bit + ' while the party holds at ' + scene + '.';
+  }
+  function placesOf(prompt) {
+    const m = prompt.match(/always report "location" as one of these, optionally with a detail after a colon\): ([^.]*)/);
+    if (!m) return [];
+    return m[1].split(';').map(s => s.trim()).filter(Boolean);
+  }
+  function snapPlace(places, cur) {
+    const c = String(cur || '').split(':')[0].trim();
+    if (!places.length) return c || 'the wilds';
+    const hit = places.find(p => p.toLowerCase() === c.toLowerCase());
+    return hit || places[0];
+  }
+  function nextPlace(places, cur) {
+    if (places.length < 2) return snapPlace(places, cur);
+    const i = places.findIndex(p => p.toLowerCase() === String(cur).toLowerCase());
+    return places[(i + 1 + places.length) % places.length];
+  }
+  function askBlob(prompt) {
+    const a = (prompt.split('BEFORE any of these happen:')[1] || '').split('When you ask')[0];
+    return {
+      rewards: /magic items|treasure over 100|Titles, sponsors/i.test(a),
+      deaths: /character's death|permanent injury|curse/i.test(a),
+      moral: /moral choice|betrayal|oath/i.test(a),
+      quests: /final success or failure of a quest/i.test(a),
+      text: a
+    };
+  }
+  function dangerOf(prompt) {
+    if (/DANGER: BRUTAL/.test(prompt)) return 'brutal';
+    if (/DANGER: GENTLE/.test(prompt)) return 'gentle';
+    return 'deadly';
+  }
+  function styleOf(prompt) {
+    if (/PLAY STYLE: ENCOUNTERS AND LOOT/.test(prompt)) return 'loot';
+    if (/PLAY STYLE: STORY AND ROLEPLAY/.test(prompt)) return 'story';
+    return 'balanced';
+  }
+  function prevStory(prompt) {
+    const m = prompt.match(/STORY SO FAR: ([^\n]+)/);
+    const t = m ? m[1] : '';
+    if (!t || /just setting out/i.test(t)) return '';
+    return t;
+  }
+  function summarize(prev, add) {
+    return words(((prev ? prev.replace(/…$/, '') + ' ' : '') + add).trim(), 70);
+  }
+  function loadStates() {
+    try { return JSON.parse(localStorage.getItem('goc-tdm-state') || '{}'); } catch (e) { return {}; }
+  }
+  function saveStates(o) {
+    const keys = Object.keys(o);
+    if (keys.length > 16) keys.slice(0, keys.length - 16).forEach(k => delete o[k]);
+    try { localStorage.setItem('goc-tdm-state', JSON.stringify(o)); } catch (e) {}
+  }
+  function partyKey(names, adv) { return names.slice().sort().join('|') + '|' + (adv || ''); }
+
+  function godParty(prompt) {
+    const chars = parseSheets(sheetBlock(prompt, 'YOUR PARTY:'));
+    const scene = ((prompt.match(/\nSCENE: ([^\n]+)/) || [])[1] || 'the wilds').replace(/^—$/, 'the wilds');
+    const goal0 = (prompt.match(/CURRENT GOAL: ([^\n]+)/) || [])[1] || '';
+    const st = styleOf(prompt);
+    const quest = (prompt.match(/THE GREAT QUEST every party has heard of: ([^\n]+)/) || [])[1] || '';
+    const actions = (chars.length ? chars : [{ name: 'The scout', cls: 'Fighter' }]).slice(0, 8).map(c => ({
+      who: c.name,
+      text: actLine(c, scene.split(':')[0], st === 'loot', st === 'story')
+    }));
+    let goal = goal0 && !/none yet/i.test(goal0) ? goal0 : (quest ? words(quest, 12) : (st === 'loot' ? 'Clear the next danger and take the prize' : 'Find out what is wrong here'));
+    return { actions, goal: words(goal, 14) };
+  }
+  function tableParty(prompt) {
+    const chars = parseSheets(sheetBlock(prompt, 'YOU CONTROL:'));
+    const scene = ((prompt.match(/\nSCENE: ([^\n]+)/) || [])[1] || 'the scene').replace(/^—$/, 'the scene');
+    const hero = (prompt.match(/companions of the main character, ([^.]+)/) || [])[1];
+    // What another player just said: only a "Name: words" line from someone this AI does not control, never the DM's own question.
+    const mine = new Set(chars.map(c => c.name));
+    let human = '', humanWho = '';
+    for (const l of section(prompt, 'RECENT LOG:', '').split('\n').map(l => l.trim()).reverse()) {
+      const m = l.match(/^([^:]{1,40}): (.+)$/);
+      if (!m || /^(DM|NOTE|ROLL|ACHIEVEMENT)$/i.test(m[1]) || mine.has(m[1])) continue;
+      const said = m[2].replace(/[\s.!?"“”]+$/, '').trim();
+      if (!said || /\?\s*$/.test(m[2]) || /what do (your|you)|what does/i.test(said)) continue;
+      human = said; humanWho = m[1];
+      break;
+    }
+    const actions = chars.map(c => {
+      const bit = hero ? (QUIP[c.cls] ? pick(QUIP[c.cls]) : 'watches their lead') : pick(QUIP[c.cls] || QUIP.Fighter);
+      const head = hero ? c.name + ' stays with ' + hero + ' and ' + bit : c.name + ' ' + bit;
+      const short = human && human.split(/\s+/).length <= 14;
+      const tail = human ? (short ? ', then backs ' + humanWho + ' as they say, \u201c' + human + '\u201d' : ', then backs ' + humanWho + '\u2019s lead') : ' at ' + scene.split(':')[0];
+      return { who: c.name, text: head + tail + '.' };
+    });
+    return { actions };
+  }
+  function designParty(prompt) {
+    const n = Math.max(1, Math.min(8, +((prompt.match(/party of (\d+)/) || [])[1] || 4)));
+    const world = worldOf(prompt);
+    const races = ((prompt.match(/world's races \(([^)]+)\)/) || [])[1] || '').split(',').map(s => s.trim()).filter(Boolean);
+    const classes = ((prompt.match(/"cls":one of (.+?),"sub"/) || [])[1] || 'Fighter/Cleric/Rogue/Wizard').split('/').map(s => s.trim()).filter(Boolean);
+    const bgs = ((prompt.match(/"bg":one of (.+?),"notes"/) || [])[1] || '').split('/').map(s => s.trim()).filter(Boolean);
+    const names = world === 'P'
+      ? ['Lin Yue', 'Bai Feng', 'Shu Lan', 'Mei Hua', 'Zhao Wen', 'Xiao Lu', 'Hei Shan', 'Qing Yi']
+      : ['Vex', 'Rook', 'Nyx', 'Brand', 'Sable', 'Cinder', 'Patch', 'Echo'];
+    const notes = ['Keeps a spare plan.', 'Talks to strangers first.', 'Counts every coin.', 'Sleeps with a weapon in reach.', 'Won\'t leave a debt unpaid.', 'Laughs when afraid.', 'Writes everything down.', 'Trusts the quiet one.'];
+    const party = [];
+    for (let i = 0; i < n; i++) {
+      party.push({
+        name: names[i % names.length],
+        race: races[i % Math.max(1, races.length)] || 'Human',
+        cls: classes[i % classes.length],
+        sub: '',
+        bg: bgs[i % Math.max(1, bgs.length)] || 'Scavenger',
+        notes: notes[i % notes.length]
+      });
+    }
+    return { party };
+  }
+  async function subgod(prompt) {
+    const name = (prompt.match(/You are ([^,]+),/) || [])[1] || 'The watcher';
+    const al = (prompt.match(/a ([A-Za-z ]+?) god of/) || [])[1] || 'watchful';
+    const turn = +((prompt.match(/\bturn (\d+)/i) || [])[1] || 0);
+    const parties = [...prompt.matchAll(/^- ([^(\n]{2,40}) \(([^\n]+)/gm)].filter(m => !/power\s+\d/i.test(m[2])).map(m => m[1].trim()).filter((v, i, a) => a.indexOf(v) === i).slice(0, 6);
+    const factions = [...prompt.matchAll(/^- ([^(\n:]{3,48}) \([^)\n]*power/gm)].map(m => m[1].trim()).slice(0, 6);
+    const world = worldOf(prompt);
+    const cat = await catalog(world);
+    const tone = /Evil/.test(al)
+      ? 'I praise what is sharp, and I do not hurry to save the soft.'
+      : /Good/.test(al)
+        ? 'I mark who still protects someone else, and I want them to last.'
+        : 'I keep the count, and I do not take a side before the hour demands it.';
+    const settles = cat.settlements.length ? cat.settlements : [{ name: 'the road', trouble: 'travelers are choosing sides', desc: 'A place between holds.' }];
+    const evs = cat.events.length ? cat.events : [{ name: 'a rumor', text: 'Something old is moving.' }];
+    const gods = (cat.gods || []).filter(g => normName(g.name) !== normName(name));
+    const facBooks = cat.factions || [];
+    const settle = settles[(turn + 1) % settles.length];
+    const ev = evs[turn % evs.length];
+    const god = gods.length ? gods[turn % gods.length] : null;
+    const facName = factions[turn % Math.max(1, factions.length)] || (facBooks[turn % Math.max(1, facBooks.length)] || {}).name;
+    const facBook = findNamed(facBooks, facName);
+    const party = parties.length ? parties[turn % parties.length] : '';
+    const focus = turn % 4;
+    const rumors = cat.rumors || [];
+    const rumor = rumors.length ? rumors[turn % rumors.length] : null;
+    const posted = (cat.quests || []).length ? cat.quests[(turn + 3) % cat.quests.length] : null;
+    let body;
+    if (focus === 0) {
+      body = (facName || 'A faction') + ' moves at ' + settle.name + (facBook && facBook.agenda ? ', still bent on this: ' + words(facBook.agenda, 14) : '') + '. ' + (settle.trouble ? 'The local trouble is ' + settle.trouble + '. ' : '') + (party ? party + ' is the company closest to it.' : 'No company is close enough to matter yet.');
+    } else if (focus === 1) {
+      body = settle.name + (settle.region ? ' (' + settle.region + ')' : '') + ' is the place I keep looking at. ' + (settle.desc ? settle.desc.replace(/[.\s]+$/, '') + '. ' : '') + (settle.trouble ? 'What will break first: ' + settle.trouble.replace(/[.\s]+$/, '') + '. ' : '') + (party ? 'I would send ' + party + ' there before the trouble picks its own heroes.' : 'It can wait one more night.');
+      if (posted && posted.hook) body += ' A posted job: ' + words(posted.title + '. ' + posted.hook, 18);
+    } else if (focus === 2) {
+      body = 'The old story called ' + ev.name + ' is stirring' + (settle ? ' near ' + settle.name : '') + '. ' + (ev.text ? words(ev.text, 28) + ' ' : '') + (factions[0] ? factions[0] + ' will try to own it. ' : '') + tone;
+      if (rumor) body += ' A rumor from the books: ' + words(rumor.text, 14);
+    } else {
+      body = (god ? god.name + (god.title ? ', ' + god.title + ', ' : ' ') + 'showed a sign' + (god.lore ? ': ' + words(god.lore, 20) : '') + '. ' : 'The sky was ordinary. ') + (party ? party + ' walked under it. ' : '') + tone;
+    }
+    const recent = (prompt.split('RECENT HAPPENINGS:')[1] || '').split('\n').map(s => s.trim()).filter(s => s && !/^Little has happened/i.test(s));
+    const news = recent.length ? ' Since the last watch: ' + words(recent[recent.length - 1].replace(/^- /, ''), 18) + '.' : '';
+    const report = words(name + ', turn ' + turn + '. ' + body + news, 120);
+    const quest = party ? { party, text: words((focus === 2 ? 'Go to ' + ev.name : 'Go to ' + settle.name) + ' before the next dawn', 16) } : null;
+    return { headline: words(name + ': ' + (focus === 2 ? ev.name : settle.name), 12), report, quest };
+  }
+  function epilogue(prompt) {
+    const block = (prompt.split('Parties:\n')[1] || '').split('\nRecent')[0];
+    const lines = block.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 8);
+    const bits = lines.map(l => {
+      const i = l.indexOf(':');
+      if (i < 1) return l;
+      return l.slice(0, i) + ' — ' + words(l.slice(i + 1), 28);
+    });
+    const quest = (prompt.match(/The great quest was: ([^.]+)/) || [])[1] || '';
+    return words('When the dust settled, the world kept the dents these companies had made in it. ' + (quest ? 'The great quest, ' + quest + ', did not belong to any one banner. ' : '') + bits.join(' ') + ' A road is already wearing itself in past the Veil, and the next band to walk it will hear these names still spoken.', 220);
+  }
+
+  function strikeCount(c) {
+    const lv = Math.max(1, +(c && c.level) || 1);
+    const cls = String((c && c.cls) || '');
+    if (/fighter/i.test(cls)) return lv >= 20 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+    if (/wizard|sorcerer|warlock|bard|cleric|druid|sinful/i.test(cls)) return lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+    if (/rogue/i.test(cls)) return 1;
+    return lv >= 5 ? 2 : 1;
+  }
+  function strikeExpr(c) {
+    c = c || {};
+    const lv = Math.max(1, +c.level || 1);
+    const cls = String(c.cls || '');
+    const s = c.stats || {};
+    const best = Math.max(s.str || 10, s.dex || 10, s.int || 10, s.wis || 10, s.cha || 10);
+    if (/wizard|sorcerer|warlock|bard|cleric|druid|sinful/i.test(cls)) return '1d10' + sg(mod(best));
+    if (/rogue/i.test(cls)) {
+      const dice = Math.max(1, Math.ceil(lv / 2));
+      return '1d8+' + dice + 'd6' + sg(mod(Math.max(s.dex || 10, s.str || 10)));
+    }
+    let flat = mod(Math.max(s.str || 10, s.dex || 10));
+    if (/barbarian/i.test(cls)) flat += lv >= 16 ? 4 : lv >= 9 ? 3 : 2;
+    return '1d' + (lv >= 11 ? 10 : 8) + sg(flat);
+  }
+  function attackBonus(c) {
+    const s = (c && c.stats) || {};
+    const best = Math.max(s.str || 10, s.dex || 10, s.int || 10, s.wis || 10, s.cha || 10);
+    return mod(best) + prof((c && c.level) || 1);
+  }
+  function saveBonus(c, saveName) {
+    const key = String(saveName || '').slice(0, 3).toLowerCase();
+    const stat = (c && c.stats && c.stats[key]) || 10;
+    const proficient = c && c.saves && c.saves.indexOf(key) >= 0;
+    return mod(stat) + (proficient ? prof(c.level || 1) : 0);
+  }
+  function attackAsks(chars, ac, reason) {
+    const live = (chars || []).filter(c => c && c.hp > 0).slice(0, 6);
+    const src = live; // a downed hero never gets an attack prompt
+    const req = [];
+    for (const c of src) {
+      const n = strikeCount(c);
+      for (let i = 0; i < n; i++) {
+        req.push({ who: c.name, roll: 'attack', dc: ac, adv: null, reason: reason });
+        if (req.length >= 16) return req;
+      }
+    }
+    return req;
+  }
+  function hurt(c, delta, flags, changes) {
+    if (c.hp + delta <= 0 && flags && (flags.gentle || flags.gatedDeaths)) {
+      delta = Math.max(delta, 1 - c.hp);
+      if (flags.gatedDeaths) flags.deathName = c.name;
+    }
+    c.hp = Math.max(flags && (flags.gentle || flags.gatedDeaths) ? 1 : 0, c.hp + delta);
+    changes.push({ who: c.name, hp: delta, addCondition: c.hp <= 0 ? 'unconscious' : '' });
+    return delta;
+  }
+  async function clash(chars, mon, tools, flags, positions) {
+    const pack = Array.isArray(mon) ? mon : [mon];
+    const changes = [];
+    const lines = [];
+    let hits = 0;
+    const pos = positions || {};
+    for (const c of chars) {
+      if (c.hp <= 0) continue;
+      const swings = strikeCount(c);
+      const expr = strikeExpr(c);
+      const bonus = attackBonus(c);
+      for (let i = 0; i < swings; i++) {
+        const foe = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
+        if (!foe) break;
+        const hit = await dice(tools, '1d20' + sg(bonus), c.name + ' attack');
+        if (hit.total >= foe.ac) {
+          hits++;
+          const dmg = await dice(tools, expr, c.name + ' damage');
+          foe.hp -= Math.max(1, dmg.total);
+          lines.push(c.name + ' hits ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ', ' + dmg.total + ').');
+        } else lines.push(c.name + ' misses ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ').');
+      }
+    }
+    for (const foe of pack) {
+      if (foe.hp <= 0) continue;
+      const swings = Math.max(1, foe.attacks || 1);
+      if (!pos[foe.name]) pos[foe.name] = [7, 2];
+      for (let i = 0; i < swings; i++) {
+        const tgt = pickTarget(chars, pos, pos[foe.name]);
+        if (!tgt) break;
+        if (pos[tgt.name]) pos[foe.name] = stepToward(pos[foe.name], pos[tgt.name], 6);
+        const atk = await dice(tools, '1d20' + sg(foe.atk), foe.name + ' attack');
+        if (atk.total >= tgt.ac) {
+          const dmg = await dice(tools, foe.dmg || '1d6+1', foe.name + ' damage');
+          const delta = hurt(tgt, -Math.max(1, dmg.total), flags, changes);
+          lines.push(foe.name + ' strikes ' + tgt.name + ' for ' + Math.abs(delta) + '.');
+        } else lines.push(foe.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tgt.ac + ').');
+      }
+    }
+    const dead = pack.every(m => m.hp <= 0);
+    return { changes: changes.filter(x => x.hp || x.addCondition), lines, hits, dead, pos };
+  }
+
+  async function godDM(prompt, tools) {
+    const world = worldOf(prompt);
+    const mode = modeOf(prompt);
+    const style = styleOf(prompt);
+    const danger = dangerOf(prompt);
+    const gated = askBlob(prompt);
+    const opening = /Open this party's story/.test(prompt);
+    const ruling = (prompt.match(/GOD'S RULING TO CARRY OUT NOW: ([^\n]+)/) || [])[1] || '';
+    const already = /^(THE GOD ANSWERED|DIVINE INTERVENTION)/.test(ruling);
+    const places = placesOf(prompt);
+    const scene0 = ((prompt.match(/\nSCENE: ([^\n]+)/) || [])[1] || '').replace(/^—$/, '');
+    const here = snapPlace(places, scene0);
+    const chars = parseSheets(sheetBlock(prompt, 'PARTY "'));
+    const partyName = (prompt.match(/PARTY "([^"]+)"/) || prompt.match(/the party "([^"]+)"/) || [])[1] || 'The party';
+    const quest = (prompt.match(/THE GREAT QUEST every party has heard of: ([^\n]+)/) || [])[1] || '';
+    const goal0 = (prompt.match(/\nGOAL: ([^\n]+)/) || [])[1] || '';
+    const events = [...prompt.matchAll(/^- \[([^\]]+)\] ([^:\n]+) at ([^:\n]+):/g)].map(m => ({ id: m[1], title: m[2].trim(), location: m[3].trim() }));
+    const others = [...prompt.matchAll(/^- (.+?) \((?:allied|friendly|neutral|rival|hostile)\): at ([^;\n]+)/g)].map(m => ({ name: m[1].trim(), at: m[2].trim() }));
+    const solo = chars.length <= 1;
+    const mons = await bestiary(world, mode);
+    const level = chars.length ? Math.round(chars.reduce((a, c) => a + c.level, 0) / chars.length) : 1;
+    const tilt = mode === 'DIVE' ? diveTilt((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1, (prompt.match(/(\d+) of \d+ watches/) || [])[1]) : 1;
+    const enc = pickEncounter(mons, level, chars.length || 1, solo, tilt);
+    const foe = enc[0] || { name: 'a scavenger', ac: 12, hp: 8, atk: 3, dmg: '1d6+1', cr: '1/4', lore: '', attacks: 1 };
+
+    let location = here;
+    let goal = goal0 && goal0 !== '—' ? goal0 : (quest ? words(quest, 12) : 'Survive and learn the lay of this land');
+    let decision = null;
+    let loot = [];
+    let changes = [];
+    let major = null;
+    let joinEvent = null;
+    let meet = [];
+    let headline = '';
+    let narration = '';
+    const narrBits = [];
+
+    if (ruling) {
+      narrBits.push(already
+        ? 'The sky has already answered. ' + chars.map(c => c.name).slice(0, 3).join(', ') + ' feel it in their teeth: ' + words(ruling, 28)
+        : 'They carry out the ruling without argument: ' + words(ruling, 30));
+      if (!already && /heal|bless|save|restore/i.test(ruling)) {
+        chars.forEach(c => {
+          const g = Math.max(1, Math.ceil(c.max / 2));
+          changes.push({ who: c.name, hp: g, removeCondition: 'unconscious' });
+        });
+      } else if (!already && /curse|smite|punish|hurt|wound/i.test(ruling)) {
+        chars.forEach(c => changes.push({ who: c.name, hp: -Math.max(1, Math.ceil(c.max / 5)), addCondition: 'cursed' }));
+      }
+    }
+
+    const forceFight = /DANGER CHECK/.test(prompt) || style === 'loot';
+    const walker = /THE TOMB WALKER IS PASSING/.test(prompt);
+    let kind = 'travel';
+    let openHook = '';
+    if (opening) {
+      const townW = (prompt.match(/STARTER TOWN: ([^.\n]+)\.\s*([^\n]*?)\s*Merchants:/) || []);
+      openHook = (townW[1] ? partyName + ' gear up in ' + townW[1].trim() + ', a safe haven. ' + words(townW[2] || '', 22) + ' ' : partyName + ' set out at ' + here + '. ') + (quest ? 'Everyone has heard the same charge: ' + words(quest, 16) + '. ' : '');
+      kind = 'open';  /* Claude, 2026-12-09: openings start in the starter town, no fight on turn one */
+    } else if (walker) kind = 'walker';
+    else if (/FACE TO FACE|crossover scene/.test(prompt)) kind = 'meet';
+    else if (forceFight && !ruling) kind = 'fight';
+    else if (ruling) kind = 'ruling';
+    else {
+      const n = (section(prompt, 'RECENT EVENTS:', '') || '').split('\n').filter(Boolean).length;
+      kind = ['travel', 'fight', 'clue', style === 'story' ? 'social' : 'fight', 'loot'][n % 5];
+    }
+
+    if (kind === 'open') {
+      narration = openHook + (foe.lore ? foe.lore + ' ' : 'The road smells of old fire. ') + (chars[0] ? chars[0].name : 'The lead') + ' takes the first step, and the rest follow.';
+      headline = partyName + ' set out from ' + here;
+      goal = quest ? words(quest, 12) : 'Learn what hunts ' + here;
+    } else if (kind === 'walker') {
+      const dc = 12;
+      const c = chars[0];
+      const bonus = c ? mod(c.stats.dex) + prof(c.level) : 2;
+      const roll = await dice(tools, '1d20' + sg(bonus), (c ? c.name : 'The party') + ' Dexterity save');
+      if (roll.total >= dc) {
+        narration = 'The Tomb Walker\'s shadow crosses ' + here + '. They take the Scar, the outer rush, and hold (save ' + roll.total + ' vs DC ' + dc + '). A relic-mark burns onto a scrap of bone in ' + (c ? c.name : 'the leader') + '\'s hand. The sarcophagus is still walking.';
+        if (gated.rewards) {
+          decision = { kind: 'reward', question: partyName + ' earned a Relic Mark in the Tomb Walker\'s Rush. What do you allow?', options: ['The mark stays and will open a relic later', 'The mark fades to a story', 'A rival party sees the mark and wants it'] };
+        } else loot.push({ who: c ? c.name : chars[0] && chars[0].name, item: 'Relic Mark (a bone token from the Rush)' });
+      } else {
+        const dmg = await dice(tools, '1d8+1', 'Tomb Walker hazard');
+        if (c) changes.push({ who: c.name, hp: -dmg.total });
+        narration = 'The Tomb Walker strides through ' + here + '. The Scar bucks. A save of ' + roll.total + ' fails against DC ' + dc + ', and the tremor throws ' + (c ? c.name : 'someone') + ' for ' + dmg.total + ' damage. The sarcophagus does not slow down.';
+      }
+      headline = 'The Tomb Walker crosses ' + here;
+      major = { title: 'The Tomb Walker passes ' + partyName };
+    } else if (kind === 'meet') {
+      const other = others[0];
+      narration = partyName + ' come face to face with ' + (other ? other.name : 'another company') + ' at ' + here + '. Weapons stay half-drawn. They trade names, a warning, and one true sentence about ' + (quest ? words(quest, 10) : 'the road') + '. Neither side bows.';
+      if (other) meet = [other.name];
+      headline = partyName + ' meet ' + (other ? other.name : 'strangers');
+      location = here;
+    } else if (kind === 'fight' || kind === 'ruling' && /monster|fight|attack/i.test(ruling)) {
+      const flags = { gentle: danger === 'gentle', gatedDeaths: gated.deaths, deathName: '' };
+      const party = chars.length ? chars : [{ name: 'The hero', hp: 10, max: 10, ac: 14, level: 1, stats: { str: 14, dex: 14 } }];
+      const pack = enc.map(m => Object.assign({}, m));
+      const res = { changes: [], lines: [], hits: 0, dead: false, pos: layoutOf(party, pack, prompt, {}) };
+      for (let round = 0; round < 8 && pack.some(m => m.hp > 0) && party.some(c => c.hp > 0); round++) {
+        const step = await clash(party, pack, tools, flags, res.pos);
+        res.changes = res.changes.concat(step.changes);
+        res.lines = res.lines.concat(step.lines);
+        res.hits += step.hits;
+        res.dead = step.dead;
+        res.pos = step.pos;
+        if (step.dead || !party.some(c => c.hp > 0)) break;
+        const cat = await catalog(world);
+        const lair = lairFor(cat, foe, here + ' ' + (foe.base || foe.name), level);
+        const act = lair && nextLairAct(lair, round - 1, level);
+        if (act && act.act.save) {
+          for (const c of party.filter(x => x.hp > 0)) {
+            const bonus = saveBonus(c, act.act.save);
+            const sv = await dice(tools, '1d20' + sg(bonus), c.name + ' ' + act.act.save);
+            const failed = sv.total < act.act.dc;
+            if (act.act.dmg && (failed || act.act.half)) {
+              const dmg = await dice(tools, act.act.dmg, 'lair');
+              const dealt = failed ? dmg.total : Math.floor(dmg.total / 2);
+              if (dealt > 0) hurt(c, -dealt, flags, res.changes);
+            }
+            if (failed && act.act.condition) res.changes.push({ who: c.name, hp: 0, addCondition: act.act.condition });
+            res.lines.push(c.name + (failed ? ' fails the lair save (' : ' weathers the lair (') + sv.total + ' vs DC ' + act.act.dc + ').');
+          }
+          res.lines.unshift(act.act.summary);
+        }
+      }
+      changes = changes.concat(res.changes);
+      const fled = !res.dead && party.some(c => c.hp > 0) && res.hits > 0;
+      const won = res.dead;
+      const lead = enc.map(m => m.name).join(' and ');
+      const loreBit = foe.lore ? String(foe.lore).split(/(?<=[.!?])\s+/)[0] : '';
+      narration = openHook + (loreBit ? loreBit + ' ' : '') + partyName + ' fight ' + lead + ' at ' + here + '. ' + res.lines.slice(0, 6).join(' ') + (won ? ' The foe drops.' : ' It breaks off, bleeding.');
+      headline = partyName + (won ? ' defeat ' : ' survive ') + (foe.base || foe.name);
+      if (won || fled) {
+        const hoard = await rollHoard(world, foe.eff != null ? foe.eff : foe.cr, tools);
+        const who = (party.find(c => c.hp > 0) || party[0] || {}).name;
+        const held = takeHoard(loot, who, won ? who : '', hoard, gated.rewards);
+        if (held.length) {
+          decision = { kind: 'reward', question: partyName + ' found ' + held.join(', ') + ' on ' + (foe.base || foe.name) + '. Do you let them keep it?', options: ['They keep it', 'It crumbles to scrap', 'A rival company claims it first'] };
+        }
+        major = won && style !== 'loot' ? { title: partyName + ' slay ' + (foe.base || foe.name) } : null;
+      }
+      if (flags.deathName && !decision) {
+        decision = { kind: 'failure', question: flags.deathName + ' is one blow from death. What do you do?', options: ['Spare them at 1 hit point', 'Let the dice stand', 'Take them, but mark them cursed'] };
+      }
+      const wiped = danger === 'brutal' && chars.length && chars.every(c => c.hp <= 0);
+      if (wiped) narration += ' The whole company is down.';
+      location = here + ': the fight';
+      goal = won ? 'Press the advantage' : 'Bind wounds and move';
+      const xp = won ? partyXP(pack, party) : null;
+      return packGod({ narration, headline, location, goal, changes, loot, decision, major, joinEvent, meet, partyName, prompt, chars, wiped: wiped ? [partyName] : [], xp });
+    } else if (kind === 'clue' || kind === 'social') {
+      const npc = world === 'P' ? 'an outer disciple' : 'a holdfast watchman';
+      narration = 'At ' + here + ', ' + partyName + ' corner ' + npc + '. ' + (quest ? 'The talk bends toward ' + words(quest, 16) + '. ' : '') + (chars[0] ? chars[0].name : 'Someone') + ' gets one solid fact: the trouble has a direction, and it is not behind them. Nobody draws.';
+      headline = partyName + ' learn a rumor at ' + here;
+      if (gated.moral && d(3) === 1) {
+        decision = { kind: 'big', question: partyName + ' are asked to betray a local contact to buy a clearer path. What is your ruling?', options: ['They keep faith and walk away', 'They sell the contact', 'They pretend to agree and warn the contact'] };
+        narration += ' The ask is ugly, and they wait on you.';
+      }
+      if (events[0] && d(2) === 1) {
+        joinEvent = events[0].id;
+        location = events[0].location;
+        narration += ' On the way out they hear of ' + events[0].title + ' and turn toward it.';
+      }
+    } else if (kind === 'loot') {
+      const who = (chars[0] || {}).name;
+      const hoard = await rollHoard(world, Math.max(1, level / 2), tools);
+      narration = partyName + ' crack a cache at ' + here + '. Inside: ' + hoard.coins + ' gp' + (hoard.item ? ' and ' + hoard.item : '') + '. They do not linger.';
+      const held = takeHoard(loot, who, who, hoard, gated.rewards);
+      if (held.length) decision = { kind: 'reward', question: 'The cache also held ' + held.join(', ') + '. May ' + partyName + ' claim it?', options: ['Yes, it is theirs', 'No, it is claimed by the place', 'Yes, but it is cursed until they atone'] };
+      headline = partyName + ' loot a cache at ' + here;
+    } else {
+      const nxt = nextPlace(places, here);
+      const same = others.find(o => o.at.toLowerCase().startsWith(nxt.toLowerCase()));
+      narration = partyName + ' leave ' + here + ' and make for ' + nxt + '. The travel is dusty and specific: one argument, one shared canteen, one moment where ' + ((chars[0] || {}).name || 'the lead') + ' almost turns back. They arrive with the quest still in their mouths' + (quest ? ' (' + words(quest, 12) + ')' : '') + '.';
+      location = nxt;
+      headline = partyName + ' reach ' + nxt;
+      if (same) meet = [same.name];
+      if (!same && events[0] && events[0].location.toLowerCase() === nxt.toLowerCase()) joinEvent = events[0].id;
+    }
+
+    if (!narration) narration = partyName + ' hold their ground at ' + location + ' and wait for the next true thing.';
+    if (ruling && kind !== 'open') narration = narrBits.join(' ') + ' ' + narration;
+    return packGod({ narration, headline: headline || words(narration, 12), location, goal, changes, loot, decision, major, joinEvent, meet, partyName, prompt, chars, wiped: [] });
+  }
+  function packGod(o) {
+    const summary = summarize(prevStory(o.prompt), o.headline + '.');
+    const out = {
+      headline: words(o.headline, 18),
+      narration: words(o.narration, 110),
+      changes: (o.changes || []).filter(c => c && c.who),
+      levelUp: [],
+      loot: (o.loot || []).filter(x => x && x.who && x.item),
+      achievement: null,
+      location: String(o.location || 'the wilds').slice(0, 60),
+      goal: words(o.goal || 'Press on', 14),
+      meet: o.meet || [],
+      joinEvent: o.joinEvent || null,
+      relations: [],
+      contract: null,
+      contractDone: null,
+      crossGate: null,
+      alignShift: null,
+      foundGuild: null,
+      decision: o.decision,
+      major: o.major,
+      wiped: o.wiped || [],
+      scene: String(o.location || '').split(':')[0].slice(0, 40),
+      summary
+    };
+    if (o.xp && o.xp.total) out.xp = o.xp;
+    out.changes = xpChangeRows(o.xp, out.changes);
+    return out;
+  }
+
+  async function factionTurn(prompt, tools) {
+    const line = (prompt.match(/YOUR FACTION: (.+)/) || [])[1] || '';
+    const name = (line.match(/^(.+?)\. Goal:/) || [])[1] || (prompt.match(/faction game master for ([^\n]+?) in a shared/) || [])[1] || 'The faction';
+    const goal = (line.match(/Goal: (.+?)\. Power/) || [])[1] || 'grow stronger';
+    const power = +((line.match(/Power (\d+)\/10/) || [])[1] || 4);
+    const home = (line.match(/Home: (.+?)\. Public/) || [])[1] || 'their seat';
+    const clock = +((line.match(/clock (\d+)\/6/) || [])[1] || 0);
+    const plot0 = (line.match(/Secret plot: (.+) \(clock/) || [])[1] || 'a quiet grab for ' + goal;
+    const rivals = [...prompt.matchAll(/^- (.+?): power (\d+)\/10, home/g)].map(m => ({ name: m[1].replace(/ \(YOU\)$/, '').trim(), power: +m[2] })).filter(f => f.name !== name);
+    const parties = [...prompt.matchAll(/^- (.+?) \((?:allied|friendly|neutral|rival|hostile)\): at /g)].map(m => m[1].trim());
+    const target = (rivals[0] && rivals[0].name) || parties[0] || null;
+    const tPower = (rivals[0] && rivals[0].power) || 3;
+    const favor = /THE GOD HAS CALLED IN A FAVOR/.test(prompt);
+    let favorObj = null;
+    let clockNext = clock;
+    let powerDelta = 0;
+    let targetPowerDelta = 0;
+    let decision = null;
+    let partyHook = null;
+    let contract = null;
+    const roll = await dice(tools, '1d20+' + power, name + ' power');
+    const opp = await dice(tools, '1d20+' + tPower, (target || 'the field') + ' power');
+    const win = roll.total >= opp.total;
+    if (favor) {
+      const dc = +((prompt.match(/difficulty DC (\d+)/) || [])[1] || 15);
+      const fr = await dice(tools, '1d20+' + power, name + ' favor');
+      const triesLeft = +((prompt.match(/(\d+) faction turn\(s\) left/) || [])[1] || 2);
+      const ok = fr.total >= dc;
+      favorObj = { choice: 'obey', result: ok ? 'done' : (triesLeft <= 1 ? 'failed' : 'progress'), why: ok ? 'The roll cleared DC ' + dc + '.' : 'The work continues (rolled ' + fr.total + ' vs DC ' + dc + ').' };
+    }
+    if (win) {
+      clockNext = Math.min(6, clock + (d(2)));
+      powerDelta = d(3) === 1 ? 1 : 0;
+      if (target && rivals[0] && target === rivals[0].name) targetPowerDelta = -1;
+    } else clockNext = clock;
+    const cat = await catalog(worldOf(prompt));
+    const bookFac = findNamed(cat.factions, name);
+    const moveRoll = (await dice(tools, '1d6', name + ' faction move')).total;
+    const MOVE = [
+      ['setback', 'suffers a loss, and its rivals grow bolder'],
+      ['recruit', 'takes in new members'],
+      ['expand', 'claims new ground'],
+      ['diplomacy', 'offers a truce'],
+      ['aggression', 'attacks a rival'],
+      ['breakthrough', 'steps closer to its long goal']
+    ][Math.max(0, Math.min(5, moveRoll - 1))];
+    const settles = cat.settlements.length ? cat.settlements : [];
+    const settle = settles.length ? settles[(moveRoll + clock + power) % settles.length] : null;
+    const where = (settle && settle.name) || home;
+    const ev = cat.events.length ? cat.events[(moveRoll + clock) % cat.events.length] : null;
+    const recent = section(prompt, 'YOUR RECENT MOVES:', '\n\n');
+    let aim = target;
+    if (MOVE[0] === 'diplomacy' && rivals[1]) aim = rivals[1].name;
+    if (MOVE[0] === 'recruit' && parties[0]) aim = parties[0];
+    const agenda = bookFac && bookFac.agenda ? words(bookFac.agenda, 12).replace(/[.…]+$/, '') : '';
+    let publicT = name + ' ' + MOVE[1] + ' at ' + where + (aim ? ', and the move is aimed at ' + aim : '') + '. ' + (win ? 'It lands.' : 'It is noticed and blunted.') + (agenda ? ' Their agenda is still ' + agenda + '.' : '') + (settle && settle.trouble ? ' Local trouble: ' + settle.trouble : '');
+    if (bookFac && bookFac.hook && moveRoll % 2 === 0) publicT += ' A hook from their own books: ' + words(bookFac.hook, 16) + '.';
+    let secret = 'The real work serves ' + words(bookFac && bookFac.goals ? bookFac.goals : goal, 14) + '. The plot (' + words(plot0, 12) + ') ' + (win ? 'ticks forward.' : 'stalls.') + ' Clock ' + clockNext + ' of 6. This move was ' + withArticle(MOVE[0]) + (recent ? '.' : '.');
+    if (clockNext >= 6) {
+      decision = { kind: 'big', question: name + '\'s secret plot comes to a head: ' + words(plot0, 18) + '. How does it end?', options: ['It succeeds, and the world changes', 'It fails at the last moment', 'It is exposed, and the faction is shamed', 'You twist it into something else'] };
+      publicT += ' Their scheme is suddenly too large to hide.';
+    } else if (MOVE[0] === 'recruit' && parties[0]) {
+      partyHook = name + ' send a quiet offer to ' + parties[0] + (bookFac && bookFac.hook ? ': ' + words(bookFac.hook, 14) : ': coin for a favor that serves ' + words(goal, 8)) + '.';
+    } else if (parties[0] && MOVE[0] === 'aggression') {
+      partyHook = name + ' warn ' + parties[0] + ' to stay out of ' + where + '.';
+    }
+    if (!decision && parties[0] && (MOVE[0] === 'diplomacy' || MOVE[0] === 'recruit')) {
+      contract = { party: parties[0], kind: MOVE[0] === 'recruit' ? 'recruit' : 'job', task: words((bookFac && bookFac.hook) || ('Advance ' + goal), 12), pay: 50 + d(10) * 20, turns: 4 };
+    }
+    const places = placesOf(prompt);
+    const eventPlace = (settle && settle.name) || places[0] || home;
+    return {
+      favor: favorObj,
+      headline: words(name + ' ' + MOVE[0] + (aim ? ' toward ' + aim : '') + ' at ' + where, 16),
+      public: words(publicT, 70),
+      secret: words(secret, 70),
+      pub: words(MOVE[0] === 'setback' ? 'Quiet, after a setback at ' + where : MOVE[1], 12),
+      plot: words(plot0, 20),
+      clock: clockNext,
+      target: aim,
+      powerDelta,
+      targetPowerDelta: aim && rivals.some(r => r.name === aim) ? targetPowerDelta : 0,
+      expedition: null,
+      contract,
+      partyHook,
+      relations: [],
+      event: MOVE[0] === 'breakthrough' && ev ? { title: ev.name, location: eventPlace, desc: words(ev.text || ('Stirred by ' + name), 28) } : null,
+      major: null,
+      decision
+    };
+  }
+
+  async function tableDM(prompt, tools) {
+    const world = worldOf(prompt);
+    const mode = modeOf(prompt);
+    const opening = /Open the campaign with this adventure:/.test(prompt);
+    const advName = opening ? ((prompt.match(/Open the campaign with this adventure: ([^.]+)/) || [])[1] || 'the road') : '';
+    const chars = parseSheets(section(prompt, 'PARTY:\n', '\n\nRECENT'));
+    const names = chars.map(c => c.name);
+    const hero = /HERO MODE:/.test(prompt);
+    const states = loadStates();
+    const stamp = advName || ((prompt.match(/The party sets out: ([^\n.]+)/) || [])[1] || '');
+    const base = (names.length ? names : ['party']).slice().sort().join('|');
+    let key = partyKey(names.length ? names : ['party'], stamp || 'free');
+    let st = states[key];
+    if (!st && !stamp) {
+      const hits = Object.keys(states).filter(k => k.startsWith(base + '|'));
+      if (hits.length === 1) { key = hits[0]; st = states[key]; }
+    }
+    if (!st) st = { beat: 0, combat: null, adv: stamp };
+    if (opening) { st.beat = 0; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; }
+    const beats = await adventureBeats(world, mode, st.adv || advName || ((prompt.match(/SCENE: ([^\n]+)/) || [])[1] || ''));
+    const beat = beats.length ? beats[Math.min(st.beat, beats.length - 1)] : { title: 'The road', chapter: '', text: 'The wastes are open. Something nearby is already wrong.' };
+    const recent = section(prompt, 'RECENT LOG:', '') || section(prompt, 'RECENT EVENTS:', '');
+    const lastDm = recent.lastIndexOf('\nDM:');
+    const tail = lastDm >= 0 ? recent.slice(lastDm) : recent;
+    const actions = [...tail.matchAll(/^(?!DM:|ROLL:|NOTE:|ACHIEVEMENT:)([^:\n]{1,40}): ([^\n]+)/gm)].map(m => ({ who: m[1], text: m[2] }));
+    const rolls = [...tail.matchAll(/^ROLL: ([^\n]+)/gm)].map(m => m[1]);
+    const said = ((actions[0] && actions[0].text) || '').toLowerCase();
+    const dive = mode === 'DIVE';
+    let watches = st.watches != null ? st.watches : 6;
+    const sceneName = placeFrom((beat && beat.text) + ' ' + (beats[0] && beats[0].text), (beat.title || 'the scene').replace(/^Part \d+:\s*/, '').replace(/^Starter Adventure:\s*/, '').slice(0, 42));
+    const solo = chars.length <= 1 || hero && chars.length <= 2;
+
+    const style = styleOf(prompt);
+    const level = chars.length ? Math.round(chars.reduce((a, c) => a + c.level, 0) / chars.length) : 1;
+    const soloFight = chars.length <= 1;
+    const beatBlob = beats.map(b => (b.title || '') + '\n' + (b.text || '')).join('\n');
+    const flavorBeat = beats.find(b => /Background|Arrival|Part 1/.test(b.title)) || beats[0] || beat;
+
+    function remember() { states[key] = st; saveStates(states); }
+
+    /* Death saves and defeat (Grok, 2026-12-09). A hero at 0 hp is dying: 5e death saves (d20, 10+ succeeds, a 1 counts as
+       two failures, a 20 brings them back at 1 hp, three successes stabilise, three failures kill). Tallies live in st.combat.ds.
+       When every hero is down the fight ends in a defeat scene (captured, or dragged back to safety), never another attack prompt. */
+    const downNow = c => c.hp <= 0;
+    const isDead = (ds, c) => !!(ds[c.name] && ds[c.name].dead);
+    async function rollDeathSaves(ds, who, lines, changes) {
+      for (const c of who) {
+        if (c.hp > 0) { delete ds[c.name]; continue; }
+        const t = ds[c.name] || (ds[c.name] = { s: 0, f: 0, stable: false, dead: false });
+        if (t.dead || t.stable) continue;
+        const r = await dice(tools, '1d20', c.name + ' death save');
+        if (r.total === 20) {
+          c.hp = 1; delete ds[c.name];
+          changes.push({ who: c.name, hp: 1, removeCondition: 'unconscious' });
+          lines.push(c.name + ' rolls a natural 20 on a death save and comes to with 1 hit point.');
+          continue;
+        }
+        if (r.total === 1) { t.f += 2; lines.push(c.name + ' rolls a 1 on a death save: two failures.'); }
+        else if (r.total >= 10) { t.s += 1; lines.push(c.name + ' makes a death save (' + r.total + ').'); }
+        else { t.f += 1; lines.push(c.name + ' fails a death save (' + r.total + ').'); }
+        if (t.f >= 3) { t.dead = true; changes.push({ who: c.name, addCondition: 'dead' }); lines.push(c.name + ' has died.'); }
+        else if (t.s >= 3) { t.stable = true; lines.push(c.name + ' is stable at 0 hit points.'); }
+        else lines.push('(' + c.name + ': ' + t.s + ' success' + (t.s === 1 ? '' : 'es') + ', ' + t.f + ' failure' + (t.f === 1 ? '' : 's') + '.)');
+      }
+    }
+    async function defeatScene(foe, ds, lines, changes) {
+      const alive = chars.filter(c => !isDead(ds, c));
+      const roll = await dice(tools, '1d20', 'defeat: what happens to the fallen');
+      const captured = roll.total <= 8;
+      const place = st.town ? st.town.name : 'the nearest safe camp';
+      const foes = ((foe && foe.pack) || []).filter(m => m.hp > 0).map(m => m.name).join(', ') || 'The foes';
+      lines.push('Every hero is down.');
+      lines.push(captured
+        ? foes + ' strip what they can carry and drag the party off. They wake in a cage with 1 hit point each. A bent bar and a bored guard give them a way out before dawn, and they limp back to ' + place + '.'
+        : 'Darkness closes in. A passing patrol drives ' + foes + ' off and drags the party back to ' + place + '. They wake there with 1 hit point each, no fight left in them.');
+      for (const c of alive) {
+        c.hp = 1;
+        changes.push({ who: c.name, hp: 1, removeCondition: 'unconscious' });
+      }
+      const ghost = chars.filter(c => isDead(ds, c));
+      if (ghost.length) lines.push(ghost.map(c => c.name).join(', ') + (ghost.length > 1 ? ' do not wake.' : ' does not wake.'));
+      st.combat = null;
+      st.phase = st.town ? 'town' : '';
+      if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
+      if (dive) { watches = Math.max(0, watches - 2); }
+      st.watches = watches;
+      remember();
+      return finishTable({
+        narration: lines.join(' '),
+        scene: st.town ? st.town.name : sceneName,
+        summary: 'Defeated at ' + sceneName + '; ' + (captured ? 'escaped capture' : 'rescued') + '.',
+        options: st.town ? ['Visit the healer', 'Rest for the night', 'Look at the local map'] : ['Rest and recover', 'Press on carefully', 'Look around'],
+        changes, requests: [], endCombat: true,
+        defeat: { kind: captured ? 'captured' : 'rescued', roll: roll.total, place, survivors: alive.map(c => c.name), dead: ghost.map(c => c.name) },
+        chars, hero, dive, watches
+      });
+    }
+
+    async function startFight(bridge, opts) {
+      opts = opts || {};
+      const scn = opts.scene || sceneName;
+      if (chars.length && chars.every(downNow)) {
+        const ds0 = {}, l0 = [], c0 = [];
+        await rollDeathSaves(ds0, chars, l0, c0);
+        if (chars.every(c => c.hp <= 0)) return defeatScene(null, ds0, l0, c0);
+      }
+      const mons = await bestiary(world, mode);
+      const diveFloor = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
+      const diveLeft = (prompt.match(/(\d+) of \d+ watches/) || [])[1];
+      const tilt = dive ? diveTilt(diveFloor, diveLeft == null ? watches : diveLeft) : 1;
+      const bud = encounterBudget(level, Math.max(1, chars.length), soloFight, tilt);
+      const named = mons.filter(m => {
+        const nm = String(m.name || '').toLowerCase();
+        return nm.length > 4 && beatBlob.toLowerCase().includes(nm) && xpOf(m.eff != null ? m.eff : effCR(m)) <= bud;
+      });
+      let enc = opts.pack && opts.pack.length ? opts.pack : pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
+      if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, tilt);
+      if (!enc.length) enc = [{ name: 'Scavenger', base: 'Scavenger', ac: 12, hp: 9, atk: 4, dmg: '1d6+2', cr: '1/4', eff: 0.25, attacks: 1, dex: 12, lore: '' }];
+      // First fight of the campaign for a level 1-2 party: easy-to-medium at most, whichever path started it
+      // (opening, town exit, story hook, area hunt, road encounter).
+      if (!st.fought && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
+      st.fought = true;
+      const cat = await catalog(world);
+      const lairHay = scn + ' ' + (enc[0].base || enc[0].name);
+      const lair = lairFor(cat, enc[0], lairHay, level);
+      const pack = enc.map(m => ({
+        name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
+        dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, cr: m.cr,
+        eff: m.eff != null ? m.eff : m.rated
+      }));
+      const pos = layoutOf(chars, pack, prompt, {});
+      st.combat = {
+        pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
+        lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, bookDC: lair.bookDC, writtenCR: lair.writtenCR || 0, level, actions: lair.actions, last: -1 } : null,
+        pending: null, geo: opts.geo || null
+      };
+      st.phase = 'attack';
+      const lead = pack.map(m => m.name).join(', ');
+      const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit the Table DM rolls damage and applies it through changes.');
+      st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
+      remember();
+      const hook = bridge ? words(bridge, 40) : (enc[0].lore ? words(enc[0].lore, 16) : '');
+      return finishTable({
+        narration: (hook ? hook + ' ' : '') + lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.',
+        scene: scn,
+        summary: 'Fighting ' + (enc[0].base || enc[0].name) + ' at ' + scn + '.',
+        options: ['Press the attack', 'Fall back', 'Protect an ally'],
+        requests,
+        combatants: pack.map(m => ({ name: m.name, init: mod(m.dex) })),
+        positions: pos,
+        chars, hero, dive, watches
+      });
+    }
+
+    /* Starter town (Claude, 2026-12-09, at Jonathan's request): the page sends a STARTER TOWN line on the opening turn.
+       The story begins there with no fight; the first fight starts when the party leaves town or takes the job. */
+    /* Downed party: handled further down with death saves and a defeat scene (Grok, replaces the first rescue block). */
+    const townM = prompt.match(/STARTER TOWN: ([^.\n]+)\.\s*([^\n]*?)\s*Merchants: ([^\n]*?)\.\s*Trouble: ([^\n]*)/);
+    if (opening && townM) {
+      st.town = { name: townM[1].trim(), desc: townM[2].trim(), merch: townM[3].trim(), trouble: townM[4].trim() };
+      st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
+      /* The books name the opening hub for each world and mode (Mossgate, Guild Row, the Lobby, the Gate Hall...). Use it
+         instead of whatever settlement the page picked, so Dungeon Dive opens in its hub and not in a generic village. */
+      try {
+        const gt = await geo(world, mode);
+        if (gt && gt.town && gt.town.name) st.town = { name: gt.town.name, desc: gt.town.desc || st.town.desc, merch: gt.town.merchants || st.town.merch, trouble: gt.town.trouble || st.town.trouble, hub: true };
+      } catch (e) {}
+    }
+    const leaving = /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward)\b/.test(said);
+    /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
+       The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
+       which hidden maps they own and which spots are searched. Travel in town is safe. The DM rolls the travel d20s. */
+    let G = null;
+    if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area')) { try { G = await geo(world, mode); } catch (e) { G = null; } }
+    if (G && G.areas.length) {
+      if (!st.geo) st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
+      const geoParty = { level, size: Math.max(1, chars.length) };
+      const sorted = G.areas.slice().sort((a, b) => a.hours - b.hours);
+      const here = st.phase === 'area' ? areaOf(G, st.geo.at) : null;
+      const tn = G.town || { name: st.town.name, shops: [], board: [], locations: [] };
+      const pickArea = (txt) => {
+        const t = normName(txt);
+        let hit = sorted.find(a => t.includes(normName(a.name).replace(/^the /, '')));
+        if (!hit) hit = sorted.find(a => t.includes(normName(a.boss)));
+        if (!hit && /\b(nearest|closest|easiest|first)\b/.test(t)) hit = sorted[0];
+        if (!hit && /\b(farthest|furthest|hardest|last)\b/.test(t)) hit = sorted[sorted.length - 1];
+        return hit || null;
+      };
+      const mapTxt = () => sorted.map(a => a.name + ' (' + a.hours + 'h, ' + String(a.terrain || '').split(',')[0].toLowerCase() + ', levels ' + a.band[0] + '-' + a.band[1] + ')').join('; ');
+      const mapOpts = () => ['Travel to ' + sorted[0].name, 'Travel to ' + sorted[Math.min(2, sorted.length - 1)].name, 'Stay in ' + st.town.name];
+      const geoSay = (o) => { st.watches = watches; remember(); return finishTable(Object.assign({ chars, hero, dive, watches }, o)); };
+      const areaOpts = (a) => ['Face the boss: ' + a.boss, 'Hunt the local ' + (a.enemies[0] ? a.enemies[0].name.toLowerCase() : 'foes'), st.geo.maps.some(m => m.area === a.id) ? 'Search the hidden map' : 'Return to ' + st.town.name];
+      const wantsMap = /\b(map|areas|destinations?|where can|where to|places? (?:to|nearby))\b/.test(said);
+      const goVerb = /\b(travel|go|head|journey|set out|depart|walk|march|explore|visit|ride|trek)\b/.test(said);
+      const target = pickArea(said);
+
+      const doTravel = async (fromId, toId) => {
+        const leg = await travelLeg(world, mode, fromId, toId, geoParty, tools);
+        if (dive) watches = Math.max(0, watches - (leg.watches || 0));
+        const dest = toId === 'town' ? null : areaOf(G, toId);
+        const rolls = leg.rolls.map(r => 'watch ' + r.watch + ': d20 ' + r.d20 + ' vs ' + r.dc + (r.encounter ? ' (encounter)' : '')).join('; ');
+        const lead = 'The party ' + (dest ? 'sets out for ' + dest.name : 'heads back to ' + st.town.name) + ' (' + leg.hours + 'h, ' + leg.watches + ' watch' + (leg.watches > 1 ? 'es' : '') + '). The DM rolls: ' + rolls + '. ';
+        const travel = { from: leg.from, to: leg.to, hours: leg.hours, watches: leg.watches, dc: leg.dc, terrain: leg.terrain, rolls: leg.rolls, encounter: leg.encounter ? { kind: leg.encounter.kind, title: leg.encounter.title, difficulty: leg.encounter.difficulty || null } : null };
+        const e = leg.encounter;
+        if (e && e.kind === 'combat' && e.pack && e.pack.length) {
+          st.geo.dest = toId;
+          const bridge = lead + e.title + '. ' + e.text;
+          const body = await startFight(bridge, { pack: e.pack, scene: 'On the road: ' + (dest ? dest.name : st.town.name), geo: { travelTo: toId, from: fromId } });
+          body.travel = travel;
+          return body;
+        }
+        st.geo.at = toId; st.geo.dest = null;
+        st.phase = dest ? 'area' : 'town';
+        let extra = '';
+        if (e) {
+          extra = e.title + '. ' + e.text;
+          if (e.check) extra += ' (DC ' + e.check.dc + ' ' + e.check.ability + (e.check.skill ? ' (' + e.check.skill + ')' : '') + ')';
+          if (e.findGp) extra += ' Worth about ' + e.findGp + ' gp.';
+          if (e.rest) extra += ' A safe place to rest a watch.';
+        } else extra = 'The road is quiet.';
+        if (dest) return geoSay({ narration: lead + extra + ' ' + words(dest.desc || '', 28), scene: dest.name, summary: 'Reached ' + dest.name + ', ' + dest.terrain + '.', options: areaOpts(dest), travel, trade: e && e.trade ? { kind: 'travelling trader' } : undefined });
+        return geoSay({ narration: lead + extra + ' ' + st.town.name + ' is safe again.', scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Visit the shops', 'Check the quest board', 'Rest for the night'], travel });
+      };
+      const sayMap = () => geoSay({ narration: 'The local map shows: ' + mapTxt() + '. Easy ground is close to town and harder ground is farther. Travel in town is safe; the DM rolls a d20 each watch on the road (18 or more is an encounter on open ground).', scene: st.town.name, summary: 'Looked at the local map.', options: mapOpts(), map: { town: st.town.name, areas: sorted.map(a => ({ id: a.id, name: a.name, hours: a.hours, terrain: a.terrain, band: a.band, boss: a.boss, enemies: a.enemies.map(x => x.name), cleared: !!st.geo.cleared[a.id] })) } });
+
+      if (st.phase === 'area' && here) {
+        if (/\b(return|go back|head back|back to|leave)\b/.test(said) && !(target && target.id !== here.id)) return doTravel(here.id, 'town');
+        if (target && target.id !== here.id && goVerb) return doTravel(here.id, target.id);
+        const map = st.geo.maps.find(m => m.area === here.id);
+        if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map) {
+          const open = map.spots.filter(s => !s.done);
+          const num = +((said.match(/\b(?:spot|number|#)?\s*([1-6])\b/) || [])[1] || 0);
+          let spot = (num && map.spots[num - 1] && !map.spots[num - 1].done) ? map.spots[num - 1] : open.find(s => said.includes(normName(s.name).split(' ').slice(-2).join(' '))) || open[0];
+          if (!spot) return geoSay({ narration: 'Every spot on ' + map.name + ' is searched. The map is spent.', scene: here.name, summary: 'Hidden map spent.', options: ['Return to ' + st.town.name, 'Hunt the local foes', 'Look at the local map'] });
+          const searcher = (chars.find(c => c.hp > 0) || chars[0] || {});
+          const bonus = Math.floor((level - 1) / 4) + 2 + 1;
+          const r = await dice(tools, '1d20+' + bonus, 'search ' + spot.name);
+          const res = harvestSpot(spot, r.total);
+          if (res.ok) spot.done = true;
+          const lootRows = res.rows.map(x => ({ who: searcher.name, item: x })).filter(x => x.who);
+          const left = map.spots.filter(s => !s.done).length;
+          return geoSay({ narration: (searcher.name || 'Someone') + ' searches ' + spot.name + ' (' + spot.check + ', DC ' + spot.dc + '): ' + r.total + '. ' + (res.ok ? 'Found ' + res.rows.join(', ') + '.' : 'Nothing yet; they can try again.') + ' ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on the map.', scene: here.name, summary: 'Searched ' + spot.name + '.', options: left ? ['Search the hidden map', 'Hunt the local foes', 'Return to ' + st.town.name] : ['Return to ' + st.town.name, 'Hunt the local foes', 'Look at the local map'], loot: lootRows, hiddenMap: { area: map.area, name: map.name, spots: map.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, done: !!s.done })) } });
+        }
+        const bossWords = normName(here.boss);
+        if (/\b(boss|face|lair|heart)\b/.test(said) || normName(said).includes(bossWords)) {
+          const f = await areaFight(world, mode, here.id, geoParty, { boss: true });
+          if (f) return startFight(f.areaName + '. ' + words(here.bossNote || '', 30), { pack: f.pack, scene: here.name + ': the boss', geo: { area: here.id, boss: true } });
+        }
+        if (/\b(hunt|fight|attack|clear|scout|explore|battle|patrol)\b/.test(said)) {
+          const f = await areaFight(world, mode, here.id, geoParty, {});
+          if (f) return startFight(words(here.desc || '', 28), { pack: f.pack, scene: here.name, geo: { area: here.id, boss: false } });
+        }
+        if (wantsMap) return sayMap();
+        return geoSay({ narration: 'The party holds at ' + here.name + '. ' + words(here.desc || '', 36) + (st.geo.cleared[here.id] ? ' The boss is down.' : ' ' + words(here.bossNote || '', 24)), scene: here.name, summary: 'At ' + here.name + '.', options: areaOpts(here) });
+      }
+      if (st.phase === 'town') {
+        if (target && goVerb && !/\bshop|buy|sell\b/.test(said)) return doTravel('town', target.id);
+        if (wantsMap && !/\bquest\b/.test(said)) return sayMap();
+        if (/\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|shop|store|merchant|gear|supplies)\b/.test(said)) {
+          const act = /\bsell\b/.test(said) ? 'sell' : 'buy';
+          const qty = +((said.match(/\b(\d+)\s*(?:x|×)?\s+[a-z]/) || [])[1] || 1);
+          const q = await shopQuote(world, mode, said, act, qty);
+          if (q) return geoSay({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + q.totalGp + ' gp for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + q.unitGp + ' gp each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: ['Buy it', 'Sell something', 'Head out: ' + words(st.adv || 'the road', 6)], trade: q });
+          const sh = tn.shops[0];
+          if (sh) return geoSay({ narration: tn.shops.slice(0, 2).map(s => s.keeper + ' at ' + s.name + ' sells ' + s.items.slice(0, 4).map(i => i.name + ' (' + i.price + ')').join(', ') + '.').join(' ') + ' Shops pay half price for goods.', scene: st.town.name, summary: 'Browsed the shops in ' + st.town.name + '.', options: ['Buy something', 'Sell something', 'Look at the local map'] });
+        }
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && tn.board.length) {
+          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + tn.board.map(b => b.title + ' (' + words(b.pitch || '', 12).replace(/\.$/, '') + ')').join('; ') + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(tn.board[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: tn.board.map(b => ({ title: b.title, level: b.level })) } });
+        }
+        if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
+          const ru = await townRumor(world, mode);
+          const npc = tn.npcs && tn.npcs.length ? tn.npcs[Math.floor(Math.random() * tn.npcs.length)] : null;
+          return geoSay({ narration: (ru ? 'Rumor (d20 table): ' + words(ru, 30) + ' ' : '') + (npc ? npc.name + ' (' + words(npc.role || '', 6) + ') says: ' + words(npc.hook || '', 24) : '') + ' The trouble in town: ' + words(st.town.trouble, 24), scene: st.town.name, summary: 'Asked around in ' + st.town.name + '.', options: ['Check the quest board', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] });
+        }
+      }
+    }
+    if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
+      const T = st.town, who = names.length ? names.join(', ') : 'The party';
+      let restHeal = [];
+      const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
+      let narration;
+      if (opening) narration = `${who} arrive in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
+      else if (/shop|buy|sell|trade|merchant|store|gear|supplies/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
+      else if (/rest|sleep|inn|bed|recover/.test(said)) { narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested, at full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); }
+      else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
+      else narration = `${T.name} goes about its day around you. ${T.desc}`;
+      st.phase = 'town';
+      remember();
+      const opts = ['Head out: ' + words(st.adv || 'the road', 6), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
+      return finishTable({ narration, scene: T.name, summary: 'In ' + T.name + ', the starter town.', options: opts, changes: restHeal, chars, hero, dive, watches });
+    }
+    const leftTown = st.phase === 'town' && leaving;
+    if (leftTown) { st.phase = ''; st.beat = 0; }
+
+    if (opening || leftTown || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
+      const narration = blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.';
+      st.beat = Math.max(st.beat, 1);
+      st.phase = '';
+      remember();
+      if (style !== 'story') return startFight(narration);
+      return finishTable({
+        narration,
+        scene: sceneName,
+        summary: words(narration, 30),
+        options: choicesFrom((flavorBeat || beat).text),
+        chars, hero, dive, watches
+      });
+    }
+
+    if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r))) {
+      const gone = (st.combat.pack || []).map(m => m.name).join(', ') || 'The foe';
+      const fgeo = st.combat.geo;
+      st.combat = null;
+      st.phase = '';
+      if (fgeo && st.geo) { st.geo.dest = null; st.phase = st.geo.at === 'town' ? 'town' : 'area'; }
+      remember();
+      return finishTable({
+        narration: 'You break off. ' + gone + ' do not follow far.',
+        scene: sceneName, summary: 'Fled a fight at ' + sceneName + '.',
+        options: ['Catch your breath', 'Look for another way', 'Circle back'],
+        endCombat: true, chars, hero, dive, watches
+      });
+    }
+
+    if (st.combat && chars.length && chars.every(downNow)) {
+      const foe0 = st.combat;
+      const ds0 = foe0.ds || (foe0.ds = {});
+      const l0 = [], c0 = [];
+      await rollDeathSaves(ds0, chars, l0, c0);
+      if (chars.every(c => c.hp <= 0)) return defeatScene(foe0, ds0, l0, c0);
+      // someone rolled a 20 and is back up: carry the save lines into this turn
+      foe0.savedLines = l0; foe0.savedChanges = c0;
+    }
+
+    if (st.combat && rolls.length) {
+      const foe = st.combat;
+      const pack = (foe.pack && foe.pack.length) ? foe.pack : (foe.name ? [{ name: foe.name, base: foe.name, hp: foe.hp, max: foe.max || foe.hp, ac: foe.ac, atk: foe.atk || 3, dmg: foe.dmg || '1d6+1', attacks: foe.attacks || 1, dex: foe.dex || 10, cr: foe.cr || '1' }] : []);
+      const pos = layoutOf(chars, pack, prompt, foe.pos);
+      const lines = [];
+      const changes = [];
+      const saveRolls = [];
+      const attackRolls = [];
+      const ds = foe.ds || (foe.ds = {});
+      if (foe.savedLines) { lines.push(...foe.savedLines); changes.push(...foe.savedChanges); delete foe.savedLines; delete foe.savedChanges; }
+      else await rollDeathSaves(ds, chars.filter(downNow), lines, changes);
+      const parsed = attachRolls(rolls.map(parseRollLine).filter(Boolean), chars, foe.asked || st.asked || []);
+      for (const row of parsed) {
+        const who = chars.find(x => x.name === row.who);
+        if (who && who.hp <= 0) continue;
+        if (/save/i.test(row.what)) saveRolls.push(row);
+        else if (/attack/i.test(row.what)) attackRolls.push(row);
+      }
+      if (foe.pending && saveRolls.length) {
+        const pend = foe.pending;
+        for (const sv of saveRolls) {
+          const c = chars.find(x => x.name === sv.who);
+          if (!c) continue;
+          const failed = sv.total < pend.dc;
+          if (pend.dmg && (failed || pend.half)) {
+            const dmg = await dice(tools, pend.dmg, 'lair');
+            const dealt = failed ? Math.max(1, dmg.total) : Math.floor(dmg.total / 2);
+            if (dealt > 0) {
+              c.hp -= dealt;
+              changes.push({ who: c.name, hp: -dealt, addCondition: c.hp <= 0 ? 'unconscious' : (failed ? (pend.condition || '') : '') });
+              lines.push(c.name + (failed ? ' fails the lair save (' : ' saves for half (') + sv.total + ' vs DC ' + pend.dc + ') and takes ' + dealt + '.');
+            } else lines.push(c.name + ' resists the lair (' + sv.total + ' vs DC ' + pend.dc + ').');
+          } else if (failed && pend.condition) {
+            changes.push({ who: c.name, addCondition: pend.condition });
+            lines.push(c.name + ' fails (' + sv.total + ' vs DC ' + pend.dc + ') and is ' + pend.condition + '.');
+          } else if (failed) lines.push(c.name + ' fails the lair save (' + sv.total + ' vs DC ' + pend.dc + ').');
+          else lines.push(c.name + ' resists the lair (' + sv.total + ' vs DC ' + pend.dc + ').');
+        }
+        foe.pending = null;
+      }
+      for (const r of attackRolls) {
+        const c = chars.find(x => x.name === r.who);
+        const actText = ((actions.find(a => a.who === r.who) || {}).text || said || '').toLowerCase();
+        let tgt = pack.find(m => m.hp > 0 && actText.includes(String(m.name).toLowerCase()));
+        if (!tgt) tgt = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
+        if (!tgt) continue;
+        if (r.total >= tgt.ac) {
+          const dmg = await dice(tools, strikeExpr(c), r.who + ' damage');
+          tgt.hp -= Math.max(1, dmg.total);
+          lines.push(r.who + ' hits ' + tgt.name + ' for ' + dmg.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+        } else lines.push(r.who + ' misses ' + tgt.name + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+      }
+      const living = pack.filter(m => m.hp > 0);
+      let requests = [];
+      if (living.length && attackRolls.length) {
+        for (const m of living) {
+          if (!pos[m.name]) pos[m.name] = [7, 2];
+          const swings = Math.max(1, m.attacks || 1);
+          for (let i = 0; i < swings; i++) {
+            const tgt = pickTarget(chars, pos, pos[m.name]);
+            if (!tgt) break;
+            if (pos[tgt.name]) pos[m.name] = stepToward(pos[m.name], pos[tgt.name], 6);
+            const inReach = !pos[tgt.name] || cheb(pos[m.name], pos[tgt.name]) <= 1;
+            if (!inReach) { lines.push(m.name + ' closes on ' + tgt.name + '.'); break; }
+            const atk = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack');
+            if (atk.total >= tgt.ac) {
+              const dmg = await dice(tools, m.dmg || '1d6+1', m.name + ' damage');
+              const delta = -Math.max(1, dmg.total);
+              tgt.hp += delta;
+              changes.push({ who: tgt.name, hp: delta, addCondition: tgt.hp <= 0 ? 'unconscious' : '' });
+              lines.push(m.name + ' strikes ' + tgt.name + ' for ' + Math.abs(delta) + '.');
+            } else lines.push(m.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tgt.ac + ').');
+          }
+        }
+        const lairPick = foe.lair && living.some(m => m.hp > 0) && nextLairAct(foe.lair, foe.lair.last, level);
+        if (lairPick) {
+          foe.lair.last = lairPick.i;
+          const act = lairPick.act;
+          lines.unshift(act.summary);
+          if (act.save) {
+            foe.pending = { dc: act.dc || foe.lair.dc, dmg: act.dmg, half: act.half, condition: act.condition, text: act.text };
+            requests = chars.filter(c => c.hp > 0).map(c => ({
+              who: c.name, roll: act.save, dc: foe.pending.dc, adv: null,
+              reason: act.text + ' Save DC ' + foe.pending.dc + '.'
+            }));
+            st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
+          } else if (act.dmg) {
+            for (const c of chars.filter(x => x.hp > 0)) {
+              const dmg = await dice(tools, act.dmg, 'lair');
+              const dealt = Math.max(1, dmg.total);
+              c.hp -= dealt;
+              changes.push({ who: c.name, hp: -dealt, addCondition: c.hp <= 0 ? 'unconscious' : '' });
+              lines.push(c.name + ' is caught for ' + dealt + '.');
+            }
+          }
+        }
+      }
+      const dead = !pack.length || pack.every(m => m.hp <= 0);
+      if (!dead && chars.length && chars.every(c => c.hp <= 0)) {
+        foe.pack = pack; foe.pos = pos;
+        st.combat = foe;
+        return defeatScene(foe, ds, lines, changes);
+      }
+      let loot = [];
+      let geoDrop = null, geoPhase = '';
+      if (st.geo && foe.geo) geoPhase = (foe.geo.travelTo ? foe.geo.travelTo !== 'town' : !!foe.geo.area) ? 'area' : 'town';
+      if (dead && foe.geo && st.geo) {
+        if (foe.geo.travelTo) st.geo.at = foe.geo.travelTo;
+        st.geo.dest = null;
+        if (foe.geo.area) st.geo.at = foe.geo.area;
+        if (foe.geo.boss) {
+          st.geo.cleared[foe.geo.area] = true;
+          geoDrop = await bossMapDrop(world, mode, foe.geo.area);
+          if (geoDrop) {
+            st.geo.maps = st.geo.maps.filter(m => m.area !== geoDrop.area);
+            st.geo.maps.push({ area: geoDrop.area, name: geoDrop.name, spots: geoDrop.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, rows: s.rows, done: false })) });
+            lines.push('The boss drops a hidden map: ' + geoDrop.name + ', ' + geoDrop.spots.length + ' spots marked.');
+          }
+        }
+      } else if (!dead && foe.geo && st.geo) {
+        st.geo.dest = null;
+      }
+      if (dead) {
+        const hoard = await rollHoard(world, foe.cr || 1, tools);
+        const alive = chars.filter(c => c.hp > 0);
+        const who = (alive[0] || chars[0] || {}).name;
+        const who2 = (alive[1] || alive[0] || chars[0] || {}).name;
+        takeHoard(loot, who, who2, hoard, false);
+        /* XP (Claude, 2026-12-10, standard 5e rules): each foe is worth its listed CR's XP (no encounter multiplier), divided evenly
+           among everyone who took part, companions and downed characters included. */
+        const xpTotal = pack.reduce((n, m) => n + xpOf(m.cr != null ? m.cr : (foe.cr || 1 / 4)), 0) || xpOf(foe.cr || 1 / 4);
+        const xpTo = chars;
+        const share = Math.max(1, Math.round(xpTotal / Math.max(1, xpTo.length)));
+        for (const c of xpTo) changes.push({ who: c.name, xp: share });
+        st.combat = null;
+        st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+        lines.push((pack[0] ? pack.map(m => m.name).join(', ') : 'The foe') + ' drops.');
+      } else {
+        foe.pack = pack;
+        foe.pos = pos;
+        foe.round = (foe.round || 0) + 1;
+        st.combat = foe;
+        if (!requests.length) {
+          const ac = (living[0] || pack[0]).ac;
+          requests = attackAsks(chars, ac, 'Against ' + living.map(m => m.name + ' (AC ' + m.ac + ', ' + Math.max(0, m.hp) + ' hp)').join(', ') + '.');
+          st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
+        }
+        lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + ' hit points').join('. ') + '.');
+      }
+      st.phase = dead && geoPhase ? geoPhase : '';
+      if (dive) watches = Math.max(0, watches - 1);
+      st.watches = watches;
+      remember();
+      return finishTable({
+        narration: lines.join(' '),
+        scene: sceneName,
+        summary: words((dead ? 'Defeated ' : 'Fighting ') + ((pack[0] && (pack[0].base || pack[0].name)) || 'a foe') + ' at ' + sceneName, 24),
+        hiddenMap: geoDrop ? { area: geoDrop.area, name: geoDrop.name, spots: geoDrop.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, done: false })) } : undefined,
+        options: dead ? (geoDrop ? ['Search the hidden map', 'Return to town', 'Bind wounds'] : geoPhase ? ['Search the bodies', 'Look at the local map', 'Bind wounds'] : ['Search the bodies', 'Press on', 'Bind wounds']) : ['Press the attack', 'Fall back', 'Help the wounded'],
+        changes, loot, requests,
+        xp: dead ? partyXP(pack, chars) : null,
+        endCombat: dead,
+        positions: dead ? null : pos,
+        chars, hero, dive, watches
+      });
+    }
+
+    if (st.combat) {
+      const pack = (st.combat.pack || []).filter(m => m.hp > 0);
+      if (!pack.length) st.combat = null;
+      else {
+        const pos = layoutOf(chars, pack, prompt, st.combat.pos);
+        st.combat.pos = pos;
+        const again = attackAsks(chars, pack[0].ac, 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
+        st.asked = again.map(q => ({ who: q.who, roll: q.roll }));
+        remember();
+        return finishTable({
+          narration: pack.map(m => m.name).join(', ') + (pack.length > 1 ? ' are' : ' is') + ' still in the fight. Roll to hit.',
+          scene: sceneName,
+          summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
+          options: ['Press the attack', 'Fall back', 'Help the wounded'],
+          requests: again,
+          positions: pos,
+          chars, hero, dive, watches
+        });
+      }
+    }
+
+    if (st.phase === 'check' && rolls.length) {
+      const ok = /success/.test(rolls.join(' '));
+      st.phase = '';
+      st.beat = Math.min((beats.length || 1) - 1, st.beat + (ok ? 1 : 0));
+      if (dive) watches = Math.max(0, watches - 1);
+      st.watches = watches;
+      remember();
+      const nb = beats[Math.min(st.beat, Math.max(0, beats.length - 1))];
+      const follow = blurb(nb ? nb.text : beat.text, 1);
+      if (style === 'loot') return startFight(ok ? 'That works. ' + follow : 'That does not land. ' + follow);
+      return finishTable({
+        narration: ok ? 'That works. ' + follow : 'That does not land cleanly. Try another approach.',
+        scene: ((nb && nb.title) || sceneName).replace(/^Part \d+:\s*/, '').slice(0, 48),
+        summary: words((ok ? 'A step forward: ' : 'A setback: ') + ((nb && nb.title) || sceneName), 24),
+        options: choicesFrom(nb && nb.text),
+        chars, hero, dive, watches
+      });
+    }
+
+    if (/rest|sleep|camp|bind|heal/.test(said)) {
+      const changes = chars.filter(c => c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
+      st.phase = '';
+      remember();
+      return finishTable({
+        narration: 'You take the quiet hour you can get. Wounds knit partway. The next fight is still waiting when you stand up.',
+        scene: sceneName, summary: 'Rested at ' + sceneName + '.',
+        options: ['Press on', 'Search the area', 'Ready weapons'],
+        changes, chars, hero, dive, watches
+      });
+    }
+
+    const asked = /search|look|investigate|ask|talk|sneak|persuade|climb|listen|check|open|follow|hide/.test(said);
+    if (asked) {
+      const ruleHere = ruleSentence(beat.text);
+      const rule = ruleHere || ruleSentence(beatBlob);
+      const ruleBeat = ruleHere ? beat : (beats.find(b => ruleSentence(b.text)) || beat);
+      const skill = rule ? rule.roll : (/sneak|hide/.test(said) ? 'Stealth check' : /ask|talk|persuade/.test(said) ? 'Persuasion check' : /climb|force|break/.test(said) ? 'Athletics check' : 'Perception check');
+      const dc = rule ? rule.dc : 12;
+      st.phase = 'check';
+      st.check = { skill, dc };
+      remember();
+      const who = (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
+      return finishTable({
+        narration: (blurb(ruleBeat.text, 2) || 'You look closer.') + ' This calls for ' + withArticle(skill.toLowerCase()) + '.',
+        scene: sceneName,
+        summary: words(sceneName + ': ' + withArticle(skill) + ' at DC ' + dc, 24),
+        options: ['Try a different approach', 'Help with the check', 'Back away'],
+        requests: [{ who, roll: skill, dc, adv: null, reason: (rule && rule.sentence) || ('DC ' + dc + '.') }],
+        chars, hero, dive, watches
+      });
+    }
+
+    if (style !== 'story') {
+      const bridge = blurb(beat.text, 1);
+      return startFight(bridge && !/Lair Actions|Regional Effects/.test(bridge) ? bridge : '');
+    }
+
+    st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+    if (dive) watches = Math.max(0, watches - 1);
+    st.watches = watches;
+    st.phase = '';
+    remember();
+    const nb = beats[Math.min(st.beat, Math.max(0, beats.length - 1))] || beat;
+    const act = actions[0] ? actions[0].who + ' — ' + words(actions[0].text, 12) : 'You press on';
+    let extra = '';
+    let diveObj = null;
+    if (dive && watches === 0) {
+      extra = ' The timer hits zero. The floor groans and drops you toward the next one.';
+      st.watches = 6;
+      st.beat = 0;
+      remember();
+      const floor = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1) + 1;
+      diveObj = { floor: Math.min(9, floor), watchesLeft: 6, watchesTotal: 6 };
+    }
+    return finishTable({
+      narration: act + '. ' + (blurb(nb.text, 2) || 'The road goes on.') + extra,
+      scene: (nb.title || sceneName).replace(/^Part \d+:\s*/, '').slice(0, 48),
+      summary: words(act + ' at ' + (nb.title || sceneName), 24),
+      options: choicesFrom(nb.text),
+      chars, hero, dive, watches: st.watches,
+      diveObj
+    });
+  }
+  /* Fight XP as a changes row (Grok, 2026-12-09, answering Claude): when a fight is won the result also carries
+     changes: [{ who, xp: each }] so a page that applies changes can add each amount to c.xp. The xp field stays. */
+  function xpChangeRows(xp, changes) {
+    if (!xp || !xp.total) return changes;
+    const rows = changes.slice();
+    for (const who of xp.who || []) {
+      if (!who || rows.some(c => c.who === who && typeof c.xp === 'number')) continue;
+      rows.push({ who, xp: xp.each });
+    }
+    return rows;
+  }
+  function finishTable(o) {
+    const names = (o.chars || []).map(c => c.name).join(', ');
+    const summary = o.summary || words(o.narration, 24);
+    const body = {
+      narration: fixArticles(words(o.narration, 140)),
+      requests: o.requests || [],
+      changes: (o.changes || []).filter(c => c && c.who && (c.hp || c.addCondition || c.removeCondition || typeof c.xp === 'number')),
+      loot: (o.loot || []).filter(x => x && x.who && x.item),
+      achievement: null,
+      scene: o.scene || 'the wastes',
+      summary: fixArticles(names ? words(names + '. ' + summary, 40) : words(summary, 40)),
+      options: (o.options || []).slice(0, 3).map(fixArticles)
+    };
+    if (o.combatants) body.combatants = o.combatants;
+    if (o.xp && o.xp.total) body.xp = o.xp;
+    body.changes = xpChangeRows(o.xp, body.changes);
+    if (o.endCombat) body.endCombat = true;
+    if (o.defeat) body.defeat = o.defeat;
+    if (o.map) body.map = o.map;
+    if (o.travel) body.travel = o.travel;
+    if (o.trade) body.trade = o.trade;
+    if (o.hiddenMap) body.hiddenMap = o.hiddenMap;
+    if (o.town) body.town = o.town;
+    if (o.dive && o.diveObj) body.dive = o.diveObj;
+    else if (o.dive) body.dive = { floor: 1, watchesLeft: o.watches, watchesTotal: 6 };
+    if (o.positions) body.positions = o.positions;
+    else if ((o.chars || []).length && o.combatants) {
+      const pos = {};
+      o.chars.forEach((c, i) => { pos[c.name] = [2, Math.min(8, 1 + i * 2)]; });
+      o.combatants.forEach((m, i) => { pos[m.name] = [7, Math.min(8, 1 + i * 2)]; });
+      body.positions = pos;
+    }
+    return body;
+  }
+
+  async function respond(prompt, tools) {
+    if (/Write the epilogue/.test(prompt)) return { text: epilogue(prompt) };
+    let obj;
+    if (/Design a balanced party/.test(prompt)) obj = designParty(prompt);
+    else if (/You are playing the adventuring party/.test(prompt)) obj = godParty(prompt);
+    else if (/You are playing player characters/.test(prompt)) obj = tableParty(prompt);
+    else if (/faction game master/.test(prompt)) obj = await factionTurn(prompt, tools);
+    else if (/serve as a sub-god/.test(prompt)) obj = await subgod(prompt);
+    else if (/shared world/.test(prompt) && /GOD MODE RULES|Dungeon Master for/.test(prompt)) obj = await godDM(prompt, tools);
+    else if (/You are the Dungeon Master/.test(prompt)) obj = await tableDM(prompt, tools);
+    else obj = { narration: 'The wind moves. Say what you do next.', options: ['Look around', 'Call out', 'Ready a weapon'], scene: 'the wastes', summary: 'The moment waits.' };
+    if (obj && obj.favor === null) delete obj.favor;
+    return { text: JSON.stringify(obj) };
+  }
+
+  window.gocTableDM = async function (messages, opts) {
+    const users = (messages || []).filter(m => m && m.role === 'user').map(m => String(m.content || ''));
+    const prompt = users.join('\n\n');
+    const tools = opts && opts.tools;
+    try { return await respond(prompt, tools); }
+    catch (e) {
+      return { text: JSON.stringify({ narration: 'The moment snags (' + (e && e.message ? e.message : 'error') + '). Say it again and the Table DM will pick it up.', options: ['Try again', 'Look around', 'Rest'], scene: 'the wastes', summary: 'A stumble, not an ending.' }) };
+    }
+  };
+  /* Who runs the table. Saved in localStorage 'goc-ai' (p = 'none' for no AI).
+     Claude artifact: Claude unless the player picked No AI.
+     Standalone app: the player's own AI only when they picked a provider and saved a key (or a local AI). */
+  window.gocPreferAI = function () {
+    let c = {};
+    try { c = JSON.parse(localStorage.getItem('goc-ai') || '{}') || {}; } catch (e) {}
+    if (c.p === 'none') return false;
+    if (!window.gocStandalone) return true;
+    if (!c.p) return false;
+    return c.p === 'local' || !!(c.key && String(c.key).length > 8);
+  };
+  /* Public API for the page (Claude renders it; Grok owns the data and rules).
+     starterTown(world, mode) -> town; localMap(world, mode, party?) -> areas; areaFight(world, mode, areaId, party, {boss});
+     travelLeg(world, mode, from, to, party) -> {rolls, encounter|null}; bossMapDrop(world, mode, areaId) -> hidden map;
+     harvestSpot(spot, total) -> {ok, rows}; shopQuote(world, mode, text, 'buy'|'sell', qty); townRumor(world, mode).
+     mode is CORE (Classic), ASC (Ascension) or DIVE (Dungeon Dive). */
+  window.gocTown = { starterTown, localMap, areaFight, travelLeg, bossMapDrop, harvestSpot, shopQuote, townRumor, normMode };
+  ['TG', 'PG'].forEach(k => { loadBook(k).catch(() => {}); });
+  if (typeof GOC_BALANCE !== 'undefined' && GOC_BALANCE) {
+    window.gocBalance = {
+      xpOf, crNum, effCR, xpMult, encounterBudget, diveTilt, pickEncounter,
+      bestiary, rollHoard, scaledSaveDC, catalog, lairFor, strikeCount, strikeExpr,
+      attackBonus, saveBonus, prof, mod, numDice, an, withArticle, fixArticles, shortDesc, playerTitles, firstFightCap,
+      geo, difficultyOf, MAP_BUDGET, partyOf, parseLootPiece, shopMatch, threshold, EASY_T, HARD_T, DEADLY_T
+    };
+  }
+})();
