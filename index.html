@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e171c"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><style>.gauto{display:none!important}</style><script src="ai-shim.js"></script>
+<meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e171c"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><style>.gauto{display:none!important}</style><script src="gate.js"></script><script src="ai-shim.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e171c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -348,6 +348,7 @@ button.gsl:hover{border-color:var(--acc)}
 .mesec{margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}.mesec>summary{cursor:pointer;padding:12px;font-weight:700;min-height:44px;list-style:none;display:flex;align-items:center;justify-content:space-between;background:color-mix(in srgb,var(--line) 25%,var(--panel))}.mesec>summary::after{content:'▾';transition:transform .2s}.mesec:not([open])>summary::after{transform:rotate(-90deg)}.mesec>summary::-webkit-details-marker{display:none}.mesecb{padding:10px 12px 12px}
 .megrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.megrid .chip{text-align:left;justify-content:flex-start;font-size:13px}.megrid .chip b{margin-left:auto}.mefeat{padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px;line-height:1.45}.mefeat:last-child{border-bottom:0}
 .meslot{align-items:center;gap:6px;margin-top:6px}.slotpip{width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;border:2px solid #a78bfa;background:transparent}.slotpip.on{background:#a78bfa}
+.invitebox summary{cursor:pointer;min-height:44px;padding:4px 0;line-height:1.4}.invrow{align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
 </style>
 </head>
 <body>
@@ -827,7 +828,7 @@ function menuView(){$('#title').textContent='Home menu';const m=$('#main');m.cla
  <button class="mbtn mlearn" data-mm="learn"><span class="mt"><span class="mi">🎓</span>New to tabletop games?${tutDone()?'<span class="mcount">✓ done</span>':''}</span><span class="md">Learn to play in about ten minutes: dice, checks, combat and your first fight. No experience needed.</span><span class="mx">Tutorial · start here if you have never played</span></button>
  <div class="mmenu">${MMODES.map(([k,i,n,d,x])=>{const c=menuCount(k);return`<button class="mbtn" data-mm="${k}"><span class="mt"><span class="mi">${i}</span>${n}${c?`<span class="mcount">${c}</span>`:''}</span><span class="md">${d}</span><span class="mx">${x}</span></button>`}).join('')}</div>
  <div class="row" style="justify-content:center;margin-top:14px"><button class="ghost" id="openBooks">📚 Read the books</button></div>
- ${aiModeHTML()}<p class="muted" style="text-align:center;font-size:13px">${S.db?'Shared worlds: everyone who opens this table on claude.ai sees the same games.':'Your games stay in this browser.'}</p></div></div>`}
+ ${aiModeHTML()}${inviteHTML()}<p class="muted" style="text-align:center;font-size:13px">${S.db?'Shared worlds: everyone who opens this table on claude.ai sees the same games.':'Your games stay in this browser.'}</p></div></div>`}
 function aiCfg(){try{return JSON.parse(localStorage.getItem('goc-ai')||'{}')}catch(e){return{}}}
 function aiModeHTML(){const on=!!(window.gocPreferAI&&window.gocPreferAI()),sa=!!window.gocStandalone,c=aiCfg();
  const who=on?(sa?((window.gocAIName&&window.gocAIName())||'your AI'):'Claude'):'Table DM (no AI)';
@@ -2027,6 +2028,23 @@ async function starterTown(g){if(g.town&&g.town.name)return g.town;let L=[];for(
  const ok=L.filter(t=>/^Yes\.?$/i.test(t.safe)&&/\bOne\b/.test(t.act)),pool=ok.length?ok:L.filter(t=>/^Yes/i.test(t.safe)).length?L.filter(t=>/^Yes/i.test(t.safe)):L;if(!pool.length)return null;
  let seed=0;for(const ch of String(g.id||g.title||'x'))seed=(seed*31+ch.charCodeAt(0))>>>0;const t=pool[seed%pool.length];g.town={name:t.name,desc:t.desc,merch:t.merch,trouble:t.trouble};try{await saveGame({town:g.town})}catch(e){}return g.town}
 const townLine=t=>t?`STARTER TOWN: ${t.name}. ${t.desc} Merchants: ${t.merch||'a trader'}. Trouble: ${t.trouble||'none known'}`:'';
+/* Invite a tester: first + last name -> a personal link to the phone version (checked by standalone-src/gate.js). */
+const INVITE_BASE='https://gtyeti02.github.io/cataclysm-game/',INVITE_SECRET='4ea71a1e271659c3ced46a3c';
+const invSlug=(f,l)=>(f+' '+l).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+async function invSig(slug,role){const b=new TextEncoder().encode(INVITE_SECRET+'|'+slug+'|'+role);const h=await crypto.subtle.digest('SHA-256',b);return[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,10)}
+function invMade(){try{return JSON.parse(localStorage.getItem('goc-invites-made')||'[]')}catch(e){return[]}}
+function inviteHTML(){const show=!window.gocStandalone||(window.gocTester&&window.gocTester.owner);if(!show)return'';const L=invMade();
+ return`<details class="card invitebox"${S.invOpen?' open':''}><summary><b>🔗 Invite a tester</b> <span class="muted" style="font-weight:400">make a personal link to the phone version</span></summary>
+ <div class="grid2" style="margin-top:8px"><div><label for="invF">First name</label><input id="invF" autocomplete="off" autocapitalize="words"></div><div><label for="invL">Last name</label><input id="invL" autocomplete="off" autocapitalize="words"></div></div>
+ <label class="row" style="gap:8px;margin-top:6px;font-size:13px;align-items:center;flex-wrap:nowrap"><input type="checkbox" id="invOwner" style="width:22px;height:22px;flex:none;margin:0"> Owner link (can make invites too; keep this one for yourself)</label>
+ <button class="pri" id="invMake" style="width:100%;margin-top:8px">Make link</button><div id="invOut"></div>
+ ${L.length?`<h4 style="margin:12px 0 4px">Links you've made</h4>${L.slice().reverse().map(x=>`<div class="row invrow"><span style="flex:1;min-width:0"><b>${esc(x.name)}</b>${x.owner?' <span class="tag">owner</span>':''}<br><span class="muted" style="font-size:12px;word-break:break-all">${esc(x.url)}</span></span><button class="chip" data-invcopy="${esc(x.url)}">Copy</button></div>`).join('')}`:''}
+ <p class="muted" style="font-size:12px;margin:8px 0 0">Each name always gives the same link. To switch someone's link off, ask Claude to revoke it. Links stop casual sharing but are not strong security: the game files are public.</p></details>`}
+async function inviteMake(){const f=($('#invF').value||'').trim(),l=($('#invL').value||'').trim(),o=$('#invOut');if(!f||!l){o.innerHTML='<p class="tutno">Type a first and last name.</p>';return}
+ const slug=invSlug(f,l),owner=$('#invOwner').checked,code=slug+'.'+(await invSig(slug,owner?'owner':'tester'))+(owner?'.o':''),url=INVITE_BASE+'?invite='+code,name=f+' '+l;
+ const L=invMade().filter(x=>x.url!==url);L.push({name,url,owner,at:Date.now()});try{localStorage.setItem('goc-invites-made',JSON.stringify(L.slice(-60)))}catch(e){}
+ const msg=`${f}, you're invited to test God of the Cataclysm! Open this link on your phone (Safari on iPhone, then Share → Add to Home Screen): ${url}`;
+ o.innerHTML=`<div class="tutres"><b>Link for ${esc(name)}</b><div style="word-break:break-all;font-size:13px;margin:6px 0">${esc(url)}</div><div class="row" style="gap:8px"><button class="pri" data-invcopy="${esc(url)}">Copy link</button>${navigator.share?`<button data-invshare="${esc(msg)}">Share…</button>`:''}<button data-invcopy="${esc(msg)}">Copy invite message</button></div></div>`}
 function giveStarter(c,w,bg){const B=BGS[w][bg]?bg:bgSug(c.cls,w);const D=BGS[w][B];c.bg=B;c.skills=[...new Set([...(c.skills||[]),...D.sk.filter(x=>SK[x])])];c.inv=invNorm([...kitOf(c.cls,w),...D.eq,D.gp+' gp'].join('; '));c.notes=`Background: ${B}${D.tl?' (tools: '+D.tl+')':''}. ${D.ft}`+(c.notes?' | '+c.notes:'');return c}
 function seatsSync(n){S.ngSeats=S.ngSeats||[];while(S.ngSeats.length<n)S.ngSeats.push({me:S.ngSeats.length===0&&S.menu==='player',bg:''});S.ngSeats.length=n;return S.ngSeats}
 function seatsHTML(k){const hw=S.homeWorld||'T',n=+(($('#ng-n')||{}).value||S.ngN||4),l=+(($('#ng-l')||{}).value||1);const seats=seatsSync(n);const prev=presetParty(hw,n,l,S.homeMode||'CORE');const mine=seats.filter(x=>x.me).length;
@@ -2437,6 +2455,9 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('button,a
   if(t.dataset&&t.dataset.invact){return invAct(t.dataset.invact,t)}
   if(t.dataset&&t.dataset.spslot&&G()){const[id,lv,dd]=t.dataset.spslot.split(':');const c=G().chars.find(x=>x.id===id);if(!c)return;c.slotsUsed=c.slotsUsed||{};c.slotsUsed[lv]=Math.max(0,(+c.slotsUsed[lv]||0)+(+dd));await saveGame({chars:G().chars});return render()}
   if(t.dataset&&t.dataset.xp&&G()){const[id,n]=t.dataset.xp.split(':');const c=G().chars.find(x=>x.id===id);if(!c)return;c.xp=(+c.xp||XPT[Math.max(0,c.level-1)])+(+n);await saveGame({chars:G().chars});return render()}
+  if(t.id==='invMake'){S.invOpen=true;return inviteMake()}
+  if(t.dataset&&t.dataset.invcopy!=null){const v=t.dataset.invcopy;try{await navigator.clipboard.writeText(v);const o=t.textContent;t.textContent='Copied ✓';setTimeout(()=>{t.textContent=o},1500)}catch(e){t.textContent='Press and hold the link to copy'}return}
+  if(t.dataset&&t.dataset.invshare!=null){try{await navigator.share({title:'God of the Cataclysm',text:t.dataset.invshare})}catch(e){}return}
   if(t.dataset&&t.dataset.tut&&S.tut){return tutAct(t.dataset.tut,t)}
   if(t.dataset&&(t.dataset.lk==='pxa'||t.dataset.lk==='pxr')&&G()){const box=t.closest('[data-lkid]'),c=box&&G().chars.find(x=>x.id===box.dataset.lkid);if(!c)return;const cur=pxCur(c);delete cur.gear;let nx={...cur};if(t.dataset.lk==='pxa')nx[t.dataset.k]=pxStep(cur,t.dataset.k,+t.dataset.d);else Object.assign(nx,pxRandom(c.race));c.px={skin:nx.skin,hair:nx.hair,hs:nx.hs,eye:nx.eye,rv:nx.rv,mk:nx.mk};S.lookOpen=c.id;box.innerHTML=`<summary>🎨 Change look</summary>${pxPickHTML(pxCur(c),'lk')}`;box.open=true;const eb=box.closest('.eqbox'),sv=eb&&eb.querySelector(':scope>svg');if(sv)sv.outerHTML=pxSVG(pxOf(c),4);await saveGame({chars:G().chars});return}
   if(t.dataset&&t.dataset.aimode){const c=aiCfg();if(t.dataset.aimode==='none'){c.p='none';localStorage.setItem('goc-ai',JSON.stringify(c));return render()}
