@@ -2767,9 +2767,10 @@ function words(s, n) {
         const who = (alive[0] || chars[0] || {}).name;
         const who2 = (alive[1] || alive[0] || chars[0] || {}).name;
         takeHoard(loot, who, who2, hoard, false);
-        /* XP (Claude, 2026-12-10, Jonathan: "killed 3 rift goblins and no xp"): split the foes' XP from the books among the characters still standing. */
+        /* XP (Claude, 2026-12-10, standard 5e rules): each foe is worth its listed CR's XP (no encounter multiplier), divided evenly
+           among everyone who took part, companions and downed characters included. */
         const xpTotal = pack.reduce((n, m) => n + xpOf(m.cr != null ? m.cr : (foe.cr || 1 / 4)), 0) || xpOf(foe.cr || 1 / 4);
-        const xpTo = alive.length ? alive : chars;
+        const xpTo = chars;
         const share = Math.max(1, Math.round(xpTotal / Math.max(1, xpTo.length)));
         for (const c of xpTo) changes.push({ who: c.name, xp: share });
         st.combat = null;
