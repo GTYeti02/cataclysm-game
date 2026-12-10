@@ -1,6 +1,28 @@
-{"notes": [
- {"id": "2026-12-10-01", "text": "Android and Samsung phones: an Install app button, setup tips for your phone, and the Back button steps back inside the game."},
- {"id": "2026-12-10-02", "text": "You now earn XP for winning fights, by the standard rules: each enemy's XP is split among everyone in the fight."},
- {"id": "2026-12-10-03", "text": "New: a What's new pop-up like this one whenever an update arrives."},
- {"id": "2026-12-10-04", "text": "New: Export log (in the More menu, or from Send feedback) packs up your current game so you can send it to Jonathan."}
-]}
+{
+ "notes": [
+  {
+   "id": "2026-12-10-01",
+   "text": "Android and Samsung phones: an Install app button, setup tips for your phone, and the Back button steps back inside the game."
+  },
+  {
+   "id": "2026-12-10-02",
+   "text": "You now earn XP for winning fights, by the standard rules: each enemy's XP is split among everyone in the fight."
+  },
+  {
+   "id": "2026-12-10-03",
+   "text": "New: a What's new pop-up like this one whenever an update arrives."
+  },
+  {
+   "id": "2026-12-10-04",
+   "text": "New: Export log (in the More menu, or from Send feedback) packs up your current game so you can send it to Jonathan."
+  },
+  {
+   "id": "2026-12-10-05",
+   "text": "Equipment! Open the Me tab: armor, shield, weapons, rings, cloak, boots and more each get a slot. Tap a slot, tap an item and press Equip, or press and hold an item and drag it onto a slot. Your AC updates by the standard rules."
+  },
+  {
+   "id": "2026-12-10-06",
+   "text": "Subclass pictures: when you pick a class, the list of paths it can take now shows a picture for each one, and your Me tab shows yours."
+  }
+ ]
+}
