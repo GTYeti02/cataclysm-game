@@ -1577,8 +1577,9 @@ function words(s, n) {
     let kind = 'travel';
     let openHook = '';
     if (opening) {
-      openHook = partyName + ' set out at ' + here + '. ' + (quest ? 'Everyone has heard the same charge: ' + words(quest, 16) + '. ' : '');
-      kind = style === 'story' ? 'open' : 'fight';
+      const townW = (prompt.match(/STARTER TOWN: ([^.\n]+)\.\s*([^\n]*?)\s*Merchants:/) || []);
+      openHook = (townW[1] ? partyName + ' gear up in ' + townW[1].trim() + ', a safe haven. ' + words(townW[2] || '', 22) + ' ' : partyName + ' set out at ' + here + '. ') + (quest ? 'Everyone has heard the same charge: ' + words(quest, 16) + '. ' : '');
+      kind = 'open';  /* Claude, 2026-12-09: openings start in the starter town, no fight on turn one */
     } else if (walker) kind = 'walker';
     else if (/FACE TO FACE|crossover scene/.test(prompt)) kind = 'meet';
     else if (forceFight && !ruling) kind = 'fight';
@@ -1912,7 +1913,29 @@ function words(s, n) {
       });
     }
 
-    if (opening || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
+    /* Starter town (Claude, 2026-12-09, at Jonathan's request): the page sends a STARTER TOWN line on the opening turn.
+       The story begins there with no fight; the first fight starts when the party leaves town or takes the job. */
+    const townM = prompt.match(/STARTER TOWN: ([^.\n]+)\.\s*([^\n]*?)\s*Merchants: ([^\n]*?)\.\s*Trouble: ([^\n]*)/);
+    if (opening && townM) st.town = { name: townM[1].trim(), desc: townM[2].trim(), merch: townM[3].trim(), trouble: townM[4].trim() };
+    const leaving = /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward)\b/.test(said);
+    if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
+      const T = st.town, who = names.length ? names.join(', ') : 'The party';
+      const merch = T.merch.split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
+      let narration;
+      if (opening) narration = `${who} arrive in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
+      else if (/shop|buy|sell|trade|merchant|store|gear|supplies/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
+      else if (/rest|sleep|inn|bed|recover/.test(said)) narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested.`;
+      else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
+      else narration = `${T.name} goes about its day around you. ${T.desc}`;
+      st.phase = 'town';
+      remember();
+      const opts = ['Head out: ' + words(st.adv || 'the road', 6), merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
+      return finishTable({ narration, scene: T.name, summary: 'In ' + T.name + ', the starter town.', options: opts, chars, hero, dive, watches });
+    }
+    const leftTown = st.phase === 'town' && leaving;
+    if (leftTown) { st.phase = ''; st.beat = 0; }
+
+    if (opening || leftTown || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
       const narration = blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.';
       st.beat = Math.max(st.beat, 1);
       st.phase = '';
