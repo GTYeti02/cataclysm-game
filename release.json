@@ -1,14 +1,10 @@
 {
- "version": "20261210141736",
- "date": "2026-12-10T14:17:36Z",
+ "version": "20261210150534",
+ "date": "2026-12-10T15:05:34Z",
  "notes": [
   {
-   "id": "2026-12-10-05",
-   "text": "Equipment! Open the Me tab: armor, shield, weapons, rings, cloak, boots and more each get a slot. Tap a slot, tap an item and press Equip, or press and hold an item and drag it onto a slot. Your AC updates by the standard rules."
-  },
-  {
-   "id": "2026-12-10-06",
-   "text": "Subclass pictures: when you pick a class, the list of paths it can take now shows a picture for each one, and your Me tab shows yours."
+   "id": "2026-12-10-07",
+   "text": "Every subclass, Cultivator sect and Player job now has its own picture."
   }
  ],
  "ids": [
@@ -17,6 +13,7 @@
   "2026-12-10-03",
   "2026-12-10-04",
   "2026-12-10-05",
-  "2026-12-10-06"
+  "2026-12-10-06",
+  "2026-12-10-07"
  ]
 }
