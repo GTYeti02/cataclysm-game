@@ -127,6 +127,10 @@
   {
    "id": "2026-12-12-22",
    "text": "Pictures are back for every race and class (male and female), every subclass and sect, and the Machine Age regions. An art update yesterday had dropped them."
+  },
+  {
+   "id": "2026-12-12-23",
+   "text": "The game now checks for a fresh picture map and fresh books each time it opens, so new pictures show up right after an update instead of up to 10 minutes later."
   }
  ]
 }

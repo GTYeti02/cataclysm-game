@@ -410,7 +410,7 @@ function localDB(){
 const store=()=>S.db||(S.local||(S.local=localDB()));
 
 /* ---------- books ---------- */
-async function book(k){if(S.books[k])return S.books[k];const r=await fetch('data/'+k+'.json');S.books[k]=await r.json();return S.books[k]}
+async function book(k){if(S.books[k])return S.books[k];const r=await fetch('data/'+k+'.json',{cache:'no-cache'});S.books[k]=await r.json();return S.books[k]}
 function search(secs,q,n=6){const ws=q.toLowerCase().split(/\W+/).filter(w=>w.length>2);if(!ws.length)return[];
   return secs.map(s=>{const t=(s.s+' '+s.c).toLowerCase(),x=s.x.toLowerCase();let sc=0;for(const w of ws){sc+=(t.split(w).length-1)*8+Math.min(x.split(w).length-1,12)}return[sc,s]}).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,n).map(a=>a[1])}
 function snippet(x,q){const w=q.toLowerCase().split(/\W+/).find(w=>w.length>2&&x.toLowerCase().includes(w));const i=w?Math.max(0,x.toLowerCase().indexOf(w)-120):0;return x.slice(i,i+300).replace(/^(KV|HP|ABIL|SUB|LORE) /gm,'').replace(/[#*>|]/g,'').replace(/\s+/g,' ')}
@@ -2524,7 +2524,7 @@ function eqPick(c,slot){const list=eqList(c),fit=list.map((t,i)=>[t,i]).filter((
  document.addEventListener('click',ev=>{if(S.dragJust&&Date.now()-S.dragJust<450&&ev.target.closest&&ev.target.closest('.invt,.eqslot')){ev.stopPropagation();ev.preventDefault()}},true);
  document.addEventListener('contextmenu',ev=>{if(d&&ev.target.closest&&ev.target.closest('.invt,.eqslot'))ev.preventDefault()});})();
 /* ---------- book art (Grok illustrations) ---------- */
-S.art=null;fetch('data/art.json').then(r=>r.json()).then(j=>{S.art=j;if(S.hb&&$('#hbWrap'))heroRedraw()}).catch(()=>{S.art={}});
+S.art=null;/* no-cache: ask the server if the map changed, so a new publish shows its pictures at once (Claude, 2026-12-12) */fetch('data/art.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{S.art=j;if(S.hb&&$('#hbWrap'))heroRedraw()}).catch(()=>{S.art={}});
 function artFind(w,groups,name,fb){if(!S.art||!name)return null;const look=ww=>{const W0=S.art[ww]||{};for(const g of groups){const m=(W0[g]||{})[name];if(m)return m}return null};return look(w)||(fb!==false?look(w==='T'?'P':'T'):null)}
 function rcFind(w,k,n,sx){const R=(S.art||{})._rc||{};return R[w+'|'+k+'|'+n+'|'+sx]||R[w+'|'+k+'|'+n+'|'+(sx==='f'?'m':'f')]||R[(w==='T'?'P':'T')+'|'+k+'|'+n+'|'+sx]||null}
 function artFor(w,title){const r=artFor1(w,title);if(r||!S.art)return r;const o=S.art[w==='T'?'P':'T']||{};for(const g of ['The Sinful One','The Gorger'])for(const [n,id] of Object.entries(o[g]||{}))if(title===n||title.endsWith(': '+n)||title.startsWith(n+':'))return id;return null}
