@@ -91,6 +91,14 @@
   {
    "id": "2026-12-12-13",
    "text": "Shops let you buy and sell from your coin purse, healing items work, and downed heroes come to after a fight. If the town watch knocks you out, they arrest you instead of killing you."
+  },
+  {
+   "id": "2026-12-12-14",
+   "text": "AI companions now level up with your hero, and in a DM-run game your hero picks a subclass and ability score increases when leveling up."
+  },
+  {
+   "id": "2026-12-12-15",
+   "text": "Stories no longer loop at the end or repeat stock lines, Press on works in the wild, you can head back to town after a story, and long button names no longer get cut off."
   }
  ]
 }

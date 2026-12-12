@@ -661,6 +661,8 @@ function words(s, n) {
     if (!n || !list) return null;
     return list.find(x => normName(x.name) === n) || list.find(x => n.includes(normName(x.name)) || normName(x.name).includes(n)) || null;
   }
+  // Claude (Primal playtest), 2026-12-12: "Head out: Floor 1: The Paddies of the…" cut the name in half; drop the level note and floor prefix instead.
+  function advChip(a) { const t = (/^Free play/i.test(String(a || '')) ? 'the road' : String(a || 'the road')).replace(/\s*\([^)]*\)\s*$/, '').replace(/^Floor \d+:\s*/, '').trim(); return t.length > 40 ? words(t, 7) : t; }
   function blurb(text, n) {
     const raw = String(text || '');
     const lore = (raw.match(/^LORE (.+)$/m) || [])[1];
@@ -2384,7 +2386,7 @@ function words(s, n) {
       if (hits.length === 1) { key = hits[0]; st = states[key]; }
     }
     if (!st) st = { beat: 0, combat: null, adv: stamp };
-    if (opening) { st.beat = 0; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; }
+    if (opening) { st.beat = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; }
     const beats = await adventureBeats(world, mode, st.adv || advName || ((prompt.match(/SCENE: ([^\n]+)/) || [])[1] || ''));
     const beat = beats.length ? beats[Math.min(st.beat, beats.length - 1)] : { title: 'The road', chapter: '', text: 'The wastes are open. Something nearby is already wrong.' };
     const recent = section(prompt, 'RECENT LOG:', '') || section(prompt, 'RECENT EVENTS:', '');
@@ -2577,7 +2579,7 @@ function words(s, n) {
     if (st.phase === 'check' && st.check && st.check.deed && !rolls.length) {
       const backTo = st.check.back || '', wasAt = st.check.place;
       st.phase = backTo; st.check = null; remember();
-      if (/\b(think better|back off|never mind|forget it|walk away|let it go)\b/.test(said)) return finishTable({ narration: 'You let it go. Nobody noticed a thing.', scene: wasAt || sceneName, summary: 'Thought better of it.', options: backTo === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] : ['Press on', 'Search the area', 'Look around'], chars, hero, dive, watches });
+      if (/\b(think better|back off|never mind|forget it|walk away|let it go)\b/.test(said)) return finishTable({ narration: 'You let it go. Nobody noticed a thing.', scene: wasAt || sceneName, summary: 'Thought better of it.', options: backTo === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + advChip(st.adv)] : ['Press on', 'Search the area', 'Look around'], chars, hero, dive, watches });
     }
     const deedTown = () => !!(st.town && (st.phase === 'town' || (st.geo && st.geo.at === 'town' && st.phase !== 'area')));
     const deedHit = (() => {
@@ -2663,7 +2665,7 @@ function words(s, n) {
         narration = { steal: D.who + ' fumbles it and has to slip away empty-handed.', threat: 'They do not scare. ' + D.who + ' gets nothing out of them.', con: 'They see straight through it. ' + D.who + ' gets nothing.', betray: 'It goes wrong, and the trust is gone.', sabotage: D.who + ' is spotted before it is done and has to back off.', pact: 'They do not trust ' + D.who + ' yet. Maybe a deed would prove it.', slaver: 'The slavers laugh at the price and ride off. ' + D.who + ' is left holding the chains.' }[D.deed];
       }
       remember();
-      const back = D.back === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] : ['Press on', 'Search the area', 'Look around'];
+      const back = D.back === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + advChip(st.adv)] : ['Press on', 'Search the area', 'Look around'];
       return finishTable({ narration, scene: D.place || sceneName, summary: words(D.who + (ok ? ' got away with it.' : ' failed a shady attempt.'), 16), options: back, loot, chars, hero, dive, watches });
     }
     /* end Claude, 2026-12-12 */
@@ -2744,11 +2746,23 @@ function words(s, n) {
           const f = await areaFight(world, mode, here.id, geoParty, { boss: true });
           if (f) return startFight(f.areaName + '. ' + words(here.bossNote || '', 30), { pack: f.pack, scene: here.name + ': the boss', geo: { area: here.id, boss: true } });
         }
-        if (/\b(hunt|fight|attack|clear|scout|explore|battle|patrol)\b/.test(said)) {
+        // Claude (Primal playtest), 2026-12-12: "I head deeper in" / "press on" in a map area now finds a fight like "Hunt".
+        if (/\b(hunt|fight|attack|clear|scout|explore|battle|patrol|deeper|press on|push on|advance|head in|weapon ready)\b/.test(said)) {
           const f = await areaFight(world, mode, here.id, geoParty, {});
           if (f) return startFight(words(here.desc || '', 28), { pack: f.pack, scene: here.name, geo: { area: here.id, boss: false } });
         }
         if (wantsMap) return sayMap();
+        /* Claude (Primal playtest), 2026-12-12: looking around, searching with no hidden map, resting and binding wounds in
+           a map area all got "The party holds at ..." back, word for word, every time. */
+        const foesHere = (here.enemies || []).map(x => x.name).filter(Boolean);
+        if (/\b(bind|bandage|tend|patch|first aid|heal|rest|camp|catch (?:our|my) breath)\b/.test(said)) {
+          const back = chars.filter(c => c.max && c.hp > 0 && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)) }));
+          return geoSay({ narration: back.length ? 'The party takes a short rest at ' + here.name + ' and binds its wounds. Everyone standing gets back about half of what they lost. This is not a safe place to sleep; ' + st.town.name + ' is.' : 'The party catches its breath at ' + here.name + '. Nobody standing needs patching up.', scene: here.name, summary: 'Short rest at ' + here.name + '.', options: areaOpts(here), changes: back });
+        }
+        if (/\b(look|search|scout|listen|investigate|loot|survey|check)\b/.test(said)) {
+          const bits = [foesHere.length ? 'Signs of ' + foesHere.slice(0, 3).join(', ').toLowerCase() + ' are everywhere here.' : '', st.geo.cleared[here.id] ? 'The boss is down and the place is quieter for it.' : words(here.bossNote || '', 24), 'Nothing here is worth taking without a fight; the hidden maps from the bosses show where the real finds are.'].filter(Boolean);
+          return geoSay({ narration: 'You look over ' + here.name + '. ' + pick(bits), scene: here.name, summary: 'Looked around ' + here.name + '.', options: areaOpts(here) });
+        }
         return geoSay({ narration: 'The party holds at ' + here.name + '. ' + words(here.desc || '', 36) + (st.geo.cleared[here.id] ? ' The boss is down.' : ' ' + words(here.bossNote || '', 24)), scene: here.name, summary: 'At ' + here.name + '.', options: areaOpts(here) });
       }
       if (st.phase === 'town') {
@@ -2760,7 +2774,7 @@ function words(s, n) {
         if (st.quote && /^\s*(buy it|sell it|yes|yeah|deal|i'?ll take it|take it|pay|pay (?:for )?it|purchase it|sold|done)\b/.test(said) ) {
           const q = st.quote; st.quote = null;
           const sell = q.action === 'sell';
-          return geoSay({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
+          return geoSay({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
         }
         if (st.quote && !/\b(buy|sell)\b/.test(said)) st.quote = null;
         if (/\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|shop|store|merchant|gear|supplies)\b/.test(said)) {
@@ -2768,7 +2782,7 @@ function words(s, n) {
           const qty = +((said.match(/\b(\d+)\s*(?:x|×)?\s+[a-z]/) || [])[1] || 1);
           const q = await shopQuote(world, mode, said, act, qty);
           if (q) st.quote = Object.assign({}, q, { who: deedWho.name });
-          if (q) return geoSay({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + q.totalGp + ' gp for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + q.unitGp + ' gp each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + words(st.adv || 'the road', 6)], trade: q });
+          if (q) return geoSay({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + q.totalGp + ' gp for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + q.unitGp + ' gp each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
           const sh = tn.shops[0];
           if (sh) return geoSay({ narration: tn.shops.slice(0, 2).map(s => s.keeper + ' at ' + s.name + ' sells ' + s.items.slice(0, 4).map(i => i.name + ' (' + i.price + ')').join(', ') + '.').join(' ') + ' Shops pay half price for goods.', scene: st.town.name, summary: 'Browsed the shops in ' + st.town.name + '.', options: [sh.items[0] ? 'Buy ' + sh.items[0].name.toLowerCase() : 'Buy something', sh.items[1] ? 'Buy ' + sh.items[1].name.toLowerCase() : 'Sell something', 'Look at the local map'] });
         }
@@ -2778,9 +2792,17 @@ function words(s, n) {
         if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
           const ru = await townRumor(world, mode);
           const npc = tn.npcs && tn.npcs.length ? tn.npcs[Math.floor(Math.random() * tn.npcs.length)] : null;
-          return geoSay({ narration: (ru ? 'Rumor (d20 table): ' + words(ru, 30) + ' ' : '') + (npc ? npc.name + ' (' + words(npc.role || '', 6) + ') says: ' + words(npc.hook || '', 24) : '') + ' The trouble in town: ' + words(st.town.trouble, 24), scene: st.town.name, summary: 'Asked around in ' + st.town.name + '.', options: ['Check the quest board', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] });
+          return geoSay({ narration: (ru ? 'Rumor (d20 table): ' + words(ru, 30) + ' ' : '') + (npc ? npc.name + ' (' + words(npc.role || '', 6) + ') says: ' + words(npc.hook || '', 24) : '') + ' The trouble in town: ' + words(st.town.trouble, 24), scene: st.town.name, summary: 'Asked around in ' + st.town.name + '.', options: ['Check the quest board', 'Look at the local map', 'Head out: ' + advChip(st.adv)] });
         }
       }
+    }
+    /* Claude (Primal playtest), 2026-12-12: once a story left town there was no way back, and the last story beat
+       repeated word for word on every turn after it. "Back to town" now works from the story, and the story says when
+       it has run out. */
+    const homeTown = st.town && st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
+    if (st.town && !st.combat && !opening && st.phase !== 'town' && st.phase !== 'area' && st.phase !== 'check' && st.phase !== 'attack' && (/\b(back to town|return to (?:town|the town)|head back|go back)\b/.test(said) || (homeTown && /\b(return|back)\b/.test(said) && normName(said).includes(homeTown)))) {
+      st.phase = 'town'; st.beat = 0; remember();
+      return finishTable({ narration: (names.length ? names.join(', ') : 'The party') + ' head back to ' + st.town.name + '. It is a safe place to rest and resupply. ' + words(st.town.trouble || '', 24), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches });
     }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
       const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
@@ -2791,7 +2813,7 @@ function words(s, n) {
       // Claude (Primal playtest), 2026-12-12: the town's own "Visit <merchant>" chip, "Visit the healer", plain attacks,
       // searches and looking around all got "goes about its day" back, word for word, every time.
       else if (/\b(healer|physician|apothecary|doctor|medic)\b/.test(said)) { narration = `A healer in ${T.name} cleans and binds your wounds. Everyone is back to full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); }
-      else if (/\bvisit\b/.test(said) && merch.some(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0]))) narration = `${merch.find(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0])).replace(/\s*\(([^)]*)\)/, ' ($1)')} spreads wares on the counter and names fair prices. You can buy basic gear and food here at normal prices.`;
+      else if (/\bvisit\b/.test(said) && merch.some(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0]))) narration = `${merch.find(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0])).replace(/\s*\(([^)]*)\)/, ' ($1)')} spreads wares on the counter and names fair prices. ` + pick(['You can buy basic gear and food here at normal prices.', 'Name what you want, like "buy rope" or "sell a dagger", and you get a price.', 'Shops here pay half the listed price for anything you sell.']);
       else if (/\b(attack|fight|kill|charge|strike|draw (?:my|a) (?:weapon|blade|sword))\b/.test(said)) narration = `There is nothing here to fight: ${T.name} is a safe haven, and nobody is threatening you. Trouble waits out on the road.`;
       else if (/\b(search|loot|look around|look for|explore|scout|investigate)\b/.test(said)) narration = `You take a good look around ${T.name}. ${merch.length ? 'Traders here: ' + merch.slice(0, 3).map(m => m.replace(/\s*\(.*\)/, '')).join(', ') + '. ' : ''}The talk is all about one thing: ${T.trouble}`;
       else if (/\b(visit|shop|buy|sell|trade|merchant|store|gear|supplies)\b/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
@@ -2805,11 +2827,11 @@ function words(s, n) {
       else narration = `${T.name} goes about its day around you. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `Nobody pays you much mind. If you want work, the road to ${st.adv || 'the wastes'} is open.`]);
       st.phase = 'town';
       remember();
-      const opts = ['Head out: ' + words(st.adv || 'the road', 6), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
+      const opts = ['Head out: ' + advChip(st.adv), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
       return finishTable({ narration, scene: T.name, summary: 'In ' + T.name + ', the starter town.', options: opts, changes: restHeal, chars, hero, dive, watches });
     }
     const leftTown = st.phase === 'town' && leaving;
-    if (leftTown) { st.phase = ''; st.beat = 0; }
+    if (leftTown) { st.phase = ''; st.beat = 0; st.told = -1; }
 
     if (opening || leftTown || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
       const narration = blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.';
@@ -3124,6 +3146,8 @@ function words(s, n) {
     st.phase = '';
     remember();
     const nb = beats[Math.min(st.beat, Math.max(0, beats.length - 1))] || beat;
+    const playedOut = !dive && st.told === st.beat && st.beat >= (beats.length || 1) - 1; // Claude (Primal playtest), 2026-12-12
+    st.told = st.beat; remember();
     const act = actions[0] ? actions[0].who + ' — ' + words(actions[0].text, 12).replace(/[.!?…]+$/, '') : 'You press on'; // Claude (Primal playtest), 2026-12-12: no more "weapon ready.."
     let extra = '';
     let diveObj = null;
@@ -3136,10 +3160,10 @@ function words(s, n) {
       diveObj = { floor: Math.min(9, floor), watchesLeft: 6, watchesTotal: 6 };
     }
     return finishTable({
-      narration: act + '. ' + (blurb(nb.text, 2) || 'The road goes on.') + extra,
+      narration: act + '. ' + (playedOut ? 'That is all of ' + (st.adv || 'this story') + ' for now. You can look for a fight, head back to ' + (st.town ? st.town.name : 'town') + ' to rest, or try something of your own.' : (blurb(nb.text, 2) || 'The road goes on.')) + extra,
       scene: (nb.title || sceneName).replace(/^Part \d+:\s*/, '').slice(0, 48),
       summary: words(act + ' at ' + (nb.title || sceneName), 24),
-      options: choicesFrom(nb.text),
+      options: playedOut ? ['Look for a fight', st.town ? 'Head back to ' + st.town.name : 'Rest here', 'Look around'] : choicesFrom(nb.text),
       chars, hero, dive, watches: st.watches,
       diveObj
     });
