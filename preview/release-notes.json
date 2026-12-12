@@ -99,6 +99,14 @@
   {
    "id": "2026-12-12-15",
    "text": "Stories no longer loop at the end or repeat stock lines, Press on works in the wild, you can head back to town after a story, and long button names no longer get cut off."
+  },
+  {
+   "id": "2026-12-12-16",
+   "text": "Quest board jobs and side quests now start properly, adventures end cleanly, and you can walk back to town from the wild."
+  },
+  {
+   "id": "2026-12-12-17",
+   "text": "Spellcasters attack with their own named cantrips that grow stronger with level, and Help the wounded, healing between fights and finds on the road all work."
   }
  ]
 }
