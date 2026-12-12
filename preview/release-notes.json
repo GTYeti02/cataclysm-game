@@ -63,6 +63,18 @@
   {
    "id": "2026-12-12-06",
    "text": "Monks now get their Martial Arts bonus strike. Attack rolls show the enemy's armor class as AC, not DC."
+  },
+  {
+   "id": "2026-12-12-07",
+   "text": "Dungeon Dive: a fight now costs one watch, not one per round, and the game no longer jumps back to Floor 1."
+  },
+  {
+   "id": "2026-12-12-08",
+   "text": "Dungeon Dive: the stairwell opens at half the timer and takes you to the next floor's Lobby. If the timer runs out, the Collapse throws you down instead."
+  },
+  {
+   "id": "2026-12-12-09",
+   "text": "Cleaner Dungeon Dive choices and wording when several foes attack or fall."
   }
  ]
 }

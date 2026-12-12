@@ -1632,7 +1632,7 @@ function words(s, n) {
   }
 
   async function adventureBeats(world, mode, title) {
-    const key = String(title || '').split('(')[0].replace(/^Floor 1:\s*/, '').replace(/^Free play:.*$/, '').trim();
+    const key = String(title || '').split('(')[0].replace(/^Floor \d+:\s*/, '').replace(/^Free play:.*$/, '').trim();
     const books = [GM[world][mode], GM[world].CORE, mode === 'DIVE' ? null : GM[world].DIVE].filter((k, i, a) => k && a.indexOf(k) === i);
     let hits = [];
     for (const bk of books) {
@@ -1662,6 +1662,7 @@ function words(s, n) {
     while ((m = re.exec(text || ''))) {
       let t = m[1].replace(/\.$/, '').trim();
       if (/^DC |^If the |^Level up|^What's next/i.test(t)) continue;
+      if (/^(Special rule|Suggested monsters|Safe room staff|Timer|Boss)$/i.test(t)) continue; // Claude, 2026-12-12: floor headings are for the GM, not player choices
       if (t.length > 42) t = t.slice(0, 40);
       const line = /investigate|search|ask|talk|go|head|check/i.test(t) ? t : 'Look into ' + t;
       if (!opts.includes(line)) opts.push(line);
@@ -2455,7 +2456,7 @@ function words(s, n) {
         pending: null, geo: opts.geo || null
       };
       st.phase = 'attack';
-      const lead = pack.map(m => m.name).join(', ');
+      const lead = pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name : pack.map(m => m.name).join(''); // Claude, 2026-12-12: 'A, B and C close in'
       const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit, the DM rolls the damage.'); // Claude, 2026-12-12: plain words for players
       st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
       remember();
@@ -2490,6 +2491,33 @@ function words(s, n) {
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
        The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
        which hidden maps they own and which spots are searched. Travel in town is safe. The DM rolls the travel d20s. */
+    /* Claude, 2026-12-12: Dungeon Dive stairwell and Collapse. The stairwell opens at half the floor's timer; taking it
+       (or the timer reaching zero outside a fight) moves the party to the next floor's Lobby with a free long rest. The
+       books say anyone left at the Collapse is gone for good; the Table DM keeps Grok's gentler drop to the next floor. */
+    if (dive) {
+      const fNow = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
+      const fInfo = diveFloor(world, fNow);
+      curDive = { floor: fNow, total: fInfo.timer, lobby: st.town ? st.town.name : '' };
+      const onFloor = !st.combat && !opening && st.phase !== 'town' && st.phase !== 'check' && st.adv;
+      const wantsDown = /\b(stair|stairs|stairwell|descend|next floor|go down|downstairs)\b/.test(said);
+      if (onFloor && fNow < 9 && ((wantsDown && watches <= fInfo.timer / 2) || watches <= 0)) {
+        const nx = diveFloor(world, fNow + 1);
+        const collapse = watches <= 0 && !wantsDown;
+        st.adv = 'Floor ' + nx.n + ': ' + nx.name; st.beat = 0; st.watches = nx.timer; st.fought = true; st.combat = null;
+        st.phase = st.town ? 'town' : '';
+        if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
+        remember();
+        const heal = chars.filter(c => c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' }));
+        return finishTable({
+          narration: (collapse ? 'The timer hits zero. Floor ' + fNow + ' comes apart around you, and the Collapse throws you down the stairwell. ' : 'You take the stairwell down from Floor ' + fNow + '. ') + 'You wake in the Lobby of Floor ' + nx.n + ', ' + nx.name + ', with a long rest behind you. The new timer is ' + nx.timer + ' watches and starts when you head out.',
+          scene: st.town ? st.town.name : nx.name, summary: 'Reached Floor ' + nx.n + ': ' + nx.name + '.',
+          options: ['Head out: ' + st.adv, 'Rest in the Lobby', 'Look around the Lobby'],
+          changes: heal, chars, hero, dive, watches: nx.timer,
+          diveObj: { floor: nx.n, watchesLeft: nx.timer, watchesTotal: nx.timer }
+        });
+      }
+      if (onFloor && wantsDown && fNow < 9) return finishTable({ narration: 'The stairwell is still sealed. It opens when half of the floor\'s timer is gone (' + Math.ceil(fInfo.timer / 2) + ' of ' + fInfo.timer + ' watches left or fewer).', scene: sceneName, summary: 'The stairwell is sealed.', options: ['Press on', 'Search the area', 'Rest'], chars, hero, dive, watches });
+    } else curDive = null;
     /* Claude, 2026-12-12: dark deeds. Evil and chaotic heroes are allowed (the books say so), but the Table DM used to
        ignore theft, threats, murder and arson in town ("goes about its day"). Each deed now gets a roll and a real
        result: coin or answers on a success, and in town the watch comes running on a failure or a killing. */
@@ -2877,7 +2905,7 @@ function words(s, n) {
         for (const c of xpTo) changes.push({ who: c.name, xp: share });
         st.combat = null;
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
-        lines.push((pack[0] ? pack.map(m => m.name).join(', ') : 'The foe') + ' drops.');
+        lines.push(pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' drop.' : (pack[0] ? pack[0].name : 'The foe') + ' drops.'); // Claude, 2026-12-12: a group drops together
       } else {
         foe.pack = pack;
         foe.pos = pos;
@@ -2891,7 +2919,7 @@ function words(s, n) {
         lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + ' hit points').join('. ') + '.');
       }
       st.phase = dead && geoPhase ? geoPhase : '';
-      if (dive) watches = Math.max(0, watches - 1);
+      if (dive && dead) watches = Math.max(0, watches - 1); // Claude, 2026-12-12: a watch is 4 hours, so a fight costs one watch in all, not one per round
       st.watches = watches;
       remember();
       return finishTable({
@@ -3028,6 +3056,10 @@ function words(s, n) {
     }
     return rows;
   }
+  /* Claude, 2026-12-12: Dungeon Dive floors (Showrunner's Guide, "The Nine Floors"): name per world and timer in watches. */
+  const DIVE_FLOORS = [null, ['The Mall at Midnight', 'The Paddies of the Blood Moon', 6], ['Rave Tunnel', 'The Drum Festival', 6], ['The Department Store', 'The Paper Wedding', 9], ['The Drowned Line', 'The Flooded Gorge', 9], ['Kitchen Stadium', 'The Imperial Banquet', 9], ['The Board Game', 'The Go Board of Heaven', 12], ['The Last Concert', 'The Phoenix Opera', 12], ['Backstage', 'The Ledger Archive', 12], ['The Finale', 'The Ninth Heaven', 6]];
+  const diveFloor = (world, n) => { const f = DIVE_FLOORS[Math.max(1, Math.min(9, n || 1))]; return { n: Math.max(1, Math.min(9, n || 1)), name: world === 'P' ? f[1] : f[0], timer: f[2] }; };
+  let curDive = null;
   function finishTable(o) {
     const names = (o.chars || []).map(c => c.name).join(', ');
     const summary = o.summary || words(o.narration, 24);
@@ -3052,7 +3084,9 @@ function words(s, n) {
     if (o.hiddenMap) body.hiddenMap = o.hiddenMap;
     if (o.town) body.town = o.town;
     if (o.dive && o.diveObj) body.dive = o.diveObj;
-    else if (o.dive) body.dive = { floor: 1, watchesLeft: o.watches, watchesTotal: 6 };
+    else if (o.dive) body.dive = { floor: curDive ? curDive.floor : 1, watchesLeft: o.watches, watchesTotal: curDive ? curDive.total : 6 }; // Claude, 2026-12-12: was always floor 1, which sent the page back to Floor 1
+    if (o.dive && curDive && curDive.floor < 9 && !body.requests.length && !o.combatants && !o.diveObj && o.scene !== curDive.lobby && o.watches <= curDive.total / 2 && !body.options.some(x => /stairwell/i.test(x)))
+      body.options = body.options.slice(0, 2).concat('Take the stairwell to Floor ' + (curDive.floor + 1));
     if (o.positions) body.positions = o.positions;
     else if ((o.chars || []).length && o.combatants) {
       const pos = {};
