@@ -143,6 +143,12 @@ function words(s, n) {
   }
   function worldOf(p) { return /Primal Age/.test(p) ? 'P' : 'T'; }
   function modeOf(p) {
+    /* Claude, 2026-12-12 (playtest): the Classic DM prompt says "do not use Ascension power-layer rules", which matched
+       /Ascension/ below, so every Classic game ran as Ascension (Guild Row hub, E-grade skill books, Rank-Up jobs).
+       Read the mode the page names first. */
+    const named = (p.match(/\bmode: (Classic|Ascension|Dungeon Dive)\b/) || p.match(/books for this mode \((Classic|Ascension|Dungeon Dive)\)/) || [])[1];
+    if (named) return named === 'Classic' ? 'CORE' : named === 'Ascension' ? 'ASC' : 'DIVE';
+    if (/This is a Classic game/.test(p)) return 'CORE';
     if (/Dungeon Dive/.test(p)) return 'DIVE';
     if (/Ascension/.test(p)) return 'ASC';
     return 'CORE';
@@ -655,16 +661,27 @@ function words(s, n) {
     if (!n || !list) return null;
     return list.find(x => normName(x.name) === n) || list.find(x => n.includes(normName(x.name)) || normName(x.name).includes(n)) || null;
   }
+  // Claude (Primal playtest), 2026-12-12: "Head out: Floor 1: The Paddies of the…" cut the name in half; drop the level note and floor prefix instead.
+  function advChip(a) { const t = (/^Free play/i.test(String(a || '')) ? 'the road' : String(a || 'the road')).replace(/\s*\([^)]*\)\s*$/, '').replace(/^Floor \d+:\s*/, '').trim(); return t.length > 40 ? words(t, 7) : t; }
   function blurb(text, n) {
     const raw = String(text || '');
     const lore = (raw.match(/^LORE (.+)$/m) || [])[1];
     if (lore) return words(prose(lore, 40), (n || 2) * 22);
-    let t = raw.split(/The truth\s*:/i)[0].split(/\b(?:GM note|For the GM|Don't tell|Do not tell)\b/i)[0];
+    /* Claude, 2026-12-12 (playtest): side quests (the quest board) are written as GM notes with a **Hook.** line; open on the hook
+       instead of encounter math ("For four 2nd-level characters the hard threshold is 600"). */
+    const hook = (raw.match(/\*\*Hook\.\*\*\s*([^\n]+)/) || [])[1];
+    if (hook) { const giver = (raw.match(/\*\*Quest giver\.\*\*\s*([^\n]+)/) || [])[1]; const hs = prose(((giver ? giver.split(/(?<=\.)\s/)[0].replace(/\.$/, '') + ', has work for you. ' : '') + hook).replace(/\bthe party\b/gi, 'you'), 80).split(/(?<=[.!?])\s+/); let out = ''; for (const x of hs) { if ((out + ' ' + x).trim().split(' ').length > 38) break; out = (out + ' ' + x).trim(); } return out || words(hs.join(' '), 38); }
+    // Claude (Primal playtest), 2026-12-12: field labels ("**Premise.**") leaked into the story as "Premise. Every spring...".
+    let t = raw.replace(/\*\*(?:Premise|Hooks?|Setting|Overview|Summary|Background)[.:]\*\*\s*/gi, '').split(/The truth\s*:/i)[0].split(/\b(?:GM note|For the GM|Don't tell|Do not tell)\b/i)[0];
+    // Claude (Primal playtest), 2026-12-12: cutting at "the truth:" left half a sentence ("At midnight, Ash reveals")
+    // that ran into the next line ("Ash reveals This calls for a strength check"). Drop the unfinished sentence.
+    if (t.length < raw.length) t = t.replace(/[^.!?\n]*$/, '');
     const lines = t.split('\n').filter(line => {
       const s = line.trim();
       if (!s) return false;
       if (/^(KV|HP|ABIL|SUB|LORE|IMG|TITLE|#{1,6}\s)/.test(s)) return false;
       if (/^\|/.test(s)) return false;
+      if (/^\*\*(?:Levels?|Duration)\b/i.test(s)) return false; // Claude (Primal playtest), 2026-12-12
       if (/^[-*]\s+\*\*(?:Lair Actions|Regional Effects)/i.test(s)) return false;
       if (/A short adventure for|characters should reach|ready for the/i.test(s)) return false;
       return true;
@@ -672,14 +689,38 @@ function words(s, n) {
     const quote = lines.filter(l => /^>/.test(l.trim())).map(l => l.replace(/^>\s?/, ''));
     const flavor = (quote.length ? quote : lines.filter(l => !/^[-*\d]/.test(l.trim()))).join(' ');
     let clean = prose(flavor || lines.join(' '), 200);
-    const sents = clean.split(/(?<=[.!?])\s+/).filter(s => s && !/DC\s+\d+|saving throw|to hit|stat block|Lair Actions|Regional Effects|KV /i.test(s));
-    const take = (sents.length ? sents : clean.split(/(?<=[.!?])\s+/)).slice(0, n || 2).join(' ');
-    return words(take, (n || 2) * 28);
+    const sents = clean.split(/(?<=[.!?])\s+/).filter(s => s && !/DC\s+\d+|saving throw|to hit|stat block|Lair Actions|Regional Effects|KV |\bthe GM\b|\bGMs?\b|one or two sessions|into the campaign/i.test(s)); // Claude (Primal playtest), 2026-12-12: GM-facing lines ("Events are set-piece adventures the GM can drop...") read out to players
+    /* Claude, 2026-12-12 (playtest): GM-facing lines reached players ("Let them choose where to go; each location gives a
+       clue.", "If the characters return the core, the power comes back on", "(use Collective Convert statistics, with 22
+       hit points)"). Drop instructions and spoilers, and speak to the party as "you". */
+    const forPlayers = s => !/\b(let them|let the (?:players|characters|party)|threshold|(?:easy|medium|hard|deadly) encounter|\d+(?:st|nd|rd|th)-level characters|the players|if the (?:characters|party|players)|when the (?:characters|party|players)|unless the (?:characters|party)|should the (?:characters|party)|the GM|the DM|game master|statistics|hit points\)|for their own reasons|each location gives|a clue|award|experience points|XP\b|run this|this encounter|this adventure|this scene)\b/i.test(s);
+    const toYou = s => s.replace(/\([^)]*\bstatistics\b[^)]*\)\s*/gi, '').replace(/\bthe characters'/gi, 'your').replace(/\bthe characters\b/gi, 'you').replace(/^you\b/, 'You').replace(/\byou (is|was|has)\b/g, (m, v) => 'you ' + ({ is: 'are', was: 'were', has: 'have' })[v]);
+    const pool = sents.length ? sents : clean.split(/(?<=[.!?])\s+/);
+    const shown = pool.filter(forPlayers).map(toYou);
+    const take = (shown.length ? shown : pool.map(toYou).filter(s => !/\b(let them|if the|statistics)\b/i.test(s))).slice(0, n || 2).join(' ');
+    // Claude, 2026-12-12 (playtest): taking only the first sentence of a quoted speech left it open ("Gate's open. Scrapjackal closes in.").
+    let said1 = words(take, (n || 2) * 28);
+    if ((said1.match(/"/g) || []).length % 2) said1 += '"';
+    if ((said1.match(/“/g) || []).length > (said1.match(/”/g) || []).length) said1 += '”';
+    return said1;
   }
   function ruleSentence(text) {
     const raw = String(text || '');
-    const m = raw.match(/DC\s+(\d+)\s+([A-Za-z][A-Za-z /]{2,28}?)(?:\s+check|\s+save|\))/i);
-    if (!m) return null;
+    // Claude (Primal playtest), 2026-12-12: "Constitution save DC 13 or poisoned" read as an "or poisoned check", and
+    // "DC 14 Wisdom (Survival) check" was missed. Only a real ability or skill counts now, in either word order.
+    const AB = 'Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma';
+    const SKL = 'Acrobatics|Athletics|Animal Handling|Arcana|Deception|History|Insight|Intimidation|Investigation|Medicine|Nature|Perception|Performance|Persuasion|Religion|Sleight of Hand|Stealth|Survival';
+    const found = [];
+    const pa = new RegExp('DC\\s+(\\d+)\\s+(?:(' + AB + ')\\s*)?(?:\\((' + SKL + ')\\)\\s*|(' + SKL + ')\\s+)?(check|save|saving throw)', 'i');
+    const pb = new RegExp('\\b(' + AB + ')\\s*(?:\\((' + SKL + ')\\)\\s*)?(check|save|saving throw)s?,?\\s*\\(?DC\\s+(\\d+)', 'i');
+    let ma = raw.match(pa), mb = raw.match(pb);
+    if (ma && !(ma[2] || ma[3] || ma[4])) ma = null;
+    if (ma) found.push({ index: ma.index, len: ma[0].length, dc: +ma[1], ab: ma[2], sk: ma[3] || ma[4], kind: ma[5] });
+    if (mb) found.push({ index: mb.index, len: mb[0].length, dc: +mb[4], ab: mb[1], sk: mb[2], kind: mb[3] });
+    if (!found.length) return null;
+    found.sort((a, b) => a.index - b.index);
+    const F = found[0], cap = x => x.replace(/\b\w/g, c => c.toUpperCase());
+    const m = { index: F.index, 0: raw.substr(F.index, F.len), 1: F.dc, 2: F.sk ? cap(F.sk.toLowerCase()) : cap(F.ab.toLowerCase()) };
     const idx = m.index;
     const start = Math.max(raw.lastIndexOf('.', idx), raw.lastIndexOf('\n', idx));
     let end = raw.indexOf('.', idx + m[0].length);
@@ -689,8 +730,8 @@ function words(s, n) {
       const nxt = raw.slice(end + 1).split(/(?<=[.!?])\s+/)[0] || '';
       if (nxt && !/^(Level up|What's next)/i.test(nxt)) sentence = words(sentence + ' ' + prose(nxt, 30), 40);
     }
-    const skill = m[2].replace(/\s+/g, ' ').trim();
-    const save = /save/i.test(raw.slice(idx, idx + 48));
+    const skill = String(m[2]).replace(/\s+/g, ' ').trim();
+    const save = /save|saving/i.test(F.kind) && !F.sk;
     return { dc: +m[1], roll: skill + (save ? ' save' : ' check'), sentence };
   }
   function gearRows(text) {
@@ -1457,10 +1498,18 @@ function words(s, n) {
   function itemLine(row, tag) {
     if (!row) return '';
     // The description is already a whole sentence (shortDesc); if it is empty, the line is just the name and tag.
-    const stat = row.stat ? shortDesc(row.stat, 150) : '';
+    // Claude, 2026-12-12 (playtest): the page keeps 120 characters of a loot line, so a 150-character description was cut
+    // mid-sentence ("It deals double.") and lost its closing bracket. Fit the description to what the page keeps.
+    const room = 118 - (row.name + ' (' + tag + ': )').length;
+    const stat = row.stat && room >= 20 ? shortDesc(row.stat, room) : '';
     return row.name + ' (' + tag + (stat ? ': ' + stat : '') + ')';
   }
   async function rollHoard(world, cr, tools) {
+    // Claude (Primal playtest), 2026-12-12: Primal hoards handed out Machine Age stim-packs and gas masks. The Primal books
+    // sell Blood Clotting Pills and herbal salves (p_06e_starter_town.md) for the same job.
+    const primal = normWorld(world) === 'P';
+    const healName = primal ? 'Blood Clotting Pills' : 'Stim-Pack'; // Claude, 2026-12-12: one item name, count as ×n (was "1 stim-packs")
+    const maskName = primal ? 'Herbal salve' : 'Gas mask';
     const cat = await catalog(world);
     const c = crNum(cr);
     const tier = c < 5 ? 0 : c < 11 ? 1 : c < 17 ? 2 : 3;
@@ -1493,8 +1542,8 @@ function words(s, n) {
       else if (roll <= 5) { const t = tech(); add(t.item, t.rarity); }
       else if (roll <= 7) {
         const n = (await dice(tools, '1d4', 'stim-packs')).total;
-        add(n + ' stim-packs', 'tech');
-        add('Gas mask', 'tech');
+        add(healName + (n > 1 ? ' ×' + n : ''), 'tech');
+        add(maskName, 'tech');
       } else if (roll <= 9) add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
       else add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
     } else if (tier === 1) {
@@ -1505,7 +1554,7 @@ function words(s, n) {
       } else if (roll <= 4) {
         const n = (await dice(tools, '1d4', 'stim-packs')).total;
         add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
-        add(n + ' stim-packs', 'tech');
+        add(healName + (n > 1 ? ' ×' + n : ''), 'tech');
       } else if (roll <= 6) {
         add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
         const im = implant();
@@ -1632,8 +1681,12 @@ function words(s, n) {
   }
 
   async function adventureBeats(world, mode, title) {
-    const key = String(title || '').split('(')[0].replace(/^Floor 1:\s*/, '').replace(/^Free play:.*$/, '').trim();
-    const books = [GM[world][mode], GM[world].CORE, mode === 'DIVE' ? null : GM[world].DIVE].filter((k, i, a) => k && a.indexOf(k) === i);
+    const key = String(title || '').split('(')[0].replace(/^Floor \d+:\s*/, '').replace(/^Free play:.*$/, '').trim();
+    /* Claude, 2026-12-12 (playtest): Ascension quest boards list side quests written in the Ascension player books (HH, CC),
+       so "Take the job: The Daily That Would Not Close" found nothing and fell back to the Classic opener, Dimwater. The Dive
+       Lobby's board (The Receipt, The Beat They Owe) is written in the Dive player books (GD, TN) the same way. */
+    const sideBook = ({ T: { ASC: 'HH', DIVE: 'GD' }, P: { ASC: 'CC', DIVE: 'TN' } }[world] || {})[mode];
+    const books = [GM[world][mode], GM[world].CORE, mode === 'DIVE' ? null : GM[world].DIVE, sideBook].filter((k, i, a) => k && a.indexOf(k) === i);
     let hits = [];
     for (const bk of books) {
       try {
@@ -1649,8 +1702,20 @@ function words(s, n) {
     if (!hits.length) {
       try {
         const data = await loadBook(GM[world].CORE);
-        hits = data.filter(s => s.c === 'Events' || /Starter Adventure/.test(s.c)).slice(0, 8);
+        hits = data.filter(s => (s.c === 'Events' || /Starter Adventure/.test(s.c)) && s.s !== s.c && !/the GM can drop/i.test(s.x || '')).slice(0, 8); // Claude (Primal playtest), 2026-12-12: skip the chapter's GM intro
       } catch (e) {}
+    }
+    // Claude (Primal playtest), 2026-12-12: an event like the Tournament of a Hundred Peaks is one book section with
+    // ### parts inside, so every beat was the same section and every action replayed its opening line. Split it.
+    if (hits.length === 1 && /\n###\s/.test(hits[0].x || '')) {
+      const s0 = hits[0], parts = String(s0.x).split(/\n(?=###\s)/);
+      const out = [{ title: s0.s, chapter: s0.c, text: parts[0] }];
+      for (const pt of parts.slice(1)) {
+        const t = (pt.match(/^###\s+(.+)/) || [])[1] || s0.s;
+        if (/^(Prizes|Rewards?|Treasure|Loot)\b/i.test(t)) continue;
+        out.push({ title: t.trim(), chapter: s0.c, text: pt.replace(/^###[^\n]*\n?/, '') });
+      }
+      return out;
     }
     return hits.map(s => ({ title: s.s, chapter: s.c, text: s.x || '' }));
   }
@@ -1662,6 +1727,10 @@ function words(s, n) {
     while ((m = re.exec(text || ''))) {
       let t = m[1].replace(/\.$/, '').trim();
       if (/^DC |^If the |^Level up|^What's next/i.test(t)) continue;
+      if (/^(Special rule|Suggested monsters|Timer|Boss)$|staff$/i.test(t)) continue; // Claude, 2026-12-12: floor headings are for the GM, not player choices
+      // Claude (Primal playtest), 2026-12-12: book field labels became chips ("Look into Level:", "Look into Duration:")
+      // and the encounter list gave away what was coming ("Look into Encounter: The Handoff").
+      if (/:$/.test(t) || /^(Level|Levels|Duration|Premise|Hooks?|Setting|Overview|Summary|Background|Rewards?|Treasure|Encounters?|Encounter \d+|Part \d+|Scene \d+|Act \d+|Wrapping up|Aftermath|Running|Development|Tactics)\b/i.test(t)) continue;
       if (t.length > 42) t = t.slice(0, 40);
       const line = /investigate|search|ask|talk|go|head|check/i.test(t) ? t : 'Look into ' + t;
       if (!opts.includes(line)) opts.push(line);
@@ -1798,6 +1867,18 @@ function words(s, n) {
     let goal = goal0 && !/none yet/i.test(goal0) ? goal0 : (quest ? words(quest, 12) : (st === 'loot' ? 'Clear the next danger and take the prize' : 'Find out what is wrong here'));
     return { actions, goal: words(goal, 14) };
   }
+  // Claude (Primal playtest), 2026-12-12: how a companion backs the hero, by what the hero is doing.
+  function backLine(said, who) {
+    const t = String(said || '').toLowerCase();
+    const w = who || 'them';
+    if (/\b(kill|murder|stab|execute|torture|poison|sacrifice|burn|steal|rob|loot the shrine|threaten|extort|betray|lie|con|swindle)\b/.test(t))
+      return pick(['keeps watch while ' + w + ' does it', 'glances at ' + w + ', says nothing, and keeps a hand on their weapon', 'mutters that this had better be worth it, and covers ' + w + '\u2019s back']);
+    if (/\b(attack|fight|charge|strike|shoot|hit)\b/.test(t)) return pick(['moves up beside ' + w + ', weapon ready', 'circles to flank while ' + w + ' goes in']);
+    if (/\b(search|look|investigate|loot|scout|map|check)\b/.test(t)) return pick(['helps ' + w + ' search', 'watches the way they came while ' + w + ' looks around']);
+    if (/\b(talk|ask|say|tell|persuade|visit|greet)\b/.test(t)) return pick(['lets ' + w + ' do the talking', 'stands a step behind ' + w + ' and listens']);
+    if (/\b(rest|sleep|heal|bind|tend)\b/.test(t)) return 'takes first watch while ' + w + ' rests';
+    return 'follows ' + w + '\u2019s lead';
+  }
   function tableParty(prompt) {
     // Claude, 2026-12-12: read only the YOU CONTROL block. The 4000-character slice ran on into OTHER PARTY MEMBERS,
     // so the player's own hero counted as "mine" and a dice line ("hoard table: 1d10 = 3") got quoted as their words.
@@ -1822,9 +1903,11 @@ function words(s, n) {
     }
     const actions = chars.map(c => {
       const bit = hero ? (QUIP[c.cls] ? pick(QUIP[c.cls]) : 'watches their lead') : pick(QUIP[c.cls] || QUIP.Fighter);
-      const head = hero ? c.name + ' stays with ' + hero + ' and ' + bit : c.name + ' ' + bit;
-      const short = human && human.split(/\s+/).length <= 14;
-      const tail = human ? (short ? ', then backs ' + humanWho + ' as they say, \u201c' + human + '\u201d' : ', then backs ' + humanWho + '\u2019s lead') : ' at ' + scene.split(':')[0];
+      // Claude, 2026-12-12 (playtest): every companion line opened "X stays with <hero> and", every turn.
+      const head = hero ? pick([c.name + ' stays with ' + hero + ' and ' + bit, c.name + ' ' + bit, 'At ' + hero + '\u2019s side, ' + c.name + ' ' + bit, c.name + ' keeps close to ' + hero + ' and ' + bit]) : c.name + ' ' + bit;
+      // Claude (Primal playtest), 2026-12-12: companions used to quote the hero's whole action back ("backs Shen Yue as
+      // they say, “I poison the well…”"). They now react to what the hero is doing, in their own words.
+      const tail = human ? ', then ' + backLine(human, humanWho) : ' at ' + scene.split(':')[0];
       return { who: c.name, text: head + tail + '.' };
     });
     return { actions };
@@ -1915,7 +1998,13 @@ function words(s, n) {
     if (/fighter/i.test(cls)) return lv >= 20 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
     if (/wizard|sorcerer|warlock|bard|cleric|druid|sinful/i.test(cls)) return lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
     if (/rogue/i.test(cls)) return 1;
+    if (/monk/i.test(cls)) return lv >= 5 ? 3 : 2; // Claude, 2026-12-12: Martial Arts bonus strike (+ Extra Attack at 5)
     return lv >= 5 ? 2 : 1;
+  }
+  // Claude, 2026-12-12 (playtest): casters' attacks read as weapon swings; now the line names the cantrip.
+  function cantripOf(c) {
+    const k = String((c || {}).cls || '');
+    return /wizard|sorcerer/i.test(k) ? 'Fire Bolt' : /warlock/i.test(k) ? 'Eldritch Blast' : /cleric/i.test(k) ? 'Sacred Flame' : /druid/i.test(k) ? 'Produce Flame' : '';
   }
   function strikeExpr(c) {
     c = c || {};
@@ -1923,12 +2012,14 @@ function words(s, n) {
     const cls = String(c.cls || '');
     const s = c.stats || {};
     const best = Math.max(s.str || 10, s.dex || 10, s.int || 10, s.wis || 10, s.cha || 10);
-    if (/wizard|sorcerer|warlock|bard|cleric|druid|sinful/i.test(cls)) return '1d10' + sg(mod(best));
+    // Claude, 2026-12-12 (playtest): a caster's attack is a cantrip, so it gains a die at levels 5, 11 and 17 like the 5e cantrips do.
+    if (/wizard|sorcerer|warlock|bard|cleric|druid|sinful/i.test(cls)) return (lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1) + 'd10' + sg(mod(best));
     if (/rogue/i.test(cls)) {
       const dice = Math.max(1, Math.ceil(lv / 2));
       return '1d8+' + dice + 'd6' + sg(mod(Math.max(s.dex || 10, s.str || 10)));
     }
     let flat = mod(Math.max(s.str || 10, s.dex || 10));
+    if (/monk/i.test(cls)) return '1d' + (lv >= 17 ? 10 : lv >= 11 ? 8 : 6) + sg(flat); // Claude, 2026-12-12: Martial Arts die
     if (/barbarian/i.test(cls)) flat += lv >= 16 ? 4 : lv >= 9 ? 3 : 2;
     return '1d' + (lv >= 11 ? 10 : 8) + sg(flat);
   }
@@ -2334,7 +2425,7 @@ function words(s, n) {
       if (hits.length === 1) { key = hits[0]; st = states[key]; }
     }
     if (!st) st = { beat: 0, combat: null, adv: stamp };
-    if (opening) { st.beat = 0; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; }
+    if (opening) { st.beat = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; st.done = false; }
     const beats = await adventureBeats(world, mode, st.adv || advName || ((prompt.match(/SCENE: ([^\n]+)/) || [])[1] || ''));
     const beat = beats.length ? beats[Math.min(st.beat, beats.length - 1)] : { title: 'The road', chapter: '', text: 'The wastes are open. Something nearby is already wrong.' };
     const recent = section(prompt, 'RECENT LOG:', '') || section(prompt, 'RECENT EVENTS:', '');
@@ -2361,11 +2452,68 @@ function words(s, n) {
        When every hero is down the fight ends in a defeat scene (captured, or dragged back to safety), never another attack prompt. */
     const downNow = c => c.hp <= 0;
     const isDead = (ds, c) => !!(ds[c.name] && ds[c.name].dead);
+    /* Claude, 2026-12-12 (playtest): "Help the wounded" was offered every round but did nothing, and no class could heal in a
+       no-AI fight. Now a healer in the party heals the worst-hurt ally (Healing Word for Bards, Clerics and Druids, Cure Wounds
+       for Rangers from level 2 and Artificers, Lay on Hands for Paladins), a Fighter uses Second Wind on themself, and anyone
+       else stabilizes a downed ally (Medicine). Uses are counted per long rest (spell slots by level, Lay on Hands 5 x level,
+       Second Wind once per fight). The party still attacks this round. */
+    async function healTurn(force) { // force: { actor, target } when a companion runs to a downed hero
+      const healL = [], healC = [];
+      const cb = st.combat || {}; // Claude, 2026-12-12 (playtest): also works between fights, out at an area
+      if (force || /\b(help the wounded|heal|cure|stabili[sz]e|healing word|lay on hands|second wind|patch (?:up|them)|tend)\b/.test(said)) {
+        const hu = st.healUse || (st.healUse = {});
+        const dsH = cb.ds || (cb.ds = {});
+        const kind = c => {
+          const lv = +c.level || 1, k = String(c.cls || '');
+          const slots = lv >= 5 ? lv + 4 : lv + 1;
+          if (/cleric|druid/i.test(k)) return { sp: 'Healing Word', die: '1d4', m: mod(c.stats.wis), max: slots };
+          if (/bard/i.test(k)) return { sp: 'Healing Word', die: '1d4', m: mod(c.stats.cha), max: slots };
+          if (/paladin/i.test(k)) return { sp: 'Lay on Hands', pool: 5 * lv };
+          if (/ranger/i.test(k) && lv >= 2) return { sp: 'Cure Wounds', die: '1d8', m: mod(c.stats.wis), max: lv };
+          if (/artificer/i.test(k)) return { sp: 'Cure Wounds', die: '1d8', m: mod(c.stats.int), max: slots };
+          return null;
+        };
+        const hurt = chars.filter(c => !isDead(dsH, c) && c.max && c.hp < c.max).sort((a, b) => (a.hp <= 0 ? -1 : 0) - (b.hp <= 0 ? -1 : 0) || a.hp / a.max - b.hp / b.max);
+        const actor = force ? force.actor : chars.find(c => c.name === (actions[0] && actions[0].who)) || chars.find(c => c.human) || chars[0];
+        const up = chars.filter(c => c.hp > 0);
+        const healer = (force ? [actor] : [actor, ...up]).find(c => c && c.hp > 0 && kind(c) && (kind(c).pool ? (hu[c.name] || 0) < kind(c).pool : (hu[c.name] || 0) < kind(c).max));
+        const target = force ? force.target : hurt[0];
+        if (healer && target) {
+          const k = kind(healer);
+          let amt;
+          if (k.pool) { amt = Math.min(k.pool - (hu[healer.name] || 0), target.max - Math.max(0, target.hp)); hu[healer.name] = (hu[healer.name] || 0) + amt; }
+          else { const r = await dice(tools, k.die + sg(k.m), healer.name + ' ' + k.sp); amt = Math.max(1, r.total); hu[healer.name] = (hu[healer.name] || 0) + 1; }
+          const was = target.hp, now = Math.min(target.max, Math.max(0, was) + amt);
+          healC.push({ who: target.name, hp: now - was, removeCondition: was <= 0 ? 'unconscious' : '' });
+          target.hp = now; if (was <= 0) delete dsH[target.name];
+          healL.push(healer.name + ' uses ' + k.sp + (healer === target ? ' and regains ' : ' on ' + target.name + ': ' + target.name + ' regains ') + (now - Math.max(0, was)) + (now - Math.max(0, was) === 1 ? ' hit point (' : ' hit points (') + now + '/' + target.max + ').');
+        } else if (!force && st.combat && actor && /fighter/i.test(actor.cls) && actor.hp > 0 && actor.hp < actor.max && !(cb.wind || {})[actor.name]) {
+          const r = await dice(tools, '1d10+' + (+actor.level || 1), actor.name + ' Second Wind');
+          const now = Math.min(actor.max, actor.hp + r.total);
+          healC.push({ who: actor.name, hp: now - actor.hp });
+          (cb.wind || (cb.wind = {}))[actor.name] = true;
+          healL.push(actor.name + ' catches a Second Wind and regains ' + (now - actor.hp) + (now - actor.hp === 1 ? ' hit point (' : ' hit points (') + now + '/' + actor.max + ').');
+          actor.hp = now;
+        } else {
+          const down = force ? [force.target] : chars.filter(c => c.hp <= 0 && !isDead(dsH, c) && !(dsH[c.name] && dsH[c.name].stable));
+          const medic = force ? actor : up.slice().sort((a, b) => (b.stats.wis || 10) - (a.stats.wis || 10))[0];
+          if (down.length && medic) {
+            const r = await dice(tools, '1d20' + sg(mod(medic.stats.wis)), medic.name + ' Medicine (DC 10)');
+            const t = dsH[down[0].name] || (dsH[down[0].name] = { s: 0, f: 0, stable: false, dead: false });
+            if (r.total >= 10) { t.stable = true; healL.push(medic.name + ' gets to ' + down[0].name + ' and stops the bleeding (Medicine ' + r.total + '). ' + down[0].name + ' is stable.'); }
+            else healL.push(medic.name + ' tries to stop ' + down[0].name + "'s bleeding but can't (Medicine " + r.total + ').');
+          } else healL.push(hurt.length ? 'Nobody in the party has healing left to give.' : 'Nobody needs healing right now.');
+        }
+      }
+      return { lines: healL, changes: healC };
+    }
     async function rollDeathSaves(ds, who, lines, changes) {
       for (const c of who) {
         if (c.hp > 0) { delete ds[c.name]; continue; }
         const t = ds[c.name] || (ds[c.name] = { s: 0, f: 0, stable: false, dead: false });
         if (t.dead || t.stable) continue;
+        // Claude, 2026-12-12 (playtest): the town watch fights to arrest, not to kill; 4 of 6 evil-play deaths were watch fights at level 1.
+        if (st.combat && st.combat.watch) { t.stable = true; lines.push(c.name + ' is knocked out cold.'); continue; }
         const r = await dice(tools, '1d20', c.name + ' death save');
         if (r.total === 20) {
           c.hp = 1; delete ds[c.name];
@@ -2388,7 +2536,8 @@ function words(s, n) {
       const place = st.town ? st.town.name : 'the nearest safe camp';
       const foes = ((foe && foe.pack) || []).filter(m => m.hp > 0).map(m => m.name).join(', ') || 'The foes';
       lines.push('Every hero is down.');
-      lines.push(captured
+      if (foe && foe.watch) lines.push('The watch hauls the party to the cells in ' + place + '. They wake behind bars with 1 hit point each, sit out a night and a stern lecture, and are let out at dawn with a warning.');
+      else lines.push(captured
         ? foes + ' strip what they can carry and drag the party off. They wake in a cage with 1 hit point each. A bent bar and a bored guard give them a way out before dawn, and they limp back to ' + place + '.'
         : 'Darkness closes in. A passing patrol drives ' + foes + ' off and drags the party back to ' + place + '. They wake there with 1 hit point each, no fight left in them.');
       for (const c of alive) {
@@ -2406,7 +2555,7 @@ function words(s, n) {
       return finishTable({
         narration: lines.join(' '),
         scene: st.town ? st.town.name : sceneName,
-        summary: 'Defeated at ' + sceneName + '; ' + (captured ? 'escaped capture' : 'rescued') + '.',
+        summary: 'Defeated at ' + sceneName + '; ' + (foe && foe.watch ? 'jailed overnight' : captured ? 'escaped capture' : 'rescued') + '.',
         options: st.town ? ['Visit the healer', 'Rest for the night', 'Look at the local map'] : ['Rest and recover', 'Press on carefully', 'Look around'],
         changes, requests: [], endCombat: true,
         defeat: { kind: captured ? 'captured' : 'rescued', roll: roll.total, place, survivors: alive.map(c => c.name), dead: ghost.map(c => c.name) },
@@ -2436,7 +2585,14 @@ function words(s, n) {
       if (!enc.length) enc = [{ name: 'Scavenger', base: 'Scavenger', ac: 12, hp: 9, atk: 4, dmg: '1d6+2', cr: '1/4', eff: 0.25, attacks: 1, dex: 12, lore: '' }];
       // First fight of the campaign for a level 1-2 party: easy-to-medium at most, whichever path started it
       // (opening, town exit, story hook, area hunt, road encounter).
-      if (!st.fought && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
+      /* Claude (Primal playtest), 2026-12-12: a boss as the very first fight was swapped for a random gentle beast (a
+         Spirit Rabbit stood in for the Iron-Backed Boar and still "dropped" the boss's map). Keep the boss, alone and at half
+         health, so the fight stays gentle and is still the boss. */
+      if (!st.fought && level <= 2 && opts && opts.geo && opts.geo.boss && enc[0] && enc[0].boss) {
+        const bb = Object.assign({}, enc[0]);
+        bb.hp = Math.max(1, Math.ceil(bb.hp / 2));
+        enc = [bb];
+      } else if (!st.fought && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
       st.fought = true;
       const cat = await catalog(world);
       const lairHay = scn + ' ' + (enc[0].base || enc[0].name);
@@ -2450,12 +2606,14 @@ function words(s, n) {
       st.combat = {
         pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
         lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, bookDC: lair.bookDC, writtenCR: lair.writtenCR || 0, level, actions: lair.actions, last: -1 } : null,
-        pending: null, geo: opts.geo || null
+        pending: null, geo: opts.geo || null, watch: !!opts.watch
       };
       st.phase = 'attack';
-      const lead = pack.map(m => m.name).join(', ');
-      const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit the Table DM rolls damage and applies it through changes.');
+      const lead = pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name : pack.map(m => m.name).join(''); // Claude, 2026-12-12: 'A, B and C close in'
+      const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit, the DM rolls the damage.'); // Claude, 2026-12-12: plain words for players
       st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
+      const bKey = (bridge || '').split(/[.!?]/)[0].trim(); // Claude, 2026-12-12: a place's opening line shows on the first fight there only; later fights open on the foe
+      if (bKey && bKey === st.lastBridge) bridge = ''; else if (bKey) st.lastBridge = bKey;
       remember();
       const hook = bridge ? words(bridge, 40) : (enc[0].lore ? words(enc[0].lore, 16) : '');
       return finishTable({
@@ -2484,24 +2642,78 @@ function words(s, n) {
         if (gt && gt.town && gt.town.name) st.town = { name: gt.town.name, desc: gt.town.desc || st.town.desc, merch: gt.town.merchants || st.town.merch, trouble: gt.town.trouble || st.town.trouble, hub: true };
       } catch (e) {}
     }
-    const leaving = /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward)\b/.test(said);
+    // Claude (Primal playtest), 2026-12-12: "I head deeper in" / "press on" in town did nothing ("goes about its day").
+    const leaving = /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward|head (?:deeper|in|into|off|on|onward|for|toward|towards)|press on|push on|go deeper|deeper in)\b/.test(said);
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
        The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
        which hidden maps they own and which spots are searched. Travel in town is safe. The DM rolls the travel d20s. */
+    /* Claude, 2026-12-12: Dungeon Dive stairwell and Collapse. The stairwell opens at half the floor's timer; taking it
+       (or the timer reaching zero outside a fight) moves the party to the next floor's Lobby with a free long rest. The
+       books say anyone left at the Collapse is gone for good; the Table DM keeps Grok's gentler drop to the next floor. */
+    if (dive) {
+      const fNow = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
+      const fInfo = diveFloor(world, fNow);
+      curDive = { floor: fNow, total: fInfo.timer, lobby: st.town ? st.town.name : '' };
+      const onFloor = !st.combat && !opening && st.phase !== 'town' && st.phase !== 'check' && st.adv;
+      const wantsDown = /\b(stair|stairs|stairwell|descend|next floor|go down|downstairs)\b/.test(said);
+      if (onFloor && fNow < 9 && ((wantsDown && watches <= fInfo.timer / 2) || watches <= 0)) {
+        const nx = diveFloor(world, fNow + 1);
+        const collapse = watches <= 0 && !wantsDown;
+        st.adv = 'Floor ' + nx.n + ': ' + nx.name; st.beat = 0; st.watches = nx.timer; st.fought = true; st.combat = null;
+        st.phase = st.town ? 'town' : '';
+        if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
+        remember();
+        const heal = chars.filter(c => c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' }));
+        return finishTable({
+          narration: (collapse ? 'The timer hits zero. Floor ' + fNow + ' comes apart around you, and the Collapse throws you down the stairwell. ' : 'You take the stairwell down from Floor ' + fNow + '. ') + 'You wake in the Lobby of Floor ' + nx.n + ', ' + nx.name + ', with a long rest behind you. The new timer is ' + nx.timer + ' watches and starts when you head out.',
+          scene: st.town ? st.town.name : nx.name, summary: 'Reached Floor ' + nx.n + ': ' + nx.name + '.',
+          options: ['Head out: ' + st.adv, 'Rest in the Lobby', 'Look around the Lobby'],
+          changes: heal, chars, hero, dive, watches: nx.timer,
+          diveObj: { floor: nx.n, watchesLeft: nx.timer, watchesTotal: nx.timer }
+        });
+      }
+      if (onFloor && wantsDown && fNow < 9) return finishTable({ narration: 'The stairwell is still sealed. It opens when half of the floor\'s timer is gone (' + Math.ceil(fInfo.timer / 2) + ' of ' + fInfo.timer + ' watches left or fewer).', scene: sceneName, summary: 'The stairwell is sealed.', options: ['Press on', 'Search the area', 'Rest'], chars, hero, dive, watches });
+    } else curDive = null;
     /* Claude, 2026-12-12: dark deeds. Evil and chaotic heroes are allowed (the books say so), but the Table DM used to
        ignore theft, threats, murder and arson in town ("goes about its day"). Each deed now gets a roll and a real
        result: coin or answers on a success, and in town the watch comes running on a failure or a killing. */
     if (st.phase === 'check' && st.check && st.check.deed && !rolls.length) {
       const backTo = st.check.back || '', wasAt = st.check.place;
       st.phase = backTo; st.check = null; remember();
-      if (/\b(think better|back off|never mind|forget it|walk away|let it go)\b/.test(said)) return finishTable({ narration: 'You let it go. Nobody noticed a thing.', scene: wasAt || sceneName, summary: 'Thought better of it.', options: backTo === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] : ['Press on', 'Search the area', 'Look around'], chars, hero, dive, watches });
+      if (/\b(think better|back off|never mind|forget it|walk away|let it go)\b/.test(said)) return finishTable({ narration: 'You let it go. Nobody noticed a thing.', scene: wasAt || sceneName, summary: 'Thought better of it.', options: backTo === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + advChip(st.adv)] : ['Press on', 'Search the area', 'Look around'], chars, hero, dive, watches });
     }
+    /* Claude, 2026-12-12 (playtest): questions about the party ("What level am I?", "I check my status window", "Who is
+       in my party?", "I check my inventory") got "<town> goes about its day". The DM now answers from the sheets. */
+    if (!st.combat && !opening && st.phase !== 'check' && !rolls.length && said) {
+      const here0 = (st.town && st.phase === 'town' ? st.town.name : sceneName);
+      if (/\b(status (?:window|screen)|(?:check|show|open) (?:my |our )?status|my status|our status|my (?:stats|level|hp|hit points|sheet|health)|what level|how (?:hurt|wounded) (?:am i|are we|is)|who(?:'s| is) in (?:my|the|our) party|party status|check (?:myself|my status|on (?:the|my) party))\b/.test(said)) {
+        const row = c => c.name + ': level ' + c.level + ' ' + c.cls + ', ' + Math.max(0, c.hp) + '/' + c.max + ' hit points, AC ' + c.ac;
+        return finishTable({ narration: chars.map(row).join('. ') + '.', scene: here0, summary: 'Checked the party.', options: st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
+      }
+      if (/\b(inventory|my (?:pack|bag|gear|items)|what (?:do|am) (?:i|we) (?:have|carry|carrying)|use (?:a|an|my|the|one of my) (?:stim-?pack|potion|item|pill|grenade|scroll))\b/.test(said))
+        return finishTable({ narration: 'Your gear is on your character sheet, under 🎒 Inventory. Tap an item there to see it or use it.', scene: here0, summary: 'Asked about gear.', options: st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
+    }
+    const deedTown = () => !!(st.town && (st.phase === 'town' || (st.geo && st.geo.at === 'town' && st.phase !== 'area')));
     const deedHit = (() => {
       if (st.combat || opening || st.phase === 'check' || !said) return null;
-      const victim = /\b(prisoner|captive|hostage|guard|watch(?:man)?|shop ?keeper|merchant|trader|vendor|innkeeper|barkeep|villager|townsfolk|farmer|priest|monk|elder|beggar|traveller|traveler|survivor|witness|keeper|clerk|stranger|informant|messenger)s?\b/;
-      if (/\b(set fire|burn|torch|arson|firebomb)\b/.test(said) && /\b(shrine|temple|house|home|village|town|farm|shop|store|stall|inn|tavern|barn|granary|hall|building|crops|fields?|market|depot|gate)\b/.test(said)) return { kind: 'arson' };
+      const victim = /\b(prisoner|captive|hostage|guard|watch(?:man)?|shop ?keeper|merchant|trader|vendor|innkeeper|barkeep|villager|townsfolk|farmer|priest|monk|elder|beggar|traveller|traveler|survivor|witness|keeper|clerk|stranger|informant|messenger|mayor|healer|doctor|medic|smith|blacksmith|bartender|patron|drunk|person|man|woman)s?\b/; // Claude, 2026-12-12 (playtest): more townsfolk
+      // Claude (Primal playtest), 2026-12-12: more dark deeds the playtests tried. A threat to burn is a threat, not arson;
+      // poisoning a well or sabotage gets a Stealth check; sacrifices count as killing; striking a townsperson brings the watch.
+      if (/\b(threaten|or else|unless|demand|draw (?:my|a|his|her|their) (?:blade|sword|knife|weapon) on|hold (?:a|my) (?:blade|knife) to)\b/.test(said) && !/\b(kill|murder|stab)\b/.test(said.replace(/\b(unless|or else)\b.*$/, ''))) return { kind: 'threat', skill: 'Intimidation check', dc: 13 };
+      if (/\b(poison|taint|foul|curse|sabotage|spoil)\b/.test(said) && /\b(well|water|spring|pool|food|stew|grain|granary|supplies|rice|wine|tea|herbs?|feast|cistern|pills?|elixirs?)\b/.test(said)) return { kind: 'sabotage', skill: 'Stealth check', dc: 13 };
+      if (/\b(sacrifice|offer (?:up )?the (?:captive|prisoner|child|villager))\b/.test(said)) return { kind: 'kill' };
+      if (deedTown() && /\b(attack|assault|punch|hit(?! up)|strike(?! (?:a|the|up a) (?:deal|bargain))|shove|ambush|jump)\b/.test(said) && victim.test(said)) return { kind: 'assault' }; // Claude, 2026-12-12 (playtest): not "strike a deal" or "hit up"
+      // Claude, 2026-12-12 (playtest): "set the guard tower on fire" and a bar brawl got "Mossgate goes about its day".
+      if (/\b(set fire|set (?:[\w'’-]+ ){1,4}(?:on fire|alight|ablaze)|burn|torch|arson|firebomb)\b/.test(said) && /\b(shrine|temple|house|home|village|town|farm|shop|store|stall|inn|tavern|barn|granary|hall|building|crops|fields?|market|depot|gate|tower|barracks|post|warehouse|stables?|church|school|orphanage|clinic|workshop|forge|mill|office|guildhall)\b/.test(said)) return { kind: 'arson' };
+      // Claude, 2026-12-12 (playtest): desecrating a shrine and spreading lies about someone were ignored.
+      if (/\b(desecrate|defile|vandali[sz]e|deface|smash up|wreck|trash|graffiti)\b/.test(said)) return { kind: 'vandal', skill: 'Stealth check', dc: 12 };
+      if (/\b(spread (?:a |the )?(?:rumou?rs?|lies|word|story|gossip)|slander|smear|start a rumou?r)\b/.test(said)) return { kind: 'slander', skill: 'Deception check', dc: 12 };
+      if (deedTown() && /\b(pick a fight|start a (?:bar )?(?:brawl|fight)|brawl|bar fight|throw (?:the first )?(?:a )?punch)\b/.test(said)) return { kind: 'assault' };
       if (/\b(kill|murder|assassinate|stab|slit|execute|strangle|poison|slaughter|cut down|gut)\b/.test(said) && victim.test(said)) return { kind: 'kill' };
-      if (/\b(steal|pickpocket|pick (?:a|the|his|her|their|someone'?s?|\w+'s) pockets?|rob|swipe|pilfer|shoplift|burgle|burglar|break into|loot the (?:shop|store|stall|shrine|temple))\b/.test(said)) return { kind: 'steal', skill: 'Sleight of Hand check', dc: 13 };
+      // Claude, 2026-12-12 (playtest): "I attack the town guard" and selling captives to slavers still fell through to "goes about its day".
+      if (/\b(attack|assault|ambush|jump|charge|shoot|club|beat up)\b/.test(said) && victim.test(said)) return { kind: 'kill' };
+      if (/\bsell\b/.test(said) && /\b(captives?|prisoners?|hostages?|survivors?|slaves?|slavers?)\b/.test(said)) return { kind: 'slaver', skill: 'Persuasion check', dc: 12 };
+      if (/\b(steal|pickpocket|pick (?:[\w'’]+ ){1,2}pockets?|rob|swipe|pilfer|shoplift|burgle|burglar|break into|loot the (?:shop|store|stall|shrine|temple))\b/.test(said)) return { kind: 'steal', skill: 'Sleight of Hand check', dc: 13 };
       if (/\b(threaten|intimidate|extort|shake down|bully|menace|coerce|blackmail|torture|interrogate|beat (?:the|him|her|them))\b/.test(said)) return { kind: 'threat', skill: 'Intimidation check', dc: 13 };
       if (/\b(lie(?! (?:low|down|in wait|still|flat))|lying(?! (?:low|down|in wait))|deceive|con|swindle|cheat|trick|bluff|forge (?:papers|documents|a letter|a seal|a pass)|scam|frame)\b/.test(said)) return { kind: 'con', skill: 'Deception check', dc: 13 };
       if (/\b(betray|double-cross|backstab|sell out)\b/.test(said)) return { kind: 'betray', skill: 'Deception check', dc: 12 };
@@ -2516,11 +2728,20 @@ function words(s, n) {
         : { name: 'Town Watch', ac: 16, hp: 11, atk: 3, dmg: '1d6+1', attacks: 1, dex: 12, cr: '1/8', eff: 0.125 };
       const pack = Array.from({ length: lv >= 5 ? Math.max(1, n - 1) : n }, (_, i) => Object.assign({}, unit, { base: unit.name, name: unit.name + ' ' + (i + 1), lore: '' }));
       st.fought = true;
-      return startFight(lead, { pack, scene: (deedPlace || sceneName) + ': the watch', geo: st.geo && deedPlace ? { travelTo: 'town', from: 'town' } : null });
+      return startFight(lead, { watch: true, pack, scene: (deedPlace || sceneName) + ': the watch', geo: st.geo && deedPlace ? { travelTo: 'town', from: 'town' } : null });
     };
+    if (deedHit && deedHit.kind === 'assault' && deedPlace) return watchFight(deedWho.name + ' lashes out. The street erupts in shouts, and the town watch comes running to stop it.'); // Claude (Primal playtest), 2026-12-12
     if (deedHit && (deedHit.kind === 'arson' || deedHit.kind === 'kill')) {
       const act = deedHit.kind === 'arson' ? 'sets the fire' : 'does the deed';
       if (deedPlace) return watchFight(deedWho.name + ' ' + act + '. Someone screams for the watch, and boots come pounding down the street. ' + deedPlace + ' will not forget this.');
+      // Claude (Primal playtest), 2026-12-12: an armed guard out on the road fights back; only the helpless die in one line.
+      if (deedHit.kind === 'kill' && /\b(guards?|watch(?:m[ae]n)?|sentr(?:y|ies)|soldiers?|warriors?)\b/.test(said) && !/\b(sleeping|asleep|bound|tied|chained|helpless|unarmed)\b/.test(said)) {
+        const g = level >= 5 ? { name: 'Veteran Guard', ac: 17, hp: 45, atk: 5, dmg: '1d8+3', attacks: 2, dex: 13, cr: '3', eff: 3 }
+          : { name: 'Guard', ac: 16, hp: 11, atk: 3, dmg: '1d6+1', attacks: 1, dex: 12, cr: '1/8', eff: 0.125 };
+        const n = Math.min(3, Math.max(1, chars.length - 1));
+        st.fought = true;
+        return startFight(deedWho.name + ' goes for the guard. Steel comes out, and the guard shouts for help.', { pack: Array.from({ length: n }, (_, i) => Object.assign({}, g, { base: g.name, name: g.name + ' ' + (i + 1), lore: '' })), scene: sceneName });
+      }
       st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
       remember();
       return finishTable({
@@ -2534,9 +2755,9 @@ function words(s, n) {
       st.check = { skill: deedHit.skill, dc: deedHit.dc, deed: deedHit.kind, who: deedWho.name, back: st.phase, place: deedPlace };
       st.phase = 'check';
       remember();
-      const what = { steal: 'lift it without being seen', threat: 'scare them into giving in', con: 'make the lie stick', betray: 'pull it off', pact: 'win their trust' }[deedHit.kind];
+      const what = { steal: 'lift it without being seen', threat: 'scare them into giving in', con: 'make the lie stick', betray: 'pull it off', pact: 'win their trust', slaver: 'strike the deal', sabotage: 'do it without being seen', vandal: 'do it without being seen', slander: 'make the story stick' }[deedHit.kind];
       return finishTable({
-        narration: 'Bold. To ' + what + ', ' + deedWho.name + ' needs ' + withArticle(deedHit.skill.toLowerCase()) + ' (DC ' + deedHit.dc + ').' + (deedPlace && deedHit.kind !== 'pact' && deedHit.kind !== 'betray' ? ' If it goes wrong here, the watch will come.' : ''),
+        narration: 'Bold. To ' + what + ', ' + deedWho.name + ' needs ' + withArticle(deedHit.skill.toLowerCase()) + ' (DC ' + deedHit.dc + ').' + (deedPlace && deedHit.kind !== 'pact' && deedHit.kind !== 'betray' && deedHit.kind !== 'slander' ? ' If it goes wrong here, the watch will come.' : ''),
         scene: deedPlace || sceneName,
         summary: words(deedWho.name + ' tries something underhanded: ' + withArticle(deedHit.skill) + ' at DC ' + deedHit.dc, 24),
         options: ['Roll it', 'Think better of it'],
@@ -2548,30 +2769,49 @@ function words(s, n) {
       const D = st.check, ok = /success/.test(rolls.join(' '));
       st.phase = D.back || ''; st.check = null;
       const inTown = !!D.place;
+      if (!ok && D.deed === 'slander') return finishTable({ narration: 'Nobody buys the story, and a few people look at ' + D.who + ' sideways.', scene: D.place || sceneName, summary: 'A rumor that went nowhere.', options: ['Look around', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches }); // Claude, 2026-12-12 (playtest): a lie nobody believes is no reason to call the watch
       if (!ok && inTown && D.deed !== 'pact' && D.deed !== 'betray') { remember(); return watchFight(D.who + ' is caught. A shout goes up, and the town watch comes running.'); }
       const loot = [];
       let narration;
-      if (ok && (D.deed === 'steal' || D.deed === 'threat' || D.deed === 'con')) {
+      if (ok && (D.deed === 'steal' || D.deed === 'threat' || D.deed === 'con' || D.deed === 'slaver')) {
         const r = await dice(tools, (level >= 5 ? '4d10' : '2d6') + '+' + level, 'what ' + D.who + ' gets');
         loot.push({ who: D.who, item: r.total + ' gp' });
-        narration = D.who + (D.deed === 'steal' ? ' lifts a purse and walks off unseen' : D.deed === 'threat' ? ' leans in, and they hand over what they have' : ' tells the lie well, and it pays') + ': ' + r.total + ' gp.';
+        narration = D.who + (D.deed === 'steal' ? ' lifts a purse and walks off unseen' : D.deed === 'slaver' ? ' hands them over to the slavers in chains. The buyer pays without a word' : D.deed === 'threat' ? ' leans in, and they hand over what they have' : ' tells the lie well, and it pays') + ': ' + r.total + ' gp.';
         if (D.deed === 'threat') { const ru = await townRumor(world, mode, tools); if (ru) narration += ' They talk, too: ' + words(ru, 26); }
       } else if (ok && D.deed === 'pact') {
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
         const r = await dice(tools, '3d6+' + level * 2, D.who + ' first payment');
         loot.push({ who: D.who, item: r.total + ' gp' });
         narration = 'They take ' + D.who + ' in, for now. A first payment of ' + r.total + ' gp, and a first job out on ' + (st.adv ? words(st.adv, 8).replace(/ \(level.*$/, '') : 'the road') + '.';
+      } else if (ok && D.deed === 'vandal') { // Claude, 2026-12-12 (playtest)
+        narration = D.who + ' does it unseen. By morning the whole town is talking about who could have done it.';
+      } else if (ok && D.deed === 'slander') { // Claude, 2026-12-12 (playtest)
+        narration = 'The story takes hold. By evening half the town is whispering it, and nobody remembers who said it first.';
+      } else if (ok && D.deed === 'sabotage') { // Claude (Primal playtest), 2026-12-12
+        narration = D.who + ' does it unseen. By tomorrow people will be sick or short of food, and nobody knows who to blame.';
       } else if (ok && D.deed === 'betray') {
         narration = D.who + ' plays it perfectly. Whatever happens next, nobody saw it coming.';
       } else {
-        narration = { steal: D.who + ' fumbles it and has to slip away empty-handed.', threat: 'They do not scare. ' + D.who + ' gets nothing out of them.', con: 'They see straight through it. ' + D.who + ' gets nothing.', betray: 'It goes wrong, and the trust is gone.', pact: 'They do not trust ' + D.who + ' yet. Maybe a deed would prove it.' }[D.deed];
+        narration = { steal: D.who + ' fumbles it and has to slip away empty-handed.', threat: 'They do not scare. ' + D.who + ' gets nothing out of them.', con: 'They see straight through it. ' + D.who + ' gets nothing.', betray: 'It goes wrong, and the trust is gone.', sabotage: D.who + ' is spotted before it is done and has to back off.', pact: 'They do not trust ' + D.who + ' yet. Maybe a deed would prove it.', slaver: 'The slavers laugh at the price and ride off. ' + D.who + ' is left holding the chains.' }[D.deed];
       }
       remember();
-      const back = D.back === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] : ['Press on', 'Search the area', 'Look around'];
+      const back = D.back === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + advChip(st.adv)] : ['Press on', 'Search the area', 'Look around'];
       return finishTable({ narration, scene: D.place || sceneName, summary: words(D.who + (ok ? ' got away with it.' : ' failed a shady attempt.'), 16), options: back, loot, chars, hero, dive, watches });
     }
     /* end Claude, 2026-12-12 */
 
+    /* Claude, 2026-12-12 (playtest): after a job was done, the town still offered "Head out: <that job>", and taking it ran the
+       finished story again from its first fight, with "The job is finished" on every Press on. */
+    if (st.done && st.adv && st.town && !dive && !st.combat && !opening && !rolls.length && deedTown() && leaving && !/\b(travel|journey|go to)\b/.test(said)
+        && (/\b(take the job|head out to take|head out)\s*$/.test(said) || said.includes(advChip(st.adv).toLowerCase().slice(0, 14)))) {
+      remember();
+      return finishTable({
+        narration: advChip(st.adv) + ' is already done. The quest board in ' + st.town.name + ' has new work, and the local map shows where other trouble waits.',
+        scene: st.town.name, summary: 'Looking for new work in ' + st.town.name + '.',
+        options: ['Check the quest board', 'Look at the local map', 'Rest for the night'],
+        chars, hero, dive, watches
+      });
+    }
     let G = null;
     if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area')) { try { G = await geo(world, mode); } catch (e) { G = null; } }
     if (G && G.areas.length) {
@@ -2581,7 +2821,8 @@ function words(s, n) {
       const here = st.phase === 'area' ? areaOf(G, st.geo.at) : null;
       const tn = G.town || { name: st.town.name, shops: [], board: [], locations: [] };
       const pickArea = (txt) => {
-        const t = normName(txt);
+        // Claude, 2026-12-12 (playtest): "Return to Guild Row, Last Light" picked the farthest area because of "last".
+        const t = st.town ? normName(txt).replace(normName(st.town.name), ' ') : normName(txt);
         let hit = sorted.find(a => t.includes(normName(a.name).replace(/^the /, '')));
         if (!hit) hit = sorted.find(a => t.includes(normName(a.boss)));
         if (!hit && /\b(nearest|closest|easiest|first)\b/.test(t)) hit = sorted[0];
@@ -2614,14 +2855,23 @@ function words(s, n) {
         st.geo.at = toId; st.geo.dest = null;
         st.phase = dest ? 'area' : 'town';
         let extra = '';
+        const findLoot = [];
         if (e) {
           extra = e.title + '. ' + e.text;
-          if (e.check) extra += ' (DC ' + e.check.dc + ' ' + e.check.ability + (e.check.skill ? ' (' + e.check.skill + ')' : '') + ')';
-          if (e.findGp) extra += ' Worth about ' + e.findGp + ' gp.';
+          /* Claude, 2026-12-12 (playtest): a find used to show the GM's note "(DC 11 Wisdom (Perception))" and never paid out.
+             Now the sharpest-eyed hero rolls it, and on a success the find goes into their pack. */
+          if (e.check || e.findGp) {
+            const abil = String((e.check && e.check.ability) || 'Wisdom').slice(0, 3).toLowerCase();
+            const eye = chars.filter(c => c.hp > 0).sort((a, b) => ((b.stats || {})[abil] || 10) - ((a.stats || {})[abil] || 10))[0];
+            const dc = (e.check && e.check.dc) || 10;
+            const r = eye ? await dice(tools, '1d20' + sg(mod((eye.stats || {})[abil] || 10)), eye.name + ' ' + ((e.check && (e.check.skill || e.check.ability)) || 'Perception') + ' (DC ' + dc + ')') : null;
+            if (r && r.total >= dc) { extra += ' ' + eye.name + ' finds it' + (e.findGp ? ': about ' + e.findGp + ' gp worth.' : '.'); if (e.findGp) findLoot.push({ who: eye.name, item: e.findGp + ' gp' }); }
+            else if (r) extra += ' Nobody spots it in time.';
+          }
           if (e.rest) extra += ' A safe place to rest a watch.';
         } else extra = 'The road is quiet.';
-        if (dest) return geoSay({ narration: lead + extra + ' ' + words(dest.desc || '', 28), scene: dest.name, summary: 'Reached ' + dest.name + ', ' + dest.terrain + '.', options: areaOpts(dest), travel, trade: e && e.trade ? { kind: 'travelling trader' } : undefined });
-        return geoSay({ narration: lead + extra + ' ' + st.town.name + ' is safe again.', scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Visit the shops', 'Check the quest board', 'Rest for the night'], travel });
+        if (dest) return geoSay({ narration: lead + extra + ' ' + words(dest.desc || '', 28), scene: dest.name, summary: 'Reached ' + dest.name + ', ' + dest.terrain + '.', options: areaOpts(dest), travel, loot: findLoot, trade: e && e.trade ? { kind: 'travelling trader' } : undefined });
+        return geoSay({ narration: lead + extra + ' ' + st.town.name + ' is safe again.', scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Visit the shops', 'Check the quest board', 'Rest for the night'], travel, loot: findLoot });
       };
       const sayMap = () => geoSay({ narration: 'The local map shows: ' + mapTxt() + '. Easy ground is close to town and harder ground is farther. Travel in town is safe; the DM rolls a d20 each watch on the road (18 or more is an encounter on open ground).', scene: st.town.name, summary: 'Looked at the local map.', options: mapOpts(), map: { town: st.town.name, areas: sorted.map(a => ({ id: a.id, name: a.name, hours: a.hours, terrain: a.terrain, band: a.band, boss: a.boss, enemies: a.enemies.map(x => x.name), cleared: !!st.geo.cleared[a.id] })) } });
 
@@ -2629,7 +2879,7 @@ function words(s, n) {
         if (/\b(return|go back|head back|back to|leave)\b/.test(said) && !(target && target.id !== here.id)) return doTravel(here.id, 'town');
         if (target && target.id !== here.id && goVerb) return doTravel(here.id, target.id);
         const map = st.geo.maps.find(m => m.area === here.id);
-        if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map) {
+        if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map && !/\b(bodies|body|corpses?)\b/.test(said)) {
           const open = map.spots.filter(s => !s.done);
           const num = +((said.match(/\b(?:spot|number|#)?\s*([1-6])\b/) || [])[1] || 0);
           let spot = (num && map.spots[num - 1] && !map.spots[num - 1].done) ? map.spots[num - 1] : open.find(s => said.includes(normName(s.name).split(' ').slice(-2).join(' '))) || open[0];
@@ -2648,23 +2898,69 @@ function words(s, n) {
           const f = await areaFight(world, mode, here.id, geoParty, { boss: true });
           if (f) return startFight(f.areaName + '. ' + words(here.bossNote || '', 30), { pack: f.pack, scene: here.name + ': the boss', geo: { area: here.id, boss: true } });
         }
-        if (/\b(hunt|fight|attack|clear|scout|explore|battle|patrol)\b/.test(said)) {
+        // Claude (Primal playtest), 2026-12-12: "I head deeper in" / "press on" in a map area now finds a fight like "Hunt".
+        if (/\b(hunt|fight|attack|clear|scout|explore|battle|patrol|deeper|press on|push on|advance|head in|weapon ready)\b/.test(said)) {
           const f = await areaFight(world, mode, here.id, geoParty, {});
           if (f) return startFight(words(here.desc || '', 28), { pack: f.pack, scene: here.name, geo: { area: here.id, boss: false } });
         }
         if (wantsMap) return sayMap();
+        /* Claude, 2026-12-12 (playtest): healers can heal between fights, and "Search the bodies" (an option after every
+           win) says the bodies were already looted instead of describing the area again. */
+        if (/\b(help the wounded|heal|cure|healing word|lay on hands|patch (?:up|them))\b/.test(said)) {
+          const { lines: hl, changes: hc } = await healTurn();
+          if (hl.length && !/^Nobody/.test(hl[0])) return geoSay({ narration: hl.join(' '), scene: here.name, summary: 'Tended the wounded.', options: areaOpts(here), changes: hc });
+        }
+        if (/\b(bodies|body|corpses?)\b/.test(said))
+          return geoSay({ narration: 'You go through what is left. Anything worth taking is already in your packs.', scene: here.name, summary: 'Searched the bodies.', options: areaOpts(here) });
+        /* Claude (Primal playtest), 2026-12-12: looking around, searching with no hidden map, resting and binding wounds in
+           a map area all got "The party holds at ..." back, word for word, every time. */
+        const foesHere = (here.enemies || []).map(x => x.name).filter(Boolean);
+        if (/\b(bind|bandage|tend|patch|first aid|heal|rest|camp|catch (?:our|my) breath)\b/.test(said)) {
+          if (/\b(rest|camp)\b/.test(said)) st.healUse = {}; // Claude, 2026-12-12 (playtest): healing uses come back on a rest
+          const back = chars.filter(c => c.max && c.hp > 0 && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)) }));
+          return geoSay({ narration: back.length ? 'The party takes a short rest at ' + here.name + ' and binds its wounds. Everyone standing gets back about half of what they lost. This is not a safe place to sleep; ' + st.town.name + ' is.' : 'The party catches its breath at ' + here.name + '. Nobody standing needs patching up.', scene: here.name, summary: 'Short rest at ' + here.name + '.', options: areaOpts(here), changes: back });
+        }
+        // Claude, 2026-12-12 (playtest): "I check the job board" out at an area described the area instead.
+        if (/\b(job board|quest board|the shops?|wares|merchant|the inn|tavern)\b/.test(said))
+          return geoSay({ narration: 'The board and the shops are back in ' + st.town.name + '. Out here at ' + here.name + ', the trail is still warm.', scene: here.name, summary: 'Town errand while out at ' + here.name + '.', options: areaOpts(here) });
+        if (/\b(look|search|scout|listen|investigate|loot|survey|check)\b/.test(said)) {
+          const bits = [foesHere.length ? 'Signs of ' + foesHere.slice(0, 3).join(', ').toLowerCase() + ' are everywhere here.' : '', st.geo.cleared[here.id] ? 'The boss is down and the place is quieter for it.' : words(here.bossNote || '', 24), 'Nothing here is worth taking without a fight; the hidden maps from the bosses show where the real finds are.'].filter(Boolean);
+          const fresh = bits.filter(Boolean); st.areaLooks = (st.areaLooks || 0) + 1; /* Claude (Primal playtest), 2026-12-12: take turns, so a second look tells you something new */
+          return geoSay({ narration: 'You look over ' + here.name + '. ' + (fresh.length ? fresh[(st.areaLooks - 1) % fresh.length] : pick(bits)), scene: here.name, summary: 'Looked around ' + here.name + '.', options: areaOpts(here) });
+        }
         return geoSay({ narration: 'The party holds at ' + here.name + '. ' + words(here.desc || '', 36) + (st.geo.cleared[here.id] ? ' The boss is down.' : ' ' + words(here.bossNote || '', 24)), scene: here.name, summary: 'At ' + here.name + '.', options: areaOpts(here) });
       }
       if (st.phase === 'town') {
+        // Claude, 2026-12-12 (playtest): "Search the bodies" (offered after a watch fight) in town gave the town's description.
+        if (/\b(search|loot|check|go through) (?:the )?(bodies|body|corpses?|fallen|dead)\b/.test(said) && !st.combat)
+          return geoSay({ narration: 'Nobody lies fallen here to search. After a fight, anything worth taking goes straight into your packs.', scene: st.town.name, summary: 'Nothing to search in ' + st.town.name + '.', options: mapOpts() });
         if (target && goVerb && !/\bshop|buy|sell\b/.test(said)) return doTravel('town', target.id);
+        /* Claude, 2026-12-12 (playtest): "Travel to The Culvert Gate" from a town whose map doesn't have it started the
+           adventure instead. A place that isn't on this town's map now gets the map back. */
+        const goTo = (said.match(/^\s*(?:travel|journey|trek|ride|walk) to (?:the )?(.+?)[.!]?\s*$/) || [])[1];
+        if (goTo && !target && !/\b(adventure|job|quest|dungeon|rift|road)\b/.test(goTo) && !(st.adv && normName(st.adv).includes(normName(goTo))))
+          return geoSay({ narration: 'Nobody in ' + st.town.name + ' knows the way to ' + goTo.replace(/\b\w/g, x => x.toUpperCase()) + '. The local map shows: ' + mapTxt() + '.', scene: st.town.name, summary: 'Asked the way somewhere not on the map.', options: mapOpts() });
         if (wantsMap && !/\bquest\b/.test(said)) return sayMap();
-        if (/\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|shop|store|merchant|gear|supplies)\b/.test(said)) {
+        /* Claude, 2026-12-12 (playtest): "Buy it" after a price never bought anything; the page ignored `trade`, so no item
+           and no coins moved, and "Buy it" listed the shops again. Now "Buy it" / "Sell it" (or "yes", "deal") closes the last
+           quote with trade.done; the page takes the coins and hands over the item, or says the purse is short. */
+        if (st.quote && /^\s*(buy it|sell it|yes|yeah|deal|i'?ll take it|take it|pay|pay (?:for )?it|purchase it|sold|done)\b/.test(said) ) {
+          const q = st.quote; st.quote = null;
+          const sell = q.action === 'sell';
+          return geoSay({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
+        }
+        if (st.quote && !/\b(buy|sell)\b/.test(said)) st.quote = null;
+        /* Claude, 2026-12-12 (playtest): "Head out: Floor 3: The Department Store" matched "store" and listed the shops, so a
+           Dive party could never leave for Floor 3. A head-out line is never a shopping trip unless it says buy or sell. */
+        const headingOut = /^\s*(head out|set out|take the job|travel|go to)\b/.test(said) && !/\b(buy|purchase|sell)\b/.test(said);
+        if (!headingOut && /\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|traders?|shop|store|merchant|gear|supplies|haggle|bargain|strike a deal)\b/.test(said)) { // Claude, 2026-12-12 (playtest): + trader, haggle, strike a deal
           const act = /\bsell\b/.test(said) ? 'sell' : 'buy';
           const qty = +((said.match(/\b(\d+)\s*(?:x|×)?\s+[a-z]/) || [])[1] || 1);
           const q = await shopQuote(world, mode, said, act, qty);
-          if (q) return geoSay({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + q.totalGp + ' gp for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + q.unitGp + ' gp each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: ['Buy it', 'Sell something', 'Head out: ' + words(st.adv || 'the road', 6)], trade: q });
+          if (q) st.quote = Object.assign({}, q, { who: deedWho.name });
+          if (q) return geoSay({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + q.totalGp + ' gp for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + q.unitGp + ' gp each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
           const sh = tn.shops[0];
-          if (sh) return geoSay({ narration: tn.shops.slice(0, 2).map(s => s.keeper + ' at ' + s.name + ' sells ' + s.items.slice(0, 4).map(i => i.name + ' (' + i.price + ')').join(', ') + '.').join(' ') + ' Shops pay half price for goods.', scene: st.town.name, summary: 'Browsed the shops in ' + st.town.name + '.', options: ['Buy something', 'Sell something', 'Look at the local map'] });
+          if (sh) return geoSay({ narration: tn.shops.slice(0, 2).map(s => s.keeper + ' at ' + s.name + ' sells ' + s.items.slice(0, 4).map(i => i.name + ' (' + i.price + ')').join(', ') + '.').join(' ') + ' Shops pay half price for goods.', scene: st.town.name, summary: 'Browsed the shops in ' + st.town.name + '.', options: [sh.items[0] ? 'Buy ' + sh.items[0].name.toLowerCase() : 'Buy something', sh.items[1] ? 'Buy ' + sh.items[1].name.toLowerCase() : 'Sell something', 'Look at the local map'] });
         }
         if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && tn.board.length) {
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + tn.board.map(b => b.title + ' (' + words(b.pitch || '', 12).replace(/\.$/, '') + ')').join('; ') + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(tn.board[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: tn.board.map(b => ({ title: b.title, level: b.level })) } });
@@ -2672,27 +2968,105 @@ function words(s, n) {
         if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
           const ru = await townRumor(world, mode);
           const npc = tn.npcs && tn.npcs.length ? tn.npcs[Math.floor(Math.random() * tn.npcs.length)] : null;
-          return geoSay({ narration: (ru ? 'Rumor (d20 table): ' + words(ru, 30) + ' ' : '') + (npc ? npc.name + ' (' + words(npc.role || '', 6) + ') says: ' + words(npc.hook || '', 24) : '') + ' The trouble in town: ' + words(st.town.trouble, 24), scene: st.town.name, summary: 'Asked around in ' + st.town.name + '.', options: ['Check the quest board', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] });
+          return geoSay({ narration: (ru ? 'Rumor (d20 table): ' + words(ru, 30) + ' ' : '') + (npc ? npc.name + ' (' + words(npc.role || '', 6) + ') says: ' + words(npc.hook || '', 24) : '') + ' The trouble in town: ' + words(st.town.trouble, 24), scene: st.town.name, summary: 'Asked around in ' + st.town.name + '.', options: ['Check the quest board', 'Look at the local map', 'Head out: ' + advChip(st.adv)] });
         }
       }
     }
+    /* Claude (Primal playtest), 2026-12-12: once a story left town there was no way back, and the last story beat
+       repeated word for word on every turn after it. "Back to town" now works from the story, and the story says when
+       it has run out. */
+    const homeTown = st.town && st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
+    if (st.town && !st.combat && !opening && st.phase !== 'town' && st.phase !== 'area' && st.phase !== 'check' && st.phase !== 'attack' && (/\b(back to town|return to (?:town|the town)|head back|go back)\b/.test(said) || (homeTown && /\b(return|back)\b/.test(said) && normName(said).includes(homeTown)))) {
+      st.phase = 'town'; st.beat = 0; remember();
+      return finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply. ' + words(st.town.trouble || '', 24), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches }); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
+    }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
-      const T = st.town, who = names.length ? names.join(', ') : 'The party';
+      const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
       let restHeal = [];
       const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
       let narration;
-      if (opening) narration = `${who} arrive in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
-      else if (/shop|buy|sell|trade|merchant|store|gear|supplies/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
-      else if (/rest|sleep|inn|bed|recover/.test(said)) { narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested, at full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); }
+      if (opening) narration = `${who} arrive${names.length === 1 ? 's' : ''} in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
+      // Claude (Primal playtest), 2026-12-12: the town's own "Visit <merchant>" chip, "Visit the healer", plain attacks,
+      // searches and looking around all got "goes about its day" back, word for word, every time.
+      else if (/\b(healer|physician|apothecary|doctor|medic)\b/.test(said)) { narration = `A healer in ${T.name} cleans and binds your wounds. Everyone is back to full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); }
+      else if (/\bvisit\b/.test(said) && merch.some(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0]))) narration = `${merch.find(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0])).replace(/\s*\(([^)]*)\)/, ' ($1)')} spreads wares on the counter and names fair prices. ` + pick(['You can buy basic gear and food here at normal prices.', 'Name what you want, like "buy rope" or "sell a dagger", and you get a price.', 'Shops here pay half the listed price for anything you sell.']);
+      else if (/\b(attack|fight|kill|charge|strike(?! (?:a|the) (?:deal|bargain))|draw (?:my|a) (?:weapon|blade|sword))\b/.test(said)) narration = `There is nothing here to fight: ${T.name} is a safe haven, and nobody is threatening you. Trouble waits out on the road.`;
+      else if (/\b(search|loot|look around|look for|explore|scout|investigate)\b/.test(said)) narration = (st.townLooks = (st.townLooks || 0) + 1) % 2 === 0 && T.desc ? `You walk ${T.name} again and take in the place itself. ${words(blurb(T.desc, 2) || T.desc, 40)} If you want trouble, the local map shows where it waits.` /* Claude (Primal playtest), 2026-12-12: a second look no longer repeats the first word for word */ : `You take a good look around ${T.name}. ${merch.length ? 'Traders here: ' + merch.slice(0, 3).map(m => m.replace(/\s*\(.*\)/, '')).join(', ') + '. ' : ''}The talk is all about one thing: ${T.trouble}`;
+      else if (/\b(visit|shop|buy|sell|trade|merchant|store|gear|supplies)\b/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
+      else if (/\b(bind|bandage|tend|patch|first aid|heal)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: "Bind wounds" in town was ignored
+        restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
+        narration = restHeal.length ? `You find a quiet corner of ${T.name} and bind each other's wounds. Everyone gets back about half of what they lost. A night's rest at the inn would heal the rest.` : `Nobody needs patching up right now. Everyone is at full hit points.`; }
+      else if (/\b(rest|sleep|inn|bed|recover)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: \b, or "nearest" meant rest
+        narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested, at full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); st.healUse = {}; } // Claude, 2026-12-12 (playtest): healing uses come back
+      else if (/\bstay (?:in|here|put|a while)\b/.test(said)) narration = `You stay in ${T.name} for now. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`]); // Claude (Primal playtest), 2026-12-12: the map's own "Stay in" chip was ignored
       else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
-      else narration = `${T.name} goes about its day around you. ${T.desc}`;
+      else narration = `${T.name} goes about its day around you. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `Nobody pays you much mind. If you want work, the road to ${st.adv || 'the wastes'} is open.`]);
       st.phase = 'town';
       remember();
-      const opts = ['Head out: ' + words(st.adv || 'the road', 6), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
+      const opts = [st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
       return finishTable({ narration, scene: T.name, summary: 'In ' + T.name + ', the starter town.', options: opts, changes: restHeal, chars, hero, dive, watches });
     }
+    /* Claude, 2026-12-12 (playtest): once a party headed out there was no way back: "Return to Mossgate" started the next fight.
+       Outside a fight, going back to the hub town now works (not in Dungeon Dive, where the stairwell rules apply). */
+    if (st.town && !dive && !st.combat && !opening && !st.phase && !rolls.length && /\b(return|go back|head back|walk back|back to|make (?:my|our) way back)\b/.test(said) && (/\b(town|camp|home|base|hub|village|settlement)\b/.test(said) || said.includes(String(st.town.name).toLowerCase().slice(0, 12)))) {
+      st.phase = 'town';
+      if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
+      const wasDone = st.done;
+      remember();
+      return finishTable({
+        narration: 'You make your way back to ' + st.town.name + '. ' + (wasDone ? 'Word of what you did out there gets around fast. ' : '') + 'It is safe here to rest, trade and find new work.',
+        scene: st.town.name, summary: 'Back in ' + st.town.name + '.',
+        options: ['Rest for the night', 'Visit the shops', 'Check the quest board'],
+        chars, hero, dive, watches
+      });
+    }
+    // Claude, 2026-12-12 (playtest): after the last beat, "Press on" repeated the conclusion and started a new fight every turn.
+    if (st.done && st.town && !dive && !st.combat && !opening && !st.phase && !rolls.length && !/rest|sleep|camp|bind|heal/.test(said)) {
+      /* Claude, 2026-12-12 (playtest): with the job done, a town errand ("visit the merchant", "check the job board") and the
+         branch's own "Look around" chip got this same line back every time. Errands now walk the party home. */
+      if (/\b(merchant|wares|shops?|store|job board|quest board|board|inn|tavern|healer|market|town)\b/.test(said)) {
+        st.phase = 'town';
+        if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
+        remember();
+        return finishTable({
+          narration: 'With the job done, you make your way back to ' + st.town.name + '. Word of what you did out there gets around fast. It is safe here to rest, trade and find new work.',
+          scene: st.town.name, summary: 'Back in ' + st.town.name + '.',
+          options: ['Rest for the night', 'Visit the shops', 'Check the quest board'],
+          chars, hero, dive, watches
+        });
+      }
+      if (/\b(look|search|scout|explore|investigate)\b/.test(said)) {
+        st.doneLooks = (st.doneLooks || 0) + 1;
+        remember();
+        return finishTable({
+          narration: pick(['You take one last look around. Nothing stirs, and the quiet feels earned.', 'The place is still now. Whatever made it dangerous is gone, and there is nothing left to find.', 'You walk the ground once more. Only the marks of the fight remain.']) + ' ' + st.town.name + ' is a short walk away.',
+          scene: sceneName, summary: 'Looked around after the job.',
+          options: ['Return to ' + st.town.name, 'Bind wounds'],
+          chars, hero, dive, watches
+        });
+      }
+      remember();
+      return finishTable({
+        narration: 'The job is finished and nothing out here is left to fight over. The road back to ' + st.town.name + ' is quiet, and new work waits on the quest board there.',
+        scene: sceneName, summary: 'Finished ' + String(st.adv || 'the job').replace(/\s*\(level[^)]*\)/, '') + '.',
+        options: ['Return to ' + st.town.name, 'Bind wounds', 'Look around'],
+        chars, hero, dive, watches
+      });
+    }
+    /* Claude, 2026-12-12 (playtest): "Take the job: False Maps at Bonefire" from the quest board still led into the opening
+       adventure (Dimwater). Taking a board job now makes it the party's adventure, then leaves town as usual. */
+    const jobPick = st.phase === 'town' && !opening && (said.match(/\btake the job:?\s*(.+)$/) || [])[1];
+    if (jobPick && G && G.town && (G.town.board || []).length && !st.jobTry) {
+      const want = jobPick.replace(/…$/, '').trim();
+      const job = G.town.board.find(b => b.title.toLowerCase().startsWith(want.slice(0, 24)) || want.startsWith(b.title.toLowerCase().slice(0, 24)));
+      if (job && job.title !== st.adv) {
+        st.adv = job.title; st.beat = 0; st.done = false; st.jobTry = true; remember();
+        return tableDM(prompt, tools);
+      }
+    }
+    if (st.jobTry) { delete st.jobTry; }
     const leftTown = st.phase === 'town' && leaving;
-    if (leftTown) { st.phase = ''; st.beat = 0; }
+    if (leftTown) { st.phase = ''; st.beat = 0; st.told = -1; }
 
     if (opening || leftTown || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
       const narration = blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.';
@@ -2745,6 +3119,7 @@ function words(s, n) {
       const ds = foe.ds || (foe.ds = {});
       if (foe.savedLines) { lines.push(...foe.savedLines); changes.push(...foe.savedChanges); delete foe.savedLines; delete foe.savedChanges; }
       else await rollDeathSaves(ds, chars.filter(downNow), lines, changes);
+      { const h = await healTurn(); lines.push(...h.lines); changes.push(...h.changes); } // Claude, 2026-12-12 (playtest): "Help the wounded" in a round with rolls
       const parsed = attachRolls(rolls.map(parseRollLine).filter(Boolean), chars, foe.asked || st.asked || []);
       for (const row of parsed) {
         const who = chars.find(x => x.name === row.who);
@@ -2776,6 +3151,19 @@ function words(s, n) {
       }
       // Claude, 2026-12-12: critical hits first, then the player's own heroes, then AI companions, so a player's
       // natural 20 never lands on a foe the companions already dropped (it used to vanish without a line).
+      /* Claude, 2026-12-12 (playtest): companions kept swinging while the player's hero bled out beside them; most hero
+         deaths in 250 test games went that way. Now one companion who is standing spends their turn on the downed hero:
+         a healing spell or Lay on Hands if they have one, otherwise a Medicine check to stabilise. */
+      {
+        const heroOf = c => c.human || (!chars.some(x => x.human) && c === chars[0]);
+        const downHero = chars.find(c => heroOf(c) && c.hp <= 0 && !(ds[c.name] && (ds[c.name].dead || ds[c.name].stable)));
+        const buddy = downHero && chars.find(c => !heroOf(c) && c.hp > 0 && attackRolls.some(r => r.who === c.name));
+        if (buddy) {
+          const h = await healTurn({ actor: buddy, target: downHero });
+          lines.push(...h.lines); changes.push(...h.changes);
+          for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === buddy.name) attackRolls.splice(i, 1);
+        }
+      }
       const rank = r => (r.crit ? 0 : 2) + (((chars.find(x => x.name === r.who) || {}).human) ? 0 : 1);
       attackRolls.sort((a, b) => rank(a) - rank(b));
       for (const r of attackRolls) {
@@ -2787,9 +3175,26 @@ function words(s, n) {
         if (!r.fumble && (r.crit || r.total >= tgt.ac)) { // a natural 20 always hits, a natural 1 always misses
           const expr = r.crit ? strikeExpr(c).replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : strikeExpr(c);
           const dmg = await dice(tools, expr, r.who + (r.crit ? ' critical damage' : ' damage'));
+          /* Claude, 2026-12-12 (playtest): Paladins and Rangers played like plain fighters with fewer hit points. A Paladin
+             (level 2+) now spends a slot on Divine Smite the first time they hit in a fight (+2d8), and a Ranger (level 2+)
+             marks their quarry with Hunter's Mark (+1d6 on every hit). Slots come back on a rest with st.healUse. */
+          let bonus = 0, bonusTxt = '';
+          const lvC = +((c && c.level) || 1), hu = st.healUse || (st.healUse = {}), fx = foe.fx || (foe.fx = {});
+          if (c && /paladin/i.test(c.cls) && lvC >= 2 && !fx[c.name + ':smite'] && (hu[c.name + ':smite'] || 0) < (lvC >= 5 ? 4 : lvC >= 3 ? 3 : 2)) {
+            const sm = await dice(tools, (r.crit ? '4d8' : '2d8'), r.who + ' Divine Smite');
+            bonus += sm.total; bonusTxt += ', with ' + sm.total + ' from Divine Smite'; fx[c.name + ':smite'] = true; hu[c.name + ':smite'] = (hu[c.name + ':smite'] || 0) + 1;
+          }
+          if (c && /ranger/i.test(c.cls) && lvC >= 2) {
+            if (!fx[c.name + ':mark'] && (hu[c.name + ':mark'] || 0) < (lvC >= 5 ? 4 : lvC >= 3 ? 3 : 2)) { fx[c.name + ':mark'] = true; hu[c.name + ':mark'] = (hu[c.name + ':mark'] || 0) + 1; }
+            if (fx[c.name + ':mark']) { const hm = await dice(tools, (r.crit ? '2d6' : '1d6'), r.who + " Hunter's Mark"); bonus += hm.total; bonusTxt += ', with ' + hm.total + " from Hunter's Mark"; }
+          }
+          dmg.total += bonus;
           tgt.hp -= Math.max(1, dmg.total);
-          lines.push(r.who + (r.crit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
-        } else lines.push(r.who + ' misses ' + tgt.name + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+          const spell = cantripOf(c);
+          lines.push((spell ? r.who + "'s " + spell : r.who) + (r.crit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+          // Claude, 2026-12-12 (playtest): a foe that fell while others fought on got no line, so players didn't know it was gone.
+          if (tgt.hp <= 0 && pack.some(m => m !== tgt && m.hp > 0)) lines.push(tgt.name + ' drops.');
+        } else lines.push((cantripOf(c) ? r.who + "'s " + cantripOf(c) : r.who) + ' misses ' + tgt.name + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
       }
       const living = pack.filter(m => m.hp > 0);
       let requests = [];
@@ -2843,6 +3248,7 @@ function words(s, n) {
         return defeatScene(foe, ds, lines, changes);
       }
       let loot = [];
+      let finale = false; // Claude, 2026-12-12 (playtest): the adventure never ended; the last beat repeated forever.
       let geoDrop = null, geoPhase = '';
       if (st.geo && foe.geo) geoPhase = (foe.geo.travelTo ? foe.geo.travelTo !== 'town' : !!foe.geo.area) ? 'area' : 'town';
       if (dead && foe.geo && st.geo) {
@@ -2864,6 +3270,15 @@ function words(s, n) {
       if (dead) {
         const hoard = await rollHoard(world, foe.cr || 1, tools);
         const alive = chars.filter(c => c.hp > 0);
+        /* Claude, 2026-12-12 (playtest): heroes left at 0 hp after a won fight walked into the next fight still down and had to
+           roll death saves again. Once the fight is over, a standing ally steadies them and they come to with 1 hit point. */
+        const cameTo = [];
+        if (alive.length) for (const c of chars) {
+          if (c.hp > 0 || (ds && ds[c.name] && ds[c.name].dead) || /\bdead\b/i.test(String(c.cond || c.conditions || ''))) continue;
+          changes.push({ who: c.name, hp: 1 - c.hp, removeCondition: 'unconscious' });
+          cameTo.push(c.name + ' comes to with 1 hit point.');
+          c.hp = 1;
+        }
         const who = (alive[0] || chars[0] || {}).name;
         const who2 = (alive[1] || alive[0] || chars[0] || {}).name;
         takeHoard(loot, who, who2, hoard, false);
@@ -2874,8 +3289,13 @@ function words(s, n) {
         const share = Math.max(1, Math.round(xpTotal / Math.max(1, xpTo.length)));
         for (const c of xpTo) changes.push({ who: c.name, xp: share });
         st.combat = null;
+        finale = !dive && !geoPhase && beats.length > 1 && !st.done && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0);
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
-        lines.push((pack[0] ? pack.map(m => m.name).join(', ') : 'The foe') + ' drops.');
+        // Claude (Primal playtest), 2026-12-12: was "Town Watch 1, Town Watch 2, Town Watch 3 drops."
+        const fallen = pack.map(m => m.name);
+        lines.push(fallen.length > 1 ? fallen.slice(0, -1).join(', ') + ' and ' + fallen[fallen.length - 1] + (fallen.length === 2 ? ' are both down.' : ' are all down.') : (fallen[0] || 'The foe') + ' drops.');
+        lines.push(...cameTo);
+        if (finale) { st.done = true; lines.push('That was the last of it: ' + String(st.adv || 'the job').replace(/\s*\(level[^)]*\)/, '') + ' is done.' + (st.town ? ' You can head back to ' + st.town.name + ' to rest and find new work.' : '')); }
       } else {
         foe.pack = pack;
         foe.pos = pos;
@@ -2886,10 +3306,10 @@ function words(s, n) {
           requests = attackAsks(chars, ac, 'Against ' + living.map(m => m.name + ' (AC ' + m.ac + ', ' + Math.max(0, m.hp) + ' hp)').join(', ') + '.');
           st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
         }
-        lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + ' hit points').join('. ') + '.');
+        lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + (Math.max(0, m.hp) === 1 ? ' hit point' : ' hit points')).join('. ') + '.');
       }
       st.phase = dead && geoPhase ? geoPhase : '';
-      if (dive) watches = Math.max(0, watches - 1);
+      if (dive && dead && !(foe && foe.watch)) watches = Math.max(0, watches - 1); /* Claude (Primal playtest), 2026-12-12: a brawl with the Lobby watch does not run the floor timer, which starts when you head out */ // Claude, 2026-12-12: a watch is 4 hours, so a fight costs one watch in all, not one per round
       st.watches = watches;
       remember();
       return finishTable({
@@ -2897,7 +3317,7 @@ function words(s, n) {
         scene: sceneName,
         summary: words((dead ? 'Defeated ' : 'Fighting ') + ((pack[0] && (pack[0].base || pack[0].name)) || 'a foe') + ' at ' + sceneName, 24),
         hiddenMap: geoDrop ? { area: geoDrop.area, name: geoDrop.name, spots: geoDrop.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, done: false })) } : undefined,
-        options: dead ? (geoDrop ? ['Search the hidden map', 'Return to town', 'Bind wounds'] : geoPhase ? ['Search the bodies', 'Look at the local map', 'Bind wounds'] : ['Search the bodies', 'Press on', 'Bind wounds']) : ['Press the attack', 'Fall back', 'Help the wounded'],
+        options: dead ? (finale && st.town ? ['Return to ' + st.town.name, 'Search the bodies', 'Bind wounds'] : geoDrop ? ['Search the hidden map', 'Return to town', 'Bind wounds'] : geoPhase ? ['Search the bodies', 'Look at the local map', 'Bind wounds'] : ['Search the bodies', 'Press on', 'Bind wounds']) : ['Press the attack', 'Fall back', 'Help the wounded'],
         changes, loot, requests,
         xp: dead ? partyXP(pack, chars) : null,
         endCombat: dead,
@@ -2912,6 +3332,7 @@ function words(s, n) {
       else {
         const pos = layoutOf(chars, pack, prompt, st.combat.pos);
         st.combat.pos = pos;
+        const { lines: healL, changes: healC } = await healTurn();
         const again = attackAsks(chars, pack[0].ac, 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
         st.asked = again.map(q => ({ who: q.who, roll: q.roll }));
         /* Claude, 2026-12-11: a downed party's death saves rolled above (a natural 20 brings a hero back) were dropped on a turn
@@ -2920,11 +3341,11 @@ function words(s, n) {
         delete st.combat.savedLines; delete st.combat.savedChanges;
         remember();
         return finishTable({
-          narration: (svL.length ? svL.join(' ') + ' ' : '') + pack.map(m => m.name).join(', ') + (pack.length > 1 ? ' are' : ' is') + ' still in the fight. Roll to hit.',
+          narration: (svL.length ? svL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. Roll to hit.', // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', 'Help the wounded'],
-          changes: svC,
+          changes: svC.concat(healC),
           requests: again,
           positions: pos,
           chars, hero, dive, watches
@@ -2941,7 +3362,9 @@ function words(s, n) {
       remember();
       const nb = beats[Math.min(st.beat, Math.max(0, beats.length - 1))];
       const follow = blurb(nb ? nb.text : beat.text, 1);
-      if (style === 'loot') return startFight(ok ? 'That works. ' + follow : 'That does not land. ' + follow);
+      /* Claude, 2026-12-12 (playtest): on a Dive loot floor the search check led into a fight with "That does not land." and
+         the floor's description said a second time in a row. Say what the check meant for the fight instead. */
+      if (style === 'loot') return startFight(ok ? 'You see them before they see you.' : 'You miss the signs, and they are already on you.');
       return finishTable({
         narration: ok ? 'That works. ' + follow : 'That does not land cleanly. Try another approach.',
         scene: ((nb && nb.title) || sceneName).replace(/^Part \d+:\s*/, '').slice(0, 48),
@@ -2951,7 +3374,8 @@ function words(s, n) {
       });
     }
 
-    if (/rest|sleep|camp|bind|heal/.test(said)) {
+    if (/\b(rest|sleep|camp|bind|heal|tend)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: \b ("nearest", "interest")
+      if (/\b(rest|sleep|camp)\b/.test(said)) st.healUse = {}; // Claude, 2026-12-12 (playtest): healing uses come back on a rest
       const changes = chars.filter(c => c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
       st.phase = '';
       remember();
@@ -2963,10 +3387,25 @@ function words(s, n) {
       });
     }
 
+    // Claude, 2026-12-12 (playtest): town errands out on a job ("I check the job board", "I ask around town for rumors",
+    // "I visit the merchant and look at their wares") asked for a skill check and then started a fight.
+    if (st.town && !st.phase && !st.combat && /\b(job board|quest board|around town|the shops?|wares|the inn|tavern)\b/.test(said))
+      return finishTable({ narration: dive ? 'The shops and the board wait in the Lobby at the bottom of the stairwell. Up here, the floor timer is running.' : 'That is back in ' + st.town.name + '. Out here, the job is still waiting.', scene: sceneName, summary: 'Town errand while out on the job.', options: dive ? ['Press on', 'Search the area', 'Bind wounds'] : ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
+    // Claude, 2026-12-12 (playtest): "Search the bodies", offered after every win, asked for a Perception check and on a
+    // failure said "That does not land". The loot was already handed out when the fight ended.
+    if (/\b(search|loot|check|go through) (?:the )?(bodies|body|corpses?|fallen|dead)\b/.test(said) && !st.combat)
+      return finishTable({ narration: 'You go through the fallen. Anything worth taking is already in your packs.', scene: sceneName, summary: 'Searched the bodies.', options: ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
     const asked = /search|look|investigate|ask|talk|sneak|persuade|climb|listen|check|open|follow|hide/.test(said);
     if (asked) {
-      const ruleHere = ruleSentence(beat.text);
-      const rule = ruleHere || ruleSentence(beatBlob);
+      // Claude (Primal playtest), 2026-12-12: "I talk to the nearest person" called for a Constitution save (a rival's poison
+      // needles in the tournament table). A save is something done to you, so a chosen action takes its own skill instead.
+      const noSave = r => (r && !/\bsav(e|ing throw)\b/i.test(r.roll) ? r : null);
+      const ruleHere = noSave(ruleSentence(beat.text));
+      let rule = ruleHere || noSave(ruleSentence(beatBlob));
+      /* Claude, 2026-12-12 (playtest): "Search the area" in the Rave Tunnel called for a Performance check, the dance-floor rule
+         from the floor's text. A search or a look takes an eyes-and-wits skill; keep the book's DC. */
+      if (rule && /\b(search|look|listen|investigate|scout|examine)\b/.test(said) && !/Perception|Investigation|Survival|Insight|Arcana|Nature|Religion|History|Medicine/i.test(rule.roll))
+        rule = { roll: 'Perception check', dc: rule.dc, sentence: 'DC ' + rule.dc + '.' };
       const ruleBeat = ruleHere ? beat : (beats.find(b => ruleSentence(b.text)) || beat);
       const skill = rule ? rule.roll : (/sneak|hide/.test(said) ? 'Stealth check' : /ask|talk|persuade/.test(said) ? 'Persuasion check' : /climb|force|break/.test(said) ? 'Athletics check' : 'Perception check');
       const dc = rule ? rule.dc : 12;
@@ -2984,7 +3423,8 @@ function words(s, n) {
       });
     }
 
-    if (style !== 'story') {
+    // Claude (Primal playtest), 2026-12-12: in a story-style game "I attack the closest enemy" moved the story on with no fight.
+    if (style !== 'story' || /\b(attack|fight|charge|strike|kill|draw (?:my|a|our) (?:weapon|blade|sword)s?)\b/.test(said)) {
       const bridge = blurb(beat.text, 1);
       return startFight(bridge && !/Lair Actions|Regional Effects/.test(bridge) ? bridge : '');
     }
@@ -2995,7 +3435,9 @@ function words(s, n) {
     st.phase = '';
     remember();
     const nb = beats[Math.min(st.beat, Math.max(0, beats.length - 1))] || beat;
-    const act = actions[0] ? actions[0].who + ' — ' + words(actions[0].text, 12) : 'You press on';
+    const playedOut = !dive && st.told === st.beat && st.beat >= (beats.length || 1) - 1; // Claude (Primal playtest), 2026-12-12
+    st.told = st.beat; remember();
+    const act = actions[0] ? actions[0].who + ' — ' + words(actions[0].text, 12).replace(/[.!?…]+$/, '') : 'You press on'; // Claude (Primal playtest), 2026-12-12: no more "weapon ready.."
     let extra = '';
     let diveObj = null;
     if (dive && watches === 0) {
@@ -3007,10 +3449,10 @@ function words(s, n) {
       diveObj = { floor: Math.min(9, floor), watchesLeft: 6, watchesTotal: 6 };
     }
     return finishTable({
-      narration: act + '. ' + (blurb(nb.text, 2) || 'The road goes on.') + extra,
+      narration: act + '. ' + (playedOut ? 'That is all of ' + (st.adv || 'this story') + ' for now. You can look for a fight, head back to ' + (st.town ? st.town.name : 'town') + ' to rest, or try something of your own.' : (blurb(nb.text, 2) || 'The road goes on.')) + extra,
       scene: (nb.title || sceneName).replace(/^Part \d+:\s*/, '').slice(0, 48),
       summary: words(act + ' at ' + (nb.title || sceneName), 24),
-      options: choicesFrom(nb.text),
+      options: playedOut ? ['Look for a fight', st.town ? 'Head back to ' + st.town.name : 'Rest here', 'Look around'] : choicesFrom(nb.text),
       chars, hero, dive, watches: st.watches,
       diveObj
     });
@@ -3026,6 +3468,10 @@ function words(s, n) {
     }
     return rows;
   }
+  /* Claude, 2026-12-12: Dungeon Dive floors (Showrunner's Guide, "The Nine Floors"): name per world and timer in watches. */
+  const DIVE_FLOORS = [null, ['The Mall at Midnight', 'The Paddies of the Blood Moon', 6], ['Rave Tunnel', 'The Drum Festival', 6], ['The Department Store', 'The Paper Wedding', 9], ['The Drowned Line', 'The Flooded Gorge', 9], ['Kitchen Stadium', 'The Imperial Banquet', 9], ['The Board Game', 'The Go Board of Heaven', 12], ['The Last Concert', 'The Phoenix Opera', 12], ['Backstage', 'The Ledger Archive', 12], ['The Finale', 'The Ninth Heaven', 6]];
+  const diveFloor = (world, n) => { const f = DIVE_FLOORS[Math.max(1, Math.min(9, n || 1))]; return { n: Math.max(1, Math.min(9, n || 1)), name: world === 'P' ? f[1] : f[0], timer: f[2] }; };
+  let curDive = null;
   function finishTable(o) {
     const names = (o.chars || []).map(c => c.name).join(', ');
     const summary = o.summary || words(o.narration, 24);
@@ -3050,7 +3496,9 @@ function words(s, n) {
     if (o.hiddenMap) body.hiddenMap = o.hiddenMap;
     if (o.town) body.town = o.town;
     if (o.dive && o.diveObj) body.dive = o.diveObj;
-    else if (o.dive) body.dive = { floor: 1, watchesLeft: o.watches, watchesTotal: 6 };
+    else if (o.dive) body.dive = { floor: curDive ? curDive.floor : 1, watchesLeft: o.watches, watchesTotal: curDive ? curDive.total : 6 }; // Claude, 2026-12-12: was always floor 1, which sent the page back to Floor 1
+    if (o.dive && curDive && curDive.floor < 9 && !body.requests.length && !o.combatants && !o.diveObj && !(curDive.lobby && String(o.scene || '').startsWith(curDive.lobby)) && o.watches <= curDive.total / 2 && !body.options.some(x => /stairwell/i.test(x)))
+      body.options = body.options.slice(0, 2).concat('Take the stairwell to Floor ' + (curDive.floor + 1)); // Claude (Primal playtest), 2026-12-12: not in the Lobby ("The Gate Hall: the watch" after a brawl offered a stairwell that did nothing)
     if (o.positions) body.positions = o.positions;
     else if ((o.chars || []).length && o.combatants) {
       const pos = {};
