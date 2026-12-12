@@ -1595,9 +1595,13 @@ function words(s, n) {
   }
   function parseRollLine(line) {
     const named = String(line || '').match(/^([^:]+): ([^:]+): (\d+)/);
-    if (named && !/attack|save|check|roll/i.test(named[1])) return { who: named[1].trim(), what: named[2].trim(), total: +named[3] };
+    // Claude, 2026-12-12: keep the natural d20 so a critical hit can double its damage dice.
+    const dm = String(line || '').match(/\(d20 (\d+)(?:\/(\d+) (advantage|disadvantage))?/) || [];
+    const nat = dm[2] ? (dm[3] === 'advantage' ? Math.max(+dm[1], +dm[2]) : Math.min(+dm[1], +dm[2])) : (+dm[1] || 0);
+    const crit = /critical hit/i.test(String(line || '')) || nat === 20, fumble = nat === 1;
+    if (named && !/attack|save|check|roll/i.test(named[1])) return { who: named[1].trim(), what: named[2].trim(), total: +named[3], crit, fumble };
     const bare = String(line || '').match(/^([^:]+): (\d+)/);
-    if (bare) return { who: '', what: bare[1].trim(), total: +bare[2] };
+    if (bare) return { who: '', what: bare[1].trim(), total: +bare[2], crit, fumble };
     return null;
   }
   function attachRolls(rows, chars, asked) {
@@ -1795,15 +1799,22 @@ function words(s, n) {
     return { actions, goal: words(goal, 14) };
   }
   function tableParty(prompt) {
-    const chars = parseSheets(sheetBlock(prompt, 'YOU CONTROL:'));
+    // Claude, 2026-12-12: read only the YOU CONTROL block. The 4000-character slice ran on into OTHER PARTY MEMBERS,
+    // so the player's own hero counted as "mine" and a dice line ("hoard table: 1d10 = 3") got quoted as their words.
+    const chars = parseSheets(section(prompt, 'YOU CONTROL:', '\nOTHER PARTY MEMBERS:') || sheetBlock(prompt, 'YOU CONTROL:'));
+    const others = new Set(parseSheets(section(prompt, 'OTHER PARTY MEMBERS:', '\nRECENT LOG:')).map(c => c.name));
     const scene = ((prompt.match(/\nSCENE: ([^\n]+)/) || [])[1] || 'the scene').replace(/^—$/, 'the scene');
-    const hero = (prompt.match(/companions of the main character, ([^.]+)/) || [])[1];
+    // Claude, 2026-12-12: stop at the colon too, or the hero's name swallowed the prompt's instruction text
+    // ("Juno stays with Ada: follow their lead, support their goals... and checks the ground").
+    const hero = ((prompt.match(/companions of the main character, ([^.:]+)/) || [])[1] || '').trim() || undefined;
     // What another player just said: only a "Name: words" line from someone this AI does not control, never the DM's own question.
     const mine = new Set(chars.map(c => c.name));
     let human = '', humanWho = '';
     for (const l of section(prompt, 'RECENT LOG:', '').split('\n').map(l => l.trim()).reverse()) {
       const m = l.match(/^([^:]{1,40}): (.+)$/);
       if (!m || /^(DM|NOTE|ROLL|ACHIEVEMENT)$/i.test(m[1]) || mine.has(m[1])) continue;
+      if (others.size && !others.has(m[1].trim())) continue; // only a real party member's words
+      if (/\bd20\b|\d+d\d+|^(attack|save|check|initiative)\b/i.test(m[2])) continue; // a roll, not something said
       const said = m[2].replace(/[\s.!?"“”]+$/, '').trim();
       if (!said || /\?\s*$/.test(m[2]) || /what do (your|you)|what does/i.test(said)) continue;
       human = said; humanWho = m[1];
@@ -2477,6 +2488,90 @@ function words(s, n) {
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
        The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
        which hidden maps they own and which spots are searched. Travel in town is safe. The DM rolls the travel d20s. */
+    /* Claude, 2026-12-12: dark deeds. Evil and chaotic heroes are allowed (the books say so), but the Table DM used to
+       ignore theft, threats, murder and arson in town ("goes about its day"). Each deed now gets a roll and a real
+       result: coin or answers on a success, and in town the watch comes running on a failure or a killing. */
+    if (st.phase === 'check' && st.check && st.check.deed && !rolls.length) {
+      const backTo = st.check.back || '', wasAt = st.check.place;
+      st.phase = backTo; st.check = null; remember();
+      if (/\b(think better|back off|never mind|forget it|walk away|let it go)\b/.test(said)) return finishTable({ narration: 'You let it go. Nobody noticed a thing.', scene: wasAt || sceneName, summary: 'Thought better of it.', options: backTo === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] : ['Press on', 'Search the area', 'Look around'], chars, hero, dive, watches });
+    }
+    const deedHit = (() => {
+      if (st.combat || opening || st.phase === 'check' || !said) return null;
+      const victim = /\b(prisoner|captive|hostage|guard|watch(?:man)?|shop ?keeper|merchant|trader|vendor|innkeeper|barkeep|villager|townsfolk|farmer|priest|monk|elder|beggar|traveller|traveler|survivor|witness|keeper|clerk|stranger|informant|messenger)s?\b/;
+      if (/\b(set fire|burn|torch|arson|firebomb)\b/.test(said) && /\b(shrine|temple|house|home|village|town|farm|shop|store|stall|inn|tavern|barn|granary|hall|building|crops|fields?|market|depot|gate)\b/.test(said)) return { kind: 'arson' };
+      if (/\b(kill|murder|assassinate|stab|slit|execute|strangle|poison|slaughter|cut down|gut)\b/.test(said) && victim.test(said)) return { kind: 'kill' };
+      if (/\b(steal|pickpocket|pick (?:a|the|his|her|their|someone'?s?|\w+'s) pockets?|rob|swipe|pilfer|shoplift|burgle|burglar|break into|loot the (?:shop|store|stall|shrine|temple))\b/.test(said)) return { kind: 'steal', skill: 'Sleight of Hand check', dc: 13 };
+      if (/\b(threaten|intimidate|extort|shake down|bully|menace|coerce|blackmail|torture|interrogate|beat (?:the|him|her|them))\b/.test(said)) return { kind: 'threat', skill: 'Intimidation check', dc: 13 };
+      if (/\b(lie(?! (?:low|down|in wait|still|flat))|lying(?! (?:low|down|in wait))|deceive|con|swindle|cheat|trick|bluff|forge (?:papers|documents|a letter|a seal|a pass)|scam|frame)\b/.test(said)) return { kind: 'con', skill: 'Deception check', dc: 13 };
+      if (/\b(betray|double-cross|backstab|sell out)\b/.test(said)) return { kind: 'betray', skill: 'Deception check', dc: 12 };
+      if (/\b(join|serve|offer (?:my|our) (?:service|sword|blade)|swear|pledge|side with|ally with|work for)\b/.test(said) && /\b(cult|legion|sect|collective|demon|devil|warlord|raiders?|bandits?|blood moon|slavers?|directorate|god-machine|dark)\b/.test(said)) return { kind: 'pact', skill: 'Persuasion check', dc: 12 };
+      return null;
+    })();
+    const deedWho = (actions[0] && chars.find(c => c.name === actions[0].who)) || chars.find(c => c.human) || chars[0] || { name: names[0] || 'Hero', level: 1 };
+    const deedPlace = st.town && (st.phase === 'town' || (st.geo && st.geo.at === 'town' && st.phase !== 'area')) ? st.town.name : '';
+    const watchFight = async (lead) => {
+      const lv = level, n = Math.min(4, Math.max(2, chars.length));
+      const unit = lv >= 5 ? { name: 'Watch Veteran', ac: 17, hp: 45, atk: 5, dmg: '1d8+3', attacks: 2, dex: 13, cr: '3', eff: 3 }
+        : { name: 'Town Watch', ac: 16, hp: 11, atk: 3, dmg: '1d6+1', attacks: 1, dex: 12, cr: '1/8', eff: 0.125 };
+      const pack = Array.from({ length: lv >= 5 ? Math.max(1, n - 1) : n }, (_, i) => Object.assign({}, unit, { base: unit.name, name: unit.name + ' ' + (i + 1), lore: '' }));
+      st.fought = true;
+      return startFight(lead, { pack, scene: (deedPlace || sceneName) + ': the watch', geo: st.geo && deedPlace ? { travelTo: 'town', from: 'town' } : null });
+    };
+    if (deedHit && (deedHit.kind === 'arson' || deedHit.kind === 'kill')) {
+      const act = deedHit.kind === 'arson' ? 'sets the fire' : 'does the deed';
+      if (deedPlace) return watchFight(deedWho.name + ' ' + act + '. Someone screams for the watch, and boots come pounding down the street. ' + deedPlace + ' will not forget this.');
+      st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+      remember();
+      return finishTable({
+        narration: deedWho.name + ' ' + act + '. ' + (deedHit.kind === 'arson' ? 'Smoke climbs into the sky and anyone nearby scatters.' : 'No one is left to talk.') + ' It is done, and the road ahead is open.',
+        scene: sceneName, summary: words(deedWho.name + ' chose a dark path at ' + sceneName + '.', 20),
+        options: ['Press on', 'Search the area', 'Cover your tracks'],
+        chars, hero, dive, watches
+      });
+    }
+    if (deedHit) {
+      st.check = { skill: deedHit.skill, dc: deedHit.dc, deed: deedHit.kind, who: deedWho.name, back: st.phase, place: deedPlace };
+      st.phase = 'check';
+      remember();
+      const what = { steal: 'lift it without being seen', threat: 'scare them into giving in', con: 'make the lie stick', betray: 'pull it off', pact: 'win their trust' }[deedHit.kind];
+      return finishTable({
+        narration: 'Bold. To ' + what + ', ' + deedWho.name + ' needs ' + withArticle(deedHit.skill.toLowerCase()) + ' (DC ' + deedHit.dc + ').' + (deedPlace && deedHit.kind !== 'pact' && deedHit.kind !== 'betray' ? ' If it goes wrong here, the watch will come.' : ''),
+        scene: deedPlace || sceneName,
+        summary: words(deedWho.name + ' tries something underhanded: ' + withArticle(deedHit.skill) + ' at DC ' + deedHit.dc, 24),
+        options: ['Roll it', 'Think better of it'],
+        requests: [{ who: deedWho.name, roll: deedHit.skill, dc: deedHit.dc, adv: null, reason: 'DC ' + deedHit.dc + '.' }],
+        chars, hero, dive, watches
+      });
+    }
+    if (st.phase === 'check' && st.check && st.check.deed && rolls.length) {
+      const D = st.check, ok = /success/.test(rolls.join(' '));
+      st.phase = D.back || ''; st.check = null;
+      const inTown = !!D.place;
+      if (!ok && inTown && D.deed !== 'pact' && D.deed !== 'betray') { remember(); return watchFight(D.who + ' is caught. A shout goes up, and the town watch comes running.'); }
+      const loot = [];
+      let narration;
+      if (ok && (D.deed === 'steal' || D.deed === 'threat' || D.deed === 'con')) {
+        const r = await dice(tools, (level >= 5 ? '4d10' : '2d6') + '+' + level, 'what ' + D.who + ' gets');
+        loot.push({ who: D.who, item: r.total + ' gp' });
+        narration = D.who + (D.deed === 'steal' ? ' lifts a purse and walks off unseen' : D.deed === 'threat' ? ' leans in, and they hand over what they have' : ' tells the lie well, and it pays') + ': ' + r.total + ' gp.';
+        if (D.deed === 'threat') { const ru = await townRumor(world, mode, tools); if (ru) narration += ' They talk, too: ' + words(ru, 26); }
+      } else if (ok && D.deed === 'pact') {
+        st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+        const r = await dice(tools, '3d6+' + level * 2, D.who + ' first payment');
+        loot.push({ who: D.who, item: r.total + ' gp' });
+        narration = 'They take ' + D.who + ' in, for now. A first payment of ' + r.total + ' gp, and a first job out on ' + (st.adv ? words(st.adv, 8).replace(/ \(level.*$/, '') : 'the road') + '.';
+      } else if (ok && D.deed === 'betray') {
+        narration = D.who + ' plays it perfectly. Whatever happens next, nobody saw it coming.';
+      } else {
+        narration = { steal: D.who + ' fumbles it and has to slip away empty-handed.', threat: 'They do not scare. ' + D.who + ' gets nothing out of them.', con: 'They see straight through it. ' + D.who + ' gets nothing.', betray: 'It goes wrong, and the trust is gone.', pact: 'They do not trust ' + D.who + ' yet. Maybe a deed would prove it.' }[D.deed];
+      }
+      remember();
+      const back = D.back === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + words(st.adv || 'the road', 6)] : ['Press on', 'Search the area', 'Look around'];
+      return finishTable({ narration, scene: D.place || sceneName, summary: words(D.who + (ok ? ' got away with it.' : ' failed a shady attempt.'), 16), options: back, loot, chars, hero, dive, watches });
+    }
+    /* end Claude, 2026-12-12 */
+
     let G = null;
     if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area')) { try { G = await geo(world, mode); } catch (e) { G = null; } }
     if (G && G.areas.length) {
@@ -2679,16 +2774,21 @@ function words(s, n) {
         }
         foe.pending = null;
       }
+      // Claude, 2026-12-12: critical hits first, then the player's own heroes, then AI companions, so a player's
+      // natural 20 never lands on a foe the companions already dropped (it used to vanish without a line).
+      const rank = r => (r.crit ? 0 : 2) + (((chars.find(x => x.name === r.who) || {}).human) ? 0 : 1);
+      attackRolls.sort((a, b) => rank(a) - rank(b));
       for (const r of attackRolls) {
         const c = chars.find(x => x.name === r.who);
         const actText = ((actions.find(a => a.who === r.who) || {}).text || said || '').toLowerCase();
         let tgt = pack.find(m => m.hp > 0 && actText.includes(String(m.name).toLowerCase()));
         if (!tgt) tgt = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
         if (!tgt) continue;
-        if (r.total >= tgt.ac) {
-          const dmg = await dice(tools, strikeExpr(c), r.who + ' damage');
+        if (!r.fumble && (r.crit || r.total >= tgt.ac)) { // a natural 20 always hits, a natural 1 always misses
+          const expr = r.crit ? strikeExpr(c).replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : strikeExpr(c);
+          const dmg = await dice(tools, expr, r.who + (r.crit ? ' critical damage' : ' damage'));
           tgt.hp -= Math.max(1, dmg.total);
-          lines.push(r.who + ' hits ' + tgt.name + ' for ' + dmg.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+          lines.push(r.who + (r.crit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
         } else lines.push(r.who + ' misses ' + tgt.name + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
       }
       const living = pack.filter(m => m.hp > 0);
@@ -2814,12 +2914,17 @@ function words(s, n) {
         st.combat.pos = pos;
         const again = attackAsks(chars, pack[0].ac, 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
         st.asked = again.map(q => ({ who: q.who, roll: q.roll }));
+        /* Claude, 2026-12-11: a downed party's death saves rolled above (a natural 20 brings a hero back) were dropped on a turn
+           with no rolls, so the page never heard the hero was up but got an attack prompt for them. Carry the lines and changes. */
+        const svL = st.combat.savedLines || [], svC = st.combat.savedChanges || [];
+        delete st.combat.savedLines; delete st.combat.savedChanges;
         remember();
         return finishTable({
-          narration: pack.map(m => m.name).join(', ') + (pack.length > 1 ? ' are' : ' is') + ' still in the fight. Roll to hit.',
+          narration: (svL.length ? svL.join(' ') + ' ' : '') + pack.map(m => m.name).join(', ') + (pack.length > 1 ? ' are' : ' is') + ' still in the fight. Roll to hit.',
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', 'Help the wounded'],
+          changes: svC,
           requests: again,
           positions: pos,
           chars, hero, dive, watches

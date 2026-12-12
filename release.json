@@ -1,10 +1,38 @@
 {
- "version": "20261210150534",
- "date": "2026-12-10T15:05:34Z",
+ "version": "20261212004403",
+ "date": "2026-12-12T00:44:03Z",
  "notes": [
   {
-   "id": "2026-12-10-07",
-   "text": "Every subclass, Cultivator sect and Player job now has its own picture."
+   "id": "2026-12-11-01",
+   "text": "Dungeon Dive and Ascension games now open in their own starting hub (The Lobby, The Gate Hall, Guild Row or the Outer Court), the same place the game master describes."
+  },
+  {
+   "id": "2026-12-11-02",
+   "text": "If a knocked-out hero rolls a natural 20 on a death save, you now see them get back up before the game asks them to attack."
+  },
+  {
+   "id": "2026-12-11-03",
+   "text": "New pictures: the Machine Age races and backgrounds, Old World tech, implants and vehicles, and new book covers."
+  },
+  {
+   "id": "2026-12-12-01",
+   "text": "Rustborn and Rootborn heroes without armor now get their natural armor in their AC (13 plus Dexterity), as their race says."
+  },
+  {
+   "id": "2026-12-12-02",
+   "text": "Critical hits now double the damage dice, and a natural 20 always hits, even when your companions finish the enemy off in the same turn."
+  },
+  {
+   "id": "2026-12-12-03",
+   "text": "AI companions no longer repeat dice results or game instructions as if they were speaking."
+  },
+  {
+   "id": "2026-12-12-04",
+   "text": "If you skip ahead in the hero builder without picking a name, your hero gets a ready-made name instead of Unnamed."
+  },
+  {
+   "id": "2026-12-12-05",
+   "text": "Evil and chaotic heroes can now steal, threaten, con, betray and worse, even in town, with a roll for each. Get caught in town and the watch comes for you."
   }
  ],
  "ids": [
@@ -14,6 +42,14 @@
   "2026-12-10-04",
   "2026-12-10-05",
   "2026-12-10-06",
-  "2026-12-10-07"
+  "2026-12-10-07",
+  "2026-12-11-01",
+  "2026-12-11-02",
+  "2026-12-11-03",
+  "2026-12-12-01",
+  "2026-12-12-02",
+  "2026-12-12-03",
+  "2026-12-12-04",
+  "2026-12-12-05"
  ]
 }
