@@ -1,14 +1,26 @@
 {
- "version": "20261212031120",
- "date": "2026-12-12T03:11:20Z",
+ "version": "20261212111438",
+ "date": "2026-12-12T11:14:38Z",
  "notes": [
   {
-   "id": "2026-12-12-22",
-   "text": "Pictures are back for every race and class (male and female), every subclass and sect, and the Machine Age regions. An art update yesterday had dropped them."
+   "id": "2026-12-12-24",
+   "text": "Your character sheet is now read-only. There is no Edit button: you equip and unequip gear right on the sheet, and your stats, alignment and traits change only through play. Your alignment and personality now show on the sheet, and dark deeds like theft or murder slowly shift your alignment."
   },
   {
-   "id": "2026-12-12-23",
-   "text": "The game now checks for a fresh picture map and fresh books each time it opens, so new pictures show up right after an update instead of up to 10 minutes later."
+   "id": "2026-12-12-25",
+   "text": "Every class now uses its powers in fights run without an AI: Rage, Action Surge, Flurry of Blows, Cunning Action, Hex, Mage Armor and Shield, Bardic Inspiration and more, and casters open fights with real spells. The Sinful One, Gorger, Player and Cultivator use their own dice and powers. In 102 test games, deaths fell by half."
+  },
+  {
+   "id": "2026-12-12-26",
+   "text": "Primal Age: short dungeons like The Spirit Herb Valley now move room by room instead of repeating. Shopping finds items by their first word and says when nobody sells something, and praying, meditating, camping and asking about the town all get real answers."
+  },
+  {
+   "id": "2026-12-12-27",
+   "text": "Dungeon Dive floors 2 to 9 now have their own rooms and a floor boss, and the stairwell down opens once the boss is beaten. Before, those floors showed the Floor 1 map and repeated the same scene."
+  },
+  {
+   "id": "2026-12-12-28",
+   "text": "Dungeon Dive rooms on floors 2 to 9 now play as what they are: fights use the monster the room names, traps ask for saves, contests ask for a check, and a merchant or hidden room no longer starts a fight. Heroes who show mercy or help people drift toward good. Paladin, Monk, Cultivator, Artificer, Sinful One and Druid have their class powers in no-AI fights, and The Walker Wakes is now a true Primal Age story."
   }
  ],
  "ids": [
@@ -44,6 +56,11 @@
   "2026-12-12-20",
   "2026-12-12-21",
   "2026-12-12-22",
-  "2026-12-12-23"
+  "2026-12-12-23",
+  "2026-12-12-24",
+  "2026-12-12-25",
+  "2026-12-12-26",
+  "2026-12-12-27",
+  "2026-12-12-28"
  ]
 }
