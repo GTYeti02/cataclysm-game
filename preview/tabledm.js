@@ -698,7 +698,11 @@ function words(s, n) {
     const pool = sents.length ? sents : clean.split(/(?<=[.!?])\s+/);
     const shown = pool.filter(forPlayers).map(toYou);
     const take = (shown.length ? shown : pool.map(toYou).filter(s => !/\b(let them|if the|statistics)\b/i.test(s))).slice(0, n || 2).join(' ');
-    return words(take, (n || 2) * 28);
+    // Claude, 2026-12-12 (playtest): taking only the first sentence of a quoted speech left it open ("Gate's open. Scrapjackal closes in.").
+    let said1 = words(take, (n || 2) * 28);
+    if ((said1.match(/"/g) || []).length % 2) said1 += '"';
+    if ((said1.match(/“/g) || []).length > (said1.match(/”/g) || []).length) said1 += '”';
+    return said1;
   }
   function ruleSentence(text) {
     const raw = String(text || '');
@@ -1678,7 +1682,11 @@ function words(s, n) {
 
   async function adventureBeats(world, mode, title) {
     const key = String(title || '').split('(')[0].replace(/^Floor \d+:\s*/, '').replace(/^Free play:.*$/, '').trim();
-    const books = [GM[world][mode], GM[world].CORE, mode === 'DIVE' ? null : GM[world].DIVE].filter((k, i, a) => k && a.indexOf(k) === i);
+    /* Claude, 2026-12-12 (playtest): Ascension quest boards list side quests written in the Ascension player books (HH, CC),
+       so "Take the job: The Daily That Would Not Close" found nothing and fell back to the Classic opener, Dimwater. The Dive
+       Lobby's board (The Receipt, The Beat They Owe) is written in the Dive player books (GD, TN) the same way. */
+    const sideBook = ({ T: { ASC: 'HH', DIVE: 'GD' }, P: { ASC: 'CC', DIVE: 'TN' } }[world] || {})[mode];
+    const books = [GM[world][mode], GM[world].CORE, mode === 'DIVE' ? null : GM[world].DIVE, sideBook].filter((k, i, a) => k && a.indexOf(k) === i);
     let hits = [];
     for (const bk of books) {
       try {
@@ -2792,6 +2800,18 @@ function words(s, n) {
     }
     /* end Claude, 2026-12-12 */
 
+    /* Claude, 2026-12-12 (playtest): after a job was done, the town still offered "Head out: <that job>", and taking it ran the
+       finished story again from its first fight, with "The job is finished" on every Press on. */
+    if (st.done && st.adv && st.town && !dive && !st.combat && !opening && !rolls.length && deedTown() && leaving && !/\b(travel|journey|go to)\b/.test(said)
+        && (/\b(take the job|head out to take|head out)\s*$/.test(said) || said.includes(advChip(st.adv).toLowerCase().slice(0, 14)))) {
+      remember();
+      return finishTable({
+        narration: advChip(st.adv) + ' is already done. The quest board in ' + st.town.name + ' has new work, and the local map shows where other trouble waits.',
+        scene: st.town.name, summary: 'Looking for new work in ' + st.town.name + '.',
+        options: ['Check the quest board', 'Look at the local map', 'Rest for the night'],
+        chars, hero, dive, watches
+      });
+    }
     let G = null;
     if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area')) { try { G = await geo(world, mode); } catch (e) { G = null; } }
     if (G && G.areas.length) {
@@ -2900,6 +2920,9 @@ function words(s, n) {
           const back = chars.filter(c => c.max && c.hp > 0 && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)) }));
           return geoSay({ narration: back.length ? 'The party takes a short rest at ' + here.name + ' and binds its wounds. Everyone standing gets back about half of what they lost. This is not a safe place to sleep; ' + st.town.name + ' is.' : 'The party catches its breath at ' + here.name + '. Nobody standing needs patching up.', scene: here.name, summary: 'Short rest at ' + here.name + '.', options: areaOpts(here), changes: back });
         }
+        // Claude, 2026-12-12 (playtest): "I check the job board" out at an area described the area instead.
+        if (/\b(job board|quest board|the shops?|wares|merchant|the inn|tavern)\b/.test(said))
+          return geoSay({ narration: 'The board and the shops are back in ' + st.town.name + '. Out here at ' + here.name + ', the trail is still warm.', scene: here.name, summary: 'Town errand while out at ' + here.name + '.', options: areaOpts(here) });
         if (/\b(look|search|scout|listen|investigate|loot|survey|check)\b/.test(said)) {
           const bits = [foesHere.length ? 'Signs of ' + foesHere.slice(0, 3).join(', ').toLowerCase() + ' are everywhere here.' : '', st.geo.cleared[here.id] ? 'The boss is down and the place is quieter for it.' : words(here.bossNote || '', 24), 'Nothing here is worth taking without a fight; the hidden maps from the bosses show where the real finds are.'].filter(Boolean);
           const fresh = bits.filter(Boolean); st.areaLooks = (st.areaLooks || 0) + 1; /* Claude (Primal playtest), 2026-12-12: take turns, so a second look tells you something new */
@@ -2955,7 +2978,7 @@ function words(s, n) {
     const homeTown = st.town && st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
     if (st.town && !st.combat && !opening && st.phase !== 'town' && st.phase !== 'area' && st.phase !== 'check' && st.phase !== 'attack' && (/\b(back to town|return to (?:town|the town)|head back|go back)\b/.test(said) || (homeTown && /\b(return|back)\b/.test(said) && normName(said).includes(homeTown)))) {
       st.phase = 'town'; st.beat = 0; remember();
-      return finishTable({ narration: (names.length ? names.join(', ') : 'The party') + ' head back to ' + st.town.name + '. It is a safe place to rest and resupply. ' + words(st.town.trouble || '', 24), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches });
+      return finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply. ' + words(st.town.trouble || '', 24), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches }); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
     }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
       const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
@@ -2980,7 +3003,7 @@ function words(s, n) {
       else narration = `${T.name} goes about its day around you. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `Nobody pays you much mind. If you want work, the road to ${st.adv || 'the wastes'} is open.`]);
       st.phase = 'town';
       remember();
-      const opts = ['Head out: ' + advChip(st.adv), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
+      const opts = [st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv), 'Look at the local map', merch[0] ? 'Visit ' + merch[0].replace(/\s*\(.*\)/, '') : 'Visit the market', 'Ask around about the trouble', 'Rest for the night'];
       return finishTable({ narration, scene: T.name, summary: 'In ' + T.name + ', the starter town.', options: opts, changes: restHeal, chars, hero, dive, watches });
     }
     /* Claude, 2026-12-12 (playtest): once a party headed out there was no way back: "Return to Mossgate" started the next fight.
@@ -2999,6 +3022,29 @@ function words(s, n) {
     }
     // Claude, 2026-12-12 (playtest): after the last beat, "Press on" repeated the conclusion and started a new fight every turn.
     if (st.done && st.town && !dive && !st.combat && !opening && !st.phase && !rolls.length && !/rest|sleep|camp|bind|heal/.test(said)) {
+      /* Claude, 2026-12-12 (playtest): with the job done, a town errand ("visit the merchant", "check the job board") and the
+         branch's own "Look around" chip got this same line back every time. Errands now walk the party home. */
+      if (/\b(merchant|wares|shops?|store|job board|quest board|board|inn|tavern|healer|market|town)\b/.test(said)) {
+        st.phase = 'town';
+        if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
+        remember();
+        return finishTable({
+          narration: 'With the job done, you make your way back to ' + st.town.name + '. Word of what you did out there gets around fast. It is safe here to rest, trade and find new work.',
+          scene: st.town.name, summary: 'Back in ' + st.town.name + '.',
+          options: ['Rest for the night', 'Visit the shops', 'Check the quest board'],
+          chars, hero, dive, watches
+        });
+      }
+      if (/\b(look|search|scout|explore|investigate)\b/.test(said)) {
+        st.doneLooks = (st.doneLooks || 0) + 1;
+        remember();
+        return finishTable({
+          narration: pick(['You take one last look around. Nothing stirs, and the quiet feels earned.', 'The place is still now. Whatever made it dangerous is gone, and there is nothing left to find.', 'You walk the ground once more. Only the marks of the fight remain.']) + ' ' + st.town.name + ' is a short walk away.',
+          scene: sceneName, summary: 'Looked around after the job.',
+          options: ['Return to ' + st.town.name, 'Bind wounds'],
+          chars, hero, dive, watches
+        });
+      }
       remember();
       return finishTable({
         narration: 'The job is finished and nothing out here is left to fight over. The road back to ' + st.town.name + ' is quiet, and new work waits on the quest board there.',
@@ -3344,7 +3390,7 @@ function words(s, n) {
     // Claude, 2026-12-12 (playtest): town errands out on a job ("I check the job board", "I ask around town for rumors",
     // "I visit the merchant and look at their wares") asked for a skill check and then started a fight.
     if (st.town && !st.phase && !st.combat && /\b(job board|quest board|around town|the shops?|wares|the inn|tavern)\b/.test(said))
-      return finishTable({ narration: dive ? 'The shops and the board wait in the Lobby at the bottom of the stairwell. Up here, the floor timer is running.' : 'That is back in ' + st.town.name + '. Out here at ' + sceneName + ', the job is still waiting.', scene: sceneName, summary: 'Town errand while out on the job.', options: dive ? ['Press on', 'Search the area', 'Bind wounds'] : ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
+      return finishTable({ narration: dive ? 'The shops and the board wait in the Lobby at the bottom of the stairwell. Up here, the floor timer is running.' : 'That is back in ' + st.town.name + '. Out here, the job is still waiting.', scene: sceneName, summary: 'Town errand while out on the job.', options: dive ? ['Press on', 'Search the area', 'Bind wounds'] : ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
     // Claude, 2026-12-12 (playtest): "Search the bodies", offered after every win, asked for a Perception check and on a
     // failure said "That does not land". The loot was already handed out when the fight ended.
     if (/\b(search|loot|check|go through) (?:the )?(bodies|body|corpses?|fallen|dead)\b/.test(said) && !st.combat)
@@ -3355,7 +3401,11 @@ function words(s, n) {
       // needles in the tournament table). A save is something done to you, so a chosen action takes its own skill instead.
       const noSave = r => (r && !/\bsav(e|ing throw)\b/i.test(r.roll) ? r : null);
       const ruleHere = noSave(ruleSentence(beat.text));
-      const rule = ruleHere || noSave(ruleSentence(beatBlob));
+      let rule = ruleHere || noSave(ruleSentence(beatBlob));
+      /* Claude, 2026-12-12 (playtest): "Search the area" in the Rave Tunnel called for a Performance check, the dance-floor rule
+         from the floor's text. A search or a look takes an eyes-and-wits skill; keep the book's DC. */
+      if (rule && /\b(search|look|listen|investigate|scout|examine)\b/.test(said) && !/Perception|Investigation|Survival|Insight|Arcana|Nature|Religion|History|Medicine/i.test(rule.roll))
+        rule = { roll: 'Perception check', dc: rule.dc, sentence: 'DC ' + rule.dc + '.' };
       const ruleBeat = ruleHere ? beat : (beats.find(b => ruleSentence(b.text)) || beat);
       const skill = rule ? rule.roll : (/sneak|hide/.test(said) ? 'Stealth check' : /ask|talk|persuade/.test(said) ? 'Persuasion check' : /climb|force|break/.test(said) ? 'Athletics check' : 'Perception check');
       const dc = rule ? rule.dc : 12;

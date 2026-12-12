@@ -119,6 +119,10 @@
   {
    "id": "2026-12-12-20",
    "text": "You can check your status and gear, search bodies and run town errands in the middle of a job. Companions now help a downed hero, and loot text is no longer cut off."
+  },
+  {
+   "id": "2026-12-12-21",
+   "text": "Finished jobs no longer restart, quest boards in Ascension and Dungeon Dive start the right adventure, and searching uses Perception."
   }
  ]
 }
