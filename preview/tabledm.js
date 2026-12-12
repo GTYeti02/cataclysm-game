@@ -191,7 +191,7 @@ function words(s, n) {
     const dice = dmg ? dmg[1].replace(/−/g, '-').replace(/\s/g, '') : '1d6+1';
     const mon = {
       name, ac, hp: Math.max(1, hp), atk: atk ? +atk[1] : 3,
-      dmg: dice, attacks, dex: abil ? +abil[2] : 10,
+      dmg: dice, attacks, dex: abil ? +abil[2] : 10, con: +((x.match(/^ABIL\s+\d+\s+\d+\s+(\d+)/m) || [])[1] || 10), // Grok, 2026-12-12: Constitution for stun saves
       cr, lore: prose(lore, 22), chapter: sec.c || '', raw: x
     };
     mon.rated = rateBlock(x).cr;
@@ -1682,6 +1682,52 @@ function words(s, n) {
     return null;
   }
 
+  /* Grok, 2026-12-12 (Dive rooms): a lower-floor room from the encounter table is a fight, a trap, a contest (a check, and
+     the foe comes only if it fails) or a scene (a merchant, an offer, a hidden room: no fight unless the party starts one).
+     Rows name monsters the world's bestiary may not have (zombies, bandits, helmed horrors, a mimic); ROOM_ALIAS maps them
+     to the nearest stat block the world has, in order, so a room no longer falls back to a random monster from the floor. */
+  const ROOM_ALIAS = [
+    [/\bmimic\b/i, ['Mimic', 'The Mimic King', 'Glitch Doppelganger', 'Fox Spirit']],
+    [/\bbandit captain\b/i, ['Bandit Captain', 'Blood Moon Cultivator', 'Shadow Sect Assassin', 'Cartel Raider']],
+    [/\bbandits?\b(?! captain)/i, ['Bandit', 'Relic Runner', 'Cartel Raider', 'Sect Disciple (Outer)']],
+    [/\bzombies?\b/i, ['Zombie', 'Gorethorn Zombie', 'Jiangshi', 'Feral Hollow']],
+    [/\bmasked dancers?\b/i, ['Masked Dancer', 'Sect Disciple (Outer)', 'Feral Hollow', 'Talisman Ghost']],
+    [/\b(?:paper servants?|animated armou?r)\b/i, ['Animated Armor', 'Stone Guardian Puppet', 'Tin Soldier', 'Talisman Ghost']],
+    [/\b(?:stone soldiers?|helmed horrors?|gate knights?)\b/i, ['Helmed Horror', 'Gate Knight', 'Rift Shadow Knight', 'Inheritance Warden Puppet', 'Stone Guardian Puppet', 'Tin Soldier']],
+    [/\b(?:quippers?|poison fish|eel swarm)\b/i, ['Swarm of Quippers', 'Oilback Eel', 'Scrapcrab', 'Toxifly Swarm', 'Blood Bat Swarm', 'Glass Moth Swarm']],
+    [/\b(?:ochre jelly|black pudding|the dish attacks|the ink attacks)\b/i, ['Ochre Jelly', 'Black Pudding', 'Sludge Hydra', 'Blightspore Fungus', 'Nanite Swarmlings']],
+    [/\bgate spawn\b/i, ['Gate Spawn', 'Rift Spawn']]
+  ];
+  function diveRoom(text, mons, fl) {
+    const t = String(text || ''), low = t.toLowerCase(), foes = [];
+    for (const [re, names] of ROOM_ALIAS) {
+      if (!re.test(t)) continue;
+      for (const n of names) { const m = findNamed(mons, n); if (m) { if (!foes.includes(m.name)) foes.push(m.name); break; } }
+    }
+    for (const m of mons || []) if (String(m.name || '').length > 4 && low.includes(String(m.name).toLowerCase()) && !foes.includes(m.name)) foes.push(m.name);
+    const AB = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+    const sv = t.match(/DC (\d+) (Str|Dex|Con|Int|Wis|Cha)[a-z]* sav(?:e|ing throw)\b(?: or ([^.;)]*))?/i);
+    if (sv) {
+      const dm = t.match(/(\d+d\d+)/), tail = String(sv[3] || '');
+      const cond = (tail.match(/\b(frightened|deafened|poisoned|blinded|stunned|restrained|prone)\b/i) || [])[1] || '';
+      return { room: 'trap', save: AB[sv[2].toLowerCase().slice(0, 3)] + ' saving throw', dc: +sv[1], dmg: dm ? dm[1] : '', cond: cond.toLowerCase(), foes };
+    }
+    const ct = t.match(/DC (\d+) ([A-Za-z' ]+?) (?:contest |check )?or (?:the )?/);
+    if (ct) {
+      const k = ct[2].trim();
+      const skill = /utensils|tools|supplies/i.test(k) ? 'Wisdom check' : /check$/i.test(k) ? k : k + ' check';
+      return { room: 'contest', skill, dc: +ct[1], foes };
+    }
+    if (/\bmini-boss\b/i.test(t)) return { room: 'fight', foes, miniBoss: true };
+    if (/\b(trap|formation)\b/i.test(t) && !/\bmimic\b/i.test(t)) {
+      if (/\brewind/i.test(t)) return { room: 'scene', rewind: true, foes };
+      return { room: 'trap', save: 'Dexterity saving throw', dc: fl >= 6 ? 16 : 14, dmg: fl >= 6 ? '6d10' : '4d6', cond: '', foes };
+    }
+    const fightWords = /\b(guard(?:ed|ing|s)?|swarms?|mimic|patrol(?:ling)?|attacks?|fighting over)\b|^\s*\d+\s/i;
+    if (/\b(offers?|selling|sells|wants to recruit|vote|alliance|secret (?:door|alley)|hidden room|hiding|secretly|wall of scrolls|room of monitors|fighting a monster|sleeping)\b/i.test(t) && !fightWords.test(t))
+      return { room: 'scene', foes };
+    return foes.length ? { room: 'fight', foes } : { room: 'scene', foes };
+  }
   async function adventureBeats(world, mode, title) {
     const key = String(title || '').split('(')[0].replace(/^Floor \d+:\s*/, '').replace(/^Free play:.*$/, '').trim();
     /* Claude, 2026-12-12 (overnight playtest): Dive floors 2 to 9 were one book section each, so every success replayed the
@@ -1698,7 +1744,12 @@ function words(s, n) {
           const tName = fl === 2 ? 'Floor 2 Encounters' : fl <= 5 ? 'Floors 3 to 5 Encounters' : fl <= 8 ? 'Floors 6 to 8 Encounters' : '';
           const tab = tName ? data.find(s => s.s === tName) : null;
           const rows = tab ? String(tab.x || '').split('\n').filter(l => /^\|\s*\d+\s*\|/.test(l)).map(l => (l.split('|')[world === 'P' ? 3 : 2] || '').trim()).filter(Boolean) : [];
-          for (let k = 0; k < Math.min(3, rows.length); k++) out.push({ title: fs.s, chapter: fs.c, text: rows[(fl * 3 + k * 3) % rows.length].replace(/[.]?$/, '.') });
+          let roomMons = [];
+          try { roomMons = await bestiary(world, 'DIVE'); } catch (e) {}
+          for (let k = 0; k < Math.min(3, rows.length); k++) {
+            const tx = rows[(fl * 3 + k * 3) % rows.length].replace(/[.]?$/, '.');
+            out.push(Object.assign({ title: fs.s, chapter: fs.c, text: tx }, diveRoom(tx, roomMons, fl))); // Grok, 2026-12-12 (Dive rooms)
+          }
           if (bm) out.push({ title: bs.s, chapter: fs.c, text: 'The floor boss waits ahead: ' + bs.s + '. ' + (String(bs.x || '').match(/^LORE (.+)$/m) || [])[1], boss: bs.s });
           return out;
         }
@@ -2122,23 +2173,57 @@ function words(s, n) {
     const lines = [];
     let hits = 0;
     const pos = positions || {};
+    /* Grok, 2026-12-12 (class powers in World and Pantheon fights): a clash is one whole exchange, with no per-rest tracking,
+       so it uses the powers that cost nothing or last the fight: a caster's opening levelled spell on the first hit, Divine
+       Smite on a Paladin's first hit (Improved Divine Smite on every hit from 11th), Hunter's Mark, Hex, Flurry of Blows,
+       Cunning Action advantage, Rage and Uncanny Dodge halving, and Mage Armor or Qi Body AC. */
+    const kOf = c => String((c && c.cls) || ''), lvOfC = c => Math.max(1, +(c && c.level) || 1);
+    const clashSpell = c => {
+      const k = kOf(c), lv = lvOfC(c);
+      if (/wizard|sorcerer/i.test(k)) return lv >= 5 ? '8d6' : lv >= 3 ? '6d6' : '3d8';
+      if (/cleric/i.test(k)) return lv >= 3 ? '5d6' : '4d6';
+      if (/druid/i.test(k)) return lv >= 5 ? '3d10' : lv >= 3 ? '2d10' : '2d8';
+      if (/bard/i.test(k)) return lv >= 3 ? '3d8' : '3d6';
+      if (/artificer/i.test(k)) return (lv >= 9 ? 5 : lv >= 5 ? 4 : 3) + 'd8';
+      return '';
+    };
     for (const c of chars) {
       if (c.hp <= 0) continue;
-      const swings = strikeCount(c);
+      const k = kOf(c), lv = lvOfC(c);
+      const swings = strikeCount(c) + (/monk/i.test(k) && lv >= 2 ? 1 : 0);
       const expr = strikeExpr(c);
       const bonus = attackBonus(c);
+      const adv = /rogue/i.test(k) && lv >= 2;
+      let first = true;
       for (let i = 0; i < swings; i++) {
         const foe = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
         if (!foe) break;
-        const hit = await dice(tools, '1d20' + sg(bonus), c.name + ' attack');
+        let hit = await dice(tools, '1d20' + sg(bonus), c.name + ' attack');
+        if (adv) { const h2 = await dice(tools, '1d20' + sg(bonus), c.name + ' attack (advantage)'); if (h2.total > hit.total) hit = h2; }
         if (hit.total >= foe.ac) {
           hits++;
-          const dmg = await dice(tools, expr, c.name + ' damage');
-          foe.hp -= Math.max(1, dmg.total);
-          lines.push(c.name + ' hits ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ', ' + dmg.total + ').');
+          const sp = first ? clashSpell(c) : '';
+          const dmg = await dice(tools, sp || expr, c.name + ' damage');
+          let extra = 0;
+          if (/paladin/i.test(k) && lv >= 2 && first) extra += (await dice(tools, '2d8', c.name + ' Divine Smite')).total;
+          if (/paladin/i.test(k) && lv >= 11) extra += (await dice(tools, '1d8', c.name + ' Improved Divine Smite')).total;
+          if (/ranger/i.test(k) && lv >= 2) extra += (await dice(tools, '1d6', c.name + " Hunter's Mark")).total;
+          if (/warlock/i.test(k)) extra += (await dice(tools, '1d6', c.name + ' Hex')).total;
+          first = false;
+          const total = Math.max(1, dmg.total + extra);
+          foe.hp -= total;
+          lines.push(c.name + ' hits ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ', ' + total + ').');
         } else lines.push(c.name + ' misses ' + foe.name + ' (' + hit.total + ' vs AC ' + foe.ac + ').');
       }
     }
+    const clashAC = c => {
+      const k = kOf(c), s = c.stats || {};
+      let ac = +c.ac || 10;
+      if (/cultivator/i.test(k)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con));
+      if (/wizard|sorcerer/i.test(k)) ac = Math.max(ac, 13 + mod(s.dex));
+      return ac;
+    };
+    const dodged = {};
     for (const foe of pack) {
       if (foe.hp <= 0) continue;
       const swings = Math.max(1, foe.attacks || 1);
@@ -2148,11 +2233,16 @@ function words(s, n) {
         if (!tgt) break;
         if (pos[tgt.name]) pos[foe.name] = stepToward(pos[foe.name], pos[tgt.name], 6);
         const atk = await dice(tools, '1d20' + sg(foe.atk), foe.name + ' attack');
-        if (atk.total >= tgt.ac) {
+        const tac = clashAC(tgt);
+        if (atk.total >= tac) {
           const dmg = await dice(tools, foe.dmg || '1d6+1', foe.name + ' damage');
-          const delta = hurt(tgt, -Math.max(1, dmg.total), flags, changes);
+          let raw = Math.max(1, dmg.total);
+          const tk = kOf(tgt);
+          if (/barbarian/i.test(tk)) raw = Math.max(1, Math.floor(raw / 2)); // Rage
+          else if (/rogue/i.test(tk) && lvOfC(tgt) >= 5 && !dodged[tgt.name]) { dodged[tgt.name] = true; raw = Math.max(1, Math.floor(raw / 2)); } // Uncanny Dodge
+          const delta = hurt(tgt, -raw, flags, changes);
           lines.push(foe.name + ' strikes ' + tgt.name + ' for ' + Math.abs(delta) + '.');
-        } else lines.push(foe.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tgt.ac + ').');
+        } else lines.push(foe.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
       }
     }
     const dead = pack.every(m => m.hp <= 0);
@@ -2525,8 +2615,15 @@ function words(s, n) {
       const lv = lvOf(c);
       if (isK(c, /warlock/i)) return lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 2 ? 2 : 1; // Pact Magic
       if (isK(c, /wizard|sorcerer|cleric|druid|bard/i)) return lv >= 5 ? lv + 4 : lv + 1;
+      // Grok, 2026-12-12 (class powers): half casters, total slots by level (PHB Paladin table; the Artificer rounds up, so it has 2 at 1st).
+      const HALF = [0, 0, 2, 3, 3, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15];
+      if (isK(c, /artificer/i)) return lv === 1 ? 2 : HALF[Math.min(20, lv)];
+      if (isK(c, /sinful/i)) return HALF[Math.min(20, lv)];
       return 0;
     }
+    // Grok, 2026-12-12 (class powers): Aura of Protection. A standing Paladin of 6th level or higher adds their Charisma
+    // modifier (at least +1) to every party saving throw, death saves included. Range is not tracked in no-AI fights.
+    const auraOf = () => chars.filter(p => p.hp > 0 && isK(p, /paladin/i) && lvOf(p) >= 6).reduce((b, p) => Math.max(b, Math.max(1, mod((p.stats || {}).cha))), 0);
     const slotsLeft = c => slotMax(c) - ((st.healUse || {})[c.name] || 0);
     const spendSlot = c => { const hu = st.healUse || (st.healUse = {}); hu[c.name] = (hu[c.name] || 0) + 1; };
     const useCount = (c, k) => ((st.healUse || {})[c.name + ':' + k] || 0);
@@ -2552,16 +2649,20 @@ function words(s, n) {
       const lv = lv0 >= 5 && !hiOK ? 4 : lv0;
       if (isK(c, /wizard|sorcerer/i)) {
         if (lv >= 5 && living >= 2) return { name: 'Fireball', dice: (lv >= 9 ? 10 : lv >= 7 ? 9 : 8) + 'd6', area: 'dex', big: 1 };
-        if (lv >= 3) return { name: 'Scorching Ray', dice: '2d6', rays: lv >= 5 ? 3 : 2 };
+        // Grok, 2026-12-12 (class powers): Scorching Ray is three rays at 2nd level, one more for each slot level above (PHB).
+        if (lv >= 3) return { name: 'Scorching Ray', dice: '2d6', rays: lv >= 9 ? 6 : lv >= 7 ? 5 : lv >= 5 ? 4 : 3, big: lv >= 5 ? 1 : 0 };
         return { name: 'Chromatic Orb', dice: '3d8' };
       }
       if (isK(c, /cleric/i)) return lv >= 5 ? { name: 'Spirit Guardians', dice: Math.min(9, 3 + Math.floor((lv - 5) / 2)) + 'd8', area: 'aura', big: 1 } : { name: 'Guiding Bolt', dice: (lv >= 3 ? 5 : 4) + 'd6' };
-      if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: '3d10', big: 1 } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10' } : { name: 'Thunderwave', dice: '2d8' };
+      // Grok, 2026-12-12 (class powers): Moonbeam and Call Lightning are concentration spells; they strike again each turn (conc).
+      if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: (lv >= 9 ? 5 : 3) + 'd10', big: 1, conc: 'dex' } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10', conc: 'con' } : { name: 'Thunderwave', dice: '2d8' };
+      // Grok, 2026-12-12 (class powers): the Artificer opens with Catapult (3d8, +1d8 a slot level: 2nd-level slots at 5th, 3rd at 9th).
+      if (isK(c, /artificer/i)) return { name: 'Catapult', dice: (lv >= 9 ? 5 : lv >= 5 ? 4 : 3) + 'd8', big: lv >= 9 ? 1 : 0 };
       if (isK(c, /bard/i)) return lv >= 5 ? { name: 'Shatter', dice: '4d8', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8' } : { name: 'Dissonant Whispers', dice: '3d6' };
       return null;
     }
     // Healers keep one slot back for healing; wizards and sorcerers keep one back for Shield.
-    const canCast = c => slotsLeft(c) >= 2;
+    const canCast = c => slotsLeft(c) >= 2 && !(st.combat && st.combat.fx && st.combat.fx[c.name + ':beast'] > 0); // Grok: no spells in beast form
     const spellDC = c => { const s = c.stats || {}; const k = String(c.cls || ''); const m = /wizard/i.test(k) ? s.int : /cleric|druid/i.test(k) ? s.wis : s.cha; return 8 + prof(lvOf(c)) + mod(m); };
     async function healTurn(force) { // force: { actor, target } when a companion runs to a downed hero
       const healL = [], healC = [];
@@ -2576,7 +2677,7 @@ function words(s, n) {
           if (/bard/i.test(k)) return { sp: 'Healing Word', die: '1d4', m: mod(c.stats.cha), max: slots };
           if (/paladin/i.test(k)) return { sp: 'Lay on Hands', pool: 5 * lv };
           if (/ranger/i.test(k) && lv >= 2) return { sp: 'Cure Wounds', die: '1d8', m: mod(c.stats.wis), max: lv };
-          if (/artificer/i.test(k)) return { sp: 'Cure Wounds', die: '1d8', m: mod(c.stats.int), max: slots };
+          if (/artificer/i.test(k)) return { sp: 'Cure Wounds', die: '1d8', m: mod(c.stats.int), max: slotMax(c) }; // Grok, 2026-12-12: half-caster slots
           return null;
         };
         const hurt = chars.filter(c => !isDead(dsH, c) && c.max && c.hp < c.max).sort((a, b) => (a.hp <= 0 ? -1 : 0) - (b.hp <= 0 ? -1 : 0) || a.hp / a.max - b.hp / b.max);
@@ -2627,9 +2728,10 @@ function words(s, n) {
           lines.push(c.name + ' rolls a natural 20 on a death save and comes to with 1 hit point.');
           continue;
         }
+        const au = auraOf(), tot = r.total + au; // Grok, 2026-12-12 (class powers): Aura of Protection
         if (r.total === 1) { t.f += 2; lines.push(c.name + ' rolls a 1 on a death save: two failures.'); }
-        else if (r.total >= 10) { t.s += 1; lines.push(c.name + ' makes a death save (' + r.total + ').'); }
-        else { t.f += 1; lines.push(c.name + ' fails a death save (' + r.total + ').'); }
+        else if (tot >= 10) { t.s += 1; lines.push(c.name + ' makes a death save (' + tot + (au ? ', with +' + au + ' from Aura of Protection' : '') + ').'); }
+        else { t.f += 1; lines.push(c.name + ' fails a death save (' + tot + ').'); }
         if (t.f >= 3) { t.dead = true; changes.push({ who: c.name, addCondition: 'dead' }); lines.push(c.name + ' has died.'); }
         else if (t.s >= 3) { t.stable = true; lines.push(c.name + ' is stable at 0 hit points.'); }
         else lines.push('(' + c.name + ': ' + t.s + ' success' + (t.s === 1 ? '' : 'es') + ', ' + t.f + ' failure' + (t.f === 1 ? '' : 's') + '.)');
@@ -2690,7 +2792,25 @@ function words(s, n) {
          picked from anywhere in the adventure. Monsters the current beat names come first. */
       const hereNamed = beat && !beat.boss ? nameIn((beat.text || '') + ' ' + (bridge || '')) : [];
       const named = hereNamed.length ? hereNamed : nameIn(beatBlob);
-      let enc = opts.pack && opts.pack.length ? opts.pack : pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
+      /* Grok, 2026-12-12 (Dive rooms): a Dive room fights the foe its row names (through ROOM_ALIAS), not a random monster
+         from the floor. A named foe too strong for the party comes alone, its hit points cut like the floor boss's. */
+      let roomEnc = null;
+      if (dive && beat && beat.room && !beat.boss && !(opts.pack && opts.pack.length)) {
+        const rTilt = beat.miniBoss ? tilt * 1.6 : tilt;
+        const cands = (beat.foes || []).map(n => findNamed(mons, n)).filter(Boolean);
+        const effOf = m => (m.eff != null ? m.eff : effCR(m));
+        const fit = cands.filter(m => xpOf(effOf(m)) <= bud * (beat.miniBoss ? 1.6 : 1));
+        if (fit.length) roomEnc = pickEncounter(fit, level, Math.max(1, chars.length), soloFight, rTilt);
+        if (!(roomEnc && roomEnc.length) && cands.length) {
+          const m0 = cands.slice().sort((a, b) => xpOf(effOf(a)) - xpOf(effOf(b)))[0];
+          const r0 = Object.assign({}, m0, { eff: effOf(m0), base: m0.name }), full = xpOf(r0.eff), hard = bud * 1.5;
+          if (full > hard) r0.hp = Math.max(Math.ceil(m0.hp * 0.4), Math.ceil(m0.hp * hard / full));
+          if (soloFight) r0.hp = Math.min(r0.hp, soloHpCap(level));
+          roomEnc = [r0];
+        }
+        if (!(roomEnc && roomEnc.length) && beat.miniBoss) roomEnc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, rTilt);
+      }
+      let enc = opts.pack && opts.pack.length ? opts.pack : roomEnc && roomEnc.length ? roomEnc : pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
       if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, tilt);
       let bossFight = false;
       if (dive && !(opts.pack && opts.pack.length) && beat && beat.boss && st.bossDown !== st.adv) { // Claude, 2026-12-12 (overnight playtest): the Dive floor boss
@@ -2720,7 +2840,7 @@ function words(s, n) {
       const lair = lairFor(cat, enc[0], lairHay, level);
       const pack = enc.map(m => ({
         name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
-        dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, cr: m.cr,
+        dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr,
         eff: m.eff != null ? m.eff : m.rated
       }));
       const pos = layoutOf(chars, pack, prompt, {});
@@ -2934,6 +3054,32 @@ function words(s, n) {
       return finishTable({ narration, scene: D.place || sceneName, summary: words(D.who + (ok ? ' got away with it.' : ' failed a shady attempt.'), 16), options: back, loot, deed: { who: D.who, kind: D.deed }, chars, hero, dive, watches });
     }
     /* end Claude, 2026-12-12 */
+
+    /* Grok, 2026-12-12 (good deeds): mercy, help and law return the same deed field as the dark deeds, so the page moves the
+       hero's alignment back toward good (mercy, help) or lawful (law). No check: a kindness just happens. The party's own
+       chips ("Help the wounded", "Help with the check", "Protect an ally") are not deeds. */
+    const goodHit = (() => {
+      if (st.combat || opening || st.phase === 'check' || !said || deedHit) return null;
+      if (/\b(help the wounded|help with the check|protect an ally|help (?:me|us)\b)/.test(said)) return null;
+      const person = /\b(prisoner|captive|hostage|villager|townsfolk|farmer|beggar|traveller|traveler|survivor|refugee|child|children|kid|orphan|widow|stranger|wounded|injured|sick|poor|old (?:man|woman)|family|merchant|trader|pilgrim|runner|challenger|contestant|rival|bandit|raider|thief|cultist|enemy|foe|man|woman|people)s?\b/;
+      if (/\b(spare|show (?:them |him |her )?mercy|let (?:him|her|them|it) (?:go|live)|let the \w+ (?:go|live)|leave (?:him|her|them) alive|bury the dead|give (?:him|her|them) a (?:proper )?burial|accept (?:his|her|their) surrender)\b/.test(said)) return { kind: 'mercy' };
+      if (/\b(turn (?:him|her|them|it) in|hand (?:him|her|them) over to the (?:watch|guards?|law|council|elders?)|report (?:him|her|them|it|the \w+) to the (?:watch|guards?|council|elders?|authorities)|pay (?:the|my|our) fine|turn (?:myself|ourselves) in|bring (?:him|her|them) to justice|obey the law|follow the law)\b/.test(said)) return { kind: 'law' };
+      if (/\b(free|rescue|save|untie|unchain|release)\b/.test(said) && /\b(prisoners?|captives?|hostages?|slaves?|villagers?|children|child|survivors?|people)\b/.test(said)) return { kind: 'help' };
+      if (/\b(help|aid|give|donate|share|feed|carry|escort|protect|heal|tend to|patch up|comfort|pay for)\b/.test(said) && person.test(said)) return { kind: 'help' };
+      return null;
+    })();
+    if (goodHit) {
+      const gw = deedWho.name;
+      const line = { mercy: gw + ' shows mercy. Word of it will travel, and not everyone will understand it.', law: gw + ' does it by the law. The people in charge will remember that.', help: gw + ' helps. It costs a little time, and someone will not forget it.' }[goodHit.kind];
+      remember();
+      return finishTable({
+        narration: line,
+        scene: deedPlace || sceneName, summary: words(gw + ' did a good turn at ' + (deedPlace || sceneName) + '.', 16),
+        options: deedTown() ? ['Visit the shops', 'Check the quest board', 'Head out: ' + advChip(st.adv)] : ['Press on', 'Search the area', 'Look around'],
+        deed: { who: gw, kind: goodHit.kind },
+        chars, hero, dive, watches
+      });
+    }
 
     /* Claude, 2026-12-12 (playtest): after a job was done, the town still offered "Head out: <that job>", and taking it ran the
        finished story again from its first fight, with "The job is finished" on every Press on. */
@@ -3281,6 +3427,8 @@ function words(s, n) {
         for (const sv of saveRolls) {
           const c = chars.find(x => x.name === sv.who);
           if (!c) continue;
+          const aura = auraOf(); // Grok, 2026-12-12 (class powers): Aura of Protection
+          if (aura && !sv.aura) { sv.aura = aura; sv.total += aura; }
           const failed = sv.total < pend.dc;
           // Claude, 2026-12-12 (class powers): Evasion (Rogue, Monk), Dodge Roll (Player), Flowing Body (Cultivator), 7th level:
           // on a Dexterity save for half, success takes nothing and failure takes half.
@@ -3345,6 +3493,25 @@ function words(s, n) {
         if (isK(c, /wizard|sorcerer/i) && !(st.healUse || {})[n + ':armor'] && 13 + mod(s.dex) > (+c.ac || 10) && slotsLeft(c) >= 1) {
           spendSlot(c); useOne(c, 'armor');
           lines.push(n + ' has Mage Armor up (AC ' + (13 + mod(s.dex)) + ').');
+        }
+        /* Grok, 2026-12-12 (class powers): Druid Wild Shape (2nd level, twice a rest). A hurt Druid becomes a beast whose hit
+           points soak blows first (wolf 11, black bear 19 from 4th, brown bear 34 from 8th); it bites instead of casting. */
+        if (isK(c, /druid/i) && lv >= 2 && !(fx[n + ':beast'] > 0) && c.hp <= c.max / 2 && useCount(c, 'wild') < 2) {
+          useOne(c, 'wild');
+          const bf = lv >= 8 ? ['a brown bear', 34] : lv >= 4 ? ['a black bear', 19] : ['a wolf', 11];
+          fx[n + ':beast'] = bf[1]; fx[n + ':beastName'] = bf[0];
+          lines.push(n + ' uses Wild Shape and becomes ' + bf[0] + ' (' + bf[1] + ' hit points).');
+        }
+        // Grok, 2026-12-12 (class powers): Moonbeam and Call Lightning strike again each turn (the Druid's action), save for half.
+        if (fx[n + ':conc'] && !(fx[n + ':beast'] > 0) && living().length) {
+          const cc = fx[n + ':conc'], tg = living().sort((a, b) => a.hp - b.hp)[0], dc = spellDC(c);
+          const dmg = await dice(tools, cc.dice, n + ' ' + cc.name);
+          const svr = await dice(tools, '1d20' + sg(mod(cc.save === 'con' ? (tg.con || 10) : (tg.dex || 10))), tg.name + (cc.save === 'con' ? ' Constitution' : ' Dexterity') + ' save');
+          const dealt = svr.total >= dc ? Math.floor(dmg.total / 2) : dmg.total;
+          tg.hp -= dealt;
+          lines.push(n + "'s " + cc.name + ' strikes ' + tg.name + ' for ' + dealt + (svr.total >= dc ? ' (saved for half)' : '') + (tg.hp <= 0 ? ', and it drops' : '') + '.');
+          for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+          continue;
         }
         const sp = !fx[n + ':spell'] && canCast(c) && bigSpell(c, living().length);
         if (sp && sp.area) {
@@ -3417,8 +3584,9 @@ function words(s, n) {
           // Claude, 2026-12-12 (class powers): a caster's first hit in a fight can be a levelled spell instead of the cantrip.
           const sp1 = c && !r.power && !fx[c.name + ':spell'] && canCast(c) && bigSpell(c, pack.filter(m => m.hp > 0).length);
           const useSp = sp1 && !sp1.area ? sp1 : null;
-          if (useSp) { fx[c.name + ':spell'] = true; spendSlot(c); if (useSp.big) useOne(c, 'big'); }
-          const baseExpr = useSp ? useSp.dice : strikeExpr(c);
+          if (useSp) { fx[c.name + ':spell'] = true; spendSlot(c); if (useSp.big) useOne(c, 'big'); if (useSp.conc) fx[c.name + ':conc'] = { name: useSp.name, dice: useSp.dice, save: useSp.conc }; }
+          const beastLv = c && fx[c.name + ':beast'] > 0 ? lvOf(c) : 0; // Grok, 2026-12-12: a Druid in beast form bites
+          const baseExpr = useSp ? useSp.dice : beastLv ? (beastLv >= 8 ? '2d6+4' : '2d4+2') : strikeExpr(c);
           const expr = r.crit ? baseExpr.replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : baseExpr;
           const dmg = await dice(tools, expr, r.who + (r.crit ? ' critical damage' : ' damage'));
           /* Claude, 2026-12-12 (playtest): Paladins and Rangers played like plain fighters with fewer hit points. A Paladin
@@ -3461,8 +3629,35 @@ function words(s, n) {
               if (ray.total >= tgt.ac) { const rd = await dice(tools, '2d6', r.who + ' Scorching Ray'); bonus += rd.total; bonusTxt += ', and another ray for ' + rd.total; }
             }
           }
+          /* Grok, 2026-12-12 (class powers): Artificer Enhanced Weapon (+1 damage, +2 from 10th; its +1 to hit is on the
+             sheet's roll), Spirit Forger Beast Core Infusion (+1d8 from 5th); Sinful One Wrathful Smite (a slot, first hit
+             in a fight, +1d6). */
+          if (c && isK(c, /artificer/i) && lvC >= 2 && !useSp) {
+            bonus += lvC >= 10 ? 2 : 1;
+            if (/spirit forger/i.test(c.sub || '') && lvC >= 5) { const bc = await dice(tools, r.crit ? '2d8' : '1d8', r.who + ' Beast Core'); bonus += bc.total; bonusTxt += ', with ' + bc.total + ' from the Beast Core'; }
+          }
+          if (c && isK(c, /sinful/i) && lvC >= 2 && !fx[c.name + ':wsmite'] && slotsLeft(c) >= 1) {
+            fx[c.name + ':wsmite'] = true; spendSlot(c);
+            const ws = await dice(tools, r.crit ? '2d6' : '1d6', r.who + ' Wrathful Smite');
+            bonus += ws.total; bonusTxt += ', with ' + ws.total + ' from Wrathful Smite';
+          }
           dmg.total += bonus;
           tgt.hp -= Math.max(1, dmg.total);
+          /* Grok, 2026-12-12 (class powers): Monk Stunning Strike (5th level, 1 ki) and Cultivator Acupoint Strike (11th level,
+             2 Qi; Qi here is the level per rest), once a turn on a hit: a Constitution save or the foe is stunned and loses its
+             next attacks. Monk DC 8 + proficiency + Wisdom; cultivation DC 8 + proficiency + Constitution. */
+          if (c && tgt.hp > 0 && !rnd[c.name + ':stun'] && !(rnd.stunned || {})[tgt.name]) {
+            const monkS = isK(c, /monk/i) && lvC >= 5 && useCount(c, 'ki') < lvC;
+            const cultS = isK(c, /cultivator/i) && lvC >= 11 && useCount(c, 'qi') + 2 <= lvC;
+            if (monkS || cultS) {
+              rnd[c.name + ':stun'] = true;
+              useOne(c, monkS ? 'ki' : 'qi'); if (cultS && !monkS) useOne(c, 'qi');
+              const cs = c.stats || {}, sdc = 8 + prof(lvC) + mod(monkS ? cs.wis : cs.con), what = monkS ? 'Stunning Strike' : 'Acupoint Strike';
+              const ssv = await dice(tools, '1d20' + sg(mod(tgt.con || 10)), tgt.name + ' Constitution save');
+              if (ssv.total < sdc) { (rnd.stunned || (rnd.stunned = {}))[tgt.name] = true; bonusTxt += ' (' + what + ': ' + tgt.name + ' is stunned)'; }
+              else bonusTxt += ' (' + what + ': ' + tgt.name + ' resists, ' + ssv.total + ' vs DC ' + sdc + ')';
+            }
+          }
           // Claude, 2026-12-12 (class powers): a Gorger (2nd level+) Devours a foe it drops, gaining Essence (up to its level).
           if (c && isK(c, /gorger/i) && lvC >= 2 && tgt.hp <= 0) {
             const es = st.essence || (st.essence = {}), got = Math.min(lvC - (es[c.name] || 0), essenceFor(tgt.cr));
@@ -3479,6 +3674,7 @@ function words(s, n) {
       if (living.length && roundHadAttacks) {
         for (const m of living) {
           if (!pos[m.name]) pos[m.name] = [7, 2];
+          if ((rnd.stunned || {})[m.name]) { lines.push(m.name + ' is stunned and loses its attacks.'); continue; } // Grok, 2026-12-12 (class powers)
           const swings = Math.max(1, m.attacks || 1);
           for (let i = 0; i < swings; i++) {
             const tgt = pickTarget(chars, pos, pos[m.name]);
@@ -3495,15 +3691,45 @@ function words(s, n) {
             if (atk.total >= tac && atk.total < tac + 5 && isK(tgt, /wizard|sorcerer/i) && tgt.hp > 0 && !rnd[tgt.name + ':react'] && slotsLeft(tgt) >= 1) {
               rnd[tgt.name + ':react'] = true; spendSlot(tgt); shielded = true;
             }
+            /* Grok, 2026-12-12 (class powers): Fortunes Artisan Probabilistic Manipulation (5th level, a reaction, Intelligence
+               modifier times a rest): a blow that would land is rerolled and the new roll stands. */
+            if (atk.total >= tac && !shielded) {
+              const fa = chars.find(a => a.hp > 0 && isK(a, /artificer/i) && /fortune/i.test(a.sub || '') && lvOf(a) >= 5 && !rnd[a.name + ':react'] && useCount(a, 'luck') < Math.max(1, mod((a.stats || {}).int)));
+              if (fa) {
+                rnd[fa.name + ':react'] = true; useOne(fa, 'luck');
+                const re = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack (rerolled)');
+                lines.push(fa.name + ' bends the odds: ' + m.name + ' rerolls (' + atk.total + ' becomes ' + re.total + ').');
+                atk.total = re.total;
+              }
+            }
             if (atk.total >= tac && !shielded) {
               const dmg = await dice(tools, m.dmg || '1d6+1', m.name + ' damage');
               let raw = Math.max(1, dmg.total), why = '';
               if (fx[tgt.name + ':rage']) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
               else if (isK(tgt, /rogue/i) && lvOf(tgt) >= 5 && tgt.hp > 0 && !rnd[tgt.name + ':react']) { rnd[tgt.name + ':react'] = true; raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Uncanny Dodge'; }
+              // Grok, 2026-12-12 (class powers): a Druid's beast form takes the blow first; what is left carries over.
+              let soak = 0;
+              if (fx[tgt.name + ':beast'] > 0) {
+                soak = Math.min(raw, fx[tgt.name + ':beast']); fx[tgt.name + ':beast'] -= soak; raw -= soak;
+                why += ' (' + (fx[tgt.name + ':beastName'] || 'the beast form') + ' takes ' + soak + (fx[tgt.name + ':beast'] <= 0 ? ' and ' + tgt.name + ' drops back to their own shape' : '') + ')';
+              }
               const delta = -raw;
-              tgt.hp += delta;
-              changes.push({ who: tgt.name, hp: delta, addCondition: tgt.hp <= 0 ? 'unconscious' : '' });
-              lines.push(m.name + ' strikes ' + tgt.name + ' for ' + Math.abs(delta) + why + '.');
+              if (raw > 0) {
+                tgt.hp += delta;
+                changes.push({ who: tgt.name, hp: delta, addCondition: tgt.hp <= 0 ? 'unconscious' : '' });
+              }
+              lines.push(m.name + ' strikes ' + tgt.name + ' for ' + (raw + soak) + why + '.');
+              /* Grok, 2026-12-12 (class powers): Sinful One Hellish Rebuke (a reaction and a slot, once a fight): 2d10 fire back
+                 at the attacker, +1d10 a slot level (2nd-level slots at 5th, 3rd at 9th), Dexterity save for half. */
+              if (isK(tgt, /sinful/i) && lvOf(tgt) >= 2 && tgt.hp > 0 && !rnd[tgt.name + ':react'] && !fx[tgt.name + ':rebuke'] && slotsLeft(tgt) >= 1 && m.hp > 0) {
+                rnd[tgt.name + ':react'] = true; fx[tgt.name + ':rebuke'] = true; spendSlot(tgt);
+                const hr = await dice(tools, (lvOf(tgt) >= 9 ? 4 : lvOf(tgt) >= 5 ? 3 : 2) + 'd10', tgt.name + ' Hellish Rebuke');
+                const hs = await dice(tools, '1d20' + sg(mod(m.dex || 10)), m.name + ' Dexterity save');
+                const hd = hs.total >= spellDC(tgt) ? Math.floor(hr.total / 2) : hr.total;
+                m.hp -= hd;
+                lines.push(tgt.name + ' answers with Hellish Rebuke: ' + hd + ' fire' + (m.hp <= 0 ? ', and ' + m.name + ' drops' : '') + '.');
+                if (m.hp <= 0) break;
+              }
             } else if (shielded) lines.push(tgt.name + ' casts Shield: ' + m.name + "'s blow (" + atk.total + ') glances off AC ' + (tac + 5) + '.');
             else lines.push(m.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
           }
@@ -3646,6 +3872,46 @@ function words(s, n) {
       }
     }
 
+    /* Grok, 2026-12-12 (Dive rooms): a trap room's saves and a contest room's check. A failed save costs the trap's damage;
+       a lost contest brings the room's foe; either way the floor moves on. */
+    if (st.phase === 'check' && rolls.length && st.check && st.check.room) {
+      const R = st.check;
+      st.phase = ''; st.check = null;
+      const rows = attachRolls(rolls.map(parseRollLine).filter(Boolean), chars, st.asked || []);
+      const passed = (row, line) => /success/i.test(line || '') || (!/fail/i.test(line || '') && row && row.total >= R.dc);
+      const lines = [], changes = [];
+      if (R.room === 'contest') {
+        const ok = rows.some((row, i) => passed(row, rolls[i]));
+        if (!ok) { remember(); return startFight('It goes wrong. ' + words(beat.text, 30)); }
+        lines.push('You win it, and the crowd roars.');
+      } else {
+        for (const c of chars.filter(x => x.hp > 0)) {
+          const i = rows.findIndex(row => row && row.who === c.name);
+          const row = i >= 0 ? rows[i] : null;
+          const ok = row ? passed(row, rolls[i]) : false;
+          if (ok) { lines.push(c.name + ' gets clear (' + (row ? row.total : '?') + ' vs DC ' + R.dc + ').'); continue; }
+          if (R.dmg) {
+            const d = await dice(tools, R.dmg, c.name + ' trap damage');
+            const dealt = Math.min(c.hp, Math.max(1, d.total));
+            c.hp -= dealt;
+            changes.push({ who: c.name, hp: -dealt, addCondition: c.hp <= 0 ? 'unconscious' : (R.cond || '') });
+            lines.push(c.name + ' is caught (' + (row ? row.total : 'no roll') + ' vs DC ' + R.dc + ') and takes ' + dealt + '.');
+          } else if (R.cond) { changes.push({ who: c.name, addCondition: R.cond }); lines.push(c.name + ' fails (' + (row ? row.total : 'no roll') + ' vs DC ' + R.dc + ') and is ' + R.cond + '.'); }
+          else lines.push(c.name + ' fails (' + (row ? row.total : 'no roll') + ' vs DC ' + R.dc + ').');
+        }
+      }
+      st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+      if (dive) watches = Math.max(0, watches - 1);
+      st.watches = watches;
+      remember();
+      const nb = beats[Math.min(st.beat, Math.max(0, beats.length - 1))];
+      return finishTable({
+        narration: lines.join(' ') + ' ' + (nb && nb !== beat ? 'Ahead: ' + blurb(nb.text, 1) : ''),
+        scene: sceneName, summary: words((R.room === 'trap' ? 'Got through a trap at ' : 'Won a contest at ') + sceneName, 20),
+        options: nb && nb.boss ? ['Face the floor boss', 'Bind wounds', 'Take the stairwell'] : ['Press on', 'Search the area', 'Bind wounds'],
+        changes, chars, hero, dive, watches
+      });
+    }
     if (st.phase === 'check' && rolls.length) {
       const ok = /success/.test(rolls.join(' '));
       st.phase = '';
@@ -3657,7 +3923,7 @@ function words(s, n) {
       const follow = blurb(nb ? nb.text : beat.text, 1);
       /* Claude, 2026-12-12 (playtest): on a Dive loot floor the search check led into a fight with "That does not land." and
          the floor's description said a second time in a row. Say what the check meant for the fight instead. */
-      if (style === 'loot') return startFight(ok ? 'You see them before they see you.' : 'You miss the signs, and they are already on you.');
+      if (style === 'loot' && !(dive && beat && beat.room && beat.room !== 'fight')) return startFight(ok ? 'You see them before they see you.' : 'You miss the signs, and they are already on you.'); // Grok, 2026-12-12 (Dive rooms): a merchant or a hidden room is not an ambush
       return finishTable({
         narration: ok ? 'That works. ' + follow : 'That does not land cleanly. Try another approach.',
         scene: ((nb && nb.title) || sceneName).replace(/^Part \d+:\s*/, '').slice(0, 48),
@@ -3688,7 +3954,42 @@ function words(s, n) {
     // failure said "That does not land". The loot was already handed out when the fight ended.
     if (/\b(search|loot|check|go through) (?:the )?(bodies|body|corpses?|fallen|dead)\b/.test(said) && !st.combat)
       return finishTable({ narration: 'You go through the fallen. Anything worth taking is already in your packs.', scene: sceneName, summary: 'Searched the bodies.', options: ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
+    /* Grok, 2026-12-12 (Dive rooms): the first action in a trap, contest or scene room plays that room: a trap asks every
+       standing hero for the save, a contest asks for its check, a scene (a merchant, an offer, a hidden room) is described
+       with no fight. The next action moves on, unless the party attacks. */
+    const attackSaid = /\b(attack|fight|charge|strike|kill|(?:draw|ready) (?:my|a|our) (?:weapon|blade|sword)s?)\b/.test(said);
+    const roomKey = (st.adv || '') + '#' + st.beat;
+    if (dive && beat && beat.room && beat.room !== 'fight' && !beat.boss && !st.combat && !opening && st.phase !== 'check' && st.roomSeen !== roomKey && !attackSaid) {
+      st.roomSeen = roomKey;
+      const living = chars.filter(c => c.hp > 0);
+      const plain = String(beat.text || '').replace(/\s*\((?:DC|morale)[^)]*\)/gi, '').replace(/:?\s*(?:win )?(?:a )?DC \d+[^.;]*?(?= or |\.|$)/i, '').replace(/\s+/g, ' ').trim();
+      if (beat.room === 'trap' && living.length) {
+        st.phase = 'check'; st.check = { room: 'trap', skill: beat.save, dc: beat.dc, dmg: beat.dmg, cond: beat.cond };
+        const requests = living.map(c => ({ who: c.name, roll: beat.save, dc: beat.dc, adv: null, reason: 'DC ' + beat.dc + (beat.dmg ? '. A failure costs ' + beat.dmg + ' damage.' : beat.cond ? '. A failure leaves you ' + beat.cond + '.' : '.') }));
+        st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
+        remember();
+        return finishTable({ narration: plain + ' Everyone makes ' + withArticle(beat.save.toLowerCase()) + ' (DC ' + beat.dc + ').', scene: sceneName, summary: words('A trap at ' + sceneName, 16), options: ['Roll it'], requests, chars, hero, dive, watches });
+      }
+      if (beat.room === 'contest' && living.length) {
+        const who = (actions[0] && chars.find(c => c.name === actions[0].who && c.hp > 0)) || living.find(c => c.human) || living[0];
+        st.phase = 'check'; st.check = { room: 'contest', skill: beat.skill, dc: beat.dc };
+        st.asked = [{ who: who.name, roll: beat.skill }];
+        remember();
+        return finishTable({ narration: plain + ' ' + who.name + ' steps up: ' + withArticle(beat.skill.toLowerCase()) + ', DC ' + beat.dc + '. Lose, and the floor sends trouble.', scene: sceneName, summary: words('A contest at ' + sceneName, 16), options: ['Roll it'], requests: [{ who: who.name, roll: beat.skill, dc: beat.dc, adv: null, reason: 'DC ' + beat.dc + '.' }], chars, hero, dive, watches });
+      }
+      if (beat.rewind) { watches = Math.max(0, watches - 1); st.watches = watches; }
+      remember();
+      const offer = /\b(offers?|selling|sells|recruit|alliance)\b/i.test(beat.text || '');
+      return finishTable({
+        narration: plain + (beat.rewind ? ' The floor jerks, and the last stretch happens again. The timer loses a watch.' : ''),
+        scene: sceneName, summary: words(sceneName + ': ' + plain, 20),
+        options: offer ? ['Hear them out', 'Press on', 'Attack'] : ['Look around', 'Press on', 'Attack'],
+        chars, hero, dive, watches
+      });
+    }
     const asked = /search|look|investigate|ask|talk|sneak|persuade|climb|listen|check|open|follow|hide/.test(said);
+    // Grok, 2026-12-12 (Dive rooms): the floor boss does not wait for a skill check; looking around the boss's room starts the fight.
+    if (asked && dive && beat && beat.boss && st.bossDown !== st.adv && !st.combat && !/\b(stair|stairs|stairwell)\b/.test(said)) return startFight('The floor boss is already watching you. ' + blurb(beat.text, 1));
     if (asked) {
       // Claude (Primal playtest), 2026-12-12: "I talk to the nearest person" called for a Constitution save (a rival's poison
       // needles in the tournament table). A save is something done to you, so a chosen action takes its own skill instead.
@@ -3722,7 +4023,7 @@ function words(s, n) {
     }
 
     // Claude (Primal playtest), 2026-12-12: in a story-style game "I attack the closest enemy" moved the story on with no fight.
-    if (style !== 'story' || /\b(attack|fight|charge|strike|kill|(?:draw|ready) (?:my|a|our) (?:weapon|blade|sword)s?)\b/.test(said)) {
+    if ((style !== 'story' && !(dive && beat && beat.room && beat.room !== 'fight')) || attackSaid) { // Grok, 2026-12-12 (Dive rooms): a scene room moves on instead
       const bridge = blurb(beat.text, 1);
       return startFight(bridge && !/Lair Actions|Regional Effects/.test(bridge) ? bridge : '');
     }
@@ -3857,7 +4158,7 @@ function words(s, n) {
       xpOf, crNum, effCR, xpMult, encounterBudget, diveTilt, pickEncounter,
       bestiary, rollHoard, scaledSaveDC, catalog, lairFor, strikeCount, strikeExpr,
       attackBonus, saveBonus, prof, mod, numDice, an, withArticle, fixArticles, shortDesc, playerTitles, firstFightCap,
-      geo, difficultyOf, MAP_BUDGET, partyOf, parseLootPiece, shopMatch, threshold, EASY_T, HARD_T, DEADLY_T
+      geo, difficultyOf, MAP_BUDGET, partyOf, parseLootPiece, shopMatch, threshold, EASY_T, HARD_T, DEADLY_T, diveRoom
     };
   }
 })();
