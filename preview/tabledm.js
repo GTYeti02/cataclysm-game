@@ -1915,6 +1915,7 @@ function words(s, n) {
     if (/fighter/i.test(cls)) return lv >= 20 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
     if (/wizard|sorcerer|warlock|bard|cleric|druid|sinful/i.test(cls)) return lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
     if (/rogue/i.test(cls)) return 1;
+    if (/monk/i.test(cls)) return lv >= 5 ? 3 : 2; // Claude, 2026-12-12: Martial Arts bonus strike (+ Extra Attack at 5)
     return lv >= 5 ? 2 : 1;
   }
   function strikeExpr(c) {
@@ -1929,6 +1930,7 @@ function words(s, n) {
       return '1d8+' + dice + 'd6' + sg(mod(Math.max(s.dex || 10, s.str || 10)));
     }
     let flat = mod(Math.max(s.str || 10, s.dex || 10));
+    if (/monk/i.test(cls)) return '1d' + (lv >= 17 ? 10 : lv >= 11 ? 8 : 6) + sg(flat); // Claude, 2026-12-12: Martial Arts die
     if (/barbarian/i.test(cls)) flat += lv >= 16 ? 4 : lv >= 9 ? 3 : 2;
     return '1d' + (lv >= 11 ? 10 : 8) + sg(flat);
   }
@@ -2454,7 +2456,7 @@ function words(s, n) {
       };
       st.phase = 'attack';
       const lead = pack.map(m => m.name).join(', ');
-      const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit the Table DM rolls damage and applies it through changes.');
+      const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit, the DM rolls the damage.'); // Claude, 2026-12-12: plain words for players
       st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
       remember();
       const hook = bridge ? words(bridge, 40) : (enc[0].lore ? words(enc[0].lore, 16) : '');
@@ -2677,7 +2679,7 @@ function words(s, n) {
       }
     }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
-      const T = st.town, who = names.length ? names.join(', ') : 'The party';
+      const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
       let restHeal = [];
       const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
       let narration;
