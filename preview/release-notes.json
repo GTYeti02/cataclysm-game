@@ -75,6 +75,14 @@
   {
    "id": "2026-12-12-09",
    "text": "Cleaner Dungeon Dive choices and wording when several foes attack or fall."
+  },
+  {
+   "id": "2026-12-12-10",
+   "text": "Primal Age fixes: companions answer in their own words instead of repeating yours, town choices like Visit, Bind wounds and Look around now do something, and book labels no longer show up as choices."
+  },
+  {
+   "id": "2026-12-12-11",
+   "text": "More evil play: poisoning a well, threats and sacrifices now get the right check, and picking someone's pocket counts as stealing."
   }
  ]
 }
