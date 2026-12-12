@@ -27,6 +27,18 @@
   {
    "id": "2026-12-10-07",
    "text": "Every subclass, Cultivator sect and Player job now has its own picture."
+  },
+  {
+   "id": "2026-12-11-01",
+   "text": "Dungeon Dive and Ascension games now open in their own starting hub (The Lobby, The Gate Hall, Guild Row or the Outer Court), the same place the game master describes."
+  },
+  {
+   "id": "2026-12-11-02",
+   "text": "If a knocked-out hero rolls a natural 20 on a death save, you now see them get back up before the game asks them to attack."
+  },
+  {
+   "id": "2026-12-11-03",
+   "text": "New pictures: the Machine Age races and backgrounds, Old World tech, implants and vehicles, and new book covers."
   }
  ]
 }

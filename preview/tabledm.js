@@ -2814,12 +2814,17 @@ function words(s, n) {
         st.combat.pos = pos;
         const again = attackAsks(chars, pack[0].ac, 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
         st.asked = again.map(q => ({ who: q.who, roll: q.roll }));
+        /* Claude, 2026-12-11: a downed party's death saves rolled above (a natural 20 brings a hero back) were dropped on a turn
+           with no rolls, so the page never heard the hero was up but got an attack prompt for them. Carry the lines and changes. */
+        const svL = st.combat.savedLines || [], svC = st.combat.savedChanges || [];
+        delete st.combat.savedLines; delete st.combat.savedChanges;
         remember();
         return finishTable({
-          narration: pack.map(m => m.name).join(', ') + (pack.length > 1 ? ' are' : ' is') + ' still in the fight. Roll to hit.',
+          narration: (svL.length ? svL.join(' ') + ' ' : '') + pack.map(m => m.name).join(', ') + (pack.length > 1 ? ' are' : ' is') + ' still in the fight. Roll to hit.',
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', 'Help the wounded'],
+          changes: svC,
           requests: again,
           positions: pos,
           chars, hero, dive, watches
