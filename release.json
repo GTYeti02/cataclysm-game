@@ -1,72 +1,7 @@
 {
- "version": "20261212025151",
- "date": "2026-12-12T02:51:51Z",
- "notes": [
-  {
-   "id": "2026-12-12-06",
-   "text": "Monks now get their Martial Arts bonus strike. Attack rolls show the enemy's armor class as AC, not DC."
-  },
-  {
-   "id": "2026-12-12-07",
-   "text": "Dungeon Dive: a fight now costs one watch, not one per round, and the game no longer jumps back to Floor 1."
-  },
-  {
-   "id": "2026-12-12-08",
-   "text": "Dungeon Dive: the stairwell opens at half the timer and takes you to the next floor's Lobby. If the timer runs out, the Collapse throws you down instead."
-  },
-  {
-   "id": "2026-12-12-09",
-   "text": "Cleaner Dungeon Dive choices and wording when several foes attack or fall."
-  },
-  {
-   "id": "2026-12-12-10",
-   "text": "Primal Age fixes: companions answer in their own words instead of repeating yours, town choices like Visit, Bind wounds and Look around now do something, and book labels no longer show up as choices."
-  },
-  {
-   "id": "2026-12-12-11",
-   "text": "More evil play: poisoning a well, threats and sacrifices now get the right check, and picking someone's pocket counts as stealing."
-  },
-  {
-   "id": "2026-12-12-12",
-   "text": "Classic mode no longer runs as Ascension, and lines meant only for the DM no longer show up in the story."
-  },
-  {
-   "id": "2026-12-12-13",
-   "text": "Shops let you buy and sell from your coin purse, healing items work, and downed heroes come to after a fight. If the town watch knocks you out, they arrest you instead of killing you."
-  },
-  {
-   "id": "2026-12-12-14",
-   "text": "AI companions now level up with your hero, and in a DM-run game your hero picks a subclass and ability score increases when leveling up."
-  },
-  {
-   "id": "2026-12-12-15",
-   "text": "Stories no longer loop at the end or repeat stock lines, Press on works in the wild, you can head back to town after a story, and long button names no longer get cut off."
-  },
-  {
-   "id": "2026-12-12-16",
-   "text": "Quest board jobs and side quests now start properly, adventures end cleanly, and you can walk back to town from the wild."
-  },
-  {
-   "id": "2026-12-12-17",
-   "text": "Spellcasters attack with their own named cantrips that grow stronger with level, and Help the wounded, healing between fights and finds on the road all work."
-  },
-  {
-   "id": "2026-12-12-18",
-   "text": "Primal Age treasure, road guards who fight back, no more loop in the Tournament of a Hundred Peaks, and talking now uses a fitting skill."
-  },
-  {
-   "id": "2026-12-12-19",
-   "text": "Paladins get Divine Smite and Rangers get Hunter's Mark from level 2. Bar brawls bring the watch, and vandalism, arson and spreading rumors now get their own rolls."
-  },
-  {
-   "id": "2026-12-12-20",
-   "text": "You can check your status and gear, search bodies and run town errands in the middle of a job. Companions now help a downed hero, and loot text is no longer cut off."
-  },
-  {
-   "id": "2026-12-12-21",
-   "text": "Finished jobs no longer restart, quest boards in Ascension and Dungeon Dive start the right adventure, and searching uses Perception."
-  }
- ],
+ "version": "20261212025210",
+ "date": "2026-12-12T02:52:10Z",
+ "notes": [],
  "ids": [
   "2026-12-10-01",
   "2026-12-10-02",
