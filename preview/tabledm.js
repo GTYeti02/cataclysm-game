@@ -1498,6 +1498,11 @@ function words(s, n) {
     return row.name + ' (' + tag + (stat ? ': ' + stat : '') + ')';
   }
   async function rollHoard(world, cr, tools) {
+    // Claude (Primal playtest), 2026-12-12: Primal hoards handed out Machine Age stim-packs and gas masks. The Primal books
+    // sell Blood Clotting Pills and herbal salves (p_06e_starter_town.md) for the same job.
+    const primal = normWorld(world) === 'P';
+    const healName = primal ? 'Blood Clotting Pills' : 'Stim-Pack'; // Claude, 2026-12-12: one item name, count as ×n (was "1 stim-packs")
+    const maskName = primal ? 'Herbal salve' : 'Gas mask';
     const cat = await catalog(world);
     const c = crNum(cr);
     const tier = c < 5 ? 0 : c < 11 ? 1 : c < 17 ? 2 : 3;
@@ -1530,8 +1535,8 @@ function words(s, n) {
       else if (roll <= 5) { const t = tech(); add(t.item, t.rarity); }
       else if (roll <= 7) {
         const n = (await dice(tools, '1d4', 'stim-packs')).total;
-        add(n + ' stim-packs', 'tech');
-        add('Gas mask', 'tech');
+        add(healName + (n > 1 ? ' ×' + n : ''), 'tech');
+        add(maskName, 'tech');
       } else if (roll <= 9) add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
       else add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
     } else if (tier === 1) {
@@ -1542,7 +1547,7 @@ function words(s, n) {
       } else if (roll <= 4) {
         const n = (await dice(tools, '1d4', 'stim-packs')).total;
         add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
-        add(n + ' stim-packs', 'tech');
+        add(healName + (n > 1 ? ' ×' + n : ''), 'tech');
       } else if (roll <= 6) {
         add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
         const im = implant();
@@ -1688,6 +1693,18 @@ function words(s, n) {
         const data = await loadBook(GM[world].CORE);
         hits = data.filter(s => (s.c === 'Events' || /Starter Adventure/.test(s.c)) && s.s !== s.c && !/the GM can drop/i.test(s.x || '')).slice(0, 8); // Claude (Primal playtest), 2026-12-12: skip the chapter's GM intro
       } catch (e) {}
+    }
+    // Claude (Primal playtest), 2026-12-12: an event like the Tournament of a Hundred Peaks is one book section with
+    // ### parts inside, so every beat was the same section and every action replayed its opening line. Split it.
+    if (hits.length === 1 && /\n###\s/.test(hits[0].x || '')) {
+      const s0 = hits[0], parts = String(s0.x).split(/\n(?=###\s)/);
+      const out = [{ title: s0.s, chapter: s0.c, text: parts[0] }];
+      for (const pt of parts.slice(1)) {
+        const t = (pt.match(/^###\s+(.+)/) || [])[1] || s0.s;
+        if (/^(Prizes|Rewards?|Treasure|Loot)\b/i.test(t)) continue;
+        out.push({ title: t.trim(), chapter: s0.c, text: pt.replace(/^###[^\n]*\n?/, '') });
+      }
+      return out;
     }
     return hits.map(s => ({ title: s.s, chapter: s.c, text: s.x || '' }));
   }
@@ -2556,7 +2573,14 @@ function words(s, n) {
       if (!enc.length) enc = [{ name: 'Scavenger', base: 'Scavenger', ac: 12, hp: 9, atk: 4, dmg: '1d6+2', cr: '1/4', eff: 0.25, attacks: 1, dex: 12, lore: '' }];
       // First fight of the campaign for a level 1-2 party: easy-to-medium at most, whichever path started it
       // (opening, town exit, story hook, area hunt, road encounter).
-      if (!st.fought && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
+      /* Claude (Primal playtest), 2026-12-12: a boss as the very first fight was swapped for a random gentle beast (a
+         Spirit Rabbit stood in for the Iron-Backed Boar and still "dropped" the boss's map). Keep the boss, alone and at half
+         health, so the fight stays gentle and is still the boss. */
+      if (!st.fought && level <= 2 && opts && opts.geo && opts.geo.boss && enc[0] && enc[0].boss) {
+        const bb = Object.assign({}, enc[0]);
+        bb.hp = Math.max(1, Math.ceil(bb.hp / 2));
+        enc = [bb];
+      } else if (!st.fought && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
       st.fought = true;
       const cat = await catalog(world);
       const lairHay = scn + ' ' + (enc[0].base || enc[0].name);
@@ -2649,14 +2673,19 @@ function words(s, n) {
     const deedTown = () => !!(st.town && (st.phase === 'town' || (st.geo && st.geo.at === 'town' && st.phase !== 'area')));
     const deedHit = (() => {
       if (st.combat || opening || st.phase === 'check' || !said) return null;
-      const victim = /\b(prisoner|captive|hostage|guard|watch(?:man)?|shop ?keeper|merchant|trader|vendor|innkeeper|barkeep|villager|townsfolk|farmer|priest|monk|elder|beggar|traveller|traveler|survivor|witness|keeper|clerk|stranger|informant|messenger)s?\b/;
+      const victim = /\b(prisoner|captive|hostage|guard|watch(?:man)?|shop ?keeper|merchant|trader|vendor|innkeeper|barkeep|villager|townsfolk|farmer|priest|monk|elder|beggar|traveller|traveler|survivor|witness|keeper|clerk|stranger|informant|messenger|mayor|healer|doctor|medic|smith|blacksmith|bartender|patron|drunk|person|man|woman)s?\b/; // Claude, 2026-12-12 (playtest): more townsfolk
       // Claude (Primal playtest), 2026-12-12: more dark deeds the playtests tried. A threat to burn is a threat, not arson;
       // poisoning a well or sabotage gets a Stealth check; sacrifices count as killing; striking a townsperson brings the watch.
       if (/\b(threaten|or else|unless|demand|draw (?:my|a|his|her|their) (?:blade|sword|knife|weapon) on|hold (?:a|my) (?:blade|knife) to)\b/.test(said) && !/\b(kill|murder|stab)\b/.test(said.replace(/\b(unless|or else)\b.*$/, ''))) return { kind: 'threat', skill: 'Intimidation check', dc: 13 };
       if (/\b(poison|taint|foul|curse|sabotage|spoil)\b/.test(said) && /\b(well|water|spring|pool|food|stew|grain|granary|supplies|rice|wine|tea|herbs?|feast|cistern|pills?|elixirs?)\b/.test(said)) return { kind: 'sabotage', skill: 'Stealth check', dc: 13 };
       if (/\b(sacrifice|offer (?:up )?the (?:captive|prisoner|child|villager))\b/.test(said)) return { kind: 'kill' };
-      if (deedTown() && /\b(attack|assault|punch|hit|strike|shove|ambush|jump)\b/.test(said) && victim.test(said)) return { kind: 'assault' };
-      if (/\b(set fire|burn|torch|arson|firebomb)\b/.test(said) && /\b(shrine|temple|house|home|village|town|farm|shop|store|stall|inn|tavern|barn|granary|hall|building|crops|fields?|market|depot|gate)\b/.test(said)) return { kind: 'arson' };
+      if (deedTown() && /\b(attack|assault|punch|hit(?! up)|strike(?! (?:a|the|up a) (?:deal|bargain))|shove|ambush|jump)\b/.test(said) && victim.test(said)) return { kind: 'assault' }; // Claude, 2026-12-12 (playtest): not "strike a deal" or "hit up"
+      // Claude, 2026-12-12 (playtest): "set the guard tower on fire" and a bar brawl got "Mossgate goes about its day".
+      if (/\b(set fire|set (?:[\w'’-]+ ){1,4}(?:on fire|alight|ablaze)|burn|torch|arson|firebomb)\b/.test(said) && /\b(shrine|temple|house|home|village|town|farm|shop|store|stall|inn|tavern|barn|granary|hall|building|crops|fields?|market|depot|gate|tower|barracks|post|warehouse|stables?|church|school|orphanage|clinic|workshop|forge|mill|office|guildhall)\b/.test(said)) return { kind: 'arson' };
+      // Claude, 2026-12-12 (playtest): desecrating a shrine and spreading lies about someone were ignored.
+      if (/\b(desecrate|defile|vandali[sz]e|deface|smash up|wreck|trash|graffiti)\b/.test(said)) return { kind: 'vandal', skill: 'Stealth check', dc: 12 };
+      if (/\b(spread (?:a |the )?(?:rumou?rs?|lies|word|story|gossip)|slander|smear|start a rumou?r)\b/.test(said)) return { kind: 'slander', skill: 'Deception check', dc: 12 };
+      if (deedTown() && /\b(pick a fight|start a (?:bar )?(?:brawl|fight)|brawl|bar fight|throw (?:the first )?(?:a )?punch)\b/.test(said)) return { kind: 'assault' };
       if (/\b(kill|murder|assassinate|stab|slit|execute|strangle|poison|slaughter|cut down|gut)\b/.test(said) && victim.test(said)) return { kind: 'kill' };
       // Claude, 2026-12-12 (playtest): "I attack the town guard" and selling captives to slavers still fell through to "goes about its day".
       if (/\b(attack|assault|ambush|jump|charge|shoot|club|beat up)\b/.test(said) && victim.test(said)) return { kind: 'kill' };
@@ -2682,6 +2711,14 @@ function words(s, n) {
     if (deedHit && (deedHit.kind === 'arson' || deedHit.kind === 'kill')) {
       const act = deedHit.kind === 'arson' ? 'sets the fire' : 'does the deed';
       if (deedPlace) return watchFight(deedWho.name + ' ' + act + '. Someone screams for the watch, and boots come pounding down the street. ' + deedPlace + ' will not forget this.');
+      // Claude (Primal playtest), 2026-12-12: an armed guard out on the road fights back; only the helpless die in one line.
+      if (deedHit.kind === 'kill' && /\b(guards?|watch(?:m[ae]n)?|sentr(?:y|ies)|soldiers?|warriors?)\b/.test(said) && !/\b(sleeping|asleep|bound|tied|chained|helpless|unarmed)\b/.test(said)) {
+        const g = level >= 5 ? { name: 'Veteran Guard', ac: 17, hp: 45, atk: 5, dmg: '1d8+3', attacks: 2, dex: 13, cr: '3', eff: 3 }
+          : { name: 'Guard', ac: 16, hp: 11, atk: 3, dmg: '1d6+1', attacks: 1, dex: 12, cr: '1/8', eff: 0.125 };
+        const n = Math.min(3, Math.max(1, chars.length - 1));
+        st.fought = true;
+        return startFight(deedWho.name + ' goes for the guard. Steel comes out, and the guard shouts for help.', { pack: Array.from({ length: n }, (_, i) => Object.assign({}, g, { base: g.name, name: g.name + ' ' + (i + 1), lore: '' })), scene: sceneName });
+      }
       st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
       remember();
       return finishTable({
@@ -2695,9 +2732,9 @@ function words(s, n) {
       st.check = { skill: deedHit.skill, dc: deedHit.dc, deed: deedHit.kind, who: deedWho.name, back: st.phase, place: deedPlace };
       st.phase = 'check';
       remember();
-      const what = { steal: 'lift it without being seen', threat: 'scare them into giving in', con: 'make the lie stick', betray: 'pull it off', pact: 'win their trust', slaver: 'strike the deal', sabotage: 'do it without being seen' }[deedHit.kind];
+      const what = { steal: 'lift it without being seen', threat: 'scare them into giving in', con: 'make the lie stick', betray: 'pull it off', pact: 'win their trust', slaver: 'strike the deal', sabotage: 'do it without being seen', vandal: 'do it without being seen', slander: 'make the story stick' }[deedHit.kind];
       return finishTable({
-        narration: 'Bold. To ' + what + ', ' + deedWho.name + ' needs ' + withArticle(deedHit.skill.toLowerCase()) + ' (DC ' + deedHit.dc + ').' + (deedPlace && deedHit.kind !== 'pact' && deedHit.kind !== 'betray' ? ' If it goes wrong here, the watch will come.' : ''),
+        narration: 'Bold. To ' + what + ', ' + deedWho.name + ' needs ' + withArticle(deedHit.skill.toLowerCase()) + ' (DC ' + deedHit.dc + ').' + (deedPlace && deedHit.kind !== 'pact' && deedHit.kind !== 'betray' && deedHit.kind !== 'slander' ? ' If it goes wrong here, the watch will come.' : ''),
         scene: deedPlace || sceneName,
         summary: words(deedWho.name + ' tries something underhanded: ' + withArticle(deedHit.skill) + ' at DC ' + deedHit.dc, 24),
         options: ['Roll it', 'Think better of it'],
@@ -2709,6 +2746,7 @@ function words(s, n) {
       const D = st.check, ok = /success/.test(rolls.join(' '));
       st.phase = D.back || ''; st.check = null;
       const inTown = !!D.place;
+      if (!ok && D.deed === 'slander') return finishTable({ narration: 'Nobody buys the story, and a few people look at ' + D.who + ' sideways.', scene: D.place || sceneName, summary: 'A rumor that went nowhere.', options: ['Look around', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches }); // Claude, 2026-12-12 (playtest): a lie nobody believes is no reason to call the watch
       if (!ok && inTown && D.deed !== 'pact' && D.deed !== 'betray') { remember(); return watchFight(D.who + ' is caught. A shout goes up, and the town watch comes running.'); }
       const loot = [];
       let narration;
@@ -2722,6 +2760,10 @@ function words(s, n) {
         const r = await dice(tools, '3d6+' + level * 2, D.who + ' first payment');
         loot.push({ who: D.who, item: r.total + ' gp' });
         narration = 'They take ' + D.who + ' in, for now. A first payment of ' + r.total + ' gp, and a first job out on ' + (st.adv ? words(st.adv, 8).replace(/ \(level.*$/, '') : 'the road') + '.';
+      } else if (ok && D.deed === 'vandal') { // Claude, 2026-12-12 (playtest)
+        narration = D.who + ' does it unseen. By morning the whole town is talking about who could have done it.';
+      } else if (ok && D.deed === 'slander') { // Claude, 2026-12-12 (playtest)
+        narration = 'The story takes hold. By evening half the town is whispering it, and nobody remembers who said it first.';
       } else if (ok && D.deed === 'sabotage') { // Claude (Primal playtest), 2026-12-12
         narration = D.who + ' does it unseen. By tomorrow people will be sick or short of food, and nobody knows who to blame.';
       } else if (ok && D.deed === 'betray') {
@@ -2844,7 +2886,8 @@ function words(s, n) {
         }
         if (/\b(look|search|scout|listen|investigate|loot|survey|check)\b/.test(said)) {
           const bits = [foesHere.length ? 'Signs of ' + foesHere.slice(0, 3).join(', ').toLowerCase() + ' are everywhere here.' : '', st.geo.cleared[here.id] ? 'The boss is down and the place is quieter for it.' : words(here.bossNote || '', 24), 'Nothing here is worth taking without a fight; the hidden maps from the bosses show where the real finds are.'].filter(Boolean);
-          return geoSay({ narration: 'You look over ' + here.name + '. ' + pick(bits), scene: here.name, summary: 'Looked around ' + here.name + '.', options: areaOpts(here) });
+          const fresh = bits.filter(Boolean); st.areaLooks = (st.areaLooks || 0) + 1; /* Claude (Primal playtest), 2026-12-12: take turns, so a second look tells you something new */
+          return geoSay({ narration: 'You look over ' + here.name + '. ' + (fresh.length ? fresh[(st.areaLooks - 1) % fresh.length] : pick(bits)), scene: here.name, summary: 'Looked around ' + here.name + '.', options: areaOpts(here) });
         }
         return geoSay({ narration: 'The party holds at ' + here.name + '. ' + words(here.desc || '', 36) + (st.geo.cleared[here.id] ? ' The boss is down.' : ' ' + words(here.bossNote || '', 24)), scene: here.name, summary: 'At ' + here.name + '.', options: areaOpts(here) });
       }
@@ -2865,7 +2908,7 @@ function words(s, n) {
           return geoSay({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
         }
         if (st.quote && !/\b(buy|sell)\b/.test(said)) st.quote = null;
-        if (/\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|shop|store|merchant|gear|supplies)\b/.test(said)) {
+        if (/\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|traders?|shop|store|merchant|gear|supplies|haggle|bargain|strike a deal)\b/.test(said)) { // Claude, 2026-12-12 (playtest): + trader, haggle, strike a deal
           const act = /\bsell\b/.test(said) ? 'sell' : 'buy';
           const qty = +((said.match(/\b(\d+)\s*(?:x|×)?\s+[a-z]/) || [])[1] || 1);
           const q = await shopQuote(world, mode, said, act, qty);
@@ -2902,8 +2945,8 @@ function words(s, n) {
       // searches and looking around all got "goes about its day" back, word for word, every time.
       else if (/\b(healer|physician|apothecary|doctor|medic)\b/.test(said)) { narration = `A healer in ${T.name} cleans and binds your wounds. Everyone is back to full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); }
       else if (/\bvisit\b/.test(said) && merch.some(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0]))) narration = `${merch.find(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0])).replace(/\s*\(([^)]*)\)/, ' ($1)')} spreads wares on the counter and names fair prices. ` + pick(['You can buy basic gear and food here at normal prices.', 'Name what you want, like "buy rope" or "sell a dagger", and you get a price.', 'Shops here pay half the listed price for anything you sell.']);
-      else if (/\b(attack|fight|kill|charge|strike|draw (?:my|a) (?:weapon|blade|sword))\b/.test(said)) narration = `There is nothing here to fight: ${T.name} is a safe haven, and nobody is threatening you. Trouble waits out on the road.`;
-      else if (/\b(search|loot|look around|look for|explore|scout|investigate)\b/.test(said)) narration = `You take a good look around ${T.name}. ${merch.length ? 'Traders here: ' + merch.slice(0, 3).map(m => m.replace(/\s*\(.*\)/, '')).join(', ') + '. ' : ''}The talk is all about one thing: ${T.trouble}`;
+      else if (/\b(attack|fight|kill|charge|strike(?! (?:a|the) (?:deal|bargain))|draw (?:my|a) (?:weapon|blade|sword))\b/.test(said)) narration = `There is nothing here to fight: ${T.name} is a safe haven, and nobody is threatening you. Trouble waits out on the road.`;
+      else if (/\b(search|loot|look around|look for|explore|scout|investigate)\b/.test(said)) narration = (st.townLooks = (st.townLooks || 0) + 1) % 2 === 0 && T.desc ? `You walk ${T.name} again and take in the place itself. ${words(blurb(T.desc, 2) || T.desc, 40)} If you want trouble, the local map shows where it waits.` /* Claude (Primal playtest), 2026-12-12: a second look no longer repeats the first word for word */ : `You take a good look around ${T.name}. ${merch.length ? 'Traders here: ' + merch.slice(0, 3).map(m => m.replace(/\s*\(.*\)/, '')).join(', ') + '. ' : ''}The talk is all about one thing: ${T.trouble}`;
       else if (/\b(visit|shop|buy|sell|trade|merchant|store|gear|supplies)\b/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
       else if (/\b(bind|bandage|tend|patch|first aid|heal)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: "Bind wounds" in town was ignored
         restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
@@ -3051,9 +3094,23 @@ function words(s, n) {
         if (!r.fumble && (r.crit || r.total >= tgt.ac)) { // a natural 20 always hits, a natural 1 always misses
           const expr = r.crit ? strikeExpr(c).replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : strikeExpr(c);
           const dmg = await dice(tools, expr, r.who + (r.crit ? ' critical damage' : ' damage'));
+          /* Claude, 2026-12-12 (playtest): Paladins and Rangers played like plain fighters with fewer hit points. A Paladin
+             (level 2+) now spends a slot on Divine Smite the first time they hit in a fight (+2d8), and a Ranger (level 2+)
+             marks their quarry with Hunter's Mark (+1d6 on every hit). Slots come back on a rest with st.healUse. */
+          let bonus = 0, bonusTxt = '';
+          const lvC = +((c && c.level) || 1), hu = st.healUse || (st.healUse = {}), fx = foe.fx || (foe.fx = {});
+          if (c && /paladin/i.test(c.cls) && lvC >= 2 && !fx[c.name + ':smite'] && (hu[c.name + ':smite'] || 0) < (lvC >= 5 ? 4 : lvC >= 3 ? 3 : 2)) {
+            const sm = await dice(tools, (r.crit ? '4d8' : '2d8'), r.who + ' Divine Smite');
+            bonus += sm.total; bonusTxt += ', with ' + sm.total + ' from Divine Smite'; fx[c.name + ':smite'] = true; hu[c.name + ':smite'] = (hu[c.name + ':smite'] || 0) + 1;
+          }
+          if (c && /ranger/i.test(c.cls) && lvC >= 2) {
+            if (!fx[c.name + ':mark'] && (hu[c.name + ':mark'] || 0) < (lvC >= 5 ? 4 : lvC >= 3 ? 3 : 2)) { fx[c.name + ':mark'] = true; hu[c.name + ':mark'] = (hu[c.name + ':mark'] || 0) + 1; }
+            if (fx[c.name + ':mark']) { const hm = await dice(tools, (r.crit ? '2d6' : '1d6'), r.who + " Hunter's Mark"); bonus += hm.total; bonusTxt += ', with ' + hm.total + " from Hunter's Mark"; }
+          }
+          dmg.total += bonus;
           tgt.hp -= Math.max(1, dmg.total);
           const spell = cantripOf(c);
-          lines.push((spell ? r.who + "'s " + spell : r.who) + (r.crit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+          lines.push((spell ? r.who + "'s " + spell : r.who) + (r.crit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
           // Claude, 2026-12-12 (playtest): a foe that fell while others fought on got no line, so players didn't know it was gone.
           if (tgt.hp <= 0 && pack.some(m => m !== tgt && m.hp > 0)) lines.push(tgt.name + ' drops.');
         } else lines.push((cantripOf(c) ? r.who + "'s " + cantripOf(c) : r.who) + ' misses ' + tgt.name + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
@@ -3168,10 +3225,10 @@ function words(s, n) {
           requests = attackAsks(chars, ac, 'Against ' + living.map(m => m.name + ' (AC ' + m.ac + ', ' + Math.max(0, m.hp) + ' hp)').join(', ') + '.');
           st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
         }
-        lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + ' hit points').join('. ') + '.');
+        lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + (Math.max(0, m.hp) === 1 ? ' hit point' : ' hit points')).join('. ') + '.');
       }
       st.phase = dead && geoPhase ? geoPhase : '';
-      if (dive && dead) watches = Math.max(0, watches - 1); // Claude, 2026-12-12: a watch is 4 hours, so a fight costs one watch in all, not one per round
+      if (dive && dead && !(foe && foe.watch)) watches = Math.max(0, watches - 1); /* Claude (Primal playtest), 2026-12-12: a brawl with the Lobby watch does not run the floor timer, which starts when you head out */ // Claude, 2026-12-12: a watch is 4 hours, so a fight costs one watch in all, not one per round
       st.watches = watches;
       remember();
       return finishTable({
@@ -3249,8 +3306,11 @@ function words(s, n) {
 
     const asked = /search|look|investigate|ask|talk|sneak|persuade|climb|listen|check|open|follow|hide/.test(said);
     if (asked) {
-      const ruleHere = ruleSentence(beat.text);
-      const rule = ruleHere || ruleSentence(beatBlob);
+      // Claude (Primal playtest), 2026-12-12: "I talk to the nearest person" called for a Constitution save (a rival's poison
+      // needles in the tournament table). A save is something done to you, so a chosen action takes its own skill instead.
+      const noSave = r => (r && !/\bsav(e|ing throw)\b/i.test(r.roll) ? r : null);
+      const ruleHere = noSave(ruleSentence(beat.text));
+      const rule = ruleHere || noSave(ruleSentence(beatBlob));
       const ruleBeat = ruleHere ? beat : (beats.find(b => ruleSentence(b.text)) || beat);
       const skill = rule ? rule.roll : (/sneak|hide/.test(said) ? 'Stealth check' : /ask|talk|persuade/.test(said) ? 'Persuasion check' : /climb|force|break/.test(said) ? 'Athletics check' : 'Perception check');
       const dc = rule ? rule.dc : 12;
@@ -3268,7 +3328,8 @@ function words(s, n) {
       });
     }
 
-    if (style !== 'story') {
+    // Claude (Primal playtest), 2026-12-12: in a story-style game "I attack the closest enemy" moved the story on with no fight.
+    if (style !== 'story' || /\b(attack|fight|charge|strike|kill|draw (?:my|a|our) (?:weapon|blade|sword)s?)\b/.test(said)) {
       const bridge = blurb(beat.text, 1);
       return startFight(bridge && !/Lair Actions|Regional Effects/.test(bridge) ? bridge : '');
     }
@@ -3341,8 +3402,8 @@ function words(s, n) {
     if (o.town) body.town = o.town;
     if (o.dive && o.diveObj) body.dive = o.diveObj;
     else if (o.dive) body.dive = { floor: curDive ? curDive.floor : 1, watchesLeft: o.watches, watchesTotal: curDive ? curDive.total : 6 }; // Claude, 2026-12-12: was always floor 1, which sent the page back to Floor 1
-    if (o.dive && curDive && curDive.floor < 9 && !body.requests.length && !o.combatants && !o.diveObj && o.scene !== curDive.lobby && o.watches <= curDive.total / 2 && !body.options.some(x => /stairwell/i.test(x)))
-      body.options = body.options.slice(0, 2).concat('Take the stairwell to Floor ' + (curDive.floor + 1));
+    if (o.dive && curDive && curDive.floor < 9 && !body.requests.length && !o.combatants && !o.diveObj && !(curDive.lobby && String(o.scene || '').startsWith(curDive.lobby)) && o.watches <= curDive.total / 2 && !body.options.some(x => /stairwell/i.test(x)))
+      body.options = body.options.slice(0, 2).concat('Take the stairwell to Floor ' + (curDive.floor + 1)); // Claude (Primal playtest), 2026-12-12: not in the Lobby ("The Gate Hall: the watch" after a brawl offered a stairwell that did nothing)
     if (o.positions) body.positions = o.positions;
     else if ((o.chars || []).length && o.combatants) {
       const pos = {};
