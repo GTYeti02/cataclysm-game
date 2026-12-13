@@ -3121,22 +3121,6 @@ function words(s, n) {
       const target = pickArea(said);
 
       const doTravel = async (fromId, toId) => {
-        /* Claude (QoL), 2026-12-13: "Fast travel to X" for a place the party has already reached (st.geo.seen, or the
-           town): the trip still takes its hours (and Dive watches) but makes no encounter rolls on a route the party knows. */
-        if (/\bfast[- ]?travel/.test(said)) {
-          const seen = st.geo.seen || [];
-          if (toId === 'town' || seen.includes(toId)) {
-            const fa = fromId === 'town' ? null : areaOf(G, fromId), ta = toId === 'town' ? null : areaOf(G, toId);
-            const hours = fa && ta ? Math.max(1, Math.abs(fa.hours - ta.hours)) : ((ta || fa) || { hours: 1 }).hours;
-            const nw = Math.max(1, Math.ceil(hours / 4));
-            if (dive) watches = Math.max(0, watches - nw);
-            st.geo.at = toId; st.geo.dest = null; st.phase = ta ? 'area' : 'town';
-            const travel = { from: fromId, to: toId, hours, watches: nw, fast: true, rolls: [], encounter: null };
-            const lead = 'The party fast travels ' + (ta ? 'to ' + ta.name : 'back to ' + st.town.name) + ' by a road it already knows (' + hours + 'h, ' + nw + ' watch' + (nw > 1 ? 'es' : '') + '). No trouble on the way. ';
-            if (ta) return geoSay({ narration: lead + words(ta.desc || '', 28), scene: ta.name, summary: 'Fast travelled to ' + ta.name + '.', options: areaOpts(ta), travel });
-            return geoSay({ narration: lead + st.town.name + ' is safe.', scene: st.town.name, summary: 'Fast travelled back to ' + st.town.name + '.', options: ['Visit the shops', 'Check the quest board', 'Rest for the night'], travel });
-          }
-        }
         const leg = await travelLeg(world, mode, fromId, toId, geoParty, tools);
         if (dive) watches = Math.max(0, watches - (leg.watches || 0));
         const dest = toId === 'town' ? null : areaOf(G, toId);
@@ -3152,7 +3136,6 @@ function words(s, n) {
           return body;
         }
         st.geo.at = toId; st.geo.dest = null;
-        if (dest) { st.geo.seen = st.geo.seen || []; if (!st.geo.seen.includes(toId)) st.geo.seen.push(toId); } // Claude (QoL), 2026-12-13: for fast travel
         st.phase = dest ? 'area' : 'town';
         let extra = '';
         const findLoot = [];
@@ -3176,7 +3159,7 @@ function words(s, n) {
       const sayMap = () => geoSay({ narration: 'The local map shows: ' + mapTxt() + '. Easy ground is close to town and harder ground is farther. Travel in town is safe; the DM rolls a d20 each watch on the road (18 or more is an encounter on open ground).', scene: st.town.name, summary: 'Looked at the local map.', options: mapOpts(), map: { town: st.town.name, areas: sorted.map(a => ({ id: a.id, name: a.name, hours: a.hours, terrain: a.terrain, band: a.band, boss: a.boss, enemies: a.enemies.map(x => x.name), cleared: !!st.geo.cleared[a.id] })) } });
 
       if (st.phase === 'area' && here) {
-        if ((/\b(return|go back|head back|back to|leave)\b/.test(said) || (/\bfast[- ]?travel/.test(said) && normName(said).includes(normName(st.town.name)))) && !(target && target.id !== here.id)) return doTravel(here.id, 'town'); // Claude (QoL), 2026-12-13: or "fast travel to <town>"
+        if (/\b(return|go back|head back|back to|leave)\b/.test(said) && !(target && target.id !== here.id)) return doTravel(here.id, 'town');
         if (target && target.id !== here.id && goVerb) return doTravel(here.id, target.id);
         const map = st.geo.maps.find(m => m.area === here.id);
         if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map && !/\b(bodies|body|corpses?)\b/.test(said)) {
@@ -3786,7 +3769,6 @@ function words(s, n) {
       if (st.geo && foe.geo) geoPhase = (foe.geo.travelTo ? foe.geo.travelTo !== 'town' : !!foe.geo.area) ? 'area' : 'town';
       if (dead && foe.geo && st.geo) {
         if (foe.geo.travelTo) st.geo.at = foe.geo.travelTo;
-        if (foe.geo.travelTo && foe.geo.travelTo !== 'town') { st.geo.seen = st.geo.seen || []; if (!st.geo.seen.includes(foe.geo.travelTo)) st.geo.seen.push(foe.geo.travelTo); } // Claude (QoL), 2026-12-13
         st.geo.dest = null;
         if (foe.geo.area) st.geo.at = foe.geo.area;
         if (foe.geo.boss) {
@@ -3831,6 +3813,20 @@ function words(s, n) {
         const fallen = pack.map(m => m.name);
         lines.push(fallen.length > 1 ? fallen.slice(0, -1).join(', ') + ' and ' + fallen[fallen.length - 1] + (fallen.length === 2 ? ' are both down.' : ' are all down.') : (fallen[0] || 'The foe') + ' drops.');
         lines.push(...cameTo);
+        /* Claude Duet, 2026-12-13 (crafting tables, GM guide "Salvage after a fight"): a won fight in a map area that isn't the
+           boss gives salvage on a d6 roll of 5 or 6: one material from that area's hidden map, at random. */
+        if (foe.geo && foe.geo.area && !foe.geo.boss && st.geo) {
+          const ga = areaOf(await geo(world, mode), foe.geo.area);
+          const mats = ga && ga.hiddenMap ? [].concat(...ga.hiddenMap.spots.map(s => s.items.filter(i => i.kind === 'good'))) : [];
+          if (mats.length) {
+            const sr = await dice(tools, '1d6', 'salvage');
+            if (sr.total >= 5) {
+              const m = pick(mats), sw = who || (chars[0] || {}).name;
+              loot.push({ who: sw, item: m.name });
+              lines.push('Salvage: ' + (sw || 'the party') + ' pulls ' + withArticle(m.name.toLowerCase()) + ' out of the wreck of the fight.');
+            }
+          }
+        }
         if (floorBossDown) lines.push(curDive && curDive.floor >= 9 ? 'The floor boss is down. The season is over, and you are still standing.' : 'The floor boss is down. The crowd goes wild, and the stairwell down is yours whenever you want it.');
         if (finale) { st.done = true; lines.push('That was the last of it: ' + String(st.adv || 'the job').replace(/\s*\(level[^)]*\)/, '') + ' is done.' + (st.town ? ' You can head back to ' + st.town.name + ' to rest and find new work.' : '')); }
       } else {
