@@ -158,7 +158,7 @@
   },
   {
    "id": "2026-12-12-02",
-   "text": "Veils stay shut until your parties are strong enough (level 7, 11 or 14 depending on the world's setting). Look for 🔒 on each world."
+   "text": "Veils stay shut until your parties are strong enough (level 7, 11 or 14 depending on the world's setting). Look for \ud83d\udd12 on each world."
   },
   {
    "id": "2026-12-12-03",
@@ -166,7 +166,7 @@
   },
   {
    "id": "2026-12-12-04",
-   "text": "Random names for worlds, parties and heroes. Tap 🎲 for another."
+   "text": "Random names for worlds, parties and heroes. Tap \ud83c\udfb2 for another."
   },
   {
    "id": "2026-12-12-05",
@@ -174,11 +174,15 @@
   },
   {
    "id": "2026-12-12-30",
-   "text": "Pantheon: each world now shows its sub-god's portrait, Machine Age worlds get a steel ring and a satellite, Primal Age worlds a gold qi halo, and a ＋ New world spot sits in the empty space."
+   "text": "Pantheon: each world now shows its sub-god's portrait, Machine Age worlds get a steel ring and a satellite, Primal Age worlds a gold qi halo, and a \uff0b New world spot sits in the empty space."
   },
   {
    "id": "2026-12-12-31",
    "text": "Choose which modes use the AI Dungeon Master. Home menu, Dungeon Master card: switch the AI off for any mode and that mode uses the free Table DM. Pantheon starts on the Table DM to save AI usage."
+  },
+  {
+   "id": "2026-12-12-40",
+   "text": "Pixel-art combat: swings, arrows, bullets and spells now animate when anyone attacks, with hits, misses and critical hits. Equipping gear plays a little flourish too. Turn it off with \u2728 in the More menu."
   }
  ]
 }
