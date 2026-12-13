@@ -202,11 +202,11 @@
   },
   {
    "id": "2026-12-13-20",
-   "text": "Quick tools for solo play, above the action box: battle speed 2× or 4×, a loot filter that sells or leaves junk, auto-equip of clear upgrades with saved gear sets, a craft queue, and fast travel to places you've already reached. Your pack can now be sorted, filtered and compared, and has a stash. Heroes who haven't picked a weapon now hold the one that hits hardest, not the one with the fanciest name."
+   "text": "Quick tools for solo play, above the action box: battle speed 2\u00d7 or 4\u00d7, a loot filter that sells or leaves junk, auto-equip of clear upgrades with saved gear sets, a craft queue, and fast travel to places you've already reached. Your pack can now be sorted, filtered and compared, and has a stash. Heroes who haven't picked a weapon now hold the one that hits hardest, not the one with the fanciest name."
   },
   {
-   "id": "2026-12-13-30",
-   "text": "Fights now show a small battle scene in place of the grid: your party's pixel art on the left, the enemies on the right, with health bars and pixel attacks, hits and misses as they happen. The dice roll out of sight and the story tells what happened, one line per blow, in a bigger, easier-to-read feed. Tap 🎲 on the scene to see the dice again, or ▦ for the old grid."
+   "id": "2026-12-13-21",
+   "text": "When your hero goes down in a fight, a companion who can heal now runs to you first. If nobody can heal, the one best at Medicine tries to stop the bleeding, and training in Medicine now counts."
   }
  ]
 }

@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const P = 3;                                   // screen pixels per art pixel
-  const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('goc-fx') === 'off' || (window.gocSpeed && +window.gocSpeed() >= 4) || !!(window.gocScene && window.gocScene.active()); } catch (e) { return false; } }; // Claude Duet, 2026-12-13: the battle scene (app/scene.js) animates fights in place, so no pop-up while it shows
+  const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('goc-fx') === 'off' || (window.gocSpeed && +window.gocSpeed() >= 4); } catch (e) { return false; } };
   const seen = {}; let started = {};             // per game: newest timestamp already shown
   const queue = []; let busy = false;
 
@@ -232,7 +232,7 @@
         const newest = entries[entries.length - 1].ts || 0;
         if (!(ctx.gid in seen)) { seen[ctx.gid] = newest; return; }          // first look at a game: show nothing old
         const fresh = entries.filter(e => (e.ts || 0) > seen[ctx.gid]); seen[ctx.gid] = Math.max(seen[ctx.gid], newest);
-        if (reduce() || (window.gocScene && window.gocScene.owns && window.gocScene.owns()) || document.visibilityState === 'hidden') return; // Claude Duet: the battle scene tells this game's fights
+        if (reduce() || document.visibilityState === 'hidden') return;
         const atks = []; fresh.forEach(e => attacksOf(e).forEach(a => atks.push(a)));
         atks.slice(-4).forEach(a => push(() => playAttack(ctx, a)));
       } catch (e) {}
