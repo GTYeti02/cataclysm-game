@@ -3813,6 +3813,20 @@ function words(s, n) {
         const fallen = pack.map(m => m.name);
         lines.push(fallen.length > 1 ? fallen.slice(0, -1).join(', ') + ' and ' + fallen[fallen.length - 1] + (fallen.length === 2 ? ' are both down.' : ' are all down.') : (fallen[0] || 'The foe') + ' drops.');
         lines.push(...cameTo);
+        /* Claude Duet, 2026-12-13 (crafting tables, GM guide "Salvage after a fight"): a won fight in a map area that isn't the
+           boss gives salvage on a d6 roll of 5 or 6: one material from that area's hidden map, at random. */
+        if (foe.geo && foe.geo.area && !foe.geo.boss && st.geo) {
+          const ga = areaOf(await geo(world, mode), foe.geo.area);
+          const mats = ga && ga.hiddenMap ? [].concat(...ga.hiddenMap.spots.map(s => s.items.filter(i => i.kind === 'good'))) : [];
+          if (mats.length) {
+            const sr = await dice(tools, '1d6', 'salvage');
+            if (sr.total >= 5) {
+              const m = pick(mats), sw = who || (chars[0] || {}).name;
+              loot.push({ who: sw, item: m.name });
+              lines.push('Salvage: ' + (sw || 'the party') + ' pulls ' + withArticle(m.name.toLowerCase()) + ' out of the wreck of the fight.');
+            }
+          }
+        }
         if (floorBossDown) lines.push(curDive && curDive.floor >= 9 ? 'The floor boss is down. The season is over, and you are still standing.' : 'The floor boss is down. The crowd goes wild, and the stairwell down is yours whenever you want it.');
         if (finale) { st.done = true; lines.push('That was the last of it: ' + String(st.adv || 'the job').replace(/\s*\(level[^)]*\)/, '') + ' is done.' + (st.town ? ' You can head back to ' + st.town.name + ' to rest and find new work.' : '')); }
       } else {

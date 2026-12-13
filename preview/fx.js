@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const P = 3;                                   // screen pixels per art pixel
-  const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('goc-fx') === 'off'; } catch (e) { return false; } };
+  const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('goc-fx') === 'off' || (window.gocSpeed && +window.gocSpeed() >= 4); } catch (e) { return false; } };
   const seen = {}; let started = {};             // per game: newest timestamp already shown
   const queue = []; let busy = false;
 
@@ -105,10 +105,13 @@
     el.innerHTML = ''; el.classList.toggle('flip', !!flip);
     const c = (ctx.chars || []).find(x => x.name === name);
     if (c && ctx.sprite) { try { el.innerHTML = ctx.sprite(c); return c; } catch (e) {} }
+    try { if (typeof window.pxMonsterSVG === 'function') { const m = window.pxMonsterSVG(name || 'foe'); if (m) { el.innerHTML = m; return null; } } } catch (e) {}   // Claude Duet's bigger foes, when present
     el.appendChild(foeCanvas(name || 'foe')); return null;
   }
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const frames = (ms, f) => new Promise(res => { const t0 = performance.now(); const step = now => { const t = Math.min(1, (now - t0) / ms); cx.clearRect(0, 0, W, H); f(t); if (t < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  /* battle speed from qol.js (QoL thread): 1, 2 or 4. Animations run that much faster; at 4x they are skipped. */
+  const spd = () => { try { const v = +(window.gocSpeed && window.gocSpeed()); return v >= 1 ? v : 1; } catch (e) { return 1; } };
+  const sleep = ms => new Promise(r => setTimeout(r, ms / spd()));
+  const frames = (ms0, f) => new Promise(res => { const ms = ms0 / spd(); const t0 = performance.now(); const step = now => { const t = Math.min(1, (now - t0) / ms); cx.clearRect(0, 0, W, H); f(t); if (t < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
   const lerp = (a, b, t) => a + (b - a) * t;
 
   /* ---------- effects (all in art pixels) ---------- */
@@ -195,7 +198,7 @@
     T.innerHTML = `<b class="eq">${it.on ? 'Equipped' : 'Unequipped'}</b><br>${esc(it.name)}`;
     box.classList.add('on'); size(); const mag = ctx.magic && ctx.magic(it.item), pal = mag ? FX.force : it.c.world === 'P' ? FX.qi : FX.tech;
     const C = [W / 2, H - 26];
-    ic.animate(it.on ? [{ transform: 'translate(-50%,0) scale(1.4)', opacity: 1 }, { transform: 'translate(-50%,70px) scale(.5)', opacity: 0 }] : [{ transform: 'translate(-50%,70px) scale(.5)', opacity: 0 }, { transform: 'translate(-50%,-10px) scale(1.2)', opacity: 1 }], { duration: 520, easing: 'ease-in', fill: 'forwards' });
+    ic.animate(it.on ? [{ transform: 'translate(-50%,0) scale(1.4)', opacity: 1 }, { transform: 'translate(-50%,70px) scale(.5)', opacity: 0 }] : [{ transform: 'translate(-50%,70px) scale(.5)', opacity: 0 }, { transform: 'translate(-50%,-10px) scale(1.2)', opacity: 1 }], { duration: 520 / spd(), easing: 'ease-in', fill: 'forwards' });
     await frames(820, t => {
       const tt = it.on ? Math.max(0, (t - .45) / .55) : t;
       for (let i = 0; i < 16; i++) { const a = i * .3927 + t * 3, r = 6 + tt * 18; if (tt > 0) px(C[0] + Math.cos(a) * r, C[1] + Math.sin(a) * r * .55, pal[(i + Math.floor(t * 8)) % 4], i % 4 ? 1 : 2, i % 4 ? 1 : 2); }

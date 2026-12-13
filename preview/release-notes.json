@@ -187,6 +187,18 @@
   {
    "id": "2026-12-13-01",
    "text": "Sharper heroes: every portrait is now high-definition pixel art with real shading and lighting. Each race also has several body builds (slim, athletic, heavyset, tall, short and more); pick one with the Build arrows when you make or restyle your hero."
+  },
+  {
+   "id": "2026-12-13-10",
+   "text": "New in single player: the 🤖 Auto button. Pick what to farm (an enemy, a boss, a material or plain XP), or auto craft, train or attune. Set when it stops (low hit points, full bags, a count, a rare drop) and it tells you what it got when it's done. Tap anything to take control."
+  },
+  {
+   "id": "2026-12-13-11",
+   "text": "New: ▶️ Autoplay. Your hero plays on by itself and stops for the big choices: boss fights, choices that move your alignment, story choices and spending. Let it choose, or take control any time."
+  },
+  {
+   "id": "2026-12-13-12",
+   "text": "Crafting tables in every town, the Lobby and the Gate Hall, with bench recipes for each age, plus rules for training and attunement in the player's guides. Fights near town can now drop a crafting material as salvage."
   }
  ]
 }
