@@ -2097,7 +2097,7 @@ function words(s, n) {
   // Claude, 2026-12-12 (playtest): casters' attacks read as weapon swings; now the line names the cantrip.
   function cantripOf(c) {
     const k = String((c || {}).cls || '');
-    return /wizard|sorcerer/i.test(k) ? 'Fire Bolt' : /warlock/i.test(k) ? 'Eldritch Blast' : /cleric/i.test(k) ? 'Sacred Flame' : /druid/i.test(k) ? 'Produce Flame' : '';
+    return /wizard|sorcerer/i.test(k) ? 'Fire Bolt' : /warlock/i.test(k) ? 'Eldritch Blast' : /cleric/i.test(k) ? 'Sacred Flame' : /druid/i.test(k) ? 'Produce Flame' : /bard/i.test(k) ? 'Vicious Mockery' : ''; // Claude (helper), 2026-12-12: Bards mock
   }
   function strikeExpr(c) {
     c = c || {};
@@ -2114,7 +2114,8 @@ function words(s, n) {
     if (/cleric/i.test(cls)) return tierN + 'd8' + (lv >= 8 ? sg(mod(s.wis)) : '');
     if (/druid/i.test(cls)) return tierN + 'd8';
     if (/warlock/i.test(cls)) return '1d10' + (lv >= 2 ? sg(mod(s.cha)) : '');
-    if (/bard/i.test(cls)) return '1d8' + sg(mod(Math.max(s.dex || 10, s.str || 10)));
+    // Claude (helper), 2026-12-12 (balance): Vicious Mockery, 1d4 psychic (2d4 at 5th, 3d4 at 11th, 4d4 at 17th); the foe also has disadvantage on its next attack.
+    if (/bard/i.test(cls)) return (lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1) + 'd4';
     if (/sinful/i.test(cls)) {
       const sub = String(c.sub || '');
       const wpn = /wrath/i.test(sub) ? '2d6' : /gluttony/i.test(sub) ? '1d10' : /envy|lust/i.test(sub) ? '1d4' : /greed/i.test(sub) ? '1d6' : '1d8';
@@ -2662,7 +2663,8 @@ function words(s, n) {
       return null;
     }
     // Healers keep one slot back for healing; wizards and sorcerers keep one back for Shield.
-    const canCast = c => slotsLeft(c) >= 2 && !(st.combat && st.combat.fx && st.combat.fx[c.name + ':beast'] > 0); // Grok: no spells in beast form
+    // Claude (helper), 2026-12-12 (balance): a Warlock has only a few pact slots and no healing to save them for, so it may spend the last one.
+    const canCast = c => slotsLeft(c) >= (isK(c, /warlock/i) ? 1 : 2) && !(st.combat && st.combat.fx && st.combat.fx[c.name + ':beast'] > 0); // Grok: no spells in beast form
     const spellDC = c => { const s = c.stats || {}; const k = String(c.cls || ''); const m = /wizard/i.test(k) ? s.int : /cleric|druid/i.test(k) ? s.wis : s.cha; return 8 + prof(lvOf(c)) + mod(m); };
     async function healTurn(force) { // force: { actor, target } when a companion runs to a downed hero
       const healL = [], healC = [];
@@ -3121,6 +3123,22 @@ function words(s, n) {
       const target = pickArea(said);
 
       const doTravel = async (fromId, toId) => {
+        /* Claude (QoL), 2026-12-13: "Fast travel to X" for a place the party has already reached (st.geo.seen, or the
+           town): the trip still takes its hours (and Dive watches) but makes no encounter rolls on a route the party knows. */
+        if (/\bfast[- ]?travel/.test(said)) {
+          const seen = st.geo.seen || [];
+          if (toId === 'town' || seen.includes(toId)) {
+            const fa = fromId === 'town' ? null : areaOf(G, fromId), ta = toId === 'town' ? null : areaOf(G, toId);
+            const hours = fa && ta ? Math.max(1, Math.abs(fa.hours - ta.hours)) : ((ta || fa) || { hours: 1 }).hours;
+            const nw = Math.max(1, Math.ceil(hours / 4));
+            if (dive) watches = Math.max(0, watches - nw);
+            st.geo.at = toId; st.geo.dest = null; st.phase = ta ? 'area' : 'town';
+            const travel = { from: fromId, to: toId, hours, watches: nw, fast: true, rolls: [], encounter: null };
+            const lead = 'The party fast travels ' + (ta ? 'to ' + ta.name : 'back to ' + st.town.name) + ' by a road it already knows (' + hours + 'h, ' + nw + ' watch' + (nw > 1 ? 'es' : '') + '). No trouble on the way. ';
+            if (ta) return geoSay({ narration: lead + words(ta.desc || '', 28), scene: ta.name, summary: 'Fast travelled to ' + ta.name + '.', options: areaOpts(ta), travel });
+            return geoSay({ narration: lead + st.town.name + ' is safe.', scene: st.town.name, summary: 'Fast travelled back to ' + st.town.name + '.', options: ['Visit the shops', 'Check the quest board', 'Rest for the night'], travel });
+          }
+        }
         const leg = await travelLeg(world, mode, fromId, toId, geoParty, tools);
         if (dive) watches = Math.max(0, watches - (leg.watches || 0));
         const dest = toId === 'town' ? null : areaOf(G, toId);
@@ -3136,6 +3154,7 @@ function words(s, n) {
           return body;
         }
         st.geo.at = toId; st.geo.dest = null;
+        if (dest) { st.geo.seen = st.geo.seen || []; if (!st.geo.seen.includes(toId)) st.geo.seen.push(toId); } // Claude (QoL), 2026-12-13: for fast travel
         st.phase = dest ? 'area' : 'town';
         let extra = '';
         const findLoot = [];
@@ -3159,7 +3178,7 @@ function words(s, n) {
       const sayMap = () => geoSay({ narration: 'The local map shows: ' + mapTxt() + '. Easy ground is close to town and harder ground is farther. Travel in town is safe; the DM rolls a d20 each watch on the road (18 or more is an encounter on open ground).', scene: st.town.name, summary: 'Looked at the local map.', options: mapOpts(), map: { town: st.town.name, areas: sorted.map(a => ({ id: a.id, name: a.name, hours: a.hours, terrain: a.terrain, band: a.band, boss: a.boss, enemies: a.enemies.map(x => x.name), cleared: !!st.geo.cleared[a.id] })) } });
 
       if (st.phase === 'area' && here) {
-        if (/\b(return|go back|head back|back to|leave)\b/.test(said) && !(target && target.id !== here.id)) return doTravel(here.id, 'town');
+        if ((/\b(return|go back|head back|back to|leave)\b/.test(said) || (/\bfast[- ]?travel/.test(said) && normName(said).includes(normName(st.town.name)))) && !(target && target.id !== here.id)) return doTravel(here.id, 'town'); // Claude (QoL), 2026-12-13: or "fast travel to <town>"
         if (target && target.id !== here.id && goVerb) return doTravel(here.id, target.id);
         const map = st.geo.maps.find(m => m.area === here.id);
         if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map && !/\b(bodies|body|corpses?)\b/.test(said)) {
@@ -3462,7 +3481,8 @@ function words(s, n) {
         if (buddy) {
           const h = await healTurn({ actor: buddy, target: downHero });
           lines.push(...h.lines); changes.push(...h.changes);
-          for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === buddy.name) attackRolls.splice(i, 1);
+          // Claude (helper), 2026-12-12 (balance): Healing Word is a bonus action, so the healer still attacks this turn.
+          if (!h.lines.some(l => /Healing Word/.test(l))) for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === buddy.name) attackRolls.splice(i, 1);
         }
       }
       /* Claude, 2026-12-12 (class powers): what each hero does at the start of their turn, before the attack rolls land.
@@ -3513,9 +3533,10 @@ function words(s, n) {
           for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
           continue;
         }
-        const sp = !fx[n + ':spell'] && canCast(c) && bigSpell(c, living().length);
+        // Claude (helper), 2026-12-12 (balance): a levelled spell once a round (was once a fight), keeping a slot in reserve.
+        const sp = !rnd[n + ':spell'] && canCast(c) && bigSpell(c, living().length);
         if (sp && sp.area) {
-          fx[n + ':spell'] = true; spendSlot(c); useOne(c, 'big');
+          rnd[n + ':spell'] = true; spendSlot(c); useOne(c, 'big');
           for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
           if (sp.area === 'aura') { fx[n + ':aura'] = sp.dice; lines.push(n + ' calls down Spirit Guardians: spirits whirl around the party and tear at every foe.'); }
           else {
@@ -3582,9 +3603,9 @@ function words(s, n) {
         }
         if (!r.fumble && (r.crit || r.total >= tgt.ac)) { // a natural 20 always hits, a natural 1 always misses
           // Claude, 2026-12-12 (class powers): a caster's first hit in a fight can be a levelled spell instead of the cantrip.
-          const sp1 = c && !r.power && !fx[c.name + ':spell'] && canCast(c) && bigSpell(c, pack.filter(m => m.hp > 0).length);
+          const sp1 = c && !r.power && !rnd[c.name + ':spell'] && canCast(c) && bigSpell(c, pack.filter(m => m.hp > 0).length);
           const useSp = sp1 && !sp1.area ? sp1 : null;
-          if (useSp) { fx[c.name + ':spell'] = true; spendSlot(c); if (useSp.big) useOne(c, 'big'); if (useSp.conc) fx[c.name + ':conc'] = { name: useSp.name, dice: useSp.dice, save: useSp.conc }; }
+          if (useSp) { rnd[c.name + ':spell'] = true; spendSlot(c); if (useSp.big) useOne(c, 'big'); if (useSp.conc) fx[c.name + ':conc'] = { name: useSp.name, dice: useSp.dice, save: useSp.conc }; }
           const beastLv = c && fx[c.name + ':beast'] > 0 ? lvOf(c) : 0; // Grok, 2026-12-12: a Druid in beast form bites
           const baseExpr = useSp ? useSp.dice : beastLv ? (beastLv >= 8 ? '2d6+4' : '2d4+2') : strikeExpr(c);
           const expr = r.crit ? baseExpr.replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : baseExpr;
@@ -3606,7 +3627,10 @@ function words(s, n) {
              (+2/+3/+4), Envy and Gluttony Indulgence (first hit each turn heals the Sin Die), Player Die (1 Mana, once a turn,
              level + 2 Mana a rest), extra Scorching Ray beams. */
           if (c && isK(c, /warlock/i)) {
-            if (!fx[c.name + ':hex'] && slotsLeft(c) >= 1) { fx[c.name + ':hex'] = true; spendSlot(c); bonusTxt += ' (' + r.who + ' lays a Hex on ' + tgt.name + ')'; }
+            /* Claude (helper), 2026-12-12 (balance): Hex lasts an hour and moves to a new foe, so one pact slot covers every
+               fight until the next rest (was a slot every fight, which left a Warlock nothing for later fights). */
+            if (!fx[c.name + ':hex'] && useCount(c, 'hex') > 0) fx[c.name + ':hex'] = true;
+            if (!fx[c.name + ':hex'] && slotsLeft(c) >= 1) { fx[c.name + ':hex'] = true; spendSlot(c); useOne(c, 'hex'); bonusTxt += ' (' + r.who + ' lays a Hex on ' + tgt.name + ')'; }
             if (fx[c.name + ':hex']) { const hx = await dice(tools, r.crit ? '2d6' : '1d6', r.who + ' Hex'); bonus += hx.total; bonusTxt += ', with ' + hx.total + ' from Hex'; }
           }
           if (c && isK(c, /sinful/i) && fx[c.name + ':indulge']) {
@@ -3663,6 +3687,12 @@ function words(s, n) {
             const es = st.essence || (st.essence = {}), got = Math.min(lvC - (es[c.name] || 0), essenceFor(tgt.cr));
             if (got > 0) { es[c.name] = (es[c.name] || 0) + got; bonusTxt += ' (' + r.who + ' Devours it: +' + got + ' Essence)'; }
           }
+          /* Claude (helper), 2026-12-12 (balance): Bards protect by debuffing, as in 5e. Vicious Mockery gives the foe
+             disadvantage on its next attack; Dissonant Whispers sends it fleeing, so it loses its attacks this round. */
+          if (c && isK(c, /bard/i) && tgt.hp > 0) {
+            if (useSp && /dissonant/i.test(useSp.name)) { (rnd.fled || (rnd.fled = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' flees in terror)'; }
+            else if (!useSp) { (rnd.mocked || (rnd.mocked = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' has disadvantage on its next attack)'; }
+          }
           const spell = useSp ? useSp.name : cantripOf(c);
           lines.push((spell ? r.who + "'s " + spell : r.who) + (r.crit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
           // Claude, 2026-12-12 (playtest): a foe that fell while others fought on got no line, so players didn't know it was gone.
@@ -3675,6 +3705,7 @@ function words(s, n) {
         for (const m of living) {
           if (!pos[m.name]) pos[m.name] = [7, 2];
           if ((rnd.stunned || {})[m.name]) { lines.push(m.name + ' is stunned and loses its attacks.'); continue; } // Grok, 2026-12-12 (class powers)
+          if ((rnd.fled || {})[m.name]) { lines.push(m.name + ' scrambles away and loses its attacks.'); continue; } // Claude (helper), 2026-12-12
           const swings = Math.max(1, m.attacks || 1);
           for (let i = 0; i < swings; i++) {
             const tgt = pickTarget(chars, pos, pos[m.name]);
@@ -3683,6 +3714,8 @@ function words(s, n) {
             const inReach = !pos[tgt.name] || cheb(pos[m.name], pos[tgt.name]) <= 1;
             if (!inReach) { lines.push(m.name + ' closes on ' + tgt.name + '.'); break; }
             const atk = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack');
+            // Claude (helper), 2026-12-12 (balance): Vicious Mockery's disadvantage (the next attack only).
+            if ((rnd.mocked || {})[m.name]) { delete rnd.mocked[m.name]; const a2 = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack (disadvantage)'); if (a2.total < atk.total) atk.total = a2.total; }
             /* Claude, 2026-12-12 (class powers): the hero's AC with Mage Armor, Qi Body, Defense style, Enhanced Defense or a
                sin's Indulgence; Shield (a reaction and a slot: +5 AC against a blow that would land); Rage halves the blow;
                Uncanny Dodge (Rogue 5th+, a reaction) halves it. One reaction a round. */
@@ -3701,6 +3734,12 @@ function words(s, n) {
                 lines.push(fa.name + ' bends the odds: ' + m.name + ' rerolls (' + atk.total + ' becomes ' + re.total + ').');
                 atk.total = re.total;
               }
+            }
+            /* Claude (helper), 2026-12-12 (balance): Cutting Words (College of Lore, 3rd level, a reaction and a Bardic
+               Inspiration use) takes the inspiration die off a blow that would land. */
+            if (atk.total >= tac && !shielded) {
+              const lb = chars.find(a => a.hp > 0 && isK(a, /bard/i) && /lore/i.test(a.sub || '') && lvOf(a) >= 3 && !rnd[a.name + ':react'] && useCount(a, 'insp') < Math.max(1, mod((a.stats || {}).cha)));
+              if (lb) { rnd[lb.name + ':react'] = true; useOne(lb, 'insp'); const cw = await dice(tools, '1d' + inspireDie(lb), lb.name + ' Cutting Words'); atk.total -= cw.total; lines.push(lb.name + "'s Cutting Words takes " + cw.total + ' off ' + m.name + "'s attack (" + atk.total + ' vs AC ' + tac + ').'); }
             }
             if (atk.total >= tac && !shielded) {
               const dmg = await dice(tools, m.dmg || '1d6+1', m.name + ' damage');
@@ -3769,6 +3808,7 @@ function words(s, n) {
       if (st.geo && foe.geo) geoPhase = (foe.geo.travelTo ? foe.geo.travelTo !== 'town' : !!foe.geo.area) ? 'area' : 'town';
       if (dead && foe.geo && st.geo) {
         if (foe.geo.travelTo) st.geo.at = foe.geo.travelTo;
+        if (foe.geo.travelTo && foe.geo.travelTo !== 'town') { st.geo.seen = st.geo.seen || []; if (!st.geo.seen.includes(foe.geo.travelTo)) st.geo.seen.push(foe.geo.travelTo); } // Claude (QoL), 2026-12-13
         st.geo.dest = null;
         if (foe.geo.area) st.geo.at = foe.geo.area;
         if (foe.geo.boss) {

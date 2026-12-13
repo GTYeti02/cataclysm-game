@@ -199,6 +199,10 @@
   {
    "id": "2026-12-13-12",
    "text": "Crafting tables in every town, the Lobby and the Gate Hall, with bench recipes for each age, plus rules for training and attunement in the player's guides. Fights near town can now drop a crafting material as salvage."
+  },
+  {
+   "id": "2026-12-13-20",
+   "text": "Quick tools for solo play, above the action box: battle speed 2\u00d7 or 4\u00d7, a loot filter that sells or leaves junk, auto-equip of clear upgrades with saved gear sets, a craft queue, and fast travel to places you've already reached. Your pack can now be sorted, filtered and compared, and has a stash. Heroes who haven't picked a weapon now hold the one that hits hardest, not the one with the fanciest name."
   }
  ]
 }
