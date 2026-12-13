@@ -136,7 +136,7 @@
   }
 
   /* ---------- the scene ---------- */
-  let root = null, key = '', last = null;
+  let root = null, key = '', last = null, fightAt = 0, holdT = 0;
   function unitHTML(u, foe, size) {
     const pic = foe ? (foeURL(u.n) ? `<img src="${foeURL(u.n)}" alt="">` : '') : (u.img ? `<img src="${esc(u.img)}" alt="">` : (u.svg || ''));
     return `<div class="gu ${foe ? 'foe' : 'pc'}${foe && famOf(u.n) === 'brute' ? ' big' : ''}" data-gu="${esc(u.n)}" style="--uw:${size}px" title="${esc(u.n)}"><div class="gsp">${pic}</div><i class="ghp"><b></b></i><span class="gnm">${esc(u.n)}</span></div>`;
@@ -168,8 +168,24 @@
     if (t.innerHTML !== txt) t.innerHTML = txt;
     const db = root.querySelector('[data-gscdice]'); db.setAttribute('aria-pressed', d.dice ? 'true' : 'false');
     const mb = root.querySelector('[data-gscmini]'); mb.textContent = d.mini ? '▸' : '▾'; mb.setAttribute('aria-label', d.mini ? 'Make the scene bigger' : 'Make the scene smaller');
-    last = d;
+    last = d; fightAt = Date.now(); if (holdT) { clearTimeout(holdT); holdT = 0; }
   }
+  /* The fight can end in the same update as its last blows. hold() keeps the scene up, marked "Battle over",
+     until those blows have played, then hands the slot back (done() re-renders it). */
+  function hold(el, done) {
+    try {
+      if (!root || !el || !el.contains(root) || !last) return false;
+      const k = spd(), min = 1600 / k, cap = 9000 / k, since = Date.now() - fightAt;
+      if (since > cap || (since > min && !busy && !queue.length)) { root = null; key = ''; return false; }
+      const t = root.querySelector('.gsct'); if (t && t.textContent !== 'Battle over') t.textContent = 'Battle over';
+      root.querySelectorAll('.gu.now').forEach(u => u.classList.remove('now'));
+      if (!holdT) holdT = setTimeout(function tick() { holdT = 0; const s = Date.now() - fightAt; if (s > cap || (s > min && !busy && !queue.length)) { root = null; key = ''; try { done && done(); } catch (e) {} } else holdT = setTimeout(tick, 300); }, 300);
+      return true;
+    } catch (e) { return false; }
+  }
+  /* the host says whether this game's fights use the scene (so app/fx.js keeps its pop-up away) */
+  function owns() { try { return active() || !!(window.gocScene.on && window.gocScene.on()); } catch (e) { return false; } }
+  async function ready() { for (let i = 0; i < 10 && !active(); i++) await wait(100); return active(); }
   function active() { try { return !!(root && document.body.contains(root) && root.offsetParent !== null && document.visibilityState !== 'hidden'); } catch (e) { return false; } }
 
   /* ---------- reading the story for animations ---------- */
@@ -260,20 +276,20 @@
   function push(j) { if (queue.length > 8) queue.splice(0, queue.length - 6); queue.push(j); pump(); }
 
   window.gocScene = {
-    fill, active, famOf,
+    fill, active, owns, hold, famOf,
     log(entries, ctx) {
       try {
         if (!ctx || !ctx.gid || !Array.isArray(entries) || !entries.length) return;
         const newest = entries[entries.length - 1].ts || 0;
         if (!(ctx.gid in seen)) { seen[ctx.gid] = newest; return; }
         const fresh = entries.filter(e => (e.ts || 0) > seen[ctx.gid]); seen[ctx.gid] = Math.max(seen[ctx.gid], newest);
-        if (!fresh.length || !active() || calm()) return;
+        if (!fresh.length || calm() || !owns()) return;
         const names = last ? last.party.map(u => u.n).concat(last.foes.map(u => u.n)) : [];
         const evs = []; fresh.filter(e => e.k === 'dm').forEach(e => eventsOf(e.text, names).forEach(v => evs.push(v)));
         for (const v of evs.slice(-10)) {
-          if (v.k === 'atk') push(() => playAtk(ctx, v));
-          else if (v.k === 'heal') push(async () => { const u = unit(v.who); if (u) { pop(u, '+' + v.amt, 'heal'); await wait(300 / spd()); } });
-          else if (v.k === 'drop') push(async () => { const u = unit(v.who); if (u) { u.classList.add('down'); await wait(250 / spd()); } });
+          if (v.k === 'atk') push(async () => { if (await ready()) await playAtk(ctx, v); });
+          else if (v.k === 'heal') push(async () => { await ready(); const u = unit(v.who); if (u) { pop(u, '+' + v.amt, 'heal'); await wait(300 / spd()); } });
+          else if (v.k === 'drop') push(async () => { await ready(); const u = unit(v.who); if (u) { u.classList.add('down'); await wait(250 / spd()); } });
         }
       } catch (e) {}
     },

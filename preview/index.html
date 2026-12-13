@@ -395,8 +395,8 @@ button.gsl:hover{border-color:var(--acc)}
 </div>
 <div id="modal"></div>
 <script src="tabledm.js?v=4c520eaf"></script>
-<script src="fx.js?v=fc813bda"></script>
-<script src="scene.js?v=d2f592cc"></script>
+<script src="fx.js?v=9c78177f"></script>
+<script src="scene.js?v=07eafca6"></script>
 <script src="auto.js?v=1811cae2"></script>
 <script>
 {
@@ -771,9 +771,11 @@ function monFrom(sec){const x=sec.x;const ab=(x.match(/^ABIL (.+)$/m)||[])[1];co
 const MW=16,MH=10;
 function tokens(){const g=G();const pcs=g.chars.map(c=>({n:c.name,pc:1}));const others=(g.init||[]).filter(x=>!x.pc&&!g.chars.some(c=>c.name===x.name)).map(x=>({n:x.name}));return[...pcs,...others]}
 /* Battle scene (Claude Duet, 2026-12-13, Jonathan: "make it a visual of the party's pixel art on the left and the enemies' pixel art on the right"): app/scene.js draws it; the grid stays one tap away (▦). */
+if(window.gocScene)gocScene.on=()=>{const g=G();return!!(g&&g.type!=='god'&&g.dm&&g.dm.type==='ai'&&!scGrid())};
 const scGrid=()=>{try{return localStorage.getItem('goc-scene')==='grid'}catch(e){return false}};
 function sceneData(){const g=G(),pcs=new Set(g.chars.map(c=>c.name)),cur=(g.init||[])[g.turn||0];return{gid:S.gid,turn:cur?cur.name:'',mini:S.cmapOpen===false,dice:!storyOn(),log:S.log,party:g.chars.map(c=>{let img='',svg='';try{img=pxURL(pxOf(c))||''}catch(e){}if(!img)try{svg=pxSVG(pxOf(c),2)}catch(e){}return{n:c.name,hp:c.hp,max:c.maxhp,img,svg}}),foes:(g.init||[]).filter(x=>!pcs.has(x.name)&&!x.pc).map(x=>({n:x.name}))}}
 function cmapFill(){const el=$('#cmap');if(!el)return;const g=G();let h='';const fight=g&&g.dm&&g.dm.type==='ai'&&(g.init||[]).length&&!(desk()&&S.ta==='map');
+  if(!fight&&el._h==='scene'&&window.gocScene&&gocScene.hold&&gocScene.hold(el,()=>{el._h='x';cmapFill()}))return;
   if(fight&&window.gocScene&&!scGrid()){el._h='scene';try{gocScene.fill(el,sceneData());return}catch(e){el._h=''}}
   if(fight){const op=S.cmapOpen!==false;h=`<div class="cmap"><div class="row" style="gap:4px"><button class="cmaph" id="cmapT" aria-expanded="${op}" style="flex:1">⚔️ Battle map ${op?'▾':'▸'}</button>${window.gocScene?'<button class="chip" data-gscgrid aria-label="Show the battle scene">🎭 Scene</button>':''}</div>${op?mapHTML():''}</div>`}if(el._h!==h){el._h=h;el.innerHTML=h}}
 function mapHTML(){const g=G(),pos=(g.map&&g.map.pos)||{};const T=tokens();if(g.dm.type==='ai'){const fight=(g.init||[]).length;if(!fight)return'<p class="muted">No fight right now. When combat starts, the Dungeon Master places everyone on the map and moves them each turn.</p>';const cur=(g.init||[])[g.turn||0];const tk=t=>{const p0=pos[t.n];if(!p0)return'';const c=g.chars.find(c=>c.name===t.n);const hp=c?Math.round(100*c.hp/Math.max(1,c.maxhp)):null;return`<div class="tok ${t.pc?'pc':'foe'} ${cur&&cur.name===t.n?'now':''} ${c?'pxt':''}" title="${esc(t.n)}" style="left:${(p0[0]+.5)*100/MW}%;top:${(p0[1]+.5)*100/MH}%">${c?pxSVG(pxOf(c),2):esc(t.n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase())}${hp!=null?`<i class="tokhp" style="width:${hp}%"></i>`:''}</div>`};return`<div class="map auto" id="map" style="aspect-ratio:${MW}/${MH}">${T.map(tk).join('')}</div><div class="row" style="gap:10px;margin-top:6px;font-size:13px;flex-wrap:wrap">${T.filter(t=>pos[t.n]).map(t=>`<span><span class="tokdot ${t.pc?'pc':'foe'}"></span>${esc(t.n)}</span>`).join('')}</div><p class="muted" style="margin:4px 0 0;font-size:12.5px">The Dungeon Master moves everyone each turn. Each square is 5 feet. ${cur?'Turn: <b>'+esc(cur.name)+'</b>':''}</p>`}const placed=T.filter(t=>pos[t.n]),tray=T.filter(t=>!pos[t.n]);

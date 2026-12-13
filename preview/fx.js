@@ -232,7 +232,7 @@
         const newest = entries[entries.length - 1].ts || 0;
         if (!(ctx.gid in seen)) { seen[ctx.gid] = newest; return; }          // first look at a game: show nothing old
         const fresh = entries.filter(e => (e.ts || 0) > seen[ctx.gid]); seen[ctx.gid] = Math.max(seen[ctx.gid], newest);
-        if (reduce() || document.visibilityState === 'hidden') return;
+        if (reduce() || (window.gocScene && window.gocScene.owns && window.gocScene.owns()) || document.visibilityState === 'hidden') return; // Claude Duet: the battle scene tells this game's fights
         const atks = []; fresh.forEach(e => attacksOf(e).forEach(a => atks.push(a)));
         atks.slice(-4).forEach(a => push(() => playAttack(ctx, a)));
       } catch (e) {}
