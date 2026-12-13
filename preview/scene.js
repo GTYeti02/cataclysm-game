@@ -129,7 +129,7 @@
         const q = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const m = t.match(new RegExp(q + ' still has (\\d+) hit points?'));
         if (m) out[n] = { hp: +m[1] };
-        if (new RegExp(q + ' (drops|falls|is defeated|is slain|dies|collapses)').test(t)) out[n] = { hp: 0 };
+        if (new RegExp(q + ' (drops|falls|is defeated|is slain|dies|collapses)').test(t) || new RegExp(q + '[^.]* (?:are|lie) (?:both |all )?(?:down|dead|defeated)\\b').test(t)) out[n] = { hp: 0 };
       }
     }
     return out;
@@ -207,7 +207,8 @@
         continue;
       }
       m = s.match(reHeal); if (m) { out.push({ k: 'heal', who: m[1], amt: +m[2] }); continue; }
-      m = s.match(reDrop); if (m) out.push({ k: 'drop', who: m[1] });
+      m = s.match(reDrop); if (m) { out.push({ k: 'drop', who: m[1] }); continue; }
+      if (/ (?:are|lie) (?:both |all )?(?:down|dead|defeated)\b/.test(s)) names.filter(n => s.includes(n)).forEach(n => out.push({ k: 'drop', who: n }));
     }
     return out;
   }
