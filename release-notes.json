@@ -151,6 +151,58 @@
   {
    "id": "2026-12-12-28",
    "text": "Dungeon Dive rooms on floors 2 to 9 now play as what they are: fights use the monster the room names, traps ask for saves, contests ask for a check, and a merchant or hidden room no longer starts a fight. Heroes who show mercy or help people drift toward good. Paladin, Monk, Cultivator, Artificer, Sinful One and Druid have their class powers in no-AI fights, and The Walker Wakes is now a true Primal Age story."
+  },
+  {
+   "id": "2026-12-12-01",
+   "text": "Pantheon: every world now takes its turn together each round, and \"Until every Veil opens\" keeps the cosmos running until all the realms have met."
+  },
+  {
+   "id": "2026-12-12-02",
+   "text": "Veils stay shut until your parties are strong enough (level 7, 11 or 14 depending on the world's setting). Look for 🔒 on each world."
+  },
+  {
+   "id": "2026-12-12-03",
+   "text": "A new-look cosmos: living planets with clouds, rings and moons, zoom and pan, and room for many more worlds."
+  },
+  {
+   "id": "2026-12-12-04",
+   "text": "Random names for worlds, parties and heroes. Tap 🎲 for another."
+  },
+  {
+   "id": "2026-12-12-05",
+   "text": "God and faction artwork in the Pantheon."
+  },
+  {
+   "id": "2026-12-12-30",
+   "text": "Pantheon: each world now shows its sub-god's portrait, Machine Age worlds get a steel ring and a satellite, Primal Age worlds a gold qi halo, and a ＋ New world spot sits in the empty space."
+  },
+  {
+   "id": "2026-12-12-31",
+   "text": "Choose which modes use the AI Dungeon Master. Home menu, Dungeon Master card: switch the AI off for any mode and that mode uses the free Table DM. Pantheon starts on the Table DM to save AI usage."
+  },
+  {
+   "id": "2026-12-12-40",
+   "text": "Pixel-art combat: swings, arrows, bullets and spells now animate when anyone attacks, with hits, misses and critical hits. Equipping gear plays a little flourish too. Turn it off with ✨ in the More menu."
+  },
+  {
+   "id": "2026-12-13-01",
+   "text": "Sharper heroes: every portrait is now high-definition pixel art with real shading and lighting. Each race also has several body builds (slim, athletic, heavyset, tall, short and more); pick one with the Build arrows when you make or restyle your hero."
+  },
+  {
+   "id": "2026-12-13-10",
+   "text": "New in single player: the 🤖 Auto button. Pick what to farm (an enemy, a boss, a material or plain XP), or auto craft, train or attune. Set when it stops (low hit points, full bags, a count, a rare drop) and it tells you what it got when it's done. Tap anything to take control."
+  },
+  {
+   "id": "2026-12-13-11",
+   "text": "New: ▶️ Autoplay. Your hero plays on by itself and stops for the big choices: boss fights, choices that move your alignment, story choices and spending. Let it choose, or take control any time."
+  },
+  {
+   "id": "2026-12-13-12",
+   "text": "Crafting tables in every town, the Lobby and the Gate Hall, with bench recipes for each age, plus rules for training and attunement in the player's guides. Fights near town can now drop a crafting material as salvage."
+  },
+  {
+   "id": "2026-12-13-20",
+   "text": "Quick tools for solo play, above the action box: battle speed 2\u00d7 or 4\u00d7, a loot filter that sells or leaves junk, auto-equip of clear upgrades with saved gear sets, a craft queue, and fast travel to places you've already reached. Your pack can now be sorted, filtered and compared, and has a stash. Heroes who haven't picked a weapon now hold the one that hits hardest, not the one with the fanciest name."
   }
  ]
 }
