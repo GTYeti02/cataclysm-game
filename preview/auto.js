@@ -421,7 +421,7 @@
 .aubar b{font-size:13.5px}.aubar .row{gap:6px;margin-top:6px;flex-wrap:wrap}.aubar .sub{font-size:12.5px;opacity:.85;margin-top:2px}
 .aubar.pause{background:color-mix(in srgb,#f59e0b 16%,transparent);border-color:#f59e0b88}
 #auPop{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:flex-end;justify-content:center}
-#auPop .sheet{background:var(--card,#1b1b22);color:inherit;width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 20px}
+#auPop .sheet{background:var(--panel,#f8fbfc);color:var(--ink,#0d2a31);width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 20px}
 #auPop h3{margin:0 0 8px}#auPop .mo{display:flex;gap:8px;align-items:flex-start;padding:8px;border-radius:10px;border:1px solid #8883;margin:6px 0;cursor:pointer}
 #auPop .mo.on{border-color:var(--acc,#6366f1);background:color-mix(in srgb,var(--acc,#6366f1) 14%,transparent)}
 #auPop .mo small{display:block;opacity:.75}#auPop label{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:14px}#auPop input[type=number]{width:72px}
