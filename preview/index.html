@@ -396,7 +396,7 @@ button.gsl:hover{border-color:var(--acc)}
 <div id="modal"></div>
 <script src="tabledm.js?v=4c520eaf"></script>
 <script src="fx.js?v=fc813bda"></script>
-<script src="scene.js?v=931b3d51"></script>
+<script src="scene.js?v=d2f592cc"></script>
 <script src="auto.js?v=1811cae2"></script>
 <script>
 {
@@ -694,7 +694,7 @@ function fillW(k,first){const el=document.getElementById('pb-'+k);if(!el)return;
 const storyOn=()=>{const g=G();if(!g||!g.dm||g.dm.type!=='ai'||g.type==='god')return false;try{return localStorage.getItem('goc-dice')!=='show'}catch(e){return true}};
 const STV=[(a,b,n)=>`${a} hits ${b}${n}.`,(a,b,n)=>`${a} lands a blow on ${b}${n}.`,(a,b,n)=>`${a} catches ${b} with a solid strike${n}.`,(a,b,n)=>`${a} drives an attack home against ${b}${n}.`],STM=[(a,b)=>`${a} misses ${b}.`,(a,b)=>`${b} slips aside from ${a}'s attack.`,(a,b)=>`${a} swings at ${b} and misses.`,(a,b)=>`${b} turns aside ${a}'s blow.`];
 const stH=s=>{let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))|0;return Math.abs(h)};
-function undice(t){return String(t||'').replace(/\s*\(nat(?:ural)? 20\)/g,'').replace(/, \d+ vs (?:AC|DC) \d+\)/g,')').replace(/ glances off AC \d+/g,' glances off harmlessly').replace(/\s*\((\d+) vs AC \d+, (\d+)\)/g,' for $2').replace(/\s*\([^()]*\b(?:vs (?:AC|DC)|d20|DC \d+|AC \d+|\d+ hp|rolled \d+)\b[^()]*\)/g,'').replace(/\s*\(\d+\/\d+\)/g,'').replace(/\s*\((?:save )?\d+\)/g,'').replace(/,? DC \d+\b/g,'').replace(/\b(\w[\w'’ -]*?) still has \d+ hit points?/g,'$1 is still standing')}
+function undice(t){return String(t||'').replace(/\b([A-Z][\w'’ -]{0,40}?) rolls an? 1 on a death save: two failures\./g,'$1 slips badly toward death.').replace(/\b([A-Z][\w'’ -]{0,40}?) rolls a natural 20 on a death save and comes to/g,'$1 comes to').replace(/\b([A-Z][\w'’ -]{0,40}?) makes a death save\s*(?:\([^()]*\))?\./g,'$1 clings on and fights to stay alive.').replace(/\b([A-Z][\w'’ -]{0,40}?) fails a death save\s*(?:\([^()]*\))?\./g,'$1 slips further toward death.').replace(/\s*\([^()]*\d+ successe?s?, \d+ failures?\.?\)/g,'').replace(/\s*\((?:[A-Z][a-z]+(?: [A-Z][a-z]+)?) \d+\)/g,'').replace(/\s*\(nat(?:ural)? 20\)/g,'').replace(/, \d+ vs (?:AC|DC) \d+\)/g,')').replace(/ glances off AC \d+/g,' glances off harmlessly').replace(/\s*\((\d+) vs AC \d+, (\d+)\)/g,' for $2').replace(/\s*\([^()]*\b(?:vs (?:AC|DC)|d20|DC \d+|AC \d+|\d+ hp|rolled \d+)\b[^()]*\)/g,'').replace(/\s*\(\d+\/\d+\)/g,'').replace(/\s*\((?:save )?\d+\)/g,'').replace(/,? DC \d+\b/g,'').replace(/\b(\w[\w'’ -]*?) still has \d+ hit points?/g,'$1 is still standing')}
 function storySay(t){const sents=undice(t).split(/(?<=[.!?])\s+(?=[A-Z0-9"“'])/);let fight=0;const out=sents.map(s=>{let m=s.match(/^([A-Z][\w'’ -]{0,40}?) hits ([A-Z][\w'’ -]{0,40}?)( for \d+)?(,[^.]*)?\.$/);if(m){fight=1;const n=(m[3]?m[3]+' damage':'')+(m[4]||'');return STV[/['’]s /.test(m[1])?0:stH(s)%STV.length](m[1],m[2],n)}
   m=s.match(/^([A-Z][\w'’ -]{0,40}?) misses ([A-Z][\w'’ -]{0,40}?)\.$/);if(m){fight=1;return STM[/['’]s /.test(m[1])?0:stH(s)%STM.length](m[1],m[2])}
   if(/\b(lands a critical hit on|strikes|hits) .+ for \d+/.test(s)){fight=1;return s.replace(/\bfor (\d+)(?! damage)/,'for $1 damage')}if(/\b(misses|drops\.|is still standing|falls|is down|death save)\b/.test(s))fight=1;return s});return out.join(fight?'\n':' ')}

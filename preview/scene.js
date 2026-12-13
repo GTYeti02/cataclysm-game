@@ -82,7 +82,7 @@
     if (document.getElementById('gsccss')) return;
     const st = document.createElement('style'); st.id = 'gsccss';
     st.textContent = `.gsc{margin:4px 8px 2px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at 50% 135%,#3a2a4a 0%,#141a26 62%,#0d111a 100%);overflow:hidden;position:relative}
-.gsch{display:flex;align-items:center;gap:6px;padding:2px 4px 0 10px;font-size:13px;color:#cbd5e1}.gsch b{color:#fff;font-weight:700}.gsch .sp{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gsch{display:flex;align-items:center;gap:6px;padding:2px 4px 0 10px;font-size:13px;color:#cbd5e1}.gsch b{color:#fff;font-weight:700}.gsch .gscl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gsch button{background:none;border:none;color:#cbd5e1;font-size:15px;min-width:36px;min-height:36px;border-radius:10px;padding:0 6px}.gsch button[aria-pressed=true]{color:#facc15}
 .gscf{position:relative;height:clamp(118px,17vh,170px);display:flex;align-items:flex-end;justify-content:space-between;padding:0 8px 6px}
 .gscf::after{content:'';position:absolute;left:0;right:0;bottom:0;height:22px;background:repeating-linear-gradient(90deg,#ffffff08 0 6px,#0000 6px 12px),linear-gradient(#0000,#00000055);pointer-events:none}
@@ -96,7 +96,7 @@
 .gu .gnm{font-size:10.5px;line-height:1.15;color:#e2e8f0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .gu.now .gnm{color:#facc15;font-weight:700}.gu.now::before{content:'';position:absolute;top:-9px;left:50%;margin-left:-5px;border:5px solid transparent;border-top:7px solid #facc15;animation:gscbob 1s ease-in-out infinite}
 @keyframes gscbob{50%{transform:translateY(3px)}}
-.gu.down{opacity:.45;filter:grayscale(1)}.gu.down .gsp{transform:rotate(-80deg) translateX(-18%);transform-origin:50% 85%}.gu.foe.down{opacity:.22}.gu.foe.down .gsp{transform:rotate(80deg) translateX(18%)}
+.gu.down{opacity:.45;filter:grayscale(1)}.gu.down .gsp{transform:scale(.8) rotate(-90deg);transform-origin:50% 75%}.gu.foe.down{opacity:.22}.gu.foe.down .gsp{transform:scale(.8) rotate(90deg)}.gu.down::before{display:none}
 .gu .gfl{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:900 15px/1 ui-monospace,Menlo,Consolas,monospace;color:#ff6b6b;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;pointer-events:none;white-space:nowrap;z-index:4;animation:gscfl 1s ease-out forwards}
 .gu .gfl.miss{color:#9fb4ff}.gu .gfl.crit{color:#ffd23f;font-size:18px}.gu .gfl.heal{color:#4ade80}
 @keyframes gscfl{0%{opacity:0;transform:translate(-50%,6px) scale(1.6)}15%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-26px)}}
@@ -147,7 +147,7 @@
     css();
     const names = d.party.map(u => u.n).concat(['|'], d.foes.map(u => u.n)).join(',') + '|' + (d.gid || '');
     if (!root || !el.contains(root) || key !== names) {
-      el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gsch"><span class="sp">⚔️ <span class="gsct"></span></span><button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
+      el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gsch"><span class="gscl">⚔️ <span class="gsct"></span></span><button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
       root = el.querySelector('.gsc'); key = names;
       root.querySelector('.gscs.l').innerHTML = d.party.map(u => unitHTML(u, false, sizeFor(d.party.length, false))).join('');
       root.querySelector('.gscs.r').innerHTML = d.foes.map(u => unitHTML(u, true, sizeFor(d.foes.length, true))).join('');
