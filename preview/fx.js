@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const P = 3;                                   // screen pixels per art pixel
-  const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('goc-fx') === 'off' || (window.gocSpeed && +window.gocSpeed() >= 4); } catch (e) { return false; } };
+  const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('goc-fx') === 'off' || (window.gocSpeed && +window.gocSpeed() >= 4) || !!(window.gocScene && window.gocScene.active()); } catch (e) { return false; } }; // Claude Duet, 2026-12-13: the battle scene (app/scene.js) animates fights in place, so no pop-up while it shows
   const seen = {}; let started = {};             // per game: newest timestamp already shown
   const queue = []; let busy = false;
 
