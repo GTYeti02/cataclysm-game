@@ -501,6 +501,18 @@ ${DM_MODES[cfg.mode] || cfg.mode === 'craft' ? `<label><input type="number" id="
   // every way in binds the game's names first, and does nothing (rather than break the page) if it can't
   const safe = {};
   for (const k of Object.keys(api)) safe[k] = (...a) => { if (k !== 'matKey' && !bind()) return /^(bar|buttons)$/.test(k) ? '' : (k === 'running' || k === 'tableOnly' ? false : undefined); try { return api[k](...a); } catch (e) { try { console.error('Auto:', e); } catch (_) {} return /^(bar|buttons)$/.test(k) ? '' : undefined; } };
+  /* For the QOL craft queue (Primal Age thread asked, 2026-12-13): gocCraft.recipes() lists the bench recipes with how many
+     the hero can make now; gocCraft.craft(name) makes one attempt and answers { ok, made, why }. One call, one attempt. */
+  window.gocCraft = {
+    recipes: async () => { if (!bind()) return []; const g = g0(), c = hero(g); return (await recipes(g)).map(r => Object.assign({}, r, { have: c ? makeable(c, r) : 0 })); },
+    craft: async name => {
+      if (!bind()) return { ok: false, made: false, why: 'The game is not ready.' };
+      if (R && R.on) return { ok: false, made: false, why: 'Auto is running.' };
+      const run = { target: name || '', crafted: 0, failed: 0, n: 0, loot: [], stops: { bag: 999 } };
+      try { const why = await craftOnce(run); render(); return { ok: !why, made: run.crafted > 0, why: why || '' }; }
+      catch (e) { return { ok: false, made: false, why: String(e && e.message || e) }; }
+    }
+  };
   window.gocAuto = Object.assign(safe, {
     _decide: decide, _newRun: c => Object.assign({ mode: c.mode, target: c.target || '', count: 0, stops: { hp: 30, bag: 40, rare: true }, flags: { boss: true, moral: true, story: true, spend: true, travel: false, risky: true }, area: c.area || null, townName: c.townName || '', on: true, n: 0, turns: 0, wins: 0, xp: 0, loot: [] }, c),
     _matKey: matKey, _isRare: isRare
