@@ -178,6 +178,7 @@
   const KBASE = { sword: '1d8', bigsword: '2d6', axe: '1d8', spear: '1d6', staff: '1d6', mace: '1d6', wrench: '1d6', dagger: '1d4', bow: '1d8', xbow: '1d8', gun: '1d10' };
   function wScore(t) {
     if (!t) return -1;
+    if (I.wepScore) return I.wepScore(t); /* index.html's gearOf scores weapons the same way since 2026-12-13 */
     const p = W.invParse(t), s = String(p.stats || ''), low = String(t).toLowerCase();
     const own = s.replace(/\b(extra|plus|additional)\s+\d+d\d+/gi, ''), extra = (s.match(/\b(?:extra|plus|additional)\s+(\d+d\d+)/gi) || []).join(' ');
     let base = avgDice(own);

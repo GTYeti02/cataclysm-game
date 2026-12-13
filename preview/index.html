@@ -2528,11 +2528,17 @@ const gItems=c=>invSplit(c.inv);
 const gKind=t=>{if(!t)return null;for(const [k,r] of GWP)if(r.test(t))return k;return null};
 const gArmor=t=>{if(!t)return null;for(const [k,r] of GAR)if(r.test(t))return k;return null};
 const gShield=t=>/shield|buckler/i.test(t||'');
-function gearOf(c){const it=gItems(c),e=c.eq||{};const has=x=>x&&it.includes(x);const hasSh=it.some(gShield),score=t=>(GMAG.test(t)?10:0)+(/\b(great|long|heavy)\b/i.test(t)?1:0)-(hasSh&&eqTwoH(t)?20:0);
+/* Claude (QoL), 2026-12-13: a weapon's worth is its average damage (its own dice, else the PHB dice for its name or kind), +1.5 per +N, +0.5 if magic.
+ Before, any name that sounded magic (even "Set of fighting wraps") beat a better plain weapon. qol.js uses the same score for auto-equip. */
+const WBASE=[['greatsword','2d6'],['greataxe','1d12'],['heavy crossbow','1d10'],['hand crossbow','1d6'],['light crossbow','1d8'],['longbow','1d8'],['shortbow','1d6'],['longsword','1d8'],['shortsword','1d6'],['rapier','1d8'],['scimitar','1d6'],['battleaxe','1d8'],['handaxe','1d6'],['warhammer','1d8'],['war pick','1d8'],['morningstar','1d8'],['halberd','1d10'],['glaive','1d10'],['pike','1d10'],['lance','1d12'],['maul','2d6'],['flail','1d8'],['trident','1d6'],['javelin','1d6'],['spear','1d6'],['quarterstaff','1d6'],['mace','1d6'],['dagger','1d4'],['sickle','1d4'],['club','1d4'],['whip','1d4'],['sling','1d4'],['dart','1d4']],WKB={sword:'1d8',bigsword:'2d6',axe:'1d8',spear:'1d6',staff:'1d6',mace:'1d6',wrench:'1d6',dagger:'1d4',bow:'1d8',xbow:'1d8',gun:'1d10'};
+const avgDice=s=>{let a=0;for(const m of String(s).matchAll(/(\d+)d(\d+)/g))a+=+m[1]*(+m[2]+1)/2;return a};
+function wepScore(t){if(!t)return -1;let st='';try{st=String(invParse(t).stats||'')}catch(e){}const low=String(t).toLowerCase(),own=st.replace(/\b(extra|plus|additional)\s+\d+d\d+/gi,''),extra=(st.match(/\b(?:extra|plus|additional)\s+(\d+d\d+)/gi)||[]).join(' ');
+ let base=avgDice(own);if(!base){const b=WBASE.find(([k])=>low.includes(k));base=avgDice(b?b[1]:(WKB[gKind(t)]||'1d6'))}return base+avgDice(extra)+(+((/\+(\d)\b/.exec(t)||[])[1]||0))*1.5+(INVMAG.test(t)?.5:0)}
+function gearOf(c){const it=gItems(c),e=c.eq||{};const has=x=>x&&it.includes(x);const hasSh=it.some(gShield),score=t=>wepScore(t)-(hasSh&&eqTwoH(t)?20:0);
  const weps=it.filter(t=>gKind(t)&&!gShield(t)&&!/\bpack\b|tools?\b|kit\b/i.test(t)),arms=it.filter(t=>gArmor(t)&&!/pack/i.test(t)),shs=it.filter(gShield);
  const pref=(PXC[c.cls]||{}).wp;const pick=list=>list.slice().sort((a,b)=>score(b)-score(a)+((gKind(b)===pref)-(gKind(a)===pref))*.5)[0]||null;
  const fk=x=>x&&x!=='—'?(it.includes(x)?x:it.find(t=>invParse(t).key===invParse(x).key)||null):null;const main=e.main==='—'?null:fk(e.main)?fk(e.main):pick(weps.filter(t=>!['lute','orb'].includes(gKind(t))||!weps.some(x=>!['lute','orb'].includes(gKind(x)))));
- const acv=t=>{const m=/AC (\d+)/.exec(t);return m?+m[1]:({heavy:16,hide:12,leather:11,robe:10}[gArmor(t)]||10)};const armor=e.armor==='—'?null:fk(e.armor)?fk(e.armor):arms.slice().sort((a,b)=>acv(b)-acv(a)+score(b)-score(a))[0]||null;
+ const acv=t=>{const m=/AC (\d+)/.exec(t);return m?+m[1]:({heavy:16,hide:12,leather:11,robe:10}[gArmor(t)]||10)};const armor=e.armor==='—'?null:fk(e.armor)?fk(e.armor):arms.slice().sort((a,b)=>acv(b)+plusOf(b)-acv(a)-plusOf(a))[0]||null;
  const twoH=eqTwoH(main);
  let off=e.off==='—'?null:fk(e.off);if(e.off===undefined&&!twoH)off=shs[0]||it.find(t=>t!==main&&/×2/.test(main||'')&&false)||null;if(twoH)off=null;
  return{main,off,armor}}
@@ -2575,7 +2581,7 @@ function acCalc(c){const s=eqState(c),dx=mod(c.stats.dex),A=armInfo(s.armor),sh=
  else if(c.cls==='Monk'&&!sh){ac=10+dx+mod(c.stats.wis);parts.push(`Unarmored 10`,`Dex ${sg(dx)}`,`Wis ${sg(mod(c.stats.wis))}`)}
  else if(c.cls==='Cultivator'&&!sh){ac=10+dx+mod(c.stats.con);parts.push(`Qi armor 10`,`Dex ${sg(dx)}`,`Con ${sg(mod(c.stats.con))}`)}
  else{ac=10+dx;parts.push(`No armor 10`,`Dex ${sg(dx)}`)}
- if(!A){const n=natAC(c.race,c.world);if(n&&n.base+dx>ac){ac=n.base+dx;parts.length=0;parts.push(`${n.name} ${n.base}`,`Dex ${sg(dx)}`)}}
+ if(!A){const n=natAC(c.race,c.world);if(n&&n.base+dx>ac){ac=n.base+dx;parts.length=0;parts.push(`${n.name} (${c.race} trait) ${n.base}`,`Dex ${sg(dx)}`)}}
  if(sh){const b=2+plusOf(s.off);ac+=b;parts.push(`Shield +${b}`)}
  const seen=new Set();for(const x of Object.values(s)){if(!x||seen.has(x))continue;seen.add(x);if(/(ring|cloak) of protection/i.test(x)){ac+=1;parts.push(invParse(x).name+' +1')}if(/bracers of defen[cs]e/i.test(x)&&!A&&!sh){ac+=2;parts.push('Bracers of Defense +2')}}
  return{ac,parts}}
@@ -2874,7 +2880,7 @@ try{window.GOC_RETURNING=!!localStorage.getItem('ct-uid')}catch(e){}
   store().collection('games').orderBy('updated','desc').limit(50).onSnapshot(q=>{clearTimeout(tm);S.dbNote='';S.gamesLoaded=true;S.games=q.docs.map(x=>x.data());if(!G())render()},e=>{clearTimeout(tm);S.gamesLoaded=true;S.dbNote='Saved games could not be loaded on this device.';render()});
   render()})();
 window.__ct={pxSVG,W,CL,PXSKIN,PXHAIR,G,S,aiDM,aiParty,saveGame,favorResolve,factionStep,saveWorld,godResolve,godStep,openGame,home,godRule:typeof godRule!=="undefined"?godRule:null};
-window.__qolIn={gKind,gArmor,gShield,eqTwoH,eqWorn,EQS,EQN,EQATT,COINRE,INVMAG,esc};/* Claude (QoL), 2026-12-13: the few constants app/qol.js needs from inside this block */
+window.__qolIn={wepScore,gKind,gArmor,gShield,eqTwoH,eqWorn,EQS,EQN,EQATT,COINRE,INVMAG,esc};/* Claude (QoL), 2026-12-13: the few constants app/qol.js needs from inside this block */
 }
 </script>
 <script src="qol.js"></script>
