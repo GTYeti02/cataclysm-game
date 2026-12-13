@@ -49,14 +49,14 @@
     [/drake|dragon|wyrm|wyvern|lizard|salamander|basilisk/i, 'drake'],
     [/robot|drone|\bbot\b|mech|construct|turret|sentry|android|machine|automaton|droid/i, 'robot'],
     [/golem|ogre|troll|\bgiant\b(?! (?:spider|rat|beetle|centipede|wasp))|brute|hulk|behemoth|juggernaut|minotaur/i, 'brute'],
-    [/skeleton|zombie|ghoul|undead|lich|mummy|bone|corpse|revenant|husk|walker/i, 'undead'],
-    [/ghost|spirit|wraith|specter|spectre|shade|phantom|wisp|soul|banshee|haunt/i, 'ghost'],
+    [/skeleton|zombie|ghoul|undead|lich|mummy|bone|corpse|revenant|husk|walker|jiangshi|hollow/i, 'undead'],
+    [/ghost|spirit|wraith|specter|spectre|shade|phantom|wisp|soul|banshee|haunt|bride|weeping/i, 'ghost'],
     [/slime|ooze|blob|jelly|pudding|swarm|mold|sludge/i, 'blob'],
-    [/spider|beetle|scorpion|centipede|insect|bug|wasp|ant\b|mantis|crawler|tick|leech/i, 'bug'],
-    [/\brat\b|rats\b|mouse|vermin|ferret|weasel|bat\b|bats\b/i, 'rat'],
-    [/wolf|hound|dog|boar|beast|bear|cat\b|panther|tiger|ape|serpent|snake|crab|hyena|jackal|stag|horse|bull|ox\b|lion/i, 'beast'],
+    [/\brats?\b|mouse|mice\b|vermin|ferret|weasel|\bbats?\b/i, 'rat'],
+    [/spider|beetle|scorpion|centipede|insect|\bbug|wasp|\bants?\b|mantis|crawler|\bticks?\b|leech|roach|locust|mosquito|\bfly\b|flies\b|hornet|moth\b|moths\b|\bworms?\b|grub|larva/i, 'bug'],
+    [/wolf|hound|dog|boar|beast|bear|\bcats?\b|panther|tiger|\bapes?\b|serpent|snake|crab|hyena|jackal|stag|horse|bull|\box\b|lion|tusk|crow|raven|hawk|vulture|owl\b|bird|fox\b|rabbit|hare\b/i, 'beast'],
     [/plant|vine|shroom|mushroom|fungus|treant|thorn|blight|bloom|root|herb/i, 'plant'],
-    [/goblin|kobold|imp|gremlin|sprite|hob/i, 'goblin']
+    [/goblin|kobold|\bimps?\b|gremlin|sprite|\bhob/i, 'goblin']
   ];
   const famOf = n => { const s = String(n || '').replace(/\s+\d+$/, ''); for (const [re, f] of FAMILY) if (re.test(s)) return f; return 'raider'; };
   const OUT = '#0b0b12', mon = {};
