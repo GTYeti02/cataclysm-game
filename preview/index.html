@@ -394,10 +394,10 @@ button.gsl:hover{border-color:var(--acc)}
   <main id="main"><div class="view"><div class="wrap"><p class="muted">Loading the table…</p></div></div></main>
 </div>
 <div id="modal"></div>
-<script src="tabledm.js?v=14c13baf"></script>
+<script src="tabledm.js?v=ce230019"></script>
 <script src="fx.js?v=9c78177f"></script>
 <script src="scene.js?v=21c957d0"></script>
-<script src="auto.js?v=1811cae2"></script>
+<script src="auto.js?v=77566b08"></script>
 <script>
 {
 /* Claude Duet, 2026-12-13: this script keeps its names inside this block, so app/auto.js borrows them through these getters. */
@@ -507,7 +507,7 @@ async function askJSON(prompt,tools){let r;try{r=await S.sample([{role:'user',co
 const JSONLY=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('no json');return JSON.parse(t.slice(a,b+1))};
 const SUBREN={'Way of the Kombatant':'Way of the Blood Arena'},subN=n=>SUBREN[n]||n;
 const sheet=c=>`${c.name} (${(c.px&&c.px.sx)==='f'?'female ':(c.px&&c.px.sx)==='m'?'male ':''}${c.race} ${c.cls}${c.sub?' — '+subN(c.sub):''}, level ${c.level}, ${c.tier}) HP ${c.hp}/${c.maxhp}, AC ${c.ac}; ${AB.map(a=>a.toUpperCase()+' '+c.stats[a]).join(' ')}; saves ${c.saves.join('/')}; skills ${c.skills.join(', ')}; ${c.res.map(r=>r.n+' '+r.c+'/'+r.m).join(', ')}${c.conds.length?'; conditions: '+c.conds.join(', '):''}${c.inv?'; gear: '+c.inv:''}${(()=>{const q=eqState(c),L=[q.main&&'wielding '+q.main,q.off&&'off hand '+q.off,q.armor&&'wearing '+q.armor,...['head','neck','cloak','hands','wrists','waist','feet','ring1','ring2'].filter(k=>q[k]).map(k=>EQN[k].toLowerCase()+' '+q[k])].filter(Boolean);return L.length?'; EQUIPPED: '+L.join(', '):''})()}${c.notes?'; notes: '+c.notes:''}${(c.ach||[]).length?'; achievements: '+c.ach.join(', '):''}; played by ${c.ctrl==='ai'?'AI':'a human'}`;
-const recent=(n=30)=>S.log.filter(e=>e.k!=='ooc').slice(-n).map(e=>(e.k==='dm'?'DM':e.k==='roll'?('ROLL'+(e.who&&!/^(DM|DM rolls|Initiative)$/.test(e.who)?': '+e.who:'')):e.k==='ach'?'ACHIEVEMENT':e.k==='sys'?'NOTE':e.who||'?')+': '+e.text).join('\n');
+const recent=(n=30)=>S.log.filter(e=>e.k!=='ooc').slice(-n).map(e=>(e.k==='dm'?'DM':e.k==='roll'?('ROLL'+(e.who&&!/^(DM|DM rolls|Initiative)$/.test(e.who)?': '+e.who:'')):e.k==='ach'?'ACHIEVEMENT':e.k==='sys'?'NOTE':e.who||'?')+': '+String(e.text||'').replace(/\s*\n+\s*/g,' · ')).join('\n');/* Claude Duet, 2026-12-13 (merged-main playtest): one log entry, one line. A two-line note (the Auto summary "Farm a boss: … · 1 fight won") read as the player's action, so "Visit the healer" got "There is nothing here to fight". */
 function bookTools(keys,label){return[
   {name:'search_'+label,description:'Search the '+(label==='books'?"world's Player's Guide and Game Master's Guide":"world's Player's Guide (the only book you may use)")+'. Returns section ids, titles and snippets.',inputSchema:{type:'object',properties:{query:{type:'string'}},required:['query']},
     async execute({query}){const st=ST();if(st){st.q.push(String(query).slice(0,80));if(st.q.length>300)st.q=st.q.slice(-300)}const out=[];for(const k of keys){const b=await book(k);for(const s of search(b,query,4))out.push({id:k+':'+s.i,title:s.c+' > '+s.s,snippet:snippet(s.x,query)})}return out.slice(0,8)}},
@@ -548,8 +548,10 @@ Reply with ONLY JSON: {"actions":[{"who":name,"text":string}]}`;
   try{const o=await askJSON(sys+'\n\n'+ctx,bookTools(MB(g,'pg'),'players_guide'));for(const a of (o.actions||[]))if(ai.some(c=>c.name===a.who))await post('party',a.who,a.text);
   }catch(e){note('The party hesitated: '+(e.message||e.code||'error'))}
   S.busy=false;render()}
-async function applyChanges(ch){const cs=G().chars,xpGot=[];for(const x of ch){const c=cs.find(c=>c.name===x.who);if(!c)continue;
+async function applyChanges(ch){const cs=G().chars,xpGot=[];for(let x of ch){const c=cs.find(c=>c.name===x.who);if(!c)continue;
   if(typeof x.xp==='number'&&x.xp>0){const before=+c.xp||XPT[Math.max(0,c.level-1)];c.xp=before+Math.round(x.xp);xpGot.push(`${c.name} +${Math.round(x.xp)} XP`+(c.level<20&&c.xp>=XPT[c.level]&&before<XPT[c.level]?' (ready to level up! Me → XP & level)':''))}
+  /* Claude Duet, 2026-12-13 (merged-main playtest): a hero who died (condition "dead") gets no healing back unless the DM lifts "dead" itself (a revival). */
+  const isDeadC=(c.conds||[]).some(k=>/^dead$/i.test(k))&&!/^dead$/i.test(String(x.removeCondition||''));if(isDeadC&&typeof x.hp==='number'&&x.hp>0)x=Object.assign({},x,{hp:0});
   stChange(c,x,'');if(typeof x.hp==='number')c.hp=Math.max(0,Math.min(c.maxhp,c.hp+x.hp));if(x.addCondition&&!c.conds.includes(x.addCondition))c.conds.push(x.addCondition);
   if(x.removeCondition)c.conds=c.conds.filter(k=>k.toLowerCase()!==String(x.removeCondition).toLowerCase());
   if(x.resource&&typeof x.resourceDelta==='number'){const r=c.res.find(r=>r.n.toLowerCase()===String(x.resource).toLowerCase());if(r)r.c=Math.max(0,Math.min(r.m,r.c+x.resourceDelta))}}
