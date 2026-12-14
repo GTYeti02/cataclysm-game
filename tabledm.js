@@ -1852,6 +1852,7 @@ function words(s, n) {
         ac: +m[7],
         stats: Object.assign({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, stats),
         saves: ((m[8].match(/saves\s+([a-z/]+)/i) || [])[1] || '').toLowerCase().split('/').filter(Boolean),
+        skills: ((m[8].match(/skills\s+([^;]*)/i) || [])[1] || '').toLowerCase(), // Claude Duet, 2026-12-13: for Medicine proficiency
         human: /played by a human/i.test(m[8])
       });
     }
@@ -2705,9 +2706,11 @@ function words(s, n) {
           actor.hp = now;
         } else {
           const down = force ? [force.target] : chars.filter(c => c.hp <= 0 && !isDead(dsH, c) && !(dsH[c.name] && dsH[c.name].stable));
-          const medic = force ? actor : up.slice().sort((a, b) => (b.stats.wis || 10) - (a.stats.wis || 10))[0];
+          // Claude Duet, 2026-12-13: Medicine adds proficiency for a hero trained in it (from the sheet's skills).
+          const medBonus = c => mod(c.stats.wis) + (/medicine/.test(c.skills || '') ? prof(c.level) : 0);
+          const medic = force ? actor : up.slice().sort((a, b) => medBonus(b) - medBonus(a))[0];
           if (down.length && medic) {
-            const r = await dice(tools, '1d20' + sg(mod(medic.stats.wis)), medic.name + ' Medicine (DC 10)');
+            const r = await dice(tools, '1d20' + sg(medBonus(medic)), medic.name + ' Medicine (DC 10)');
             const t = dsH[down[0].name] || (dsH[down[0].name] = { s: 0, f: 0, stable: false, dead: false });
             if (r.total >= 10) { t.stable = true; healL.push(medic.name + ' gets to ' + down[0].name + ' and stops the bleeding (Medicine ' + r.total + '). ' + down[0].name + ' is stable.'); }
             else healL.push(medic.name + ' tries to stop ' + down[0].name + "'s bleeding but can't (Medicine " + r.total + ').');
@@ -3477,7 +3480,17 @@ function words(s, n) {
       {
         const heroOf = c => c.human || (!chars.some(x => x.human) && c === chars[0]);
         const downHero = chars.find(c => heroOf(c) && c.hp <= 0 && !(ds[c.name] && (ds[c.name].dead || ds[c.name].stable)));
-        const buddy = downHero && chars.find(c => !heroOf(c) && c.hp > 0 && attackRolls.some(r => r.who === c.name));
+        /* Claude Duet, 2026-12-13: send the companion best placed to help, not the first one listed. In a 102-game replay
+           most hero deaths were a Fighter failing Medicine three rounds running while a Ranger with Cure Wounds attacked.
+           Healers (with healing left) first, then the best Medicine bonus. */
+        const canHeal = c => { const lv = +c.level || 1, k = String(c.cls || ''), used = (st.healUse || {})[c.name] || 0;
+          if (/paladin/i.test(k)) return used < 5 * lv;
+          if (/cleric|druid|bard|artificer/i.test(k)) return used < (lv >= 5 ? lv + 4 : lv + 1);
+          if (/ranger/i.test(k) && lv >= 2) return used < lv;
+          return false; };
+        const medScore = c => mod((c.stats || {}).wis) + (/medicine/.test(c.skills || '') ? prof(c.level) : 0);
+        const buddy = downHero && chars.filter(c => !heroOf(c) && c.hp > 0 && attackRolls.some(r => r.who === c.name))
+          .sort((a, b) => (canHeal(b) - canHeal(a)) || (medScore(b) - medScore(a)))[0];
         if (buddy) {
           const h = await healTurn({ actor: buddy, target: downHero });
           lines.push(...h.lines); changes.push(...h.changes);

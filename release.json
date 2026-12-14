@@ -1,38 +1,14 @@
 {
- "version": "20261213165817",
- "date": "2026-12-13T16:58:17Z",
+ "version": "20261214001937",
+ "date": "2026-12-14T00:19:37Z",
  "notes": [
   {
-   "id": "2026-12-12-30",
-   "text": "Pantheon: each world now shows its sub-god's portrait, Machine Age worlds get a steel ring and a satellite, Primal Age worlds a gold qi halo, and a \uff0b New world spot sits in the empty space."
+   "id": "2026-12-13-21",
+   "text": "When your hero goes down in a fight, a companion who can heal now runs to you first. If nobody can heal, the one best at Medicine tries to stop the bleeding, and training in Medicine now counts."
   },
   {
-   "id": "2026-12-12-31",
-   "text": "Choose which modes use the AI Dungeon Master. Home menu, Dungeon Master card: switch the AI off for any mode and that mode uses the free Table DM. Pantheon starts on the Table DM to save AI usage."
-  },
-  {
-   "id": "2026-12-12-40",
-   "text": "Pixel-art combat: swings, arrows, bullets and spells now animate when anyone attacks, with hits, misses and critical hits. Equipping gear plays a little flourish too. Turn it off with \u2728 in the More menu."
-  },
-  {
-   "id": "2026-12-13-01",
-   "text": "Sharper heroes: every portrait is now high-definition pixel art with real shading and lighting. Each race also has several body builds (slim, athletic, heavyset, tall, short and more); pick one with the Build arrows when you make or restyle your hero."
-  },
-  {
-   "id": "2026-12-13-10",
-   "text": "New in single player: the \ud83e\udd16 Auto button. Pick what to farm (an enemy, a boss, a material or plain XP), or auto craft, train or attune. Set when it stops (low hit points, full bags, a count, a rare drop) and it tells you what it got when it's done. Tap anything to take control."
-  },
-  {
-   "id": "2026-12-13-11",
-   "text": "New: \u25b6\ufe0f Autoplay. Your hero plays on by itself and stops for the big choices: boss fights, choices that move your alignment, story choices and spending. Let it choose, or take control any time."
-  },
-  {
-   "id": "2026-12-13-12",
-   "text": "Crafting tables in every town, the Lobby and the Gate Hall, with bench recipes for each age, plus rules for training and attunement in the player's guides. Fights near town can now drop a crafting material as salvage."
-  },
-  {
-   "id": "2026-12-13-20",
-   "text": "Quick tools for solo play, above the action box: battle speed 2\u00d7 or 4\u00d7, a loot filter that sells or leaves junk, auto-equip of clear upgrades with saved gear sets, a craft queue, and fast travel to places you've already reached. Your pack can now be sorted, filtered and compared, and has a stash. Heroes who haven't picked a weapon now hold the one that hits hardest, not the one with the fanciest name."
+   "id": "2026-12-13-30",
+   "text": "Fights now show a small battle scene in place of the grid: your party's pixel art on the left, the enemies on the right, with health bars and pixel attacks, hits and misses as they happen. The dice roll out of sight and the story tells what happened, one line per blow, in a bigger, easier-to-read feed. Tap \ud83c\udfb2 on the scene to see the dice again, or \u25a6 for the old grid."
   }
  ],
  "ids": [
@@ -81,6 +57,8 @@
   "2026-12-13-10",
   "2026-12-13-11",
   "2026-12-13-12",
-  "2026-12-13-20"
+  "2026-12-13-20",
+  "2026-12-13-21",
+  "2026-12-13-30"
  ]
 }
