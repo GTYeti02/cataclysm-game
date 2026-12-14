@@ -227,10 +227,12 @@
   function isRare(it) { return /\b(rare|very rare|legendary|artifact|requires attunement)\b/i.test(it) || /\+[1-3]\b/.test(it) || /\b(ring|wand|staff|amulet|cloak|boots) of\b/i.test(it); }
 
   function goalMet() { return R.count > 0 && R.n >= R.count; }
+  const isDead = c => (c.conds || []).some(k => /^dead$/i.test(k)) || /\bdead\b/i.test(String(c.cond || '')); // Claude Duet, 2026-12-14
+  const levelReady = c => !!c && c.hp > 0 && +c.level < 20 && XPT && (+c.xp || 0) >= XPT[+c.level || 1];
   function stopCheck(g) {
     const c = hero(g);
     if (!c) return 'No hero to play.';
-    if (c.hp <= 0) return c.name + ' is down.';
+    if (c.hp <= 0) return c.name + (isDead(c) ? ' has died.' : ' is down.');
     if (R.beaten) return c.name + ' was beaten by ' + String(R.beaten).replace(/\s+\d+$/, '') + '. Auto stopped so you can rest, level up or gear up first.';
     if (stacks(c) >= R.stops.bag) return c.name + "'s pack is full (" + stacks(c) + ' kinds of items).';
     if (R.rareHit) return 'Something rare dropped: ' + R.rareHit + '.';
@@ -255,12 +257,26 @@
       const g = g0();
       if (!g || !canAuto(g)) return stop('The game closed.');
       if (S.busy) { await wait(300); continue; }
+      if (me.paused && me.paused.sub && hero(g) && hero(g).sub) { me.paused = null; render(); }   // Claude Duet, 2026-12-14: the subclass was picked
       if (me.paused) { await wait(400); if (me.paused && me.userMoved && !S.busy) { me.paused = null; me.userMoved = false; render(); } continue; }
       const v = view(g);
       if (!v.inCombat) { const why = stopCheck(g); if (why) return stop(why); }
       else if (hero(g) && hero(g).hp <= 0) return stop(hero(g).name + ' is down.');
       const pend = (g.pending || []).filter(p => g.chars.some(c => c.name === p.who && c.ctrl !== 'ai'));
       if (pend.length) { for (const p of pend) { if (!me.on) return; await doRoll(p, p.adv); } if (!me.on) return; await dmTurn(); await wait(me.mode === 'auto' ? 900 : 350); continue; }
+      /* Claude Duet, 2026-12-14 (merged-main playtest): Auto and Autoplay never pressed Level up, so a hero ran whole sessions
+         at level 1 with enough XP for level 3. Out of a fight, a hero with the XP now levels up the way the Me tab's button does.
+         At a subclass level the game asks which path; Autoplay waits for the player there. */
+      if (!v.inCombat && levelReady(hero(g))) {
+        const c = hero(g), was = c.level, b = document.createElement('button');
+        b.id = 'lvlC'; b.dataset.id = c.id; b.style.display = 'none'; document.body.appendChild(b); b.click(); b.remove();
+        for (let i = 0; i < 15 && !document.querySelector('#modal [data-subpick]'); i++) await wait(100);   // the path prompt opens after the level-up is saved
+        if (hero(g0()).level > was) continue;
+      }
+      if (!v.inCombat && document.querySelector('#modal [data-subpick]') && hero(g) && !hero(g).sub) {   // the subclass prompt is open: that pick is the player's
+        if (me.mode !== 'auto') return stop(hero(g).name + ' reached level ' + hero(g).level + ' and picks a subclass path first.');
+        me.paused = { why: hero(g).name + ' reached level ' + hero(g).level + ' and picks a subclass path.', opts: [], at: Date.now(), sub: 1 }; render(); continue;
+      }
       if (me.mode === 'xp' && me.area && hero(g).level > me.area.band[1] && !me.target) { const a = await pickArea(me); if (a) me.area = a; }
       const d = decide(me, v);
       if (d.stop) return stop(d.stop);
@@ -276,6 +292,9 @@
     if (!canAuto(g)) { note('Auto works in Single Player games.'); return; }
     if (/^(enemy|boss|material|craft)$/.test(cfg.mode) && !cfg.target) { const t = (await targets(cfg.mode).catch(() => []))[0]; cfg = Object.assign({}, cfg, { target: t ? t.v : '' }); }   // no pick yet: take the first one the menu offers
     if (R && R.on) stop('Started something else.', true);
+    /* Claude Duet, 2026-12-14 (merged-main playtest): Auto started "Grind experience" for a hero who had died, then stopped at
+       once with "is down". It now refuses up front, and a dead hero is called dead, not down. */
+    { const h0 = hero(g); if (h0 && h0.hp <= 0) { note(isDead(h0) ? h0.name + ' has died. Raise them or play on as a companion first.' : h0.name + ' is down. Heal them first, then start Auto.'); return; } }
     R = newRun(cfg); LAST = null;
     if (DM_MODES[R.mode] && !started()) { R = null; note('Start the adventure first, then turn on Auto.'); return; }
     /* Claude Duet, 2026-12-13 (merged-main playtest): Auto opened mid-fight posted "Auto: Attune" and then stopped with
@@ -463,7 +482,7 @@
     if (!canAuto(g)) return '';
     addCss();
     if (R && R.on) {
-      if (R.paused) return `<div class="aubar pause"><b>⏸️ Autoplay is waiting for you</b><div class="sub">${E(R.paused.why)} Pick what ${E(hero(g).name)} does below, and Autoplay carries on after.</div><div class="row"><button class="chip" id="auGo">▶️ Let Autoplay choose</button><button class="chip" id="auStop">✋ Take control</button></div></div>`;
+      if (R.paused) return `<div class="aubar pause"><b>⏸️ Autoplay is waiting for you</b><div class="sub">${E(R.paused.why)} ${R.paused.sub ? 'Choose the path in the box on screen, and A' : 'Pick what ' + E(hero(g).name) + ' does below, and A'}utoplay carries on after.</div><div class="row"><button class="chip" id="auGo">▶️ Let Autoplay choose</button><button class="chip" id="auStop">✋ Take control</button></div></div>`;
       const sub = R.mode === 'auto' ? 'Playing on its own. It stops for big decisions.' : (R.count ? R.n + ' of ' + R.count + ' · ' : '') + (R.wins ? R.wins + (R.wins === 1 ? ' fight won · ' : ' fights won · ') : '') + (R.crafted ? R.crafted + ' made · ' : '') + R.turns + ' turns';
       return `<div class="aubar"><b>🤖 ${E(R.mode === 'auto' ? 'Autoplay' : label(R))}</b><div class="sub">${E(sub)}</div><div class="row"><button class="chip" id="auStop">✋ Take control</button></div></div>`;
     }

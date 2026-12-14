@@ -1,14 +1,22 @@
 {
- "version": "20261214011248",
- "date": "2026-12-14T01:12:48Z",
+ "version": "20261214020355",
+ "date": "2026-12-14T02:03:55Z",
  "notes": [
   {
-   "id": "2026-12-13-31",
-   "text": "Fixes from a big playtest: a companion who dies stays dead instead of waking after a rest; Auto only trains and crafts in town, won't start crafting or training mid-fight, and labels its goals in days or items; Pantheon parties who all go down now wait for your judgment (or are rescued or fall, by the world's danger setting), and Spare brings them back at 1 HP."
+   "id": "2026-12-14-41",
+   "text": "If your hero dies, you can now pay a healer to raise them, play on as a companion, or end the story. Auto and Autoplay level your hero up for you, and a good Medicine check on a fallen friend stops their death saves."
   },
   {
-   "id": "2026-12-14-40",
-   "text": "New crafting table: tap \ud83d\udee0\ufe0f Crafting. It shows what your materials can make right now, fills the grid for you, and lets you try your own mixes to discover hidden recipes. Crafting is now a skill: it levels up as you craft, and your grid grows from 3\u00d73 to 3\u00d74 at level 3, 4\u00d74 at level 6, and on to 6\u00d76. Find sealed blueprints after fights and bosses to learn new recipes. Artificers start at crafting level 3, roll better, and have their own workshop recipes. Also fixed: the craft queue in Dungeon Dive and Ascension games showed a blank text box instead of your recipes."
+   "id": "2026-12-14-42",
+   "text": "The DM is sharper out on the road: dark deeds need someone actually there, the town watch only comes in town, and map areas answer stay, travel and job questions. Auto won't start for a fallen hero, a dead hero can't act mid-fight (take over a companion instead), monster lore shows once, and names ending in s read right (the Envoys' prayer)."
+  },
+  {
+   "id": "2026-12-14-50",
+   "text": "57 new monsters across both ages, from tiny scavengers to Legendary titans, including Primal fire, ice and ghost creatures. Each one drops crafting materials, with a rare part and a trophy for skilled hunters."
+  },
+  {
+   "id": "2026-12-14-51",
+   "text": "Loot from a fight is grouped (\"Scrap bundle \u00d73\" instead of three lines), captive deeds need an actual captive, and Pantheon parties at the Finale stay there and speak in more varied lines."
   }
  ],
  "ids": [
@@ -61,6 +69,10 @@
   "2026-12-13-21",
   "2026-12-13-30",
   "2026-12-13-31",
-  "2026-12-14-40"
+  "2026-12-14-40",
+  "2026-12-14-41",
+  "2026-12-14-42",
+  "2026-12-14-50",
+  "2026-12-14-51"
  ]
 }
