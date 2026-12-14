@@ -227,11 +227,12 @@
   function isRare(it) { return /\b(rare|very rare|legendary|artifact|requires attunement)\b/i.test(it) || /\+[1-3]\b/.test(it) || /\b(ring|wand|staff|amulet|cloak|boots) of\b/i.test(it); }
 
   function goalMet() { return R.count > 0 && R.n >= R.count; }
+  const isDead = c => (c.conds || []).some(k => /^dead$/i.test(k)) || /\bdead\b/i.test(String(c.cond || '')); // Claude Duet, 2026-12-14
   const levelReady = c => !!c && c.hp > 0 && +c.level < 20 && XPT && (+c.xp || 0) >= XPT[+c.level || 1];
   function stopCheck(g) {
     const c = hero(g);
     if (!c) return 'No hero to play.';
-    if (c.hp <= 0) return c.name + ' is down.';
+    if (c.hp <= 0) return c.name + (isDead(c) ? ' has died.' : ' is down.');
     if (R.beaten) return c.name + ' was beaten by ' + String(R.beaten).replace(/\s+\d+$/, '') + '. Auto stopped so you can rest, level up or gear up first.';
     if (stacks(c) >= R.stops.bag) return c.name + "'s pack is full (" + stacks(c) + ' kinds of items).';
     if (R.rareHit) return 'Something rare dropped: ' + R.rareHit + '.';
@@ -291,6 +292,9 @@
     if (!canAuto(g)) { note('Auto works in Single Player games.'); return; }
     if (/^(enemy|boss|material|craft)$/.test(cfg.mode) && !cfg.target) { const t = (await targets(cfg.mode).catch(() => []))[0]; cfg = Object.assign({}, cfg, { target: t ? t.v : '' }); }   // no pick yet: take the first one the menu offers
     if (R && R.on) stop('Started something else.', true);
+    /* Claude Duet, 2026-12-14 (merged-main playtest): Auto started "Grind experience" for a hero who had died, then stopped at
+       once with "is down". It now refuses up front, and a dead hero is called dead, not down. */
+    { const h0 = hero(g); if (h0 && h0.hp <= 0) { note(isDead(h0) ? h0.name + ' has died. Raise them or play on as a companion first.' : h0.name + ' is down. Heal them first, then start Auto.'); return; } }
     R = newRun(cfg); LAST = null;
     if (DM_MODES[R.mode] && !started()) { R = null; note('Start the adventure first, then turn on Auto.'); return; }
     /* Claude Duet, 2026-12-13 (merged-main playtest): Auto opened mid-fight posted "Auto: Attune" and then stopped with
