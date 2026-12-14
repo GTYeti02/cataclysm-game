@@ -330,7 +330,7 @@
       try {
         for (let i = 0; i < 900 && S.busy; i++) await wait(100);
         if (bench) {
-          const r = await W.gocCraft.craft(name) || {};
+          const r = await W.gocCraft.craft(name, c.name) || {};
           if (r.ok === false) { why = r.why || ''; break; }
           if (r.made) k++;
         } else { S.chain = 0; await W.post('act', c.name, 'I craft ' + name + (n > 1 ? ' (' + (k + 1) + ' of ' + n + ')' : '') + '.'); await W.aiDM(); k++; }
@@ -352,7 +352,7 @@
   /* ---------- the bar above the action box, and its sheets ---------- */
   function barHTML() {
     const sp = W.gocSpeed(), k = cfg(), pl = places(), q = S.qolCraft;
-    return `<button class="chip ${sp > 1 ? 'pri' : ''}" data-qolspeed="1" aria-label="Battle speed ${sp} times. Tap to change.">⏩ ${sp}×</button><button class="chip" data-qolsheet="gear">🎒 Loot & gear${k.lootMode !== 'off' ? ' ✓' : ''}</button><button class="chip" data-qolsheet="craft">🔨 Craft queue${q ? ' ' + q.done + '/' + q.n : ''}</button>${pl.length && canTravel() ? '<button class="chip" data-qolsheet="travel">🧭 Fast travel</button>' : ''}`;
+    return `<button class="chip ${sp > 1 ? 'pri' : ''}" data-qolspeed="1" aria-label="Battle speed ${sp} times. Tap to change.">⏩ ${sp}×</button><button class="chip" data-qolsheet="gear">🎒 Loot & gear${k.lootMode !== 'off' ? ' ✓' : ''}</button><button class="chip" data-qolsheet="craft">${W.gocBench ? '🛠️ Crafting' : '🔨 Craft queue'}${q ? ' ' + q.done + '/' + q.n : ''}</button>${pl.length && canTravel() ? '<button class="chip" data-qolsheet="travel">🧭 Fast travel</button>' : ''}`;
   }
   function enhanceComp(comp) {
     const row = comp.querySelector('.actrow'); if (!row) return;
@@ -377,6 +377,8 @@
       <div class="row" style="gap:6px;margin-top:8px"><input id="qolLN" placeholder="Name, like Stealth or Boss fight" maxlength="24" style="flex:1"><button class="chip" data-qolsave="1">Save current gear</button></div>` : ''}`);
   }
   async function craftSheet() {
+    // Claude Duet, 2026-12-14: the crafting table (app/craft.js) replaces this sheet; it queues through craftRun below
+    if (!S.qolCraft && W.gocBench && W.gocBench.open) { sheet(''); return W.gocBench.open(heroSel()); }
     const c = heroSel(), q = S.qolCraft, R = q ? [] : await craftRecipes();
     sheet(`<h3 style="margin:0 0 6px">🔨 Craft queue</h3>${q ? `<p>${esc(q.who)} is crafting ${esc(q.name)}: ${q.done} of ${q.n} done.</p><button class="chip" data-qolcstop="1">Stop after this one</button>` : `
       <label for="qolCN">What to craft</label>${R.length ? `<select id="qolCN">${R.map(r => `<option value="${esc(r.name || r)}">${esc(r.name || r)}${typeof r.have === 'number' ? ' (materials for ' + r.have + ')' : ''}</option>`).join('')}</select>` : `<input id="qolCN" placeholder="Arrows, a healing salve, a spear…" maxlength="60">`}
@@ -434,5 +436,5 @@
   const css = document.createElement('style');
   css.textContent = '.qolbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}.qolbar .chip,.qolinv .chip,.qolsheet .chip,.qolsheet button,.qolsheet select,.qolinv select{min-height:40px;cursor:pointer}.qolbar .chip{font-size:13px}.qolinv{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.qolinv select{width:auto;padding:4px 6px;font-size:13px}.qolinv .chip{font-size:13px}.qolcmp{margin-top:10px;padding:8px;border:1px solid var(--line,#444);border-radius:10px}.qolcmpg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.qolcmpv{margin-top:6px;font-weight:600}#qolPop .qolback{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}#qolPop .qolsheet{position:fixed;left:0;right:0;bottom:0;z-index:61;max-height:80vh;overflow:auto}#qolPop .qolx{float:right}.qolsheet label{display:block;margin:6px 0 2px;font-size:13px}';
   (document.head || document.documentElement).appendChild(css);
-  W.gocQoL = { rarity, sellCp, betterSlot, wScore, places, cfg, setCfg, lootPass };
+  W.gocQoL = { rarity, sellCp, betterSlot, wScore, places, cfg, setCfg, lootPass, craftRun };
 })();

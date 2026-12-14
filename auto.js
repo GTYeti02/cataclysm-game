@@ -141,6 +141,15 @@
       start: Date.now(), startXp: c ? +c.xp || 0 : 0, startCp: c ? purseCp(c.inv) : 0, startLv: c ? c.level : 1, why: '', inFight: null
     };
   }
+  // Claude Duet, 2026-12-13: is the party in the safe settlement? Town-only chips, or the scene is the town's name.
+  async function atTown(g) {
+    const o = (g.options || []).map(String);
+    let town = '';
+    try { if (window.gocTown && gocTown.localMap) { const map = await gocTown.localMap(g.world, gmode(g), { level: hero(g).level, size: g.chars.length }); town = (map.town && map.town.name) || ''; } } catch (e) {}
+    if (view(g).inCombat) return { ok: false, town };
+    if (o.some(x => /^(visit the shops|rest for the night|check the quest board|buy something else|stay in )/i.test(x))) return { ok: true, town };
+    return { ok: !!town && nn(g.scene || '').includes(nn(town)), town };
+  }
   async function pickArea(run) {
     const g = g0(), c = hero(g);
     if (!window.gocTown || !gocTown.localMap) return null;
@@ -269,6 +278,16 @@
     if (R && R.on) stop('Started something else.', true);
     R = newRun(cfg); LAST = null;
     if (DM_MODES[R.mode] && !started()) { R = null; note('Start the adventure first, then turn on Auto.'); return; }
+    /* Claude Duet, 2026-12-13 (merged-main playtest): Auto opened mid-fight posted "Auto: Attune" and then stopped with
+       "Not in the middle of a fight."; and below Floor 1 of a Dive the farming modes walked to a Floor 1 map area that isn't there. */
+    if (!/^(enemy|boss|material|xp|auto)$/.test(R.mode) && view(g).inCombat) { R = null; note('Finish the fight first, then start Auto.'); return; }
+    if (/^(enemy|boss|material|xp)$/.test(R.mode) && gmode(g) === 'DIVE' && g.dive && +g.dive.floor > 1) { R = null; note('The local map only covers Floor 1 of the Dive. Below it, use ▶️ Autoplay to play the floor.'); return; }
+    /* Claude Duet, 2026-12-13 (merged-main playtest): Auto Train ran out at The Signal Cut right after a farm run ("trains for a
+       day ... and rests that night" in the field). The book puts the training yard and the crafting table in a safe settlement. */
+    if (R.mode === 'craft' || R.mode === 'train') {
+      const tw = await atTown(g);
+      if (!tw.ok) { const m = R.mode; R = null; note((m === 'train' ? 'The training yard' : 'The crafting table') + ' is in ' + (tw.town || 'town') + '. Head back there first, then start Auto.'); return; }
+    }
     if (R.mode === 'craft') return localRun(craftOnce, 'crafting');
     if (R.mode === 'train') return localRun(trainOnce, 'training');
     if (R.mode === 'attune') return localRun(attuneAll, 'attuning');
@@ -284,7 +303,8 @@
     const m = (MODES.find(x => x[0] === run.mode) || [0, '', 'Autoplay'])[2];
     const t = run.mode === 'xp' ? (run.area ? ' at ' + run.area.name : '') : run.target ? ': ' + run.target : '';
     const where = run.area && run.mode !== 'xp' ? ' at ' + run.area.name : '';
-    return m + t + where + (run.count ? ', ' + run.count + (run.mode === 'material' ? ' pieces' : run.mode === 'craft' ? ' made' : run.mode === 'train' ? ' days' : ' wins') : '');
+    // Claude Duet, 2026-12-13 (merged-main playtest): "Attune, 2 wins" and "Craft …, 2 made" read wrong; say the goal in that mode's own unit
+    return m + t + where + (run.count ? ', goal ' + run.count + ' ' + ({ material: 'pieces', craft: 'made', train: 'days', attune: 'items' }[run.mode] || (run.count === 1 ? 'win' : 'wins')) : '');
   }
   async function stop(why, quiet) {
     const run = R; if (!run) return;
@@ -310,9 +330,13 @@
 
   /* ---------- crafting, training and attunement (no DM needed) ---------- */
   async function recipes(g) {
+    // Claude Duet, 2026-12-14 (crafting table): app/craft.js knows the hero's crafting skill, grid and found recipes
+    if (window.gocBench && window.gocBench.recipesFor) { try { return await window.gocBench.recipesFor(g, hero(g)); } catch (e) {} }
     const out = [];
     try {
-      const b = await book(MB(g, 'pg'));
+      // MB() gives a list of books (['TP', 'GD'] in a Dive); asking book() for the whole list fetched "TP,GD.json" and found nothing
+      const bk = [].concat(MB(g, 'pg'))[0];
+      const b = await book(bk);
       const sec = b.find(s => /### Bench Recipes/.test(s.x || '')) || b.find(s => /^Crafting Tables/.test(s.s));
       const x = (sec && sec.x) || '';
       const at = x.indexOf('### Bench Recipes');
@@ -349,6 +373,7 @@
   const profOf = lv => 2 + Math.floor((Math.max(1, lv) - 1) / 4);
   async function craftOnce(run) {
     const g = g0(), c = hero(g);
+    if (window.gocBench && window.gocBench.autoOnce) return window.gocBench.autoOnce(run, c, g);   // Claude Duet, 2026-12-14: skill, grid and Artificer rules
     const list = await recipes(g);
     let r = list.find(x => nn(x.name) === nn(run.target));
     if (!run.target) r = list.filter(x => makeable(c, x) > 0).sort((x, y) => parseInt(y.value) - parseInt(x.value))[0];
@@ -406,7 +431,7 @@
     try {
       while (R === me && me.on) {
         const g = g0(); if (!g) return stop('The game closed.');
-        if ((g.init || []).length) return stop('Not in the middle of a fight.');
+        if ((g.init || []).length || view(g).inCombat) return stop('A fight started, so Auto stopped. Finish the fight, then start it again.');
         if (me.count && me.n >= me.count) return stop('Goal reached: ' + me.n + ' of ' + me.count + '.');
         const why = await fn(me);
         if (why) return stop(why);
@@ -496,6 +521,7 @@ ${DM_MODES[cfg.mode] || cfg.mode === 'craft' ? `<label><input type="number" id="
   const api = {
     saw, bar, buttons, start, stop: w => stop(w || 'You took control.'), openMenu, play,
     running: () => !!(R && R.on), tableOnly: () => !!(R && R.on && DM_MODES[R.mode] && R.mode !== 'auto'),
+    atTown: g => atTown(g || g0()),   // Claude Duet, 2026-12-14: the crafting table (craft.js) asks where the hero is
     recipes: () => recipes(g0()), makeable: (c, r) => makeable(c, r), matKey   // for the craft queue (QOL thread): the bench recipes from the player's book, and how many the hero can make
   };
   // every way in binds the game's names first, and does nothing (rather than break the page) if it can't

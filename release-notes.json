@@ -202,7 +202,7 @@
   },
   {
    "id": "2026-12-13-20",
-   "text": "Quick tools for solo play, above the action box: battle speed 2\u00d7 or 4\u00d7, a loot filter that sells or leaves junk, auto-equip of clear upgrades with saved gear sets, a craft queue, and fast travel to places you've already reached. Your pack can now be sorted, filtered and compared, and has a stash. Heroes who haven't picked a weapon now hold the one that hits hardest, not the one with the fanciest name."
+   "text": "Quick tools for solo play, above the action box: battle speed 2× or 4×, a loot filter that sells or leaves junk, auto-equip of clear upgrades with saved gear sets, a craft queue, and fast travel to places you've already reached. Your pack can now be sorted, filtered and compared, and has a stash. Heroes who haven't picked a weapon now hold the one that hits hardest, not the one with the fanciest name."
   },
   {
    "id": "2026-12-13-21",
@@ -211,6 +211,14 @@
   {
    "id": "2026-12-13-30",
    "text": "Fights now show a small battle scene in place of the grid: your party's pixel art on the left, the enemies on the right, with health bars and pixel attacks, hits and misses as they happen. The dice roll out of sight and the story tells what happened, one line per blow, in a bigger, easier-to-read feed. Tap 🎲 on the scene to see the dice again, or ▦ for the old grid."
+  },
+  {
+   "id": "2026-12-13-31",
+   "text": "Fixes from a big playtest: a companion who dies stays dead instead of waking after a rest; Auto only trains and crafts in town, won't start crafting or training mid-fight, and labels its goals in days or items; Pantheon parties who all go down now wait for your judgment (or are rescued or fall, by the world's danger setting), and Spare brings them back at 1 HP."
+  },
+  {
+   "id": "2026-12-14-40",
+   "text": "New crafting table: tap 🛠️ Crafting. It shows what your materials can make right now, fills the grid for you, and lets you try your own mixes to discover hidden recipes. Crafting is now a skill: it levels up as you craft, and your grid grows from 3×3 to 3×4 at level 3, 4×4 at level 6, and on to 6×6. Find sealed blueprints after fights and bosses to learn new recipes. Artificers start at crafting level 3, roll better, and have their own workshop recipes. Also fixed: the craft queue in Dungeon Dive and Ascension games showed a blank text box instead of your recipes."
   }
  ]
 }

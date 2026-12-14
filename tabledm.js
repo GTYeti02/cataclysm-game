@@ -1853,7 +1853,8 @@ function words(s, n) {
         stats: Object.assign({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, stats),
         saves: ((m[8].match(/saves\s+([a-z/]+)/i) || [])[1] || '').toLowerCase().split('/').filter(Boolean),
         skills: ((m[8].match(/skills\s+([^;]*)/i) || [])[1] || '').toLowerCase(), // Claude Duet, 2026-12-13: for Medicine proficiency
-        human: /played by a human/i.test(m[8])
+        human: /played by a human/i.test(m[8]),
+        dead: /;\s*conditions:[^;]*\bdead\b/i.test(m[8]) // Claude Duet, 2026-12-13 (merged-main playtest): a hero who died stays dead
       });
     }
     return out;
@@ -1972,7 +1973,7 @@ function words(s, n) {
   function tableParty(prompt) {
     // Claude, 2026-12-12: read only the YOU CONTROL block. The 4000-character slice ran on into OTHER PARTY MEMBERS,
     // so the player's own hero counted as "mine" and a dice line ("hoard table: 1d10 = 3") got quoted as their words.
-    const chars = parseSheets(section(prompt, 'YOU CONTROL:', '\nOTHER PARTY MEMBERS:') || sheetBlock(prompt, 'YOU CONTROL:'));
+    const chars = parseSheets(section(prompt, 'YOU CONTROL:', '\nOTHER PARTY MEMBERS:') || sheetBlock(prompt, 'YOU CONTROL:')).filter(c => !c.dead); // Claude Duet, 2026-12-13: the dead don't speak
     const others = new Set(parseSheets(section(prompt, 'OTHER PARTY MEMBERS:', '\nRECENT LOG:')).map(c => c.name));
     const scene = ((prompt.match(/\nSCENE: ([^\n]+)/) || [])[1] || 'the scene').replace(/^—$/, 'the scene');
     // Claude, 2026-12-12: stop at the colon too, or the hero's name swallowed the prompt's instruction text
@@ -2291,7 +2292,7 @@ function words(s, n) {
     if (ruling) {
       narrBits.push(already
         ? 'The sky has already answered. ' + chars.map(c => c.name).slice(0, 3).join(', ') + ' feel it in their teeth: ' + words(ruling, 28)
-        : 'They carry out the ruling without argument: ' + words(ruling, 30));
+        : 'They carry out the ruling without argument: ' + words(ruling, 30).replace(/([^.!?…])$/, '$1.')); // Claude Duet, 2026-12-13: "Spare them at 1 hit point The Red Signal leave ..." ran on
       if (!already && /heal|bless|save|restore/i.test(ruling)) {
         chars.forEach(c => {
           const g = Math.max(1, Math.ceil(c.max / 2));
@@ -2302,6 +2303,21 @@ function words(s, n) {
       }
     }
 
+    /* Claude Duet, 2026-12-13 (merged-main playtest, Pantheon): a party with every hero at 0 hit points kept travelling and
+       fighting ("It breaks off, bleeding") turn after turn, and the ruling "Spare them at 1 hit point" changed nothing.
+       Now spare, capture or rescue rulings bring the fallen up at 1 hit point; a party that is all down otherwise asks the
+       God first (Deadly), is found and dragged to safety (Gentle), or falls (Brutal, or a ruling that lets the dice stand). */
+    const upWords = /\b(spare|spared|save|saved|rescue|rescued|captur\w*|mercy)\b/i;
+    if (!already && ruling && upWords.test(ruling))
+      chars.filter(c => c.hp <= 0 && !changes.some(x => x.who === c.name && x.hp > 0)).forEach(c => changes.push({ who: c.name, hp: 1 - c.hp, removeCondition: 'unconscious' }));
+    if (chars.length && chars.every(c => c.hp <= 0 && !changes.some(x => x.who === c.name && x.hp > 0))) {
+      const names = chars.map(c => c.name).slice(0, 3).join(', ');
+      if (danger === 'brutal' || (ruling && !already && /\b(let the dice stand|take them|let them die|they die|death|fall)\b/i.test(ruling)))
+        return packGod({ narration: (narrBits.length ? narrBits.join(' ') + ' ' : '') + names + ' do not get up again at ' + here + '. ' + partyName + ' are gone.', headline: partyName + ' fall at ' + here, location: here, goal: '—', changes, loot, decision: null, major: { title: partyName + ' fall' }, joinEvent: null, meet: [], partyName, prompt, chars, wiped: [partyName] });
+      if (danger === 'gentle')
+        return packGod({ narration: (narrBits.length ? narrBits.join(' ') + ' ' : '') + 'Strangers find ' + names + ' at ' + here + ' and drag them somewhere safe. They wake bruised, at 1 hit point each, and owe someone a favor.', headline: partyName + ' are found and dragged to safety', location: here, goal: 'Recover and repay the strangers', changes: changes.concat(chars.map(c => ({ who: c.name, hp: 1 - c.hp, removeCondition: 'unconscious' }))), loot, decision: null, major: null, joinEvent: null, meet: [], partyName, prompt, chars, wiped: [] });
+      return packGod({ narration: (narrBits.length ? narrBits.join(' ') + ' ' : '') + 'Every hero of ' + partyName + ' lies still at ' + here + '. The dice wait on the God.', headline: partyName + ' are all down', location: here, goal: 'Wait for the God', changes, loot, decision: { kind: 'failure', question: 'Every hero of ' + partyName + ' is down at ' + here + '. Do they die?', options: ['Let them die', 'Spare them at 1 hit point', 'They are captured, alive'] }, major: null, joinEvent: null, meet: [], partyName, prompt, chars, wiped: [] });
+    }
     const forceFight = /DANGER CHECK/.test(prompt) || style === 'loot';
     const walker = /THE TOMB WALKER IS PASSING/.test(prompt);
     let kind = 'travel';
@@ -2474,7 +2490,10 @@ function words(s, n) {
     const power = +((line.match(/Power (\d+)\/10/) || [])[1] || 4);
     const home = (line.match(/Home: (.+?)\. Public/) || [])[1] || 'their seat';
     const clock = +((line.match(/clock (\d+)\/6/) || [])[1] || 0);
-    const plot0 = (line.match(/Secret plot: (.+) \(clock/) || [])[1] || 'a quiet grab for ' + goal;
+    /* Claude Duet, 2026-12-13 (merged-main playtest): with no plot yet the page sends "none yet; invent one that serves the goal",
+       and the Table DM printed that instruction in the Pantheon feed and saved it as the plot. Invent one from the goal instead. */
+    const plotIn = (line.match(/Secret plot: (.+) \(clock/) || [])[1] || '';
+    const plot0 = plotIn && !/^none yet\b/i.test(plotIn) ? plotIn : 'a quiet plan to ' + goal.replace(/[.…]+$/, '').replace(/^[A-Z](?=[a-z])/, ch => ch.toLowerCase());
     const rivals = [...prompt.matchAll(/^- (.+?): power (\d+)\/10, home/g)].map(m => ({ name: m[1].replace(/ \(YOU\)$/, '').trim(), power: +m[2] })).filter(f => f.name !== name);
     const parties = [...prompt.matchAll(/^- (.+?) \((?:allied|friendly|neutral|rival|hostile)\): at /g)].map(m => m[1].trim());
     const target = (rivals[0] && rivals[0].name) || parties[0] || null;
@@ -2524,7 +2543,8 @@ function words(s, n) {
     const agenda = bookFac && bookFac.agenda ? words(bookFac.agenda, 12).replace(/[.…]+$/, '') : '';
     let publicT = name + ' ' + MOVE[1] + ' at ' + where + (aim ? ', and the move is aimed at ' + aim : '') + '. ' + (win ? 'It lands.' : 'It is noticed and blunted.') + (agenda ? ' Their agenda is still ' + agenda + '.' : '') + (settle && settle.trouble ? ' Local trouble: ' + settle.trouble : '');
     if (bookFac && bookFac.hook && moveRoll % 2 === 0) publicT += ' A hook from their own books: ' + words(bookFac.hook, 16) + '.';
-    let secret = 'The real work serves ' + words(bookFac && bookFac.goals ? bookFac.goals : goal, 14) + '. The plot (' + words(plot0, 12) + ') ' + (win ? 'ticks forward.' : 'stalls.') + ' Clock ' + clockNext + ' of 6. This move was ' + withArticle(MOVE[0]) + (recent ? '.' : '.');
+    // Claude Duet, 2026-12-13: this read "The real work serves In the short term, ..."
+    let secret = 'The real goal: ' + words(String(bookFac && bookFac.goals ? bookFac.goals : goal).split(/(?<=[.!?])\s/)[0], 26).replace(/[.…]+$/, '') + '. The plot (' + words(plot0, 12) + ') ' + (win ? 'ticks forward.' : 'stalls.') + ' Clock ' + clockNext + ' of 6. This move was ' + withArticle(MOVE[0]) + (recent ? '.' : '.');
     if (clockNext >= 6) {
       decision = { kind: 'big', question: name + '\'s secret plot comes to a head: ' + words(plot0, 18) + '. How does it end?', options: ['It succeeds, and the world changes', 'It fails at the last moment', 'It is exposed, and the faction is shamed', 'You twist it into something else'] };
       publicT += ' Their scheme is suddenly too large to hide.';
@@ -2564,8 +2584,11 @@ function words(s, n) {
     const mode = modeOf(prompt);
     const opening = /Open the campaign with this adventure:/.test(prompt);
     const advName = opening ? ((prompt.match(/Open the campaign with this adventure: ([^.]+)/) || [])[1] || 'the road') : '';
-    const chars = parseSheets(section(prompt, 'PARTY:\n', '\n\nRECENT'));
-    const names = chars.map(c => c.name);
+    /* Claude Duet, 2026-12-13 (merged-main playtest): a companion who failed three death saves came back after the next
+       rest ("Everyone wakes rested") and fought on. The dead stay in the party list (and the table's key) but out of play. */
+    const charsAll = parseSheets(section(prompt, 'PARTY:\n', '\n\nRECENT'));
+    const chars = charsAll.some(c => !c.dead) ? charsAll.filter(c => !c.dead) : charsAll;
+    const names = charsAll.map(c => c.name);
     const hero = /HERO MODE:/.test(prompt);
     const states = loadStates();
     const stamp = advName || ((prompt.match(/The party sets out: ([^\n.]+)/) || [])[1] || '');
@@ -3183,6 +3206,10 @@ function words(s, n) {
       if (st.phase === 'area' && here) {
         if ((/\b(return|go back|head back|back to|leave)\b/.test(said) || (/\bfast[- ]?travel/.test(said) && normName(said).includes(normName(st.town.name)))) && !(target && target.id !== here.id)) return doTravel(here.id, 'town'); // Claude (QoL), 2026-12-13: or "fast travel to <town>"
         if (target && target.id !== here.id && goVerb) return doTravel(here.id, target.id);
+        /* Claude Duet, 2026-12-13 (merged-main playtest): "Travel to The Signal Cut" while standing in The Signal Cut (Auto sends it
+           after a fight there) got "The party holds at ..." and the area's whole description again. */
+        if (target && target.id === here.id && goVerb && !/\bfast[- ]?travel|\breturn|\bback\b/.test(said))
+          return geoSay({ narration: 'You are already at ' + here.name + '.' + (st.geo.cleared[here.id] ? ' The boss is down.' : ''), scene: here.name, summary: 'Already at ' + here.name + '.', options: areaOpts(here) });
         const map = st.geo.maps.find(m => m.area === here.id);
         if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map && !/\b(bodies|body|corpses?)\b/.test(said)) {
           const open = map.spots.filter(s => !s.done);
@@ -3228,6 +3255,10 @@ function words(s, n) {
           const back = chars.filter(c => c.max && c.hp > 0 && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)) }));
           return geoSay({ narration: back.length ? 'The party takes a short rest at ' + here.name + ' and binds its wounds. Everyone standing gets back about half of what they lost. This is not a safe place to sleep; ' + st.town.name + ' is.' : 'The party catches its breath at ' + here.name + '. Nobody standing needs patching up.', scene: here.name, summary: 'Short rest at ' + here.name + '.', options: areaOpts(here), changes: back });
         }
+        /* Claude Duet, 2026-12-13 (merged-main playtest): "I talk to the locals" / "I ask about rumors" out at an area got
+           "The party holds at ..." every time. Nobody lives out here; the talk is in town. */
+        if (/\b(locals?|villagers?|townsfolk|rumou?rs?|gossip|news|people)\b/.test(said) && !/\b(bodies|body|corpses?)\b/.test(said))
+          return geoSay({ narration: 'Nobody lives out at ' + here.name + ' to ask. The talk and the rumors are back in ' + st.town.name + '.', scene: here.name, summary: 'Looked for locals out at ' + here.name + '.', options: areaOpts(here) });
         // Claude, 2026-12-12 (playtest): "I check the job board" out at an area described the area instead.
         if (/\b(job board|quest board|the shops?|wares|merchant|the inn|tavern)\b/.test(said))
           return geoSay({ narration: 'The board and the shops are back in ' + st.town.name + '. Out here at ' + here.name + ', the trail is still warm.', scene: here.name, summary: 'Town errand while out at ' + here.name + '.', options: areaOpts(here) });
@@ -3877,6 +3908,20 @@ function words(s, n) {
               const m = pick(mats), sw = who || (chars[0] || {}).name;
               loot.push({ who: sw, item: m.name });
               lines.push('Salvage: ' + (sw || 'the party') + ' pulls ' + withArticle(m.name.toLowerCase()) + ' out of the wreck of the fight.');
+            }
+          }
+        }
+        /* Claude Duet, 2026-12-14 (crafting table, GM guide "Blueprints and Experiments"): after a won fight in a map area, a d20
+           of 20 finds a sealed blueprint (Primal: recipe scroll); an area boss leaves one on 11+, a Dive floor boss on 9+.
+           The crafting table (app/craft.js) breaks the seal and picks which hidden recipe it teaches. */
+        {
+          const bpAt = foe.geo && foe.geo.area ? (foe.geo.boss ? 11 : 20) : (floorBossDown ? 9 : 0);
+          if (bpAt) {
+            const br = await dice(tools, '1d20', 'blueprint');
+            if (br.total >= bpAt) {
+              const bw = who || (chars[0] || {}).name, bp = world === 'P' ? 'Sealed recipe scroll' : 'Sealed blueprint';
+              loot.push({ who: bw, item: bp });
+              lines.push((bw || 'The party') + ' finds ' + (world === 'P' ? 'a sealed recipe scroll' : 'a sealed blueprint') + ' among the remains. Break the seal at a crafting table to learn what it makes.');
             }
           }
         }
