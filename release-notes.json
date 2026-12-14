@@ -235,6 +235,10 @@
   {
    "id": "2026-12-14-51",
    "text": "Loot from a fight is grouped (\"Scrap bundle ×3\" instead of three lines), captive deeds need an actual captive, and Pantheon parties at the Finale stay there and speak in more varied lines."
+  },
+  {
+   "id": "2026-12-14-60",
+   "text": "Crafting everything: fallen monsters now leave parts that fit them (hide, bone, scrap, cores, and rare trophies from the tough ones), and a new Scavenging skill (Wisdom) makes your harvests, finds and salvage better as it levels. Tap Gather materials in a map area to search the ground for an hour. At the crafting table: hundreds of recipes with a search box and filter, a Salvage tab that takes old gear apart, a Journal of everything you've made and your near misses (fail three mixes and the bench master drops a hint), and town Orders that pay gold and reputation. Beat a crafting check by 5 for a Fine item, or by 10 at crafting level 8 for Masterwork."
   }
  ]
 }

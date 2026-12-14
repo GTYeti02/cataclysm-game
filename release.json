@@ -1,22 +1,10 @@
 {
- "version": "20261214020355",
- "date": "2026-12-14T02:03:55Z",
+ "version": "20261214021233",
+ "date": "2026-12-14T02:12:33Z",
  "notes": [
   {
-   "id": "2026-12-14-41",
-   "text": "If your hero dies, you can now pay a healer to raise them, play on as a companion, or end the story. Auto and Autoplay level your hero up for you, and a good Medicine check on a fallen friend stops their death saves."
-  },
-  {
-   "id": "2026-12-14-42",
-   "text": "The DM is sharper out on the road: dark deeds need someone actually there, the town watch only comes in town, and map areas answer stay, travel and job questions. Auto won't start for a fallen hero, a dead hero can't act mid-fight (take over a companion instead), monster lore shows once, and names ending in s read right (the Envoys' prayer)."
-  },
-  {
-   "id": "2026-12-14-50",
-   "text": "57 new monsters across both ages, from tiny scavengers to Legendary titans, including Primal fire, ice and ghost creatures. Each one drops crafting materials, with a rare part and a trophy for skilled hunters."
-  },
-  {
-   "id": "2026-12-14-51",
-   "text": "Loot from a fight is grouped (\"Scrap bundle \u00d73\" instead of three lines), captive deeds need an actual captive, and Pantheon parties at the Finale stay there and speak in more varied lines."
+   "id": "2026-12-14-60",
+   "text": "Crafting everything: fallen monsters now leave parts that fit them (hide, bone, scrap, cores, and rare trophies from the tough ones), and a new Scavenging skill (Wisdom) makes your harvests, finds and salvage better as it levels. Tap Gather materials in a map area to search the ground for an hour. At the crafting table: hundreds of recipes with a search box and filter, a Salvage tab that takes old gear apart, a Journal of everything you've made and your near misses (fail three mixes and the bench master drops a hint), and town Orders that pay gold and reputation. Beat a crafting check by 5 for a Fine item, or by 10 at crafting level 8 for Masterwork."
   }
  ],
  "ids": [
@@ -73,6 +61,7 @@
   "2026-12-14-41",
   "2026-12-14-42",
   "2026-12-14-50",
-  "2026-12-14-51"
+  "2026-12-14-51",
+  "2026-12-14-60"
  ]
 }
