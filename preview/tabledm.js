@@ -3911,6 +3911,20 @@ function words(s, n) {
             }
           }
         }
+        /* Claude Duet, 2026-12-14 (crafting table, GM guide "Blueprints and Experiments"): after a won fight in a map area, a d20
+           of 20 finds a sealed blueprint (Primal: recipe scroll); an area boss leaves one on 11+, a Dive floor boss on 9+.
+           The crafting table (app/craft.js) breaks the seal and picks which hidden recipe it teaches. */
+        {
+          const bpAt = foe.geo && foe.geo.area ? (foe.geo.boss ? 11 : 20) : (floorBossDown ? 9 : 0);
+          if (bpAt) {
+            const br = await dice(tools, '1d20', 'blueprint');
+            if (br.total >= bpAt) {
+              const bw = who || (chars[0] || {}).name, bp = world === 'P' ? 'Sealed recipe scroll' : 'Sealed blueprint';
+              loot.push({ who: bw, item: bp });
+              lines.push((bw || 'The party') + ' finds ' + (world === 'P' ? 'a sealed recipe scroll' : 'a sealed blueprint') + ' among the remains. Break the seal at a crafting table to learn what it makes.');
+            }
+          }
+        }
         if (floorBossDown) lines.push(curDive && curDive.floor >= 9 ? 'The floor boss is down. The season is over, and you are still standing.' : 'The floor boss is down. The crowd goes wild, and the stairwell down is yours whenever you want it.');
         if (finale) { st.done = true; lines.push('That was the last of it: ' + String(st.adv || 'the job').replace(/\s*\(level[^)]*\)/, '') + ' is done.' + (st.town ? ' You can head back to ' + st.town.name + ' to rest and find new work.' : '')); }
       } else {

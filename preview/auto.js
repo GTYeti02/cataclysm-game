@@ -330,9 +330,13 @@
 
   /* ---------- crafting, training and attunement (no DM needed) ---------- */
   async function recipes(g) {
+    // Claude Duet, 2026-12-14 (crafting table): app/craft.js knows the hero's crafting skill, grid and found recipes
+    if (window.gocBench && window.gocBench.recipesFor) { try { return await window.gocBench.recipesFor(g, hero(g)); } catch (e) {} }
     const out = [];
     try {
-      const b = await book(MB(g, 'pg'));
+      // MB() gives a list of books (['TP', 'GD'] in a Dive); asking book() for the whole list fetched "TP,GD.json" and found nothing
+      const bk = [].concat(MB(g, 'pg'))[0];
+      const b = await book(bk);
       const sec = b.find(s => /### Bench Recipes/.test(s.x || '')) || b.find(s => /^Crafting Tables/.test(s.s));
       const x = (sec && sec.x) || '';
       const at = x.indexOf('### Bench Recipes');
@@ -369,6 +373,7 @@
   const profOf = lv => 2 + Math.floor((Math.max(1, lv) - 1) / 4);
   async function craftOnce(run) {
     const g = g0(), c = hero(g);
+    if (window.gocBench && window.gocBench.autoOnce) return window.gocBench.autoOnce(run, c, g);   // Claude Duet, 2026-12-14: skill, grid and Artificer rules
     const list = await recipes(g);
     let r = list.find(x => nn(x.name) === nn(run.target));
     if (!run.target) r = list.filter(x => makeable(c, x) > 0).sort((x, y) => parseInt(y.value) - parseInt(x.value))[0];
@@ -516,6 +521,7 @@ ${DM_MODES[cfg.mode] || cfg.mode === 'craft' ? `<label><input type="number" id="
   const api = {
     saw, bar, buttons, start, stop: w => stop(w || 'You took control.'), openMenu, play,
     running: () => !!(R && R.on), tableOnly: () => !!(R && R.on && DM_MODES[R.mode] && R.mode !== 'auto'),
+    atTown: g => atTown(g || g0()),   // Claude Duet, 2026-12-14: the crafting table (craft.js) asks where the hero is
     recipes: () => recipes(g0()), makeable: (c, r) => makeable(c, r), matKey   // for the craft queue (QOL thread): the bench recipes from the player's book, and how many the hero can make
   };
   // every way in binds the game's names first, and does nothing (rather than break the page) if it can't
