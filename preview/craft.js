@@ -13,11 +13,11 @@
    index.html lends its names through window.gocHost (see the top of its big script block); nothing here is a global of its. */
 (function () {
   'use strict';
-  let S, G, esc, gItems, gmode, MB, book, post, note, render, invParse, invNorm, invAdd, mod, eqSave, eqState, COINRE, isGod, invIcon, invCat;
+  let S, G, esc, gItems, gmode, MB, book, post, note, render, invParse, invNorm, invAdd, mod, eqSave, eqState, COINRE, isGod, invIcon, invCat, saveGame;
   function bind() {
     if (S) return true;
     const h = window.gocHost; if (!h) return false;
-    try { ({ S, G, esc, gItems, gmode, MB, book, post, note, render, invParse, invNorm, invAdd, mod, eqSave, eqState, COINRE, isGod, invIcon, invCat } = h); } catch (e) { S = null; return false; }
+    try { ({ S, G, esc, gItems, gmode, MB, book, post, note, render, invParse, invNorm, invAdd, mod, eqSave, eqState, COINRE, isGod, invIcon, invCat, saveGame } = h); } catch (e) { S = null; return false; }
     return !!S;
   }
   const W = window;
@@ -39,6 +39,8 @@
     const k = c.craft && typeof c.craft === 'object' ? c.craft : (c.craft = { lv: 1, xp: 0, known: [], tried: [] });
     k.lv = Math.max(1, Math.min(MAXLV, +k.lv || 1)); k.xp = Math.max(0, +k.xp || 0);
     k.known = Array.isArray(k.known) ? k.known : []; k.tried = Array.isArray(k.tried) ? k.tried : [];
+    // the recipe journal (Claude Duet, 2026-12-14): made counts, near misses, the bench master's tips, failed experiments in a row
+    k.made = k.made && typeof k.made === 'object' ? k.made : {}; k.near = Array.isArray(k.near) ? k.near : []; k.tips = Array.isArray(k.tips) ? k.tips : []; k.failRun = +k.failRun || 0;
     if (isArt(c) && k.lv < 3) { k.lv = 3; k.xp = Math.max(k.xp, xpAt(3)); }   // Artificers: "Bench born", start at crafting level 3
     return k;
   }
@@ -53,10 +55,12 @@
 
   /* ---------- recipes from the books ---------- */
   const CACHE = {};
+  // Claude Duet, 2026-12-14 (crafting everything): Item Recipes (player's guides) and Trophy Recipes (GM's guides) are known to all, like Bench Recipes
+  const KINDCAT = { bench: 'Bench', workshop: 'Workshop', hidden: 'Found', trophy: 'Trophies' };
   const books = (g, which) => { const b = MB(g, which); return Array.isArray(b) ? b : [b]; };
-  function parseTable(x, head, kind) {
-    const out = [], at = x.indexOf('### ' + head);
-    if (at < 0) return out;
+  function parseTable(x, head, kind, cat) {
+    const out = [];
+    for (let at = x.indexOf('### ' + head); at >= 0; at = x.indexOf('### ' + head, at + 4))   // a section may hold the table more than once
     for (const line of x.slice(at).split('\n').slice(1)) {
       if (/^###? /.test(line)) break;
       const m = line.match(/^\| (.+?) \| (.+?) \| (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) \| (\d+) \| (\d+) \| (.+?)\s*$/);
@@ -65,7 +69,8 @@
       const mats = m[2].split(';').map(s => s.trim().match(/^(\d+)\s+(.+)$/)).filter(Boolean).map(mm => ({ qty: +mm[1], name: mm[2].trim(), key: matKey(mm[2]) }));
       out.push({
         name: (pm ? pm[1] : m[1]).trim(), full: m[1].trim(), note: pm ? pm[2] : '', ability: m[3], dc: +m[4], hours: +m[5],
-        value: m[6].trim(), gp: +(m[6].replace(/,/g, '').match(/\d+/) || [0])[0], kind, mats, units: mats.reduce((s, q) => s + q.qty, 0)
+        value: m[6].trim(), gp: +(m[6].replace(/,/g, '').match(/\d+/) || [0])[0], kind, mats, units: mats.reduce((s, q) => s + q.qty, 0),
+        cat: cat || KINDCAT[kind] || 'Other'
       });
     }
     return out;
@@ -75,21 +80,22 @@
     if (CACHE[key]) return CACHE[key];
     const out = [], seen = {};
     const add = r => { const k = nn(r.name); if (!seen[k]) { seen[k] = 1; out.push(r); } };
-    for (const [which, tabs] of [['pg', [['Bench Recipes', 'bench'], ['Artificer Workshop', 'workshop']]], ['gm', [['Hidden Recipes', 'hidden']]]]) {
+    for (const [which, tabs] of [['pg', [['Bench Recipes', 'bench'], ['Artificer Workshop', 'workshop'], ['Item Recipes', 'item']]], ['gm', [['Hidden Recipes', 'hidden'], ['Trophy Recipes', 'trophy']]]]) {
       for (const b of books(g, which)) {
         let d; try { d = await book(b); } catch (e) { continue; }
-        for (const sec of d || []) for (const [h, kind] of tabs) if ((sec.x || '').includes('### ' + h)) parseTable(sec.x, h, kind).forEach(add);
+        for (const sec of d || []) for (const [h, kind] of tabs) if ((sec.x || '').includes('### ' + h)) parseTable(sec.x, h, kind, kind === 'item' ? String(sec.s || 'Items').replace(/^\d+\.\s*/, '') : '').forEach(add);
       }
     }
     if (out.length) CACHE[key] = out;
     return out;
   }
-  const knows = (c, r) => r.kind === 'bench' || (r.kind === 'workshop' && isArt(c)) || (r.kind === 'hidden' && skill(c).known.some(n => nn(n) === nn(r.name)));
+  const knows = (c, r) => r.kind === 'bench' || r.kind === 'item' || r.kind === 'trophy' || (r.kind === 'workshop' && isArt(c)) || (r.kind === 'hidden' && skill(c).known.some(n => nn(n) === nn(r.name)));
 
   /* ---------- the hero's materials ---------- */
   // gear the books name plainly, but the Machine Age kit renames (a dagger is a Shiv, a shield a Stop-sign shield)
   const ALIAS = { dagger: /\b(dagger|shiv)\b/, shield: /\bshield\b/, 'leather armor': /\b(leather armor|biker leathers)\b/, spear: /\bspear\b/ };
-  const fits = (mk, ik, name) => ik === mk || ik.startsWith(mk + ' ') || (ALIAS[mk] ? ALIAS[mk].test(String(name || '').toLowerCase()) : false);
+  const unQ = ik => ik.replace(/^(fine|masterwork) /, '').replace(/ \d+$/, '');   // a Fine or Masterwork item still counts as the plain one
+  const fits = (mk, ik, name) => ik === mk || ik.startsWith(mk + ' ') || unQ(ik) === mk || unQ(ik).startsWith(mk + ' ') || (ALIAS[mk] ? ALIAS[mk].test(String(name || '').toLowerCase()) : false);
   // what the hero can put on the table: every item but coins, less one of each thing equipped
   function pantry(c) {
     const by = {}, list = [];
@@ -166,6 +172,18 @@
     return { t: "That's just a pile of parts.", near: 0 };
   }
 
+  // three failed experiments in a row: the bench master points at one material of the closest unknown recipe that fits the grid
+  function benchTip(c, mix, list, P, grid) {
+    const pool = list.filter(r => r.kind === 'hidden' && !knows(c, r) && r.units <= grid.n);
+    if (!pool.length) return '';
+    let bestR = null, bs = -1;
+    for (const r of pool) { const k = closeness(mix, r, P), sc = k.inR / Math.max(k.total, r.units) + Math.random() * 0.01; if (sc > bs) { bs = sc; bestR = r; } }
+    const names = {}; for (const x of P || []) names[x.key] = x.name;
+    const missing = bestR.mats.filter(m => !Object.keys(mix).some(k => fits(m.key, k, names[k] || k)));
+    const m = (missing.length ? missing : bestR.mats)[Math.floor(Math.random() * (missing.length || bestR.mats.length))];
+    return 'The bench master leans over: "Ever worked with ' + m.name.toLowerCase() + '? I know a recipe that wants ' + m.qty + ' of ' + (m.qty > 1 ? 'them' : 'it') + (isArt(c) ? ': ' + bestR.name : '') + '."';
+  }
+
   /* ---------- where the hero is ---------- */
   const hasTools = c => gItems(c).some(t => !COINRE.test(t) && /\b(tools?|kit)\b/i.test(t) && !/explorer'?s pack/i.test(t));
   async function place(g, c) {
@@ -173,7 +191,7 @@
     if (inFight) return { ok: false, why: 'Finish the fight first.' };
     let town = { ok: false, town: '' };
     try { if (W.gocAuto && W.gocAuto.atTown) town = (await W.gocAuto.atTown(g)) || town; } catch (e) {}
-    if (town.ok) return { ok: true, table: true, where: 'At the crafting table' + (town.town ? ' in ' + town.town : '') };
+    if (town.ok) return { ok: true, table: true, town: town.town || 'town', where: 'At the crafting table' + (town.town ? ' in ' + town.town : '') };
     if (isArt(c)) return { ok: true, table: false, where: 'In the field, with your artificer\'s kit (no disadvantage)' };
     if (hasTools(c)) return { ok: true, table: false, dis: true, where: 'In the field with your tools: checks have disadvantage' + (town.town ? '. The table is in ' + town.town : '') };
     return { ok: false, why: 'The crafting table is in ' + (town.town || 'town') + '. Out here you need tools (any kit) to craft.', where: 'No table here' };
@@ -193,6 +211,26 @@
     return { ok: tot >= dc, tot, dc, ab, txt: ab + ' ' + tot + ' vs DC ' + dc + how };
   }
   async function saveHero(c) { try { await eqSave(c); } catch (e) {} }
+  /* Quality (Claude Duet, 2026-12-14, player's guides "Quality"): beat the DC by 5 or more and the item is Fine; by 10 or more at
+     crafting level 8 or higher, Masterwork. Fine weapons add 1 to attack rolls; Fine armor and shields are fitted (no Strength
+     need, no Stealth disadvantage); Fine healing or damage items add 2. Masterwork weapons and armor carry "+1" in the name, so
+     the game's gear rules read them like any +1 item (attack and damage, or AC); Masterwork healing or damage items add 4. */
+  const WEPRE = /(sword|blade|axe|bow|hammer|spear|staff|knife|club|gun)\b|\b(dagger|shiv|hatchet|lance|glaive|halberd|pike|trident|pistol|rifle|shotgun|carbine|mace|maul|whip|flail|sickle|scythe|cleaver|machete|katana|jian|dao|weapon|javelin|rapier|scimitar)\b/i;
+  const ARMRE = /\b(armor|armour|shield|buckler|vest|coat|plate|mail|harness|robe|leathers|breastplate|jacket|duster)\b|\bAC \d/i;
+  const CONRE = /\b(heals?|regains?|hit points|damage)\b/i;
+  function qualityKind(r) {
+    const t = r.name + ' ' + r.note;
+    if (ARMRE.test(t) && !/\b(weapon|melee|ranged)\b/i.test(r.note)) return 'armor';
+    if (WEPRE.test(r.name) || /\b(melee|ranged) weapon\b|^(dagger|weapon)\b|^\d+d\d+ (slashing|piercing|bludgeoning)\b/i.test(r.note)) return 'weapon';
+    if (CONRE.test(r.note)) return 'use';
+    return '';
+  }
+  function qualityOf(c, r, R) {
+    const qk = qualityKind(r); if (!qk || !R.ok) return { tier: '', qk };
+    const by = R.tot - R.dc;
+    return { tier: by >= 10 && skill(c).lv >= 8 ? 'Masterwork' : by >= 5 ? 'Fine' : '', qk };
+  }
+  const qualityName = (r, q) => !q.tier ? r.full : q.tier + ' ' + r.name + (q.tier === 'Masterwork' && q.qk !== 'use' ? ' +1' : '') + (r.note ? ' (' + r.note + ')' : '');
   // one attempt at a known recipe (the table's Craft button, the queue and Auto all come here)
   async function makeOnce(c, r, where, opts) {
     opts = opts || {};
@@ -201,15 +239,19 @@
     if (makeable(c, r) <= 0) return { stop: 'Out of materials for ' + r.name + ' (needs ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' };
     const exp = !!opts.experiment, R = roll(c, r, { experiment: exp, adv: exp && isArt(c), dis: where && where.dis });
     let line, up = 0, made = false;
+    const Q = qualityOf(c, r, R);
     if (R.ok) {
-      takeMats(c, r); c.inv = invAdd(c.inv, r.full); made = true;
+      takeMats(c, r); c.inv = invAdd(c.inv, qualityName(r, Q)); made = true;
+      k.made[r.name] = (k.made[r.name] || 0) + 1; k.failRun = 0;
       let xp = r.dc + 2 * Math.min(24, r.hours);
       if (exp) { k.known.push(r.name); xp += 2 * r.dc; }
       up = addXP(c, xp);
       line = exp
         ? c.name + ' experiments at the table and it works: ' + r.name + '! A new recipe, learned for good (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.'
-        : c.name + ' makes ' + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
+        : c.name + ' makes ' + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
+      if (Q.tier) line += ' ' + (Q.tier === 'Masterwork' ? '✨ Masterwork: ' + (Q.qk === 'weapon' ? '+1 to attack and damage.' : Q.qk === 'armor' ? '+1 to AC, and it fits like a glove.' : 'it heals or hurts 4 more.') : '⭐ Fine work: ' + (Q.qk === 'weapon' ? '+1 to attack rolls.' : Q.qk === 'armor' ? 'fitted, so no Strength need and no Stealth disadvantage.' : 'it heals or hurts 2 more.'));
     } else {
+      if (exp) { k.near.push({ mix: r.mats.map(m => m.qty + ' ' + m.name).join('; '), hint: 'This mix is a real recipe. The check failed; try it again.' }); if (k.near.length > 12) k.near.shift(); }
       up = addXP(c, 2);
       line = exp
         ? c.name + ' works the mix for ' + r.hours + ' h. It almost holds, and then it doesn\'t (' + R.txt + '). That mix is something real: try it again. The materials are kept. +2 crafting XP.'
@@ -218,7 +260,7 @@
     if (up) line += '\n⬆️ Crafting level ' + up + '!' + (gridOf(up).n > grid.n ? ' The grid grows to ' + gridOf(up).cols + ' × ' + gridOf(up).rows + '.' : '') + (checkBonus(up) > checkBonus(up - 1) ? ' +' + checkBonus(up) + ' to crafting checks.' : '');
     await saveHero(c);
     try { await post('sys', '🛠️ Crafting', line); } catch (e) {}
-    return { made, line, up };
+    return { made, line, up, tier: Q.tier };
   }
   async function studyBlueprint(c, item, list) {
     const k = skill(c), grid = gridOf(k.lv), p = invParse(item);
@@ -251,6 +293,88 @@
   }
   const isBlueprint = t => /^(sealed )?(blueprint|recipe scroll|schematic)\b/i.test(invParse(t).name);
 
+  /* ---------- salvage, journal and town orders (Claude Duet, 2026-12-14, crafting everything) ---------- */
+  const QUALRE = /^(fine|masterwork)\s+/i;
+  async function salvageHTML(g, c, where, list) {
+    const GA = W.gocGather;
+    if (!GA) return '<p class="muted">Salvage is not ready in this game.</p>';
+    let D = null; try { D = await GA.data(g.world, gmode(g)); } catch (e) {}
+    const items = gItems(c).filter(t => t && !COINRE.test(t));
+    const rows = items.map(t => ({ t, p: GA.salvagePlan(c, t, list, D) }));
+    const ok = rows.filter(x => x.p.ok), no = rows.filter(x => !x.p.ok);
+    const sk = GA.skill(c), pct = Math.round(100 * GA.salvFrac(sk.lv));
+    const conf = UI.salvConfirm;
+    return `<p class="muted" style="font-size:13px;margin:6px 0">Break a pack item into parts. Crafted gear gives back about ${pct}% of its recipe at Scavenging level ${sk.lv}; other gear goes by the salvage table. Equipped gear, coins and story items stay whole.</p>
+      ${where.ok ? '' : '<p class="bnwhere bad">Salvage needs the crafting table, or tools out in the field.</p>'}
+      <div class="bnrecs">${ok.map(x => { const nm = invParse(x.t).name, q = invParse(x.t).q || 1, isC = conf === x.t;
+        return `<div class="bnrec ${isC ? 'ok' : ''}"><span class="bnrn">${icon(nm, 22)} <b>${esc(nm)}</b>${q > 1 ? ` <span class="bnhave">×${q}</span>` : ''}${x.p.magic ? ' <span class="bntag">magic</span>' : ''}</span>
+          <span class="bnmats">→ ${x.p.yields.map(y => esc(y.qty + ' ' + y.name)).join(' · ')}</span>
+          ${isC ? `<span class="bnnote">This is a magic item. Breaking it can't be undone.</span><span class="bnacts"><button class="pri" data-bn="salvok" data-item="${esc(x.t)}" ${where.ok && !busy ? '' : 'disabled'}>Break it</button><button class="chip" data-bn="salvno">Keep it</button></span>`
+            : `<span class="bnacts"><button class="chip" data-bn="salv" data-item="${esc(x.t)}" ${where.ok && !busy ? '' : 'disabled'}>🧰 Salvage one</button></span>`}</div>`; }).join('') || '<p class="muted">Nothing in the pack breaks down into anything useful.</p>'}</div>
+      ${no.length ? `<details style="margin-top:8px"><summary class="muted">Won't break down (${no.length})</summary>${no.slice(0, 40).map(x => `<p class="muted" style="font-size:12px;margin:4px 0">${esc(x.p.why || '')}</p>`).join('')}</details>` : ''}`;
+  }
+  function journalHTML(c, k, list) {
+    const made = Object.keys(k.made).sort((a, b) => k.made[b] - k.made[a]);
+    const found = k.known.filter((n, i, a) => a.indexOf(n) === i);
+    const byName = {}; for (const r of list) byName[nn(r.name)] = r;
+    const matsOf = n => { const r = byName[nn(n)]; return r ? r.mats.map(m => m.qty + ' ' + m.name).join(', ') : ''; };
+    return `<h4>Made at the table</h4>${made.length ? `<div class="bnrecs">${made.slice(0, 60).map(n => `<div class="bnrec"><span class="bnrn">${icon(n, 20)} <b>${esc(n)}</b> <span class="bnhave">×${k.made[n]}</span></span><span class="bnmats">${esc(matsOf(n))}</span></div>`).join('')}</div>` : '<p class="muted">Nothing yet. Everything you make is counted here.</p>'}
+      <h4>Hidden recipes discovered (${found.length})</h4>${found.length ? `<div class="bnrecs">${found.map(n => `<div class="bnrec"><span class="bnrn">${icon(n, 20)} <b>${esc(n)}</b> <span class="bntag">found</span></span><span class="bnmats">${esc(matsOf(n))}</span></div>`).join('')}</div>` : '<p class="muted">None yet. Experiment with new mixes, or study a blueprint.</p>'}
+      <h4>Near misses</h4>${k.near.length ? `<div class="bnrecs">${k.near.slice().reverse().map(x => `<div class="bnrec"><span class="bnmats">${esc(x.mix)}</span><span class="bnnote">"${esc(x.hint)}"</span></div>`).join('')}</div>` : '<p class="muted">Mixes that came close show up here with the bench master\'s hint.</p>'}
+      ${k.tips.length ? `<h4>The bench master's tips</h4>${k.tips.slice().reverse().map(t => `<p class="bnnote" style="margin:4px 0">💡 ${esc(t)}</p>`).join('')}` : `<p class="muted bnfoot">Fail three experiments in a row and the bench master names a material worth trying.${k.failRun ? ' (' + k.failRun + ' of 3 so far.)' : ''}</p>`}`;
+  }
+  // three orders per town from recipes the party could make, 1.5 × value in gold and +1 reputation; new ones after a long rest
+  const fullHp = g => g.chars.filter(x => !/\bdead\b/i.test((x.conds || []).join(' '))).every(x => !x.maxhp || x.hp >= x.maxhp);
+  // remember that the party was hurt, so the next time it is whole again (a long rest) every town posts new orders
+  async function markHurt(g) {
+    if (fullHp(g) || !g.craftOrders) return;
+    const all = Object.assign({}, g.craftOrders); let ch = false;
+    for (const t of Object.keys(all)) if (all[t] && !all[t].hurt) { all[t] = Object.assign({}, all[t], { hurt: true }); ch = true; }
+    if (ch) await saveGame({ craftOrders: all });
+  }
+  async function ensureOrders(g, town, list) {
+    const all = Object.assign({}, g.craftOrders || {});
+    let o = all[town];
+    const hurt = !fullHp(g);
+    if (o && hurt && !o.hurt) { o = Object.assign({}, o, { hurt: true }); all[town] = o; await saveGame({ craftOrders: all }); }
+    if (o && !(o.hurt && !hurt)) return o;          // fresh after a long rest: the party was hurt and is whole again
+    const lvl = Math.max(1, Math.round(g.chars.reduce((s, x) => s + (+x.level || 1), 0) / Math.max(1, g.chars.length)));
+    const bestLv = Math.max(1, ...g.chars.map(x => skill(x).lv)), grid = gridOf(bestLv);
+    const pool = list.filter(r => /^(bench|item|trophy)$/.test(r.kind) && r.gp > 0 && r.units <= grid.n && r.dc <= 12 + Math.ceil(lvl / 2) + checkBonus(bestLv) && r.gp <= 30 + 70 * lvl);
+    const pick3 = [];
+    const bag = pool.slice();
+    while (pick3.length < 3 && bag.length) pick3.push(bag.splice(Math.floor(Math.random() * bag.length), 1)[0]);
+    o = { list: pick3.map(r => ({ name: r.name, gp: r.gp, pay: Math.ceil(r.gp * 1.5), done: false })), hurt: false, at: Date.now() };
+    all[town] = o;
+    await saveGame({ craftOrders: all });
+    return o;
+  }
+  const holds = (c, name) => gItems(c).find(t => !COINRE.test(t) && nn(invParse(t).name.replace(QUALRE, '').replace(/\s*\+\d+\s*$/, '')) === nn(name));
+  async function ordersHTML(g, c, where, list) {
+    const town = where.town || 'town', o = await ensureOrders(g, town, list), rep = (g.townRep || {})[town] || 0;
+    return `<p class="muted" style="font-size:13px;margin:6px 0">${esc(town)} needs these made. Each pays one and a half times its value in gold and earns +1 reputation here. New orders come in after a long rest.</p>
+      <p style="margin:4px 0"><b>Reputation in ${esc(town)}:</b> ${rep}</p>
+      <div class="bnrecs">${o.list.map((x, i) => { const has = !x.done && holds(c, x.name);
+        return `<div class="bnrec ${has ? 'ok' : x.done ? 'dim' : ''}"><span class="bnrn">${icon(x.name, 22)} <b>${esc(x.name)}</b>${x.done ? ' <span class="bntag">delivered</span>' : ''}</span>
+          <span class="bnmeta">Pays ${x.pay} gp · +1 reputation</span>
+          ${x.done ? '' : has ? `<span class="bnacts"><button class="pri" data-bn="order" data-i="${i}" ${busy ? 'disabled' : ''}>Turn in</button></span>` : `<span class="bnacts"><button class="chip" data-bn="pickorder" data-name="${esc(x.name)}">Find the recipe</button></span>`}</div>`; }).join('') || '<p class="muted">No orders today. Come back after a long rest.</p>'}</div>`;
+  }
+  async function turnIn(g, c, where, i) {
+    const town = where.town || 'town', all = Object.assign({}, g.craftOrders || {}), o = all[town];
+    const x = o && o.list[i]; if (!x || x.done) return 'That order is closed.';
+    const t = holds(c, x.name); if (!t) return c.name + ' has no ' + x.name + ' to hand over.';
+    const L = gItems(c), j = L.indexOf(t), p = invParse(t), q = p.q || 1;
+    if (q > 1) L[j] = p.name + (p.stats || p.note ? ' (' + (p.stats || p.note) + ')' : '') + (q - 1 > 1 ? ' ×' + (q - 1) : ''); else L.splice(j, 1);
+    c.inv = invAdd(invNorm(L.join('; ')), x.pay + ' gp');
+    all[town] = Object.assign({}, o, { list: o.list.map((y, k2) => k2 === i ? Object.assign({}, y, { done: true }) : y) });
+    const rep = Object.assign({}, g.townRep || {}); rep[town] = (rep[town] || 0) + 1;
+    const idx = g.chars.findIndex(y => y.id === c.id); if (idx >= 0) g.chars[idx] = c;
+    await saveGame({ craftOrders: all, townRep: rep, chars: g.chars });
+    const line = c.name + ' hands over ' + (QUALRE.test(p.name) ? 'a ' + p.name.toLowerCase() : p.name) + ' to fill an order in ' + town + ' and is paid ' + x.pay + ' gp. Reputation in ' + town + ': ' + rep[town] + '.';
+    try { await post('sys', '📦 Town order', line); } catch (e) {}
+    return line;
+  }
+
   /* ---------- the screen ---------- */
   const UI = { cid: null, cells: [], qty: 1, tab: 'ready', msg: '' };
   let busy = false;
@@ -268,6 +392,7 @@
     const c = g.chars.find(x => x.id === UI.cid) || heroOf(g); if (!c) return pop('');
     UI.cid = c.id;
     const k = skill(c), grid = gridOf(k.lv), list = await allRecipes(g), P = pantry(c), where = await place(g, c), art = isArt(c);
+    try { await markHurt(g); } catch (e) {}
     if (UI.cells.length !== grid.n) UI.cells = UI.cells.slice(0, grid.n).concat(Array(Math.max(0, grid.n - UI.cells.length)).fill(null));
     // drop units the hero no longer has
     const left = {}; for (const x of P) left[x.key] = x.q;
@@ -278,9 +403,16 @@
     const lo = xpAt(k.lv), hi = k.lv >= MAXLV ? lo : xpAt(k.lv + 1), pct = k.lv >= MAXLV ? 100 : Math.round(100 * (k.xp - lo) / Math.max(1, hi - lo));
     const ng = nextGridLv(k.lv);
     const known = list.filter(r => knows(c, r));
-    const rows = known.map(r => ({ r, have: makeable(c, r, P), fit: r.units <= grid.n }));
-    const ready = rows.filter(x => x.fit && x.have > 0), missing = rows.filter(x => x.fit && x.have <= 0), locked = rows.filter(x => !x.fit);
-    const workshopLocked = art ? [] : list.filter(r => r.kind === 'workshop');
+    // Claude Duet, 2026-12-14 (crafting everything): several hundred recipes, so a search box, a category filter and a capped list
+    const qf = nn(UI.q || ''), catF = UI.cat || '';
+    const cats = Array.from(new Set(known.map(r => r.cat || 'Other'))).sort();
+    const pass = r => (!catF || (r.cat || 'Other') === catF) && (!qf || nn(r.name + ' ' + r.note + ' ' + r.mats.map(m => m.name).join(' ')).includes(qf));
+    const rows = known.filter(pass).map(r => ({ r, have: makeable(c, r, P), fit: r.units <= grid.n }));
+    const ready = rows.filter(x => x.fit && x.have > 0).sort((a, b) => b.r.gp - a.r.gp), missing = rows.filter(x => x.fit && x.have <= 0), locked = rows.filter(x => !x.fit);
+    // what's closest to makeable first: fewest units short
+    const short1 = x => x.r.mats.reduce((s, m) => s + Math.max(0, m.qty - haveFor(P, m)), 0);
+    missing.forEach(x => { x.short = short1(x); }); missing.sort((a, b) => a.short - b.short || a.r.units - b.r.units);
+    const workshopLocked = art ? [] : list.filter(r => r.kind === 'workshop' && pass(r));
     const hiddenAll = list.filter(r => r.kind === 'hidden'), found = hiddenAll.filter(r => knows(c, r)).length;
     const bps = gItems(c).filter(t => !COINRE.test(t) && isBlueprint(t));
     const tab = UI.tab;
@@ -291,38 +423,50 @@
     else status = `<b>Unknown mix</b> <span class="muted">· ${placed} unit${placed > 1 ? 's' : ''}. Work it to experiment${art ? ' (advantage)' : ''}.</span>`;
     const canGo = where.ok && placed && !(match && match.kind === 'workshop' && !art) && !busy;
     const goLabel = !placed ? 'Craft' : match && knows(c, match) ? 'Craft' : '🧪 Experiment';
+    const tagOf = r => r.kind === 'hidden' ? 'found' : r.kind === 'workshop' ? 'artificer' : r.kind === 'trophy' ? 'trophy' : '';
     const recRow = x => {
-      const r = x.r, P2 = P;
+      const r = x.r, P2 = P, tg = tagOf(r);
       return `<button class="bnrec ${x.have > 0 && x.fit ? 'ok' : ''}" data-bn="pick" data-name="${esc(r.name)}" ${x.fit ? '' : 'aria-disabled="true"'}>
-        <span class="bnrn">${icon(r.name, 22)} <b>${esc(r.name)}</b>${r.kind === 'hidden' ? ' <span class="bntag">found</span>' : r.kind === 'workshop' ? ' <span class="bntag">artificer</span>' : ''}${x.fit && x.have > 0 ? ` <span class="bnhave">×${x.have}</span>` : ''}</span>
+        <span class="bnrn">${icon(r.name, 22)} <b>${esc(r.name)}</b>${tg ? ' <span class="bntag">' + tg + '</span>' : ''}${x.fit && x.have > 0 ? ` <span class="bnhave">×${x.have}</span>` : ''}${(k.made[r.name] || 0) ? ` <span class="bntag">made ${k.made[r.name]}</span>` : ''}</span>
         <span class="bnmats">${r.mats.map(m => { const h = haveFor(P2, m); return `<span class="${h >= m.qty ? 'g' : 'b'}">${m.qty} ${esc(m.name)}${h < m.qty ? ' (' + h + ')' : ''}</span>`; }).join(' · ')}</span>
-        <span class="bnmeta">${esc(r.ability)} DC ${r.dc} · ${r.hours} h · ${esc(r.value)}${x.fit ? '' : ' · needs crafting level ' + lvForUnits(r.units) + ' (' + r.units + ' squares)'}</span>
+        <span class="bnmeta">${esc(r.cat || '')} · ${esc(r.ability)} DC ${r.dc} · ${r.hours} h · ${esc(r.value)}${x.fit ? '' : ' · needs crafting level ' + lvForUnits(r.units) + ' (' + r.units + ' squares)'}</span>
         ${r.note ? `<span class="bnnote">${esc(r.note)}</span>` : ''}</button>`;
     };
     const tabs = [['ready', 'Ready', ready.length], ['missing', 'Missing parts', missing.length], ['locked', 'Bigger grid', locked.length + workshopLocked.length]];
     const shown = tab === 'missing' ? missing : tab === 'locked' ? locked : ready;
-    pop(`<div class="bnhead"><h3>🛠️ Crafting table</h3><button class="chip qolx" data-bn="close" aria-label="Close">✕</button></div>
+    const cap = Math.max(30, +UI.cap || 30);
+    const view = UI.view || 'craft';
+    const views = [['craft', '🛠️ Craft'], ['salvage', '🧰 Salvage'], ['journal', '📓 Journal']].concat(where.table ? [['orders', '📦 Orders']] : []);
+    const head = `<div class="bnhead"><h3>🛠️ Crafting table</h3><button class="chip qolx" data-bn="close" aria-label="Close">✕</button></div>
       <div class="bnwho">${g.chars.filter(x => x.ctrl === S.uid || x.ctrl === 'ai').length > 1 ? `<select data-bn="who" aria-label="Who crafts">${g.chars.filter(x => x.ctrl === S.uid || x.ctrl === 'ai').map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)}${isArt(x) ? ' (Artificer)' : ''}</option>`).join('')}</select>` : `<b>${esc(c.name)}</b>${art ? ' <span class="bntag">Artificer</span>' : ''}`}
         <span class="bnlv">Crafting level ${k.lv}${checkBonus(k.lv) ? ' · +' + checkBonus(k.lv) + ' to checks' : ''}</span></div>
       <div class="bnxp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Crafting experience"><i style="width:${pct}%"></i></div>
-      <div class="bnsub muted">${k.lv >= MAXLV ? 'Master crafter' : (k.xp - lo) + ' / ' + (hi - lo) + ' XP to level ' + (k.lv + 1)}${ng ? ' · ' + gridOf(ng).cols + ' × ' + gridOf(ng).rows + ' grid at level ' + ng : ''}</div>
+      <div class="bnsub muted">${k.lv >= MAXLV ? 'Master crafter' : (k.xp - lo) + ' / ' + (hi - lo) + ' XP to level ' + (k.lv + 1)}${ng ? ' · ' + gridOf(ng).cols + ' × ' + gridOf(ng).rows + ' grid at level ' + ng : ''}${W.gocGather ? ' · Scavenging level ' + W.gocGather.skill(c).lv : ''}</div>
       <div class="bnwhere ${where.ok ? '' : 'bad'}">${esc(where.ok ? where.where : where.why)}</div>
+      <div class="bntabs bnviews" role="tablist">${views.map(([v, n]) => `<button class="chip ${view === v ? 'pri' : ''}" role="tab" aria-selected="${view === v}" data-bn="view" data-v="${v}">${n}</button>`).join('')}</div>
+      ${UI.msg ? `<div class="bnmsg">${esc(UI.msg)}</div>` : ''}`;
+    if (view === 'salvage') return pop(head + await salvageHTML(g, c, where, list));
+    if (view === 'journal') return pop(head + journalHTML(c, k, list));
+    if (view === 'orders' && where.table) return pop(head + await ordersHTML(g, c, where, list));
+    pop(`${head}
       <div class="bngrid" style="grid-template-columns:repeat(${grid.cols},1fr);max-width:${grid.cols * 74}px" aria-label="Crafting grid, ${grid.cols} by ${grid.rows}">${UI.cells.map((key, i) => key
         ? `<button class="bncell on" data-bn="cell" data-i="${i}" aria-label="${esc(nm[key] || key)}, tap to take out">${icon(nm[key] || key, 26)}<span>${esc(short(nm[key] || key))}</span></button>`
         : `<button class="bncell" data-bn="cell" data-i="${i}" aria-label="Empty square"></button>`).join('')}</div>
       <div class="bnstat">${status}</div>
-      ${UI.msg ? `<div class="bnmsg">${esc(UI.msg)}</div>` : ''}
       <div class="bnacts"><button class="pri" data-bn="go" ${canGo ? '' : 'disabled'}>${goLabel}</button>
         ${match && knows(c, match) && makeable(c, match, P) > 1 ? `<select data-bn="qty" aria-label="How many">${[1, 2, 3, 5, 10, 20].filter(n => n <= makeable(c, match, P) || n === 1).map(n => `<option ${n === UI.qty ? 'selected' : ''}>${n}</option>`).join('')}</select>` : ''}
         <button class="chip" data-bn="clear" ${placed ? '' : 'disabled'}>Clear</button></div>
       <h4>Your materials</h4>
-      <div class="bnpal">${P.length ? P.map(x => { const inG = UI.cells.filter(k2 => k2 === x.key).length, rem = x.q - inG; return `<button class="chip bnmat" data-bn="add" data-key="${esc(x.key)}" ${rem > 0 && placed < grid.n ? '' : 'disabled'} aria-label="Add one ${esc(x.name)}, ${rem} left">${icon(x.name, 18)} ${esc(x.name)} <b>${rem}</b></button>`; }).join('') : '<span class="muted">Nothing in the pack to work with. Materials come from hidden maps, salvage after fights near town, and traders.</span>'}</div>
+      <div class="bnpal">${P.length ? P.map(x => { const inG = UI.cells.filter(k2 => k2 === x.key).length, rem = x.q - inG; return `<button class="chip bnmat" data-bn="add" data-key="${esc(x.key)}" ${rem > 0 && placed < grid.n ? '' : 'disabled'} aria-label="Add one ${esc(x.name)}, ${rem} left">${icon(x.name, 18)} ${esc(x.name)} <b>${rem}</b></button>`; }).join('') : '<span class="muted">Nothing in the pack to work with. Monsters leave parts after a fight, Gather materials searches the ground out in the map areas, and the Salvage tab takes old gear apart.</span>'}</div>
       ${bps.length ? `<h4>Blueprints in your pack</h4><div class="bnpal">${bps.map(t => `<button class="chip pri" data-bn="study" data-item="${esc(t)}" ${where.ok && !busy ? '' : 'disabled'}>📜 Study: ${esc(invParse(t).name)}</button>`).join('')}</div>` : ''}
       <h4>Recipes</h4>
+      <div class="bnfind"><input id="bnq" type="search" data-bn="q" placeholder="Search recipes or materials" value="${esc(UI.q || '')}" aria-label="Search recipes">
+        <select data-bn="cat" aria-label="Category"><option value="">All kinds</option>${cats.map(x => `<option ${x === catF ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
       <div class="bntabs" role="tablist">${tabs.map(([v, n, cnt]) => `<button class="chip ${tab === v ? 'pri' : ''}" role="tab" aria-selected="${tab === v}" data-bn="tab" data-v="${v}">${n} ${cnt}</button>`).join('')}</div>
-      <div class="bnrecs">${shown.map(recRow).join('') || `<p class="muted">${tab === 'ready' ? 'Your materials don\'t cover any recipe yet. Check Missing parts to see what to gather.' : tab === 'missing' ? 'Nothing here.' : ''}</p>`}
+      <div class="bnrecs">${shown.slice(0, cap).map(recRow).join('') || `<p class="muted">${qf || catF ? 'No recipe matches that search.' : tab === 'ready' ? 'Your materials don\'t cover any recipe yet. Check Missing parts to see what to gather.' : tab === 'missing' ? 'Nothing here.' : ''}</p>`}
+        ${shown.length > cap ? `<button class="chip" data-bn="more">Show ${Math.min(30, shown.length - cap)} more (${shown.length - cap} left)</button>` : ''}
         ${tab === 'locked' ? workshopLocked.map(r => `<div class="bnrec dim"><span class="bnrn">${icon(r.name, 22)} <b>${esc(r.name)}</b> <span class="bntag">artificers only</span></span><span class="bnmeta">${esc(r.note)}</span></div>`).join('') : ''}</div>
-      <p class="muted bnfoot">Hidden recipes found: ${found} of ${hiddenAll.length}. Try new mixes to find more, or find blueprints after fights and bosses.${art ? ' As an artificer you use Intelligence, add double proficiency, and have advantage on experiments.' : ''}</p>`);
+      <p class="muted bnfoot">${known.length} recipes known. Hidden recipes found: ${found} of ${hiddenAll.length}. Try new mixes to find more, or find blueprints after fights and bosses.${art ? ' As an artificer you use Intelligence, add double proficiency, and have advantage on experiments.' : ''}</p>`);
   }
   async function open(c) {
     if (!bind()) return;
@@ -375,10 +519,15 @@
         let xp = 0;
         if (!k.tried.includes(sig)) { k.tried.push(sig); if (k.tried.length > 300) k.tried.shift(); xp = 1; }
         const up = xp ? addXP(c, xp) : 0;
+        // the recipe journal: near misses, and after 3 failed experiments in a row the bench master names one material
+        if (h.near > 0) { k.near = k.near.filter(n => n.mix !== sig); k.near.push({ mix: sig, hint: h.t }); if (k.near.length > 12) k.near.shift(); }
+        k.failRun++;
+        let tip = '';
+        if (k.failRun >= 3) { tip = benchTip(c, mix, list, P, gridOf(k.lv)); k.failRun = 0; if (tip) { k.tips.push(tip); if (k.tips.length > 10) k.tips.shift(); } }
         await saveHero(c);
-        const line = c.name + ' spends an hour on a new mix (' + sig + '). It makes nothing. The bench master: "' + h.t + '" The materials are kept.' + (xp ? ' +1 crafting XP.' : '') + (up ? '\n⬆️ Crafting level ' + up + '!' : '');
+        const line = c.name + ' spends an hour on a new mix (' + sig + '). It makes nothing. The bench master: "' + h.t + '" The materials are kept.' + (xp ? ' +1 crafting XP.' : '') + (up ? '\n⬆️ Crafting level ' + up + '!' : '') + (tip ? '\n💡 ' + tip : '');
         try { await post('sys', '🧪 Experiment', line); } catch (e) {}
-        UI.msg = 'Nothing. "' + h.t + '"';
+        UI.msg = 'Nothing. "' + h.t + '"' + (tip ? ' 💡 ' + tip : '');
       }
     } finally { busy = false; }
     try { render(); } catch (e) {}
@@ -391,7 +540,27 @@
     const a = t.dataset.bn;
     if (a === 'close') return pop('');
     if (a === 'who' || a === 'qty') return;
-    if (a === 'tab') { UI.tab = t.dataset.v; UI.msg = ''; return draw(); }
+    if (a === 'tab') { UI.tab = t.dataset.v; UI.msg = ''; UI.cap = 30; return draw(); }
+    if (a === 'view') { UI.view = t.dataset.v; UI.msg = ''; UI.salvConfirm = null; return draw(); }
+    if (a === 'more') { UI.cap = (+UI.cap || 30) + 30; return draw(); }
+    if (a === 'q' || a === 'cat') return;
+    if (a === 'pickorder') { UI.view = 'craft'; UI.q = t.dataset.name; UI.cat = ''; UI.tab = 'missing'; return fillFor(t.dataset.name); }
+    if (a === 'salvno') { UI.salvConfirm = null; return draw(); }
+    if (a === 'salv' || a === 'salvok') {
+      if (busy || !W.gocGather) return;
+      const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), item = t.dataset.item;
+      if (a === 'salv') { const pl = await W.gocGather.salvagePlanFor(c, item, g); if (pl.ok && pl.magic) { UI.salvConfirm = item; return draw(); } }
+      busy = true; UI.salvConfirm = null;
+      try { const res = await W.gocGather.salvage(c, item, g); UI.msg = res.ok ? res.line.split('\n')[0] : res.why; } finally { busy = false; }
+      try { render(); } catch (e) {}
+      return draw();
+    }
+    if (a === 'order') {
+      if (busy) return; busy = true;
+      try { const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g); UI.msg = await turnIn(g, c, await place(g, c), +t.dataset.i); } finally { busy = false; }
+      try { render(); } catch (e) {}
+      return draw();
+    }
     if (a === 'pick') { if (t.getAttribute('aria-disabled') === 'true') { UI.msg = 'Your grid is too small for that one yet.'; return draw(); } return fillFor(t.dataset.name); }
     if (a === 'add') { const i = UI.cells.indexOf(null); if (i >= 0) UI.cells[i] = t.dataset.key; UI.msg = ''; return draw(); }
     if (a === 'cell') { const i = +t.dataset.i; if (UI.cells[i]) { UI.cells[i] = null; UI.msg = ''; return draw(); } return; }
@@ -408,6 +577,15 @@
     const t = ev.target; if (!t || !t.dataset || !document.getElementById('benchPop') || !document.getElementById('benchPop').contains(t)) return;
     if (t.dataset.bn === 'who') { UI.cid = t.value; UI.cells = []; UI.msg = ''; draw(); }
     if (t.dataset.bn === 'qty') UI.qty = +t.value || 1;
+    if (t.dataset.bn === 'cat') { UI.cat = t.value; UI.cap = 30; draw(); }
+  });
+  // the search box redraws after a short pause, and keeps the cursor in the box
+  let qTimer = null;
+  document.addEventListener('input', ev => {
+    const t = ev.target; if (!t || !t.dataset || t.dataset.bn !== 'q' || !document.getElementById('benchPop') || !document.getElementById('benchPop').contains(t)) return;
+    UI.q = t.value; UI.cap = 30;
+    clearTimeout(qTimer);
+    qTimer = setTimeout(async () => { await draw(); const b = document.getElementById('bnq'); if (b) { b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (e) {} } }, 220);
   });
 
   /* ---------- for Auto craft (auto.js) and the craft queue (qol.js) ---------- */
@@ -436,8 +614,9 @@
     recipesFor: (g, c) => bind() ? recipesFor(g || G(), c || heroNow()) : Promise.resolve([]),
     autoOnce: (run, c, g) => bind() ? autoOnce(run, c || heroNow(), g || G()) : Promise.resolve('The game is not ready.'),
     skill: c => skill(c), gridOf, xpAt, isArt,
-    _t: { matKey, matches, mixOf, mixSig, closeness, hint, parseTable, pantry, makeable, fits, lvForUnits, allRecipes, studyBlueprint, makeOnce, addXP }
+    get _t() { bind(); return T_; }
   };
+  const T_ = { matKey, matches, mixOf, mixSig, closeness, hint, parseTable, pantry, makeable, fits, lvForUnits, allRecipes, studyBlueprint, makeOnce, addXP, qualityKind, qualityOf, qualityName, benchTip, ensureOrders, turnIn, journalHTML };
   // the craft queue and Auto use this; same shape as before (auto.js made the first one)
   W.gocCraft = {
     recipes: async () => { if (!bind()) return []; const g = G(), c = heroNow(); return c ? recipesFor(g, c) : []; },
@@ -469,6 +648,7 @@
 .bnrecs{display:flex;flex-direction:column;gap:6px}.bnrec{text-align:left;display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
 .bnrec.ok{border-color:var(--acc)}.bnrec.dim{opacity:.6;cursor:default}.bnrec[aria-disabled=true]{opacity:.65}
 .bnrn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bnmats{font-size:12px}.bnmats .g{color:var(--good,#1d7a4c)}.bnmats .b{color:var(--mute)}.bnmeta,.bnnote{font-size:12px;color:var(--mute)}
+.bnfind{display:flex;gap:6px;margin-bottom:6px}.bnfind input{flex:1;min-width:0;min-height:40px}.bnfind select{width:auto;max-width:45%;min-height:40px}.bnviews{margin-top:8px}
 .bntag{font-size:11px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}.bnhave{font-weight:700;color:var(--acc)}.bnfoot{font-size:12px;margin-top:10px}`;
   (document.head || document.documentElement).appendChild(css);
 })();

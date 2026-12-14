@@ -85,6 +85,7 @@
       }
       run.restedAt = 0;
       if (run.mode === 'boss') return v.mapLeft ? { act: 'Search the hidden map' } : { act: 'Face the boss: ' + A.boss };
+      if (run.mode === 'material' && run.gather && v.options.some(x => /^gather materials$/i.test(x))) return { act: 'Gather materials' };   // Claude Duet, 2026-12-14 (crafting everything): the ground holds it
       if (run.mode === 'material') return v.mapLeft ? { act: 'Search the hidden map' } : { act: 'Face the boss: ' + A.boss };
       const foe = run.mode === 'enemy' ? run.target : (A.enemies && A.enemies[0] && A.enemies[0].name) || 'foes';
       return { act: 'Hunt the local ' + String(foe).toLowerCase() };
@@ -168,7 +169,19 @@
         if (n) scored.push([a, n]);
       }
       scored.sort((x, y) => (fit(y[0]) - fit(x[0])) || (y[1] - x[1]));
-      return scored.length ? scored[0][0] : null;
+      run.gather = false;
+      if (scored.length) return scored[0][0];
+      /* Claude Duet, 2026-12-14 (crafting everything): no hidden map has it, so look for ground where Gather materials finds it */
+      if (window.gocGather && gocGather.groundsAt) {
+        const ground = [];
+        for (const a of A) {
+          const pool = await gocGather.groundsAt(g.world, gmode(g), (a.terrain || '') + ' ' + a.name, 0).catch(() => null);
+          if (pool && [].concat(pool.common, pool.uncommon, pool.rare).some(n => matKey(n) === matKey(run.target))) ground.push(a);
+        }
+        ground.sort((x, y) => (fit(y) - fit(x)) || (x.band[0] - y.band[0]));
+        if (ground.length) { run.gather = true; return ground[0]; }
+      }
+      return null;
     }
     if (run.mode === 'xp') {
       if (run.target) return A.find(a => a.id === run.target || nn(a.name) === nn(run.target)) || null;
@@ -192,6 +205,8 @@
       // easiest ground first, so the first pick is one a low-level hero can actually farm
       const areas = map.areas.slice().sort((x, y) => x.band[0] - y.band[0]);
       for (const a of areas) { const d = await gocTown.bossMapDrop(g.world, gmode(g), a.id).catch(() => null); if (!d) continue; for (const s of d.spots) for (const i of s.items) if (i.kind === 'good' && !seen[matKey(i.name)]) { seen[matKey(i.name)] = 1; out.push({ v: i.name, t: i.name + ' (' + a.name + ', levels ' + a.band[0] + '-' + a.band[1] + ', ' + i.each + ' gp)' }); } }
+      // Claude Duet, 2026-12-14 (crafting everything): materials the ground gives up (Gather materials), after the hidden-map ones
+      if (window.gocGather && gocGather.groundsAt) for (const a of areas) { const pool = await gocGather.groundsAt(g.world, gmode(g), (a.terrain || '') + ' ' + a.name, 0).catch(() => null); if (!pool) continue; for (const n of [].concat(pool.common, pool.uncommon, pool.rare)) if (!seen[matKey(n)]) { seen[matKey(n)] = 1; out.push({ v: n, t: n + ' (gather at ' + a.name + ', levels ' + a.band[0] + '-' + a.band[1] + ')' }); } }
       return out;
     }
     if (mode === 'xp') return [{ v: '', t: 'Best fit for my level (moves up as I level)' }].concat(map.areas.map(a => ({ v: a.id, t: a.name + ' · levels ' + a.band[0] + '-' + a.band[1] })));

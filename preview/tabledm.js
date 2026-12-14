@@ -1854,7 +1854,8 @@ function words(s, n) {
         saves: ((m[8].match(/saves\s+([a-z/]+)/i) || [])[1] || '').toLowerCase().split('/').filter(Boolean),
         skills: ((m[8].match(/skills\s+([^;]*)/i) || [])[1] || '').toLowerCase(), // Claude Duet, 2026-12-13: for Medicine proficiency
         human: /played by a human/i.test(m[8]),
-        dead: /;\s*conditions:[^;]*\bdead\b/i.test(m[8]) // Claude Duet, 2026-12-13 (merged-main playtest): a hero who died stays dead
+        dead: /;\s*conditions:[^;]*\bdead\b/i.test(m[8]), // Claude Duet, 2026-12-13 (merged-main playtest): a hero who died stays dead
+        wield: ((m[8].match(/EQUIPPED: wielding (.+?)(?=, (?:off hand|wearing|head|neck|cloak|hands|wrists|belt|feet|left ring|right ring) |;|$)/) || [])[1] || '') // Claude Duet, 2026-12-14 (crafting everything): Fine / Masterwork / +N weapons
       });
     }
     return out;
@@ -2108,7 +2109,17 @@ function words(s, n) {
     const k = String((c || {}).cls || '');
     return /wizard|sorcerer/i.test(k) ? 'Fire Bolt' : /warlock/i.test(k) ? 'Eldritch Blast' : /cleric/i.test(k) ? 'Sacred Flame' : /druid/i.test(k) ? 'Produce Flame' : /bard/i.test(k) ? 'Vicious Mockery' : ''; // Claude (helper), 2026-12-12: Bards mock
   }
-  function strikeExpr(c) {
+  /* Claude Duet, 2026-12-14 (crafting everything, player's guides "Quality"): a Fine weapon adds 1 to attack rolls; a Masterwork
+     weapon is named "+1" and adds 1 to attack and damage, like any +N weapon. Cantrip casters don't swing the weapon. */
+  function wieldQ(c) {
+    const w = String((c && c.wield) || '').replace(/\s*\(.*$/, '');
+    if (!w || /wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) return { atk: 0, dmg: 0 };
+    const plus = +((w.match(/\+(\d)\b/) || [])[1] || 0);
+    return { atk: plus + (/^fine\b/i.test(w) ? 1 : 0), dmg: plus };
+  }
+  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c); return q.dmg ? e + sg(q.dmg) : e; }
+  /* end Claude Duet (crafting everything) */
+  function strikeExpr0(c) {
     c = c || {};
     const lv = Math.max(1, +c.level || 1);
     const cls = String(c.cls || '');
@@ -2145,7 +2156,7 @@ function words(s, n) {
   function attackBonus(c) {
     const s = (c && c.stats) || {};
     const best = Math.max(s.str || 10, s.dex || 10, s.int || 10, s.wis || 10, s.cha || 10);
-    return mod(best) + prof((c && c.level) || 1);
+    return mod(best) + prof((c && c.level) || 1) + wieldQ(c).atk; // Claude Duet, 2026-12-14 (crafting everything): Fine / Masterwork weapons
   }
   function saveBonus(c, saveName) {
     const key = String(saveName || '').slice(0, 3).toLowerCase();
@@ -3171,6 +3182,16 @@ function words(s, n) {
         chars, hero, dive, watches
       });
     }
+    /* Claude Duet, 2026-12-14 (crafting everything): below Floor 1 of a Dive there is no local map, so "Gather materials" reads
+       the Gathering Grounds rows for the floor (app/gather.js). Four hours of it cost a watch. */
+    if (window.gocGather && dive && curDive && curDive.floor > 1 && !st.combat && !opening && GATHER_RE.test(said)) {
+      const fl = diveFloor(world, curDive.floor);
+      const gv = await window.gocGather.gather({ world, mode, load: loadBook, chars, terrain: fl.name, place: fl.name, floor: curDive.floor });
+      st.gatherH = (st.gatherH || 0) + 1; if (st.gatherH >= 4) { st.gatherH = 0; watches = Math.max(0, watches - 1); }
+      st.watches = watches; remember();
+      return finishTable({ narration: gv.text, scene: sceneName, summary: 'Gathered materials on ' + fl.name + '.', options: ['Search the area', 'Gather materials', 'Press on'], loot: gv.loot, chars, hero, dive, watches });
+    }
+    /* end Claude Duet (crafting everything) */
     let G = null;
     /* Claude, 2026-12-12 (overnight playtest): the book maps only Floor 1 place by place. Floors 2 to 9 are one area each
        (their adventure beats), so the Floor 1 mall or paddies map no longer follows the party down the stairwell. */
@@ -3193,7 +3214,7 @@ function words(s, n) {
       const mapTxt = () => sorted.map(a => a.name + ' (' + a.hours + 'h, ' + String(a.terrain || '').split(',')[0].toLowerCase() + ', levels ' + a.band[0] + '-' + a.band[1] + ')').join('; ');
       const mapOpts = () => ['Travel to ' + sorted[0].name, 'Travel to ' + sorted[Math.min(2, sorted.length - 1)].name, (st.phase === 'area' ? 'Return to ' : 'Stay in ') + st.town.name]; // Claude Duet, 2026-12-14: out at an area the map offered "Stay in <town>"
       const geoSay = (o) => { st.watches = watches; remember(); return finishTable(Object.assign({ chars, hero, dive, watches }, o)); };
-      const areaOpts = (a) => ['Face the boss: ' + a.boss, 'Hunt the local ' + (a.enemies[0] ? a.enemies[0].name.toLowerCase() : 'foes'), st.geo.maps.some(m => m.area === a.id) ? 'Search the hidden map' : 'Return to ' + st.town.name];
+      const areaOpts = (a) => ['Face the boss: ' + a.boss, 'Hunt the local ' + (a.enemies[0] ? a.enemies[0].name.toLowerCase() : 'foes'), st.geo.maps.some(m => m.area === a.id) ? 'Search the hidden map' : 'Return to ' + st.town.name].concat(window.gocGather ? ['Gather materials'] : []); // Claude Duet, 2026-12-14 (crafting everything): gathering chip, only with app/gather.js
       const wantsMap = /\b(map|areas|destinations?|where can|where to|places? (?:to|nearby))\b/.test(said);
       const goVerb = /\b(travel|go|head|journey|set out|depart|walk|march|explore|visit|ride|trek)\b/.test(said);
       const target = pickArea(said);
@@ -3260,6 +3281,14 @@ function words(s, n) {
            after a fight there) got "The party holds at ..." and the area's whole description again. */
         if (target && target.id === here.id && goVerb && !/\bfast[- ]?travel|\breturn|\bback\b/.test(said))
           return geoSay({ narration: 'You are already at ' + here.name + '.' + (st.geo.cleared[here.id] ? ' The boss is down.' : ''), scene: here.name, summary: 'Already at ' + here.name + '.', options: areaOpts(here) });
+        /* Claude Duet, 2026-12-14 (crafting everything): "Gather materials" spends an hour searching the ground for the area's
+           Gathering Grounds (GM's guides); app/gather.js rolls it with the best scavenger. In a Dive, 4 hours of it cost a watch. */
+        if (window.gocGather && GATHER_RE.test(said)) {
+          const gv = await window.gocGather.gather({ world, mode, load: loadBook, chars, terrain: (here.terrain || '') + ' ' + here.name, place: here.name, floor: dive && curDive ? curDive.floor : 0 });
+          if (dive) { st.gatherH = (st.gatherH || 0) + 1; if (st.gatherH >= 4) { st.gatherH = 0; watches = Math.max(0, watches - 1); } }
+          return geoSay({ narration: gv.text, scene: here.name, summary: 'Gathered materials at ' + here.name + '.', options: areaOpts(here), loot: gv.loot });
+        }
+        /* end Claude Duet (crafting everything) */
         const map = st.geo.maps.find(m => m.area === here.id);
         if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map && !/\b(bodies|body|corpses?)\b/.test(said)) {
           const open = map.spots.filter(s => !s.done);
@@ -3958,6 +3987,16 @@ function words(s, n) {
         const fallen = pack.map(m => m.name);
         lines.push(fallen.length > 1 ? fallen.slice(0, -1).join(', ') + ' and ' + fallen[fallen.length - 1] + (fallen.length === 2 ? ' are both down.' : ' are all down.') : (fallen[0] || 'The foe') + ' drops.');
         lines.push(...cameTo);
+        /* Claude Duet, 2026-12-14 (crafting everything): monster parts (GM's guides, Monster Drops). Each kind of fallen foe leaves
+           its Drops; the party's best scavenger makes a harvest check for each Rare drop and Trophy (app/gather.js, Scavenging).
+           Area and floor bosses roll with advantage; Dive floor n adds floor(n / 3). Only when gather.js is loaded (the app). */
+        if (window.gocGather && window.gocGather.harvest) {
+          try {
+            const hv = await window.gocGather.harvest({ world, mode, load: loadBook, pack, chars: alive.length ? alive : chars, floor: dive && curDive ? curDive.floor : 0, floorBoss: !!floorBossDown });
+            if (hv) { loot.push(...(hv.loot || [])); lines.push(...(hv.lines || [])); }
+          } catch (e) {}
+        }
+        /* end Claude Duet (crafting everything) */
         /* Claude Duet, 2026-12-13 (crafting tables, GM guide "Salvage after a fight"): a won fight in a map area that isn't the
            boss gives salvage on a d6 roll of 5 or 6: one material from that area's hidden map, at random. */
         if (foe.geo && foe.geo.area && !foe.geo.boss && st.geo) {
@@ -4244,6 +4283,7 @@ function words(s, n) {
   const DIVE_FLOORS = [null, ['The Mall at Midnight', 'The Paddies of the Blood Moon', 6], ['Rave Tunnel', 'The Drum Festival', 6], ['The Department Store', 'The Paper Wedding', 9], ['The Drowned Line', 'The Flooded Gorge', 9], ['Kitchen Stadium', 'The Imperial Banquet', 9], ['The Board Game', 'The Go Board of Heaven', 12], ['The Last Concert', 'The Phoenix Opera', 12], ['Backstage', 'The Ledger Archive', 12], ['The Finale', 'The Ninth Heaven', 6]];
   const diveFloor = (world, n) => { const f = DIVE_FLOORS[Math.max(1, Math.min(9, n || 1))]; return { n: Math.max(1, Math.min(9, n || 1)), name: world === 'P' ? f[1] : f[0], timer: f[2] }; };
   let curDive = null;
+  const GATHER_RE = /^\s*(?:i |we )?(?:gather|forage|scavenge|collect|harvest)(?: for| some)? (?:materials?|herbs?|parts|scrap|resources|ingredients|supplies)\b|^\s*gather materials\b/; // Claude Duet, 2026-12-14 (crafting everything)
   function finishTable(o) {
     const names = (o.chars || []).map(c => c.name).join(', ');
     const summary = o.summary || words(o.narration, 24);
@@ -4255,7 +4295,7 @@ function words(s, n) {
       achievement: null,
       scene: o.scene || 'the wastes',
       summary: fixArticles(names ? words(names + '. ' + summary, 40) : words(summary, 40)),
-      options: (o.options || []).slice(0, 3).map(fixArticles)
+      options: (o.options || []).slice(0, (o.options || []).includes('Gather materials') ? 4 : 3).map(fixArticles) // Claude Duet, 2026-12-14 (crafting everything): room for the gathering chip
     };
     if (o.combatants) body.combatants = o.combatants;
     if (o.deed) body.deed = o.deed; // Claude, 2026-12-12: the page moves the hero's alignment from this
@@ -4274,6 +4314,8 @@ function words(s, n) {
       body.options = body.options.slice(0, 2).concat('Take the stairwell to Floor ' + (curDive.floor + 1)); // Claude (Primal playtest), 2026-12-12: not in the Lobby ("The Gate Hall: the watch" after a brawl offered a stairwell that did nothing)
     if (o.dive && curDive && curDive.floor > 1 && body.options.some(x => /local map/i.test(x))) // Claude, 2026-12-12 (overnight playtest): no Floor 1 map below Floor 1
       body.options = body.options.map(x => /local map/i.test(x) ? (String(o.scene || '').startsWith(curDive.lobby || '\u0000') ? 'Look around the Lobby' : 'Search the area') : x).filter((x, i, a) => a.indexOf(x) === i);
+    if (window.gocGather && o.dive && curDive && curDive.floor > 1 && !o.combatants && !body.requests.length && body.options.includes('Search the area') && !body.options.includes('Gather materials'))
+      body.options.push('Gather materials'); // Claude Duet, 2026-12-14 (crafting everything): gathering on Dive floors below the first
     if (o.positions) body.positions = o.positions;
     else if ((o.chars || []).length && o.combatants) {
       const pos = {};
