@@ -102,6 +102,7 @@
     for (const t of gItems(c)) {
       if (!t || COINRE.test(t)) continue;
       const p = invParse(t), k = matKey(p.name);
+      if (/^(?:an?\s+)?(?:scars?|tattoos?|birthmark|brand)\b(?!\s+of\b)/i.test(p.name)) continue;   // a look, not a material (Claude Duet, 2026-12-14)
       if (!by[k]) { by[k] = { key: k, name: p.name, q: 0, raw: t }; list.push(by[k]); }
       by[k].q += p.q || 1;
     }
@@ -187,7 +188,11 @@
   /* ---------- where the hero is ---------- */
   const hasTools = c => gItems(c).some(t => !COINRE.test(t) && /\b(tools?|kit)\b/i.test(t) && !/explorer'?s pack/i.test(t));
   async function place(g, c) {
-    const inFight = !!((g.init || []).length || (g.options || []).some(o => /^(press the attack|fall back)$/i.test(String(o))));
+    /* Claude Duet, 2026-12-14 (phone test): a fight left in the initiative list after it ended (a DM that forgot to end it)
+       kept the table shut with "Finish the fight first". The options on screen decide: fight options mean a fight; peaceful
+       options (Search the bodies, Press on...) mean it is over. With no options, the initiative list decides. */
+    const opts = (g.options || []).map(String), fightOpt = opts.some(o => /^(press the attack|fall back|protect an ally|help the wounded)$/i.test(o));
+    const inFight = fightOpt || (!opts.length && Array.isArray(g.init) && g.init.length > 0);
     if (inFight) return { ok: false, why: 'Finish the fight first.' };
     let town = { ok: false, town: '' };
     try { if (W.gocAuto && W.gocAuto.atTown) town = (await W.gocAuto.atTown(g)) || town; } catch (e) {}
@@ -382,9 +387,11 @@
   function pop(html) {
     let p = document.getElementById('benchPop');
     if (!p) { p = document.createElement('div'); p.id = 'benchPop'; document.body.appendChild(p); }
-    p.innerHTML = html ? `<div class="bnback" data-bn="close"></div><div class="invsheet bnsheet" role="dialog" aria-label="Crafting table">${html}</div>` : '';
+    // Claude Duet, 2026-12-14 (phone test): a second Close at the bottom, so the sheet can always be shut on a phone
+    p.innerHTML = html ? `<div class="bnback" data-bn="close"></div><div class="invsheet bnsheet" role="dialog" aria-label="Crafting table">${html}<div class="bnbot"><button class="chip" data-bn="close">Close the crafting table</button></div></div>` : '';
+    try { document.body.classList.toggle('bnopen', !!html); } catch (e) {}
   }
-  function icon(name, sz) { try { return invIcon(invCat(name), 0, sz || 22); } catch (e) { return ''; } }
+  function icon(name, sz) { try { return invIcon(W.invPic ? W.invPic(name) : invCat(name), 0, sz || 22); } catch (e) { return ''; } }
   const short = s => { s = String(s); return s.length > 14 ? s.slice(0, 13) + '…' : s; };
   async function draw() {
     if (!bind()) return;
@@ -422,6 +429,9 @@
     else if (match && match.kind === 'workshop') status = '<b>Artificer work.</b> <span class="muted">Only an artificer knows how to put this together.</span>';
     else status = `<b>Unknown mix</b> <span class="muted">· ${placed} unit${placed > 1 ? 's' : ''}. Work it to experiment${art ? ' (advantage)' : ''}.</span>`;
     const canGo = where.ok && placed && !(match && match.kind === 'workshop' && !art) && !busy;
+    // Claude Duet, 2026-12-14 (phone test): a blocked button looked live in dark theme and did nothing. Now it looks greyed out,
+    // a tap says why, and the reason shows right under it.
+    const goWhy = !placed ? '' : !where.ok ? where.why : (match && match.kind === 'workshop' && !art) ? 'Only an artificer knows how to put this together.' : busy ? 'Working…' : '';
     const goLabel = !placed ? 'Craft' : match && knows(c, match) ? 'Craft' : '🧪 Experiment';
     const tagOf = r => r.kind === 'hidden' ? 'found' : r.kind === 'workshop' ? 'artificer' : r.kind === 'trophy' ? 'trophy' : '';
     const recRow = x => {
@@ -453,9 +463,10 @@
         ? `<button class="bncell on" data-bn="cell" data-i="${i}" aria-label="${esc(nm[key] || key)}, tap to take out">${icon(nm[key] || key, 26)}<span>${esc(short(nm[key] || key))}</span></button>`
         : `<button class="bncell" data-bn="cell" data-i="${i}" aria-label="Empty square"></button>`).join('')}</div>
       <div class="bnstat">${status}</div>
-      <div class="bnacts"><button class="pri" data-bn="go" ${canGo ? '' : 'disabled'}>${goLabel}</button>
+      <div class="bnacts"><button class="pri ${canGo ? '' : 'bnoff'}" data-bn="go" ${placed ? '' : 'disabled'} ${canGo ? '' : 'aria-disabled="true"'}>${goLabel}</button>
         ${match && knows(c, match) && makeable(c, match, P) > 1 ? `<select data-bn="qty" aria-label="How many">${[1, 2, 3, 5, 10, 20].filter(n => n <= makeable(c, match, P) || n === 1).map(n => `<option ${n === UI.qty ? 'selected' : ''}>${n}</option>`).join('')}</select>` : ''}
         <button class="chip" data-bn="clear" ${placed ? '' : 'disabled'}>Clear</button></div>
+      ${goWhy ? `<div class="bnwhy">${esc(goWhy)}</div>` : ''}
       <h4>Your materials</h4>
       <div class="bnpal">${P.length ? P.map(x => { const inG = UI.cells.filter(k2 => k2 === x.key).length, rem = x.q - inG; return `<button class="chip bnmat" data-bn="add" data-key="${esc(x.key)}" ${rem > 0 && placed < grid.n ? '' : 'disabled'} aria-label="Add one ${esc(x.name)}, ${rem} left">${icon(x.name, 18)} ${esc(x.name)} <b>${rem}</b></button>`; }).join('') : '<span class="muted">Nothing in the pack to work with. Monsters leave parts after a fight, Gather materials searches the ground out in the map areas, and the Salvage tab takes old gear apart.</span>'}</div>
       ${bps.length ? `<h4>Blueprints in your pack</h4><div class="bnpal">${bps.map(t => `<button class="chip pri" data-bn="study" data-item="${esc(t)}" ${where.ok && !busy ? '' : 'disabled'}>📜 Study: ${esc(invParse(t).name)}</button>`).join('')}</div>` : ''}
@@ -500,7 +511,7 @@
     if (busy) return;
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = await allRecipes(g), P = pantry(c), where = await place(g, c);
     if (!where.ok) { UI.msg = where.why; return draw(); }
-    const mix = mixOf(UI.cells); if (!Object.keys(mix).length) return;
+    const mix = mixOf(UI.cells); if (!Object.keys(mix).length) { UI.msg = 'Put some materials on the grid first.'; return draw(); }
     const r = list.find(x => matches(mix, x, P));
     busy = true; UI.msg = '';
     try {
@@ -588,6 +599,68 @@
     qTimer = setTimeout(async () => { await draw(); const b = document.getElementById('bnq'); if (b) { b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch (e) {} } }, 220);
   });
 
+  /* ---------- drag and drop (Claude Duet, 2026-12-14, phone test: "I want it to be drag and drop") ----------
+     Drag a material onto any square, drag a square to another square to swap them, or drag it off the grid to take it out.
+     A mouse drags at once. A finger holds for a moment first, so a quick swipe still scrolls the sheet. Tapping still works. */
+  const DND = { src: null, key: null, from: -1, on: false, ghost: null, timer: null, x0: 0, y0: 0, over: null, until: 0 };
+  const cellAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('#benchPop .bncell') : null; };
+  function dndStart() {
+    const t = DND.src; if (!t) return;
+    DND.on = true;
+    const r = t.getBoundingClientRect(), gh = t.cloneNode(true);
+    gh.removeAttribute('data-bn'); gh.className = (t.className + ' bnghost').replace(/\bbnmat\b/, 'bnmat');
+    gh.style.cssText = `position:fixed;left:0;top:0;width:${r.width}px;height:${r.height}px;pointer-events:none;z-index:99;opacity:.9;transform:translate(${DND.x0 - r.width / 2}px,${DND.y0 - r.height / 2}px) scale(1.08)`;
+    document.body.appendChild(gh); DND.ghost = gh;
+    t.classList.add('bndrag');
+    try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
+  }
+  function dndStop() {
+    clearTimeout(DND.timer);
+    if (DND.ghost) DND.ghost.remove();
+    if (DND.src) DND.src.classList.remove('bndrag');
+    if (DND.over) DND.over.classList.remove('bnover');
+    Object.assign(DND, { src: null, key: null, from: -1, on: false, ghost: null, timer: null, over: null });
+  }
+  document.addEventListener('pointerdown', ev => {
+    const t = ev.target && ev.target.closest && ev.target.closest('#benchPop .bnmat[data-key], #benchPop .bncell.on');
+    if (!t || t.disabled || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    dndStop();
+    DND.src = t; DND.from = t.classList.contains('bncell') ? +t.dataset.i : -1;
+    DND.key = DND.from >= 0 ? UI.cells[DND.from] : t.dataset.key;
+    DND.x0 = ev.clientX; DND.y0 = ev.clientY;
+    if (ev.pointerType !== 'mouse') DND.timer = setTimeout(dndStart, 180);
+  });
+  document.addEventListener('pointermove', ev => {
+    if (!DND.src) return;
+    const far = Math.hypot(ev.clientX - DND.x0, ev.clientY - DND.y0) > 6;
+    if (!DND.on) { if (!far) return; if (ev.pointerType === 'mouse') dndStart(); else return dndStop(); }
+    const g = DND.ghost; if (g) { const w = g.offsetWidth, h = g.offsetHeight; g.style.transform = `translate(${ev.clientX - w / 2}px,${ev.clientY - h / 2}px) scale(1.08)`; }
+    const c = cellAt(ev.clientX, ev.clientY);
+    if (c !== DND.over) { if (DND.over) DND.over.classList.remove('bnover'); DND.over = c; if (c) c.classList.add('bnover'); }
+  });
+  // while a finger drags, the sheet must not scroll under it
+  document.addEventListener('touchmove', ev => { if (DND.on) ev.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', ev => {
+    if (!DND.src) return;
+    if (!DND.on) return dndStop();
+    const c = cellAt(ev.clientX, ev.clientY), key = DND.key, from = DND.from;
+    dndStop();
+    DND.until = Date.now() + 450;   // the click that follows a drop is not a tap
+    if (!key) return;
+    if (c) {
+      const j = +c.dataset.i;
+      if (from >= 0) { if (j !== from) { const was = UI.cells[j]; UI.cells[j] = key; UI.cells[from] = was || null; } }
+      else UI.cells[j] = key;
+    } else if (from >= 0) UI.cells[from] = null;
+    else return;
+    UI.msg = '';
+    draw();
+  });
+  document.addEventListener('pointercancel', () => { if (DND.src && !DND.on) dndStop(); else if (DND.on) dndStop(); });
+  document.addEventListener('click', ev => { if (Date.now() < DND.until && ev.target && ev.target.closest && ev.target.closest('#benchPop')) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+  document.addEventListener('contextmenu', ev => { if (ev.target && ev.target.closest && ev.target.closest('#benchPop .bnmat, #benchPop .bncell')) ev.preventDefault(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.querySelector('#benchPop .bnsheet')) { dndStop(); pop(''); } });
+
   /* ---------- for Auto craft (auto.js) and the craft queue (qol.js) ---------- */
   // the recipes a hero can make here and now: known, and small enough for their grid
   async function recipesFor(g, c) {
@@ -632,9 +705,12 @@
 
   const css = document.createElement('style');
   css.textContent = `#benchPop .bnback{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}
-#benchPop .bnsheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;z-index:61;padding:12px 14px calc(16px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;background:var(--panel);color:var(--ink);box-shadow:0 -8px 30px rgba(0,0,0,.35)}
-@media(min-width:720px){#benchPop .bnsheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);border-radius:16px}}
-.bnhead{display:flex;align-items:center;gap:8px}.bnhead h3{flex:1;margin:0}
+#benchPop .bnsheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;max-height:calc(100dvh - env(safe-area-inset-top) - 20px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;z-index:61;padding:12px 14px calc(16px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;background:var(--panel);color:var(--ink);box-shadow:0 -8px 30px rgba(0,0,0,.35)}
+@media(min-width:720px){#benchPop .bnsheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);max-height:90vh;border-radius:16px}}
+.bnhead{display:flex;align-items:center;gap:8px;position:sticky;top:-12px;z-index:2;margin:-12px -14px 0;padding:12px 14px 8px;background:var(--panel);border-bottom:1px solid var(--line)}.bnhead h3{flex:1;margin:0}.bnhead .qolx{min-width:44px;min-height:44px;font-size:18px}
+.bnbot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin:12px -14px calc(-16px - env(safe-area-inset-bottom));padding:8px 14px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center}.bnbot .chip{min-height:44px;width:100%}
+body.bnopen{overflow:hidden}
+.bnacts .bnoff,.bnacts .pri[disabled]{opacity:.45;filter:grayscale(1)}.bnwhy{font-size:13px;color:var(--bad,#c0392b);margin:0 0 6px}
 .bnwho{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.bnwho select{width:auto;min-height:40px}.bnlv{margin-left:auto;font-weight:600}
 .bnxp{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 2px}.bnxp i{display:block;height:100%;background:var(--acc2)}
 .bnsub{font-size:12px}.bnwhere{font-size:13px;margin:6px 0;padding:6px 8px;border-radius:8px;border:1px dashed var(--line)}.bnwhere.bad{border-color:var(--bad,#c0392b);color:var(--bad,#c0392b)}
@@ -649,6 +725,8 @@
 .bnrec.ok{border-color:var(--acc)}.bnrec.dim{opacity:.6;cursor:default}.bnrec[aria-disabled=true]{opacity:.65}
 .bnrn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bnmats{font-size:12px}.bnmats .g{color:var(--good,#1d7a4c)}.bnmats .b{color:var(--mute)}.bnmeta,.bnnote{font-size:12px;color:var(--mute)}
 .bnfind{display:flex;gap:6px;margin-bottom:6px}.bnfind input{flex:1;min-width:0;min-height:40px}.bnfind select{width:auto;max-width:45%;min-height:40px}.bnviews{margin-top:8px}
-.bntag{font-size:11px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}.bnhave{font-weight:700;color:var(--acc)}.bnfoot{font-size:12px;margin-top:10px}`;
+.bntag{font-size:11px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}.bnhave{font-weight:700;color:var(--acc)}.bnfoot{font-size:12px;margin-top:10px}
+.bnmat,.bncell{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.bndrag{opacity:.35}.bncell.bnover{border-color:var(--acc2);border-style:solid;background:color-mix(in srgb,var(--acc2) 22%,transparent)}
+.bnghost{box-shadow:0 6px 18px rgba(0,0,0,.4);border-radius:10px;background:var(--panel)}`;
   (document.head || document.documentElement).appendChild(css);
 })();

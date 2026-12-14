@@ -263,7 +263,7 @@
     let sg = box.querySelector('.qolstashg');
     grid.style.display = stashOn ? 'none' : '';
     if (stashOn) {
-      const html = (stash.length ? `<div class="invgrid">${stash.map((t, i) => { const p = W.invParse(t), cat = W.invCat(t), mg = INVMAG.test(t); return `<button class="invt ${mg ? 'mg' : ''}" data-qoltake="${i}" data-qoltc="${esc(c.id)}" aria-label="Take out ${esc(p.name)}">${W.invIcon(cat, mg, 34)}<span class="invn">${esc(p.name)}</span>${p.q > 1 ? `<span class="invq">×${p.q}</span>` : ''}</button>`; }).join('')}</div>` : '<p class="muted">The stash is empty. Open an item and choose "Stash it" to keep it here, out of your pack.</p>') + '<p class="muted" style="font-size:12px;margin:4px 0 0">The stash stays at camp, so the DM does not count it as carried. Tap an item to take it back.</p>';
+      const html = (stash.length ? `<div class="invgrid">${stash.map((t, i) => { const p = W.invParse(t), cat = W.invCat(t), mg = INVMAG.test(t); return `<button class="invt ${mg ? 'mg' : ''}" data-qoltake="${i}" data-qoltc="${esc(c.id)}" aria-label="Take out ${esc(p.name)}">${W.invIcon(W.invPic ? W.invPic(t) : cat, mg, 34)}<span class="invn">${esc(p.name)}</span>${p.q > 1 ? `<span class="invq">×${p.q}</span>` : ''}</button>`; }).join('')}</div>` : '<p class="muted">The stash is empty. Open an item and choose "Stash it" to keep it here, out of your pack.</p>') + '<p class="muted" style="font-size:12px;margin:4px 0 0">The stash stays at camp, so the DM does not count it as carried. Tap an item to take it back.</p>';
       if (!sg) { sg = document.createElement('div'); sg.className = 'qolstashg'; grid.after(sg); }
       sg.innerHTML = html;
     } else if (sg) sg.remove();
