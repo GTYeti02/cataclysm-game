@@ -1886,7 +1886,14 @@ function words(s, n) {
   function actLine(c, scene, loot, story) {
     const q = QUIP[c.cls] || QUIP.Fighter;
     const bit = pick(q);
-    if (loot) return c.name + ' ' + bit + ' at ' + scene + ', already looking for the next thing worth fighting or taking.';
+    /* Claude (helper), 2026-12-14 (playtest round 2): the loot-style line ended the same way every turn. Vary the ending
+       and never give the same character the same ending twice in a row. */
+    if (loot) {
+      const tails = ['already looking for the next thing worth fighting or taking', 'counting what the last fight was worth', 'one eye on the loot and one on the road', 'itching for the next door to kick in', 'weighing every shadow for trouble or treasure', 'listening for anything worth chasing'];
+      const last = (actLine.last || (actLine.last = {}))[c.name];
+      const tail = pick(tails.filter(t => t !== last)); actLine.last[c.name] = tail;
+      return c.name + ' ' + bit + ' at ' + scene + ', ' + tail + '.';
+    }
     if (story) return c.name + ' ' + bit + ', and speaks their mind about ' + scene + ' instead of rushing the moment.';
     return c.name + ' ' + bit + ' while the party holds at ' + scene + '.';
   }
@@ -3022,6 +3029,15 @@ function words(s, n) {
        shop out here; say where the traders are. */
     if (!st.combat && !opening && st.phase !== 'check' && (!deedPlace || (st.phase === '' && st.beat >= 1)) && (/^\s*(?:i |we )?(?:buy|purchase|sell)\b/.test(said) || /^\s*(?:i |we )?(?:visit|find|go to|head to|look for|check|talk to|browse|shop at)\s+(?:the |a |an |some )?(?:local |nearest )?(?:merchants?|shops?|stores?|traders?|markets?|vendors?|stalls?)\b/.test(said)) /* Claude Duet, 2026-12-14: "I visit the merchant" mid-adventure started the next fight */ && !/\b(captives?|prisoners?|hostages?|slaves?|survivors?)\b/.test(said)) {
       return finishTable({ narration: 'There is no one to trade with out here.' + (st.town ? ' The traders are back in ' + st.town.name + '.' : ' Look for a market in the next town.'), scene: sceneName, summary: 'Wanted to trade, but no shop is near.', options: [st.town ? 'Head back to ' + st.town.name : 'Look around', 'Press on', 'Look around'].filter((x, i, a) => a.indexOf(x) === i), chars, hero, dive, watches });
+    }
+    /* Claude (helper), 2026-12-14 (playtest round 2): "sell the captive" worked with no captive anywhere. A deed aimed at a
+       captive now needs one in the recent story (taken alive, chained, caged, surrendered...). */
+    if (deedHit && /\b(captives?|prisoners?|hostages?|slaves?)\b/.test(said)) {
+      const story = ((prompt.split('RECENT')[1] || '') + ' ' + (st.lastNarr || '')).toLowerCase().split(said).join(' ');
+      if (!/\b(captives?|prisoners?|hostages?|chained|shackled|bound|tied up|caged|slaves?|surrender(?:s|ed)?|taken alive|captured?|kneels? and begs)\b/.test(story)) {
+        remember();
+        return finishTable({ narration: 'There is no captive here. ' + deedWho.name + ' looks around, but no one is bound, caged or held for ransom.', scene: sceneName, summary: 'Looked for a captive, but there was none.', options: ['Press on', 'Search the area', 'Look around'], chars, hero, dive, watches });
+      }
     }
     if (deedHit && deedHit.kind === 'assault' && deedPlace) return watchFight(deedWho.name + ' lashes out. The street erupts in shouts, and the town watch comes running to stop it.'); // Claude (Primal playtest), 2026-12-12
     if (deedHit && (deedHit.kind === 'arson' || deedHit.kind === 'kill')) {
