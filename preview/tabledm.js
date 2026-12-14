@@ -695,7 +695,7 @@ function words(s, n) {
        clue.", "If the characters return the core, the power comes back on", "(use Collective Convert statistics, with 22
        hit points)"). Drop instructions and spoilers, and speak to the party as "you". */
     const forPlayers = s => !/\b(let them|let the (?:players|characters|party)|threshold|(?:easy|medium|hard|deadly) encounter|\d+(?:st|nd|rd|th)-level characters|the players|if the (?:characters|party|players)|when the (?:characters|party|players)|unless the (?:characters|party)|should the (?:characters|party)|the GM|the DM|game master|statistics|hit points\)|for their own reasons|each location gives|a clue|award|experience points|XP\b|run this|this encounter|this adventure|this scene)\b/i.test(s);
-    const toYou = s => s.replace(/\([^)]*\bstatistics\b[^)]*\)\s*/gi, '').replace(/\bthe characters'/gi, 'your').replace(/\bthe characters\b/gi, 'you').replace(/^you\b/, 'You').replace(/\byou (is|was|has)\b/g, (m, v) => 'you ' + ({ is: 'are', was: 'were', has: 'have' })[v]);
+    const toYou = s => s.replace(/\([^)]*\bstatistics\b[^)]*\)\s*/gi, '').replace(/\bthe characters'/gi, 'your').replace(/\bthe characters\b/gi, 'you').replace(/(^|[.!?]["”’)]?\s+)(you|your)\b/g, (m, a, w) => a + w[0].toUpperCase() + w.slice(1)) /* Claude Duet, 2026-12-14: "Saltwind. your crew takes the job" */.replace(/\byou (is|was|has)\b/g, (m, v) => 'you ' + ({ is: 'are', was: 'were', has: 'have' })[v]);
     const pool = sents.length ? sents : clean.split(/(?<=[.!?])\s+/);
     const shown = pool.filter(forPlayers).map(toYou);
     const take = (shown.length ? shown : pool.map(toYou).filter(s => !/\b(let them|if the|statistics)\b/i.test(s))).slice(0, n || 2).join(' ');
@@ -2442,7 +2442,18 @@ function words(s, n) {
     } else {
       const nxt = nextPlace(places, here);
       const same = others.find(o => o.at.toLowerCase().startsWith(nxt.toLowerCase()));
-      narration = partyName + ' leave ' + here + ' and make for ' + nxt + '. The travel is dusty and specific: one argument, one shared canteen, one moment where ' + ((chars[0] || {}).name || 'the lead') + ' almost turns back. They arrive with the quest still in their mouths' + (quest ? ' (' + words(quest, 12) + ')' : '') + '.';
+      // Claude Duet, 2026-12-14 (merged-main playtest): one travel sentence was used for every trip (61 times in one 60-turn world). Now one of six, picked at random.
+      const lead = (chars[0] || {}).name || 'the lead', tail = (chars[chars.length - 1] || {}).name || lead, qn = quest ? ' (' + words(quest, 12) + ')' : '';
+      const TRAVEL = [
+        'The travel is dusty and specific: one argument, one shared canteen, one moment where ' + lead + ' almost turns back. They arrive with the quest still in their mouths' + qn + '.',
+        'They walk most of the night to stay clear of the main road, and ' + tail + ' keeps watch while the others sleep in shifts. They reach ' + nxt + ' tired but whole.',
+        'A storm catches them halfway, and they shelter in a ruined waystation until it passes. ' + lead + ' uses the time to go over the plan again' + qn + '.',
+        'The road is quiet, almost too quiet. Nobody says much, and every one of them keeps a hand near a weapon until the walls of ' + nxt + ' come into view.',
+        'They share the road with a trader for half a day and trade stories for news. By the time they reach ' + nxt + ', ' + tail + ' has made a friend and lost a bet.',
+        'They push hard and make good time. ' + lead + ' sets the pace, and nobody complains out loud' + qn + '.'
+      ];
+      narration = partyName + ' leave ' + here + ' and make for ' + nxt + '. ' + TRAVEL[d(TRAVEL.length) - 1];
+      // end Claude Duet
       location = nxt;
       headline = partyName + ' reach ' + nxt;
       if (same) meet = [same.name];
@@ -2967,7 +2978,7 @@ function words(s, n) {
         const row = c => c.name + ': level ' + c.level + ' ' + c.cls + ', ' + Math.max(0, c.hp) + '/' + c.max + ' hit points, AC ' + c.ac;
         return finishTable({ narration: chars.map(row).join('. ') + '.', scene: here0, summary: 'Checked the party.', options: st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
       }
-      if (/\b(inventory|my (?:pack|bag|gear|items)|what (?:do|am) (?:i|we) (?:have|carry|carrying)|use (?:a|an|my|the|one of my) (?:stim-?pack|potion|item|pill|grenade|scroll))\b/.test(said))
+      if (/\b(inventory|my (?:pack|bag|gear|items)|what (?:do|am) (?:i|we) (?:have|carry|carrying)|(?:use|drink|quaff|eat|take|swallow|apply) (?:a|an|my|the|one of my|some) (?:[\w'-]+ ){0,2}(?:stim-?packs?|potions?|items?|pills?|grenades?|scrolls?|salves?|elixirs?|tonics?))\b/.test(said)) // Claude Duet, 2026-12-14: "I use a healing potion" moved the adventure on
         return finishTable({ narration: 'Your gear is on your character sheet, under 🎒 Inventory. Tap an item there to see it or use it.', scene: here0, summary: 'Asked about gear.', options: st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
     }
     const deedTown = () => !!(st.town && (st.phase === 'town' || (st.geo && st.geo.at === 'town' && st.phase !== 'area')));
@@ -3009,7 +3020,7 @@ function words(s, n) {
     };
     /* Claude (Primal playtest), 2026-12-12: "buy rope" out in the wilds started a fight or moved the story on. There is no
        shop out here; say where the traders are. */
-    if (!st.combat && !opening && st.phase !== 'check' && !deedPlace && /^\s*(?:i |we )?(?:buy|purchase|sell)\b/.test(said) && !/\b(captives?|prisoners?|hostages?|slaves?|survivors?)\b/.test(said)) {
+    if (!st.combat && !opening && st.phase !== 'check' && (!deedPlace || (st.phase === '' && st.beat >= 1)) && (/^\s*(?:i |we )?(?:buy|purchase|sell)\b/.test(said) || /^\s*(?:i |we )?(?:visit|find|go to|head to|look for|check|talk to|browse|shop at)\s+(?:the |a |an |some )?(?:local |nearest )?(?:merchants?|shops?|stores?|traders?|markets?|vendors?|stalls?)\b/.test(said)) /* Claude Duet, 2026-12-14: "I visit the merchant" mid-adventure started the next fight */ && !/\b(captives?|prisoners?|hostages?|slaves?|survivors?)\b/.test(said)) {
       return finishTable({ narration: 'There is no one to trade with out here.' + (st.town ? ' The traders are back in ' + st.town.name + '.' : ' Look for a market in the next town.'), scene: sceneName, summary: 'Wanted to trade, but no shop is near.', options: [st.town ? 'Head back to ' + st.town.name : 'Look around', 'Press on', 'Look around'].filter((x, i, a) => a.indexOf(x) === i), chars, hero, dive, watches });
     }
     if (deedHit && deedHit.kind === 'assault' && deedPlace) return watchFight(deedWho.name + ' lashes out. The street erupts in shouts, and the town watch comes running to stop it.'); // Claude (Primal playtest), 2026-12-12
@@ -3885,7 +3896,10 @@ function words(s, n) {
         /* XP (Claude, 2026-12-10, standard 5e rules): each foe is worth its listed CR's XP (no encounter multiplier), divided evenly
            among everyone who took part, companions and downed characters included. */
         const xpTotal = pack.reduce((n, m) => n + xpOf(m.cr != null ? m.cr : (foe.cr || 1 / 4)), 0) || xpOf(foe.cr || 1 / 4);
-        const xpTo = chars;
+        /* Claude Duet, 2026-12-14 (merged-main playtest): dead heroes took a share too, so the living got less. Dead ones are left out. */
+        const xpTo = chars.filter(c => !((ds && ds[c.name] && ds[c.name].dead) || /\bdead\b/i.test(String(c.cond || c.conditions || ''))));
+        if (!xpTo.length) xpTo.push(...chars);
+        /* end Claude Duet */
         const share = Math.max(1, Math.round(xpTotal / Math.max(1, xpTo.length)));
         for (const c of xpTo) changes.push({ who: c.name, xp: share });
         const floorBossDown = dive && st.combat && st.combat.floorBoss; // Claude, 2026-12-12 (overnight playtest)
