@@ -307,7 +307,7 @@
       <div class="bnxp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Crafting experience"><i style="width:${pct}%"></i></div>
       <div class="bnsub muted">${k.lv >= MAXLV ? 'Master crafter' : (k.xp - lo) + ' / ' + (hi - lo) + ' XP to level ' + (k.lv + 1)}${ng ? ' · ' + gridOf(ng).cols + ' × ' + gridOf(ng).rows + ' grid at level ' + ng : ''}</div>
       <div class="bnwhere ${where.ok ? '' : 'bad'}">${esc(where.ok ? where.where : where.why)}</div>
-      <div class="bngrid" style="grid-template-columns:repeat(${grid.cols},1fr)" aria-label="Crafting grid, ${grid.cols} by ${grid.rows}">${UI.cells.map((key, i) => key
+      <div class="bngrid" style="grid-template-columns:repeat(${grid.cols},1fr);max-width:${grid.cols * 74}px" aria-label="Crafting grid, ${grid.cols} by ${grid.rows}">${UI.cells.map((key, i) => key
         ? `<button class="bncell on" data-bn="cell" data-i="${i}" aria-label="${esc(nm[key] || key)}, tap to take out">${icon(nm[key] || key, 26)}<span>${esc(short(nm[key] || key))}</span></button>`
         : `<button class="bncell" data-bn="cell" data-i="${i}" aria-label="Empty square"></button>`).join('')}</div>
       <div class="bnstat">${status}</div>
@@ -329,6 +329,7 @@
     const g = G(); if (!g) return;
     if (c && c.id !== UI.cid) { UI.cid = c.id; UI.cells = []; }
     UI.msg = '';
+    if (!document.querySelector('#benchPop .bnsheet')) pop('<div class="bnhead"><h3>🛠️ Crafting table</h3><button class="chip qolx" data-bn="close" aria-label="Close">✕</button></div><p class="muted">Laying out your materials…</p>');
     try { await draw(); } catch (e) { console.error('crafting table', e); pop(`<button class="chip bnx" data-bn="close" aria-label="Close">✕</button><h3 style="margin:0 0 6px">🛠️ Crafting</h3><p>The crafting table hit a problem and could not open.</p><p class="muted" style="font-size:12px">${esc(String(e && e.stack || e)).slice(0, 600)}</p>`); }
   }
   async function fillFor(name) {
