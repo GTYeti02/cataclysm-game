@@ -328,7 +328,8 @@
     if (!bind()) return;
     const g = G(); if (!g) return;
     if (c && c.id !== UI.cid) { UI.cid = c.id; UI.cells = []; }
-    UI.msg = ''; await draw();
+    UI.msg = '';
+    try { await draw(); } catch (e) { console.error('crafting table', e); pop(`<button class="chip bnx" data-bn="close" aria-label="Close">✕</button><h3 style="margin:0 0 6px">🛠️ Crafting</h3><p>The crafting table hit a problem and could not open.</p><p class="muted" style="font-size:12px">${esc(String(e && e.stack || e)).slice(0, 600)}</p>`); }
   }
   async function fillFor(name) {
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = await allRecipes(g), r = list.find(x => x.name === name); if (!r) return;
