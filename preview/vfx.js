@@ -77,8 +77,8 @@
 
   /* ---------- tiny sprites ---------- */
   const BM = {
-    dagger: [['...d...', 'wwwdsSS', '...d...'], ['.....S', '....s.', '.d.s..', '..d...', '.w.d..', 'w.....']],
-    axe: [['....sS.', 'wwwwdSs', '....sSs', '.....s.'], ['...sS.', '..sSSs', '...dss', '..w...', '.w....', 'w.....']],
+    dagger: [['....d.....', 'wwwwdsssSS', '....d.....'], ['.......S', '......S.', '.....s..', '..d.s...', '...d....', '..w.d...', '.w......', 'w.......']],
+    axe: [['......sS..', '.....sSSs.', 'wwwwwwdSSs', '......sSs.', '.......s..'], ['....sS..', '...sSSs.', '....dSSs', '...w.sS.', '..w.....', '.w......', 'w.......']],
     rock: [['.122.', '12223', '22334', '.344.'], ['..12.', '.1223', '12234', '.234.', '..4..']],
     flask: [['..n..', '..G..', '.g1g.', 'g112g', '.g2g.'], ['....n', '...G.', '.g1g.', 'g112.', '.gg..']],
     shuriken: [['..s..', '..s..', 'ssSss', '..s..', '..s..'], ['s...s', '.s.s.', '..S..', '.s.s.', 's...s']],
@@ -378,7 +378,7 @@
     const A = G.A, C = cent(), ang = M.atan2(C[1] - A[1], C[0] - A[0]), L = M.max(...G.B.map(b => M.hypot(b[0] - A[0], b[1] - A[1]))) + 10, p = G.pal;
     if (G.fast) n = n >> 1;
     const z0 = L * sg(t, t1 - .05, t1 + .2), z1 = L * M.min(1, sg(t, t0, t0 + .16)), tn = M.tan(spread) * .3; // a solid tongue down the middle
-    if (G.sty !== 'zap' && z1 > z0) for (let z = z0; z <= z1; z += 3) { const s = z / L, r = (1 + z * tn) * sc, wob = M.sin(z * .3 - G.f * 1.3) * s * 2, X1 = A[0] + M.cos(ang) * z - M.sin(ang) * wob, Y1 = A[1] + M.sin(ang) * z + M.cos(ang) * wob, ed = z > z1 - 8 || z < z0 + 6 ? .5 : 0; disc(X1, Y1, rd(r * .85), p[3], ed); disc(X1, Y1, rd(r * .55), p[2], ed); disc(X1, Y1, rd(r * .25), s < .25 ? p[0] : p[1], ed); }
+    if (G.sty !== 'zap' && z1 > z0) for (let z = z0; z <= z1; z += 3) { const s = z / L, r = (1 + z * tn) * sc, wob = M.sin(z * .3 - G.f * 1.3) * s * 2, X1 = A[0] + M.cos(ang) * z - M.sin(ang) * wob, Y1 = A[1] + M.sin(ang) * z + M.cos(ang) * wob, ed = z > z1 - 8 || z < z0 + 6 ? .5 : 0, fl = G.sty === 'flame', kk = fl ? .6 : .85; if (fl && R(z | 0, G.f) < .22) continue; disc(X1, Y1, rd(r * kk), p[3], fl ? M.max(ed, .25) : ed); disc(X1, Y1, rd(r * kk * .65), p[2], ed); disc(X1, Y1, rd(r * .25), s < .25 ? p[0] : p[1], ed); }
     for (let j = 0; j < n; j++) { const b0 = t0 + (j / n) * (t1 - t0), life = .26 + R(j, 33) * .1, a = (t - b0) / life; if (a <= 0 || a >= 1) continue; const an = ang + (R(j, 32) - .5) * 2 * spread * M.min(1, .35 + a), d = L * M.pow(a, .85), x = A[0] + M.cos(an) * d, y = A[1] + M.sin(an) * d; if (G.sty === 'flame') { const r = rd((.6 + a * 1.9) * sc); if (R(j, G.f) < .9) disc(x, y - a * 3, r, a < .2 ? p[0] : a < .45 ? p[1] : a < .7 ? p[2] : p[3], a > .78 ? (a - .78) * 3.5 : 0); if (a > .8) smoke(x, y - 3, (a - .8) * 5, 1, .6, j); } else if (G.sty === 'gas') disc(x, y, rd((.8 + a * 2.4) * sc), a < .4 ? p[2] : p[3], cl(a - .35, 0, .9)); else { pd(G.sty, x, y, a * .8, j); if (a < .5 && j % 2) pd(G.sty, x + 1, y + 1, a, j + 900); } }
     const mq = sg(t, t0, t1); if (mq > 0 && mq < 1) disc(A[0] + G.dir, A[1], 1 + (G.f & 1), p[1]);
     return L;
