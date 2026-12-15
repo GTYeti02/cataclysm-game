@@ -302,11 +302,12 @@
   }
 
   /* ---------- body plans (drawn in a 32x32 space, floor at y=30.5, facing left) ---------- */
+  const GOBSK = ['#7fa24a', '#6e9a46', '#93a84a', '#8a9a5a', '#6a8a52'];
   const SKIN = ['#e8b48c', '#c98d64', '#9a6644', '#f1c9a5', '#7b4c34', '#d9a27a'], HAIR = ['#2a2230', '#5a3a26', '#c9a050', '#1c1c24', '#8a3a28', '#dcdcdc', '#3a3a5a'];
 
   function humanoid(g, L, P, R) {
     const v = L.v || 'raider', A = g.mat(L.a, { em: 1 }), cl = g.mat(L.h), dk = g.mat(L.k2 || shade(L.h, -8, -.05, -.16));
-    const und = { skeleton: 1, zombie: 1, ghoul: 1, jiangshi: 1, lich: 1, mummy: 1 }[v], skH = v === 'skeleton' || v === 'lich' ? BONE : v === 'zombie' || v === 'ghoul' ? '#8fa27a' : v === 'jiangshi' ? '#b8c4b0' : v === 'mummy' ? '#cbb994' : L.k || SKIN[flo(R() * SKIN.length)];
+    const und = { skeleton: 1, zombie: 1, ghoul: 1, jiangshi: 1, lich: 1, mummy: 1 }[v], skH = v === 'skeleton' || v === 'lich' ? BONE : v === 'zombie' || v === 'ghoul' ? '#8fa27a' : v === 'jiangshi' ? '#b8c4b0' : v === 'mummy' ? '#cbb994' : v === 'goblin' ? GOBSK[hash(L.name || '') % GOBSK.length] : L.k || SKIN[flo(R() * SKIN.length)];
     const sk = g.mat(skH), hair = g.mat(HAIR[flo(R() * HAIR.length)]), ME = g.mat(MET);
     const gob = v === 'goblin', thin = v === 'skeleton' || v === 'lich', robe = /monk|cultist|scholar|bride|lich|jiangshi|noble|mummy/.test(v) || has(L, 'robe');
     const armor = /soldier|knight/.test(v) || has(L, 'plates'), a = P.a, hy = (gob ? 11.5 : 8.6) + R() * .6, hx = 13.4 + (gob ? -1 : 0), hr = gob ? 4 : 3.6;
@@ -335,7 +336,7 @@
     // head
     g.e(hx, hy, hr, hr * 1.05, sk);
     if (!gob && !thin && !und) g.e(hx - hr + .2, hy + .9, .9, .9, sk, { j: 1 });
-    if (gob) { g.q([hx + 2, hy - 1, hx + 8, hy - 3.6, hx + 2.6, hy + 1.6], sk, { b: -.1 }); g.e(hx - hr - .4, hy + 1.2, 1.4, 1, sk, { j: 1 }); }
+    if (gob) { g.q([hx + 2, hy - 1, hx + 8, hy - 3.6, hx + 2.6, hy + 1.6], sk, { b: -.1 }); g.q([hx - hr + 1, hy - .2, hx - hr - 3.6, hy - 2.8, hx - hr + .4, hy + 1.6], sk, { d: .5 }); g.d(hx - hr - 1.6, hy - 1.4, shade(skH, 0, 0, -.2), 1); }
     const eyeX = hx - hr * .5, eyeY = hy + .1, glow = has(L, 'glow') || und || /cultist|lich/.test(v);
     let hood = has(L, 'hood') || v === 'cultist' || v === 'assassin';
     if (thin) { g.d(eyeX - .3, eyeY - .4, '#1a0f1c', g.es + 1, g.es); g.d(hx - hr * .9, hy + hr * .55, '#3a3030', g.es, 1); }
@@ -470,6 +471,12 @@
     }
     if (has(L, 'flames')) { const f1 = g.mat('#ff7a2a', { em: 1 }), f2 = g.mat('#ffe070', { em: 1 }); flame(g, bx - 1, by - bry + .6, 3.2, 1.8, P, f1, f2); flame(g, bx + 3, by - bry + .9, 2.6, 1.5, P, f1, f2, 1); }
     if (has(L, 'frost')) { const ic = g.mat('#bfeaff'); g.q([bx - 2, by - bry + .4, bx - 1, by - bry - 2.6, bx, by - bry + .4], ic, { d: .8 }); g.q([bx + 1.5, by - bry + .6, bx + 2.8, by - bry - 1.8, bx + 3.4, by - bry + .6], ic, { d: .8 }); }
+    if (o.qilin) { // flame mane down the neck, flame tail tuft, glowing scales (Claude Duet, 2026-12-15)
+      const f1 = g.mat(L.a, { em: 1 }), f2 = g.mat(L.e === 'fire' ? '#ffe070' : '#ffffff', { em: 1 }), [qx, qy] = H[H.length - 1];
+      for (let i = 0; i < 4; i++) { const t = i / 3, mx2 = qx + hr * .7 + (bx - brx * .5 - qx - hr * .7) * t, my2 = qy - hr * .1 + (by - bry - qy + hr * .1) * t; flame(g, mx2, my2 + 1, 2.6, 1.3, P, f1, f2, i); }
+      flame(g, bx + brx + 4.5, by - 6.5 - (P.f % 2), 3, 1.6, P, f1, f2, 1);
+      for (let i = 0; i < 5; i++) g.d(bx - brx * .55 + i * 2.5, by - bry * .15 + (i % 2) * 1.3, L.a, 1);
+    }
     const h0 = H[H.length - 1];
     return { m: [h0[0] - hr * (1 + .35 * (o.snout || 1)), h0[1] + hr * .4], h: [h0[0] - hr * 1.2, h0[1] + hr * .6] };
   }
@@ -491,7 +498,7 @@
     const v = QV[L.v] ? L.v : 'bear', o = Object.assign({}, QV[v]);
     o.brx += (R() - .5) * 1.2; o.bry += (R() - .5) * .8; o.hy += (R() - .5);
     if (v === 'cat' && (R() < .6 || has(L, 'stripes'))) o.stripes = 1;
-    if (v === 'deer' && /qilin|unicorn/i.test(L.name)) { o.horn = 2; o.tail = 'long'; o.mane = 1; }
+    if (v === 'deer' && /qilin|unicorn/i.test(L.name)) { o.horn = 2; o.tail = 'long'; o.mane = 1; if (/qilin/i.test(L.name)) { o.qilin = 1; o.bry += .6; o.lr += .2; } }
     if (has(L, 'spikes') && !o.spikes) o.spikes = 2;
     if (has(L, 'wings')) o.wings = 9;
     if (L.n > 1) o.n = L.n;
@@ -635,19 +642,25 @@
       g.q([9, 8.5, 13.2, 7.5, 12.4, 12, 10, 11.5], B, { d: .6 }); g.ln(10.5, 8, 8, 4, LG, { v: .5 }); g.ln(12, 7.8, 13, 3.8, LG, { v: .3 });
       eyes(9.6, 9.2, 1); return { m: [9.5, 11], h: sc[0].slice(4) };
     }
-    if (v === 'crab') {
-      const cx = 18, cy = 22, clx = a ? 4.6 : 7.4, cly = a ? cy - 8 : cy - 3.6, op = a ? 1.8 : .5;
-      g.c(cx - 3, cy - 1, 9, cy - 5, 1.3, 1.1, B, { b: -.4 }); g.e(9, cy - 6, 2.4, 1.8, B, { b: -.4, j: 1 });
-      for (let i = 0; i < 3; i++) { const x = cx + 1.5 + i * 2.4; g.c(x, cy + 1, x + 3, cy + 3.5, .9, .8, LG, { b: -.35 }); g.c(x + 3, cy + 3.5, x + 3.6, 29.8, .8, .45, LG, { b: -.35, j: 1 }); }
-      g.e(cx, cy, 9, 5.4, B); g.e(cx - .5, cy + 2.8, 7.6, 2.2, K, { j: 1 });
-      g.e(cx - 3, cy - 2.6, 2.2, 1.1, B, { b: .25, j: 1 }); g.e(cx + 2.6, cy - 3.2, 1.8, .9, B, { b: .2, j: 1 });
-      for (let i = 0; i < 3; i++) { const x = cx - 1.5 + i * 2.8; g.c(x, cy + 3, x + 1.8, cy + 5.4, 1, .9, LG); g.c(x + 1.8, cy + 5.4, x + .6, 29.8, .9, .5, LG, { j: 1 }); }
-      g.ln(cx - 4, cy - 4, cx - 4.5, cy - 7.5, LG, { v: .3 }); g.ln(cx - 2, cy - 4.5, cx - 2, cy - 8, LG, { v: .2 });
-      g.d(cx - 5, cy - 8.5, L.eye || '#ffe060', g.es + (g.es > 1 ? 0 : 1)); g.d(cx - 2.5, cy - 9, L.eye || '#ffe060', g.es + (g.es > 1 ? 0 : 1));
-      g.c(cx - 6, cy, clx + 3, cly + 2, 1.6, 1.4, B); g.e(clx + .8, cly, 3.6, 2.6, B, { r: -.25 });
-      g.q([clx - 1.2, cly - 1.8, clx - 5.2, cly - 1.4 - op, clx - 4.4, cly - .1 - op * .3, clx - 1, cly + .2], B, { j: 1, d: .65 });
-      g.q([clx - 1, cly + .8, clx - 4.6, cly + 1.6 + op * .6, clx - 1.2, cly + 2.4], K, { d: .35 });
-      return { m: [cx - 7, cy - 1], h: [clx - 4.5, cly] };
+    if (v === 'crab') { // wide shell, two pincers held up front, eyes on stalks (Claude Duet, 2026-12-15 redraw)
+      const cx = 18, cy = 21.5, op = a ? 2.2 : .7, D = g.mat(L.k || shade(L.h, 10, 0, -.2));
+      const claw = (sx, sy, px, py, s, an, ob) => {
+        const u0 = cos(an), u1 = sin(an), n0 = sin(an), n1 = -cos(an), Q = (f, b) => [px + (u0 * f + n0 * b) * s, py + (u1 * f + n1 * b) * s];
+        g.c(sx, sy, px - u0 * 2 * s, py - u1 * 2 * s, 1.4 * s, 1.15 * s, B, ob); g.e(px, py, 2.7 * s, 2.7 * s, B, ob);
+        g.q([...Q(1.2, -1.6), ...Q(6, -1.3 - op), ...Q(5.4, -.1 - op * .25), ...Q(1.6, .1)], B, Object.assign({ j: 1, d: .7 }, ob));
+        g.q([...Q(1.2, .7), ...Q(4.8, 1.4 + op * .5), ...Q(1.4, 2)], D, Object.assign({ j: 1, d: .4 }, ob));
+        const t = Q(5.8, -1.2 - op); g.d(t[0], t[1], '#f4f0d8', 1);
+      };
+      for (let i = 0; i < 3; i++) { const x = cx + 2.5 + i * 2.4; g.c(x, cy + 1, x + 3.2, cy - 1 + i * .4, .9, .8, LG, { b: -.35 }); g.c(x + 3.2, cy - 1 + i * .4, x + 4.2, 29.8, .8, .45, LG, { b: -.35, j: 1 }); }
+      claw(cx - 1, cy - 3, a ? 10 : 11.5, a ? cy - 11 : cy - 9.5, .75, PI + (a ? .7 : 1), { b: -.35 });
+      g.e(cx, cy, 9.6, 5.2, B); g.e(cx - 1.2, cy - 2.3, 6.4, 2, B, { b: .28, j: 1 }); g.e(cx, cy + 3.1, 8, 1.7, D, { j: 1 });
+      g.ln(cx - 8.6, cy + .2, cx - 6.4, cy + .6, D, { v: 0 }); g.e(cx + 6, cy - 1.6, 1.4, .9, B, { b: .2, j: 1 }); g.e(cx - 5.5, cy - 2.2, 1.1, .8, B, { b: .25, j: 1 });
+      if (L.e || has(L, 'glow')) { g.d(cx + 1, cy - 1, L.a, 1); g.d(cx + 4, cy, L.a, 1); }
+      g.ln(cx - 5, cy - 4, cx - 5.6, cy - 8.4, LG, { v: .3 }); g.ln(cx - 2.2, cy - 4.6, cx - 2.4, cy - 9, LG, { v: .2 });
+      g.d(cx - 6.2, cy - 9.4, '#140c18', 2, 2); g.d(cx - 3, cy - 10, '#140c18', 2, 2); g.d(cx - 6.2, cy - 9.4, L.eye || '#ffe060', 1); g.d(cx - 3, cy - 10, L.eye || '#ffe060', 1);
+      for (let i = 0; i < 3; i++) { const x = cx - 2 + i * 3; g.c(x, cy + 3, x + 2, cy + 5, 1, .9, LG); g.c(x + 2, cy + 5, x + 1, 29.8, .9, .5, LG, { j: 1 }); }
+      const px = a ? 5 : 7, py = a ? cy - 7.5 : cy - 5.5; claw(cx - 6, cy, px, py, 1.05, PI + (a ? .35 : .65), {});
+      return { m: [cx - 7, cy - 2], h: [px - 6, py - 1] };
     }
     if (v === 'scorpion') {
       const cx = 18, cy = 25, ty = P.f % 2 ? .6 : 0, clx = a ? 4.5 : 7, cly = a ? cy - 7 : cy - 3, open = a ? 1.6 : .4;
@@ -689,10 +702,20 @@
   function swarm(g, L, P, R) {
     const v = L.v || 'bug', B = g.mat(L.h), A = g.mat(L.a, { em: 1 }), n = 6 + flo(g.S / 8), W2 = g.mat(L.k2 || '#dfe8f0', { a: .7 });
     const r2 = rng(hash(L.name) + 5);
+    if (v === 'bat') { // a few readable bats with scalloped wings, not a cloud of specks (Claude Duet, 2026-12-15 redraw)
+      const spots = [[9, 10], [21.5, 8], [15, 16.5], [26, 15.5], [7, 22.5], [20.5, 23]], nb = mn(spots.length, 4 + flo(g.S / 16));
+      for (let i = 0; i < nb; i++) {
+        const x = spots[i][0] + (r2() - .5) * 2 - (P.a ? 3 : 0), y = spots[i][1] + (r2() - .5) * 1.5 + ((P.f + i) % 2 ? .7 : -.5), s = 2 + r2() * .6, up = (i + P.f) % 2, wy = up ? -1.7 : .5;
+        for (const d of [-1, 1]) g.q([x + d * .5 * s, y - .35 * s, x + d * 1.5 * s, y + (wy - .5) * s, x + d * 2.7 * s, y + wy * s, x + d * 2.3 * s, y + .75 * s, x + d * 1.6 * s, y + .35 * s, x + d * 1.05 * s, y + .85 * s, x + d * .5 * s, y + .55 * s], B, { d: d < 0 ? .32 : .12 });
+        g.e(x, y + .1 * s, .55 * s, .7 * s, B); g.q([x - .5 * s, y - .35 * s, x - .45 * s, y - 1.05 * s, x - .1 * s, y - .45 * s], B, { j: 1 }); g.q([x + .5 * s, y - .35 * s, x + .45 * s, y - 1.05 * s, x + .1 * s, y - .45 * s], B, { j: 1 });
+        g.d(x - .45 * s, y - .1 * s, L.eye || L.a || '#ff4040', 1); g.d(x + .25 * s, y - .1 * s, L.eye || L.a || '#ff4040', 1);
+      }
+      return { m: [6, 15], h: [6, 15] };
+    }
     for (let i = 0; i < n; i++) {
       const t = r2() * PI * 2, rr = sqrt(r2()), x = 16 + cos(t) * rr * 10 - (P.a ? 4 * (1 - rr) : 0), y = 17 + sin(t) * rr * 7.5 + ((P.f + i) % 2 ? .8 : -.4), s = 1.9 + r2() * .7;
       if (v === 'mote') { g.e(x, y, .9 * s, .9 * s, A); continue; }
-      if (v === 'bat') { const fu = (i + P.f) % 2 ? -1.3 : .3; g.q([x - .4, y - .4, x - 1.7 * s, y + fu * s * .7, x - 1.1 * s, y + .8, x - .4, y + .6], B, { d: .3 }); g.q([x + .4, y - .4, x + 1.7 * s, y + fu * s * .7, x + 1.1 * s, y + .8, x + .4, y + .6], B, { d: .1 }); g.e(x, y, .55 * s, .6 * s, B); g.q([x - .5 * s, y - .4 * s, x - .3 * s, y - 1 * s, x, y - .4 * s], B, { j: 1 }); g.d(x - .6, y - .3, L.eye || '#ff4040', 1); continue; }
+      if (v === 'bat') continue;
       g.e(x, y, 1.1 * s, .75 * s, B); if (v !== 'roach') g.e(x + .5, y - .9 * s, .8 * s, .45 * s, W2, { r: (i + P.f) % 2 ? -.6 : .4 });
       if (L.e || has(L, 'glow')) g.d(x - .9, y, L.a, 1);
     }
@@ -965,16 +988,27 @@
 
   function fiend(g, L, P, R) {
     const v = L.v || 'demon', imp = v === 'imp', B = g.mat(L.h), K = g.mat(L.k || shade(L.h, -10, 0, -.14)), HC = g.mat(L.hc || '#2a2030'), a = P.a;
-    const hx = a ? 11 : 12.5, hy = imp ? 11.5 : 8.5, hr = imp ? 4 : 3.4, shY = hy + hr + 1;
+    const hx = a ? 11.2 : imp ? 12.5 : 13.2, hy = imp ? 11.5 : 7.8, hr = imp ? 4 : 3.5, shY = hy + hr + 1;
     if (has(L, 'wings') || imp) wing(g, 18, shY + 1, imp ? 10 : 13, g.mat(L.k2 || shade(L.h, -10, 0, -.18)), 'bat', P.f % 2 ? .5 : 1, -.25, K);
     tail(g, [18, 21, 23, 25, 27, 22 - (P.f % 2), 28, 18], 1, .5, B); g.q([26.5, 18, 28, 14.5, 29.5, 18.5, 28, 19.5], K, { d: .4 });
     g.c(18, shY + 1, 21, shY + 6, 1.6, 1.3, B, { b: -.35 }); g.c(21, shY + 6, 22, shY + 10, 1.3, 1, B, { b: -.35, j: 1 });
     const leg = (x, fwd, o) => { g.c(x, 21, x - 2.5 - fwd, 24.5, 2.2, 1.6, B, o); g.c(x - 2.5 - fwd, 24.5, x + .5 - fwd, 28.2, 1.4, 1, B, Object.assign({ j: 1 }, o)); g.c(x + .5 - fwd, 28.2, x - 1.8 - fwd, 29.9, 1, .8, K, Object.assign({ j: 1 }, o)); };
     leg(18.5, a ? -1.5 : 0, { b: -.3 });
-    g.c(hx + 2.4, shY + 1.4, 16.5, 20.5, imp ? 3.8 : 5, 3.2, B); g.e(13.4 + (a ? -1 : 0), shY + 2.6, imp ? 2.4 : 3.2, imp ? 2 : 2.6, B, { j: 1, b: .08 }); g.e(16, 21, 3, 2, K, { j: 1 });
+    if (imp) { g.c(hx + 2.4, shY + 1.4, 16.5, 20.5, 3.8, 3.2, B); g.e(13.4 + (a ? -1 : 0), shY + 2.6, 2.4, 2, B, { j: 1, b: .08 }); g.e(16, 21, 3, 2, K, { j: 1 }); }
+    else { // upright demon: broad chest, narrow waist, shoulder spikes, glowing runes (Claude Duet, 2026-12-15)
+      const cx = 16 + (a ? -1 : 0);
+      g.q([cx + 3.6, shY + .4, cx + 6.2, shY - 2.6, cx + 5.4, shY + 1.4], HC, { d: .5, b: -.2 });
+      g.e(cx, shY + 3.4, 5.8, 4.2, B); g.c(cx, shY + 5, cx + .6, 20.6, 3.8, 3, B, { j: 1 });
+      g.e(cx - 2, shY + 2.4, 2.8, 1.8, B, { j: 1, b: .14 }); g.e(cx + 1.6, shY + 2.6, 2.4, 1.6, B, { j: 1, b: .06 });
+      for (let i = 0; i < 3; i++) g.ln(cx - 1.6, shY + 5.4 + i * 1.6, cx + 1.8, shY + 5.4 + i * 1.6, K, { v: 0, j: 1 });
+      g.e(cx + .6, 21, 3.2, 1.9, K, { j: 1 });
+      if (L.e || has(L, 'glow') || has(L, 'circuits')) { const A2 = g.mat(L.a, { em: 1 }); g.e(cx - .4, shY + 3.2, 1.1, 1.3, A2); g.d(cx - .9, shY + 2.8, '#ffffff', 1); }
+      g.q([cx - 4.8, shY + 1, cx - 6.4, shY - 1.6, cx - 3.4, shY - .2], HC, { d: .5 });
+    }
     leg(15.5, a ? 1.5 : 0, {});
-    g.e(hx, hy, hr, hr, B); g.e(hx - hr * .7, hy + hr * .55, hr * .55, hr * .45, B, { j: 1 });
-    horns(g, hx, hy, hr, HC, flo(R() * 3));
+    g.e(hx, hy, hr, hr * (imp ? 1 : 1.08), B); g.e(hx - hr * .7, hy + hr * .55, hr * (imp ? .55 : .72), hr * .45, B, { j: 1 });
+    if (!imp) g.ln(hx - hr * .9, hy - hr * .35, hx + hr * .1, hy - hr * .15, K, { v: 0, j: 1 });
+    horns(g, hx, hy, hr * (imp ? 1 : 1.3), HC, flo(R() * 3));
     if (has(L, 'crown')) crown(g, hx + .5, hy - hr + .3, 2.2);
     if (a) { g.e(hx - hr * .6, hy + hr * .65, hr * .4, hr * .3, g.mat('#2a0610')); g.d(hx - hr * .8, hy + hr * .4, '#f4efe0', 1); }
     glowEye(g, hx - hr * .45, hy - .2, L.eye || L.a);
