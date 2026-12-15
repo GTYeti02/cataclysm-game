@@ -90,7 +90,13 @@
 .gu{position:relative;display:flex;flex-direction:column;align-items:center;width:var(--uw,54px);flex:0 1 var(--uw,54px);min-width:22px;transition:opacity .4s,filter .4s}
 .gu .gsp{position:relative;width:100%;display:flex;justify-content:center;align-items:flex-end;height:calc(var(--uw,54px)*1.5)}
 .gu .gsp img,.gu .gsp svg{width:100%;height:100%;object-fit:contain;object-position:bottom;image-rendering:pixelated;image-rendering:crisp-edges;filter:drop-shadow(0 2px 0 #0009)}
-.gu.foe .gsp{height:var(--uw,54px)}.gu.foe.big .gsp{height:calc(var(--uw,54px)*1.25)}
+.gu.foe.big .gsp{height:calc(var(--uw,54px)*1.25)}
+.gu.foe .gsp{height:var(--uw,54px)}.gu.foe .gsp img{position:absolute;left:0;bottom:0}.gu.foe .gsp .gf1,.gu.foe .gsp .gfa,.gu.foe .gsp .gfh{visibility:hidden}
+.gu.foe .gsp .gf0{animation:gscidle0 1.1s steps(1) infinite var(--gd,0s)}.gu.foe .gsp .gf1{animation:gscidle 1.1s steps(1) infinite var(--gd,0s)}@keyframes gscidle{0%{visibility:hidden}50%{visibility:visible}}@keyframes gscidle0{0%{visibility:visible}50%{visibility:hidden}}
+.gu.foe[data-pose=atk] .gsp img,.gu.foe[data-pose=hurt] .gsp img{visibility:hidden!important;animation:none}.gu.foe[data-pose=atk] .gsp .gfa{visibility:visible!important}.gu.foe[data-pose=hurt] .gsp .gfh{visibility:visible!important}
+.gu.pc .gsp>img,.gu.pc .gsp>svg{animation:gscbreath 1.6s steps(2) infinite}@keyframes gscbreath{50%{transform:translateY(1px)}}
+.gu.down .gsp img,.gu.down .gsp svg{animation:none!important}
+
 .gu .gsp svg rect:first-of-type{display:none}
 .gu .ghp{width:88%;height:5px;border-radius:3px;background:#0008;margin-top:3px;overflow:hidden;box-shadow:0 0 0 1px #0006}.gu .ghp b{display:block;height:100%;background:#4ade80;transition:width .5s}.gu.foe .ghp b{background:#f87171}.gu .ghp b.lo{background:#facc15}.gu .ghp b.cr{background:#ef4444}
 .gu .gnm{font-size:10.5px;line-height:1.15;color:#e2e8f0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
@@ -106,7 +112,7 @@
 .gscmsg{position:absolute;left:0;right:0;top:4px;text-align:center;font:800 12px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:#fff;text-shadow:1px 1px 0 #000;z-index:4;pointer-events:none;opacity:0;transition:opacity .2s}.gscmsg.on{opacity:1}
 .gsc.mini .gscf{height:64px}.gsc.mini .gnm{display:none}
 @media (min-width:900px){.gscf{height:170px}.gscs{gap:10px}}
-@media (prefers-reduced-motion:reduce){.gu.now::before,.gu .gfl{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.gu.now::before,.gu .gfl,.gu .gsp img,.gu .gsp svg{animation:none!important}}`;
     document.head.appendChild(st);
   }
 
@@ -137,11 +143,27 @@
 
   /* ---------- the scene ---------- */
   let root = null, key = '', last = null, fightAt = 0, holdT = 0;
+  /* Claude Duet, 2026-12-15: foes come from app/sprites.js (shaded pixel sprites for every creature in the books, with
+     two idle frames, an attack frame and a hurt frame); the old 16x16 figures above stay as the fallback. */
+  const foeSpr = n => { try { return window.gocSprites && gocSprites.foe ? gocSprites.foe(String(n || 'Foe').replace(/\s+\d+$/, '')) : null; } catch (e) { return null; } };
   function unitHTML(u, foe, size) {
-    const pic = foe ? (foeURL(u.n) ? `<img src="${foeURL(u.n)}" alt="">` : '') : (u.img ? `<img src="${esc(u.img)}" alt="">` : (u.svg || ''));
-    return `<div class="gu ${foe ? 'foe' : 'pc'}${foe && famOf(u.n) === 'brute' ? ' big' : ''}" data-gu="${esc(u.n)}" style="--uw:${size}px" title="${esc(u.n)}"><div class="gsp">${pic}</div><i class="ghp"><b></b></i><span class="gnm">${esc(u.n)}</span></div>`;
+    let pic = '', w = size;
+    if (foe) {
+      const sp = foeSpr(u.n);
+      if (sp && sp.idle && sp.idle[0]) {
+        pic = `<img class="gf0" src="${sp.idle[0]}" alt=""><img class="gf1" src="${sp.idle[1] || sp.idle[0]}" alt=""><img class="gfa" src="${sp.atk || sp.idle[0]}" alt=""><img class="gfh" src="${sp.hurt || sp.idle[0]}" alt="">`;
+      } else if (foeURL(u.n)) pic = `<img src="${foeURL(u.n)}" alt="">`;
+    } else pic = u.img ? `<img src="${esc(u.img)}" alt="">` : (u.svg || '');
+    return `<div class="gu ${foe ? 'foe' : 'pc'}${foe && !foeSpr(u.n) && famOf(u.n) === 'brute' ? ' big' : ''}" data-gu="${esc(u.n)}" style="--uw:${w}px;--gd:-${((hash(u.n) % 7) * 0.13).toFixed(2)}s" title="${esc(u.n)}"><div class="gsp">${pic}</div><i class="ghp"><b></b></i><span class="gnm">${esc(u.n)}</span></div>`;
   }
   function sizeFor(n, foe) { const w = (root && root.clientWidth) || 360, side = w * 0.46; return Math.max(22, Math.min(foe ? 58 : 54, Math.floor(side / Math.max(1, n)) - 4)); }
+  // foes scale with their size class (Tiny 20 art px up to Gargantuan 56; Medium 32 is the base), then shrink to fit their half
+  function foeSizes(foes) {
+    const w = (root && root.clientWidth) || 360, side = w * 0.47, base = Math.min(46, Math.max(26, w / 9));
+    let ws = foes.map(u => { const sp = foeSpr(u.n); return Math.round(base * Math.min(1.75, Math.max(.7, sp && sp.w ? sp.w / 32 : 1))); });
+    const tot = ws.reduce((a, b) => a + b + 4, 0); if (tot > side) ws = ws.map(x => Math.max(20, Math.floor(x * side / tot)));
+    return ws;
+  }
   function fill(el, d) {
     if (!el || !d) return;
     css();
@@ -150,7 +172,7 @@
       el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gsch"><span class="gscl">⚔️ <span class="gsct"></span></span><button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
       root = el.querySelector('.gsc'); key = names;
       root.querySelector('.gscs.l').innerHTML = d.party.map(u => unitHTML(u, false, sizeFor(d.party.length, false))).join('');
-      root.querySelector('.gscs.r').innerHTML = d.foes.map(u => unitHTML(u, true, sizeFor(d.foes.length, true))).join('');
+      const fs = foeSizes(d.foes); root.querySelector('.gscs.r').innerHTML = d.foes.map((u, i) => unitHTML(u, true, fs[i])).join('');
     }
     root.classList.toggle('mini', !!d.mini);
     const fh = Object.assign({}, logHP(d.foes.map(u => u.n), d.log), tdmHP(d.foes.map(u => u.n)));
@@ -188,27 +210,57 @@
   async function ready() { for (let i = 0; i < 10 && !active(); i++) await wait(100); return active(); }
   function active() { try { return !!(root && document.body.contains(root) && root.offsetParent !== null && document.visibilityState !== 'hidden'); } catch (e) { return false; } }
 
-  /* ---------- reading the story for animations ---------- */
-  const seen = {};
+  /* ---------- reading the story for animations ----------
+     Claude Duet, 2026-12-15 (every attack, spell, projectile and throwable animated): besides plain hits and misses this
+     reads the Table DM's area spells, heals, class powers, Hellish Rebuke, Spirit Guardians and drops, and a looser
+     pass catches an AI narrator's free sentences ("Mira hurls a javelin at the Scrap Drone"). */
+  const ATKV = 'hits|lands a critical hit on|critically hits|crits|misses|strikes|answers with [\\w ]+?:';
+  const FREEV = /\b(slash(?:es)?|stabs?|shoots?|fires?|blasts?|hurls?|throws?|tosses|lobs|swings?|smash(?:es)?|bites?|claws?|rakes?|lunges?|breathes|spits?|sprays?|casts?|unleash(?:es)?|launch(?:es)?|cleaves?|slams?|punch(?:es)?|kicks?|zaps?|strikes?|hits?|attacks?|charges?|gores?|stings?|lashes|whips?|drains?|sends?|looses?|lets? fly)\b/i;
   function eventsOf(text, names) {
     const out = [], esc2 = n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const N = names.slice().sort((a, b) => b.length - a.length).map(esc2).join('|');
     if (!N) return out;
-    const sents = String(text || '').split(/(?<=[.!?])\s+/);
-    const reAtk = new RegExp('^(' + N + ")(?:'s ([A-Z][\\w' -]{1,30}?))? (hits|lands a critical hit on|critically hits|crits|misses|strikes|answers with [\\w ]+?:) (?:the )?(" + N + ')?(?:.*?\\bfor (\\d+))?', '');
-    const reHeal = new RegExp('(' + N + ')(?: regains |: \\1 regains | catches a Second Wind and regains )(\\d+)');
+    const sents = String(text || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/);
+    const reAtk = new RegExp('^(' + N + ")(?:'s ([A-Z][\\w' -]{1,30}?))? (" + ATKV + ') (?:the )?(' + N + ')?(?:.*?\\bfor (\\d+))?', '');
+    const reArea = new RegExp('^(' + N + ') casts ([A-Z][\\w\' -]{1,30}?) \\(DC \\d+\\): (.+)$');
+    const reUse = new RegExp('^(' + N + ") uses ([A-Z][\\w' ]{1,30}?)(?: on (" + N + '): \\3| and) regains (\\d+)');
+    const reHeal = new RegExp('(' + N + ')(?: regains |: \\1 regains | catches a Second Wind and regains | spends 1 Essence to Gorge and regains )(\\d+)');
     const reDrop = new RegExp('^(' + N + ') (drops|falls|is defeated|is slain|dies|collapses)');
-    for (const s of sents) {
-      let m = s.match(reAtk);
+    const reRebuke = new RegExp('^(' + N + ') answers with ([A-Z][\\w\' ]+?): (\\d+)');
+    const reTear = /^Spirit Guardians tear at the foes: (.+)$/;
+    const BUFF = [[/flies into a Rage/, 'rage'], [/Indulges their sin/, 'indulge'], [/has Mage Armor up/, 'armor'], [/uses Wild Shape/, 'shape'], [/uses Action Surge/, 'surge'], [/Flurry of Blows/, 'flurry'], [/Glutton's Surge/, 'surge'], [/calls down Spirit Guardians/, 'aura'], [/Cutting Words/, 'inspire'], [/Bardic Inspiration gives/, 'inspire'], [/bends the odds/, 'inspire']];
+    const listT = s => { const r = []; for (const part of String(s).replace(/\.$/, '').split(/;\s*/)) { const m = part.match(new RegExp('^(' + N + ') (\\d+)')); if (m) r.push({ n: m[1], dmg: +m[2], drop: /drops/.test(part) }); } return r; };
+    for (const s0 of sents) {
+      const s = s0.trim(); let m;
+      if ((m = s.match(reArea))) { out.push({ k: 'atk', who: m[1], spell: m[2], targets: listT(m[3]), hit: true, text: s }); continue; }
+      if ((m = s.match(reTear))) { out.push({ k: 'atk', who: '', spell: 'Spirit Guardians', targets: listT(m[1]), hit: true, text: s }); continue; }
+      if ((m = s.match(reRebuke))) { out.push({ k: 'atk', who: m[1], spell: m[2], target: '@last', hit: true, dmg: +m[3], text: s }); const dr = s.match(new RegExp('and (' + N + ') drops')); if (dr) out.push({ k: 'drop', who: dr[1] }); continue; }
+      if ((m = s.match(/^(.+?) casts Shield:/)) && names.includes(m[1])) { out.push({ k: 'buff', who: m[1], kind: 'shield' }); continue; }
+      m = s.match(reAtk);
       if (m) {
         const verb = m[3];
         if (/^answers/.test(verb)) continue;
         out.push({ k: 'atk', who: m[1], spell: m[2] || '', target: m[4] || null, hit: verb !== 'misses', crit: /critical|crit/.test(verb), dmg: m[5] ? +m[5] : null, text: s });
+        if (/, and it drops/.test(s) && m[4]) out.push({ k: 'drop', who: m[4] });
         continue;
       }
-      m = s.match(reHeal); if (m) { out.push({ k: 'heal', who: m[1], amt: +m[2] }); continue; }
+      if ((m = s.match(reUse))) { out.push({ k: 'heal', who: m[1], target: m[3] || m[1], amt: +m[4], spell: m[2] }); continue; }
+      m = s.match(reHeal); if (m) { out.push({ k: 'heal', who: m[1], target: m[1], amt: +m[2] }); continue; }
       m = s.match(reDrop); if (m) { out.push({ k: 'drop', who: m[1] }); continue; }
-      if (/ (?:are|lie) (?:both |all )?(?:down|dead|defeated)\b/.test(s)) names.filter(n => s.includes(n)).forEach(n => out.push({ k: 'drop', who: n }));
+      const bf = BUFF.find(b => b[0].test(s));
+      if (bf) { const w = names.find(n => s.startsWith(n)); if (w) { const t = bf[1] === 'inspire' ? (names.find(n => n !== w && s.includes(n)) || w) : w; out.push({ k: 'buff', who: t, kind: bf[1] }); continue; } }
+      if (/ (?:are|lie) (?:both |all )?(?:down|dead|defeated)\b/.test(s)) { names.filter(n => s.includes(n)).forEach(n => out.push({ k: 'drop', who: n })); continue; }
+      // an AI narrator's free sentence: an actor first, an attack verb, then a target
+      if (FREEV.test(s) && !/\b(?:rest|heals?|shops?|buys?|travels?)\b/i.test(s)) {
+        const at = names.map(n => ({ n, i: s.indexOf(n) })).filter(o => o.i >= 0).sort((a, b) => a.i - b.i);
+        if (at.length >= 2 && at[0].i < 40 && at[1].n !== at[0].n) {
+          const vm = s.slice(at[0].i, at[1].i).match(FREEV);
+          if (vm) {
+            const dm = s.match(/\b(?:for|deals?|dealing|takes?)\s+(\d+)\b/);
+            out.push({ k: 'atk', who: at[0].n, spell: (s.match(/\b(?:casts|unleashes|calls down|channels)\s+(?:a |an |the )?([A-Z][\w' -]{2,30}?)(?=[ ,.!]|$)/) || [])[1] || '', target: at[1].n, hit: !/\bmiss(?:es|ed)?\b|\bdodges?\b|glances|goes wide|falls short/i.test(s), crit: /critical|crit\b/i.test(s), dmg: dm ? +dm[1] : null, text: s, free: true });
+          }
+        }
+      }
     }
     return out;
   }
@@ -217,64 +269,104 @@
   const queue = []; let busy = false;
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function unit(n) { return n && root ? root.querySelector(`.gu[data-gu="${CSS.escape(n)}"]`) : null; }
-  function centre(el) { const a = el.querySelector('.gsp').getBoundingClientRect(), f = root.querySelector('.gscf').getBoundingClientRect(); return [a.left - f.left + a.width / 2, a.top - f.top + a.height * 0.5]; }
+  const living = u => u && !u.classList.contains('down');
+  function rel(el, fx, fy) { const a = el.querySelector('.gsp').getBoundingClientRect(), f = root.querySelector('.gscf').getBoundingClientRect(); return [a.left - f.left + a.width * fx, a.top - f.top + a.height * fy]; }
+  function centre(el) { return rel(el, .5, .5); }
   function pop(el, text, cls) { const s = document.createElement('span'); s.className = 'gfl ' + (cls || ''); s.textContent = text; el.appendChild(s); setTimeout(() => s.remove(), 1100); }
   function bump(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 400); }
-  const P = 3;
-  function canvas() { const cv = root.querySelector('.gscc'), r = cv.getBoundingClientRect(); cv.width = Math.max(40, Math.round(r.width / P)); cv.height = Math.max(20, Math.round(r.height / P)); const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; return [cv, x]; }
-  function frames(ms, draw) {
-    return new Promise(res => {
-      const [cv, x] = canvas(), t0 = performance.now();
-      const step = now => { const t = Math.min(1, (now - t0) / ms); x.clearRect(0, 0, cv.width, cv.height); try { draw(x, t); } catch (e) {} if (t < 1 && root) requestAnimationFrame(step); else { x.clearRect(0, 0, cv.width, cv.height); res(); } };
-      requestAnimationFrame(step);
-    });
+  function pose(el, p, ms) { if (!el) return; el.dataset.pose = p; clearTimeout(el._pt); el._pt = setTimeout(() => { el.dataset.pose = ''; }, ms); }
+  const isFoe = n => !!(last && last.foes.some(u => u.n === n));
+  const sideOf = n => !last ? [] : (isFoe(n) ? last.foes : last.party);
+  const otherOf = n => !last ? [] : (isFoe(n) ? last.party : last.foes);
+  function charOf(ctx, n) { try { return ((ctx && ctx.chars) || []).find(c => c.name === n) || null; } catch (e) { return null; } }
+  const VFX = () => window.gocVFX && window.gocVFX.play ? window.gocVFX : null;
+  const canv = () => root && root.querySelector('.gscc');
+  // where a unit's attack leaves from: a foe's mouth (breath, bite) or hand; a hero's leading side
+  function launch(el, n, rec) {
+    if (isFoe(n)) { const sp = foeSpr(n); if (sp) { const a = rec && /breath|bite/.test(rec.m + rec.fx) ? sp.mouth : sp.hand; if (a) return rel(el, a[0], a[1]); } return rel(el, .3, .45); }
+    return rel(el, .72, .5);
   }
-  const px = (x, X, Y, c, w, h) => { x.fillStyle = c; x.fillRect(Math.round(X), Math.round(Y), w || 1, h || 1); };
-  const FXP = { fire: ['#fff3b0', '#ffd23f', '#ff8a1f', '#e0341b'], cold: ['#ffffff', '#c9f6ff', '#6fd8ff', '#2a8fd6'], steel: ['#ffffff', '#e6edf5', '#b8c4d1', '#7a8899'], blood: ['#ffd0d0', '#ff6b6b', '#e01b2e', '#8c0a1a'], gold: ['#fffbe0', '#ffe066', '#f5b82e', '#c2841a'], force: ['#ffffff', '#ffc7f7', '#ff6fe0', '#b52bc7'] };
-  function styleOf(ctx, a) {
-    try { if (window.gocFX && gocFX.test && gocFX.test.style) { const s = gocFX.test.style(ctx || {}, a.who, (a.spell ? a.spell + ' ' : '') + a.text); if (s) return s; } } catch (e) {}
-    return a.spell ? { type: 'spell', pal: FXP.force, shape: 'orb' } : { type: 'melee', pal: FXP.steel };
+  function recOf(ctx, a) {
+    const V = VFX(); if (!V) return null;
+    const c = charOf(ctx, a.who), foe = isFoe(a.who);
+    let weapon = ''; try { weapon = c ? ((ctx.weapon && ctx.weapon(c)) || c.wield || '') : ''; } catch (e) {}
+    try { return V.recipe({ text: a.text || '', spell: a.spell || '', weapon, cls: c ? c.cls : '', sub: c ? c.sub || '' : '', world: (last && last.world) || '', monster: foe ? a.who.replace(/\s+\d+$/, '') : '', foe, crit: !!a.crit }); } catch (e) { return null; }
   }
-  async function playAtk(ctx, a) {
-    const A = unit(a.who);
-    let B = unit(a.target);
-    if (!B && last) { const other = last.party.some(u => u.n === a.who) ? last.foes : last.party; const o = other.find(u => { const el = unit(u.n); return el && !el.classList.contains('down'); }); B = o ? unit(o.n) : null; }
-    if (!A || !B) return;
-    const sp = spd(), fast = sp >= 4, k = 1 / sp;
-    const pa = centre(A), pb = centre(B), st = styleOf(ctx, a), pal = (st.pal && st.pal.length ? st.pal : FXP.steel);
-    const msg = root.querySelector('.gscmsg');
-    if (!fast) { msg.textContent = (a.spell ? a.who + ': ' + a.spell : a.who + ' → ' + (B.dataset.gu || '')); msg.classList.add('on'); }
-    const dx = pb[0] - pa[0];
-    if (st.type === 'melee' && !fast) {
-      const g = A.querySelector('.gsp'); g.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${Math.round(dx * 0.42)}px)` }, { transform: 'translateX(0)' }], { duration: 420 * k, easing: 'ease-in-out' });
-      await wait(200 * k);
-      await frames(220 * k, (x, t) => { const cx = pb[0] / P, cy = pb[1] / P, n = 12; for (let i = 0; i < n * t; i++) { const ang = -2.2 + i * 2.6 / n; px(x, cx - (dx > 0 ? 3 : -3) + Math.cos(ang) * 8 * (dx > 0 ? 1 : -1), cy + Math.sin(ang) * 8, pal[i > n * t - 3 ? 0 : 2], 2, 1); } });
-    } else if (!fast) {
-      const hist = [], ms = st.type === 'proj' && st.kind === 'bullet' ? 200 : 420;
-      if (st.type === 'proj') { A.querySelector('.gsp').animate([{ transform: 'translateX(0)' }, { transform: `translateX(${dx > 0 ? -4 : 4}px)` }, { transform: 'translateX(0)' }], { duration: 200 * k }); }
-      const end = a.hit ? pb : [pb[0] + (dx > 0 ? 18 : -18), pb[1] - 14];
-      await frames(ms * k, (x, t) => {
-        const X = (pa[0] + (end[0] - pa[0]) * t) / P, Y = (pa[1] + (end[1] - pa[1]) * t) / P - Math.sin(t * Math.PI) * (st.kind === 'arrow' ? 5 : st.shape === 'glob' ? 8 : 2);
-        hist.push([X, Y]); if (hist.length > 8) hist.shift();
-        hist.forEach((q, i) => px(x, q[0], q[1], pal[Math.min(pal.length - 1, 3 - Math.floor(i / 3))] || pal[0], 1, 1));
-        if (st.type === 'spell') { px(x, X - 2, Y - 1, pal[2] || pal[0], 4, 3); px(x, X - 1, Y - 2, pal[1] || pal[0], 3, 5); px(x, X, Y - 1, pal[0], 1, 1); }
-        else if (st.kind === 'bullet') { px(x, X - 4, Y, pal[1] || '#fff', 4, 1); px(x, X, Y, '#ffffff', 1, 1); }
-        else { px(x, X - 3, Y, '#c2a070', 4, 1); px(x, X + (dx > 0 ? 1 : -2), Y - 1, '#e6edf5', 2, 3); }
-      });
-    }
-    if (a.hit) {
-      bump(B, 'flash'); if (a.crit) bump(root, 'shake'); bump(B, 'shake');
-      pop(B, a.crit ? 'CRIT' + (a.dmg ? ' -' + a.dmg : '!') : a.dmg ? '-' + a.dmg : 'HIT', a.crit ? 'crit' : '');
-      if (!fast) await frames(260 * k, (x, t) => { const cx = pb[0] / P, cy = pb[1] / P, n = a.crit ? 20 : 12, R = (a.crit ? 12 : 8) * t; for (let i = 0; i < n; i++) { const ang = i * 6.283 / n; px(x, cx + Math.cos(ang) * R, cy + Math.sin(ang) * R * .8, (a.crit ? FXP.gold : pal)[Math.min(3, Math.floor(t * 4))] || pal[0], t < .5 ? 2 : 1, t < .5 ? 2 : 1); } });
+  function hitFx(el, hit, crit, dmg, foe) {
+    if (!el) return;
+    if (hit) { bump(el, 'flash'); bump(el, 'shake'); if (crit) bump(root, 'shake'); if (foe) pose(el, 'hurt', 360); pop(el, crit ? 'CRIT' + (dmg ? ' -' + dmg : '!') : dmg ? '-' + dmg : 'HIT', crit ? 'crit' : ''); }
+    else { const g = el.querySelector('.gsp'); g.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${foe ? 10 : -10}px,-6px)` }, { transform: 'translate(0,0)' }], { duration: 320 / spd() }); pop(el, 'MISS', 'miss'); }
+  }
+  // the attacker's body: lunge for melee, kick back for shots, wind up for throws, rise and glow for spells
+  function move(A, rec, dx, ms, hitAt) {
+    if (!A || !A.animate) return;
+    const g = A.querySelector('.gsp'), m = (rec && rec.m) || 'melee', foe = A.classList.contains('foe');
+    pose(A, 'atk', Math.max(300, hitAt + 160));
+    try {
+      if (m === 'melee') g.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-Math.sign(dx) * 3}px)`, offset: .18 }, { transform: `translateX(${Math.round(dx * 0.42)}px)`, offset: Math.min(.85, Math.max(.3, hitAt / Math.max(1, hitAt + 240))) }, { transform: 'translateX(0)' }], { duration: hitAt + 240, easing: 'ease-in-out' });
+      else if (m === 'shoot' || m === 'beam') g.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-Math.sign(dx) * 4}px)`, offset: .3 }, { transform: 'translateX(0)' }], { duration: Math.min(ms, 380) });
+      else if (m === 'throw') g.animate([{ transform: 'translateX(0) rotate(0)' }, { transform: `translateX(${-Math.sign(dx) * 4}px) rotate(${-Math.sign(dx) * 8}deg)`, offset: .35 }, { transform: `translateX(${Math.sign(dx) * 5}px) rotate(${Math.sign(dx) * 6}deg)`, offset: .55 }, { transform: 'translateX(0) rotate(0)' }], { duration: Math.min(ms, 520) });
+      else if (m === 'cast') g.animate([{ transform: 'translateY(0)', filter: 'none' }, { transform: 'translateY(-4px)', filter: 'brightness(1.6) drop-shadow(0 0 4px #fff8)', offset: .4 }, { transform: 'translateY(0)', filter: 'none' }], { duration: Math.min(ms, 640) });
+      else if (m === 'breath') g.animate([{ transform: 'translateX(0) scale(1)' }, { transform: `translateX(${-Math.sign(dx) * 3}px) scale(1.06,.94)`, offset: .25 }, { transform: `translateX(${Math.sign(dx) * 3}px) scale(.96,1.04)`, offset: .5 }, { transform: 'translateX(0) scale(1)' }], { duration: Math.min(ms, 800) });
+    } catch (e) {}
+    if (foe) {} // the attack frame comes from pose()
+  }
+  async function playAtk(ctx, a, prev) {
+    const V = VFX(), sp = spd(), fast = sp >= 4;
+    // who strikes and whom
+    let A = unit(a.who);
+    let targets = [];
+    if (a.targets && a.targets.length) targets = a.targets.map(t => ({ el: unit(t.n), dmg: t.dmg, drop: t.drop, n: t.n })).filter(t => t.el);
+    else if (a.target === '@last') { const t = prev && prev.who ? unit(prev.who) : null; if (t) targets = [{ el: t, dmg: a.dmg, n: prev.who }]; }
+    else { const B = unit(a.target); if (B) targets = [{ el: B, dmg: a.dmg, n: a.target }]; }
+    if (!A && a.spell === 'Spirit Guardians') { const pc = (last ? last.party : []).map(u => unit(u.n)).find(living); A = pc || null; }
+    if (!targets.length && A && last) { const o = otherOf(a.who).map(u => unit(u.n)).find(living); if (o) targets = [{ el: o, dmg: a.dmg, n: o.dataset.gu }]; }
+    if (!A || !targets.length) return;
+    const msg = root.querySelector('.gscmsg'), rec = recOf(ctx, a);
+    if (!fast) { msg.textContent = a.spell ? (a.who ? a.who + ': ' : '') + a.spell : a.who + ' → ' + (targets.length > 1 ? targets.length + ' foes' : targets[0].n || ''); msg.classList.add('on'); }
+    const pa = launch(A, a.who, rec), pts = targets.map(t => centre(t.el)), dx = pts[0][0] - pa[0];
+    // area spells hit every listed target; a single strike can miss
+    const hits = targets.map(() => a.hit !== false);
+    const fe = isFoe(targets[0].n);
+    if (V && rec && canv()) {
+      let tm = null; try { tm = V.timing(rec, { from: pa, to: pts, speed: sp }); } catch (e) {}
+      const first = tm && tm.hits && tm.hits.find(v => v != null);
+      move(A, rec, dx, tm ? tm.ms : 500, first != null ? first : 260);
+      await V.play(canv(), { recipe: rec, from: pa, to: pts, hit: hits, crit: !!a.crit, speed: sp, dir: dx >= 0 ? 1 : -1,
+        onImpact: (i, h) => { const t = targets[i]; if (t) hitFx(t.el, h, a.crit, t.dmg, fe); } });
     } else {
-      B.querySelector('.gsp').animate([{ transform: 'translate(0,0)' }, { transform: `translate(${dx > 0 ? 10 : -10}px,-6px)` }, { transform: 'translate(0,0)' }], { duration: 320 * k });
-      pop(B, 'MISS', 'miss');
+      move(A, { m: 'melee' }, dx, 420 / sp, 200 / sp); await wait(260 / sp); targets.forEach((t, i) => hitFx(t.el, hits[i], a.crit, t.dmg, fe));
     }
-    await wait((fast ? 120 : 260) * k);
+    for (const t of targets) if (t.drop) await dropFx(t.n);
+    await wait((fast ? 80 : 160) / sp);
     msg.classList.remove('on');
   }
+  function deathKind(n) {
+    if (!isFoe(n)) return '';
+    const p = (window.gocSprites && gocSprites.plan) ? gocSprites.plan(n.replace(/\s+\d+$/, '')) : famOf(n);
+    return /robot|drone|vehicle|tower/.test(p) ? 'robot' : /ghost/.test(p) ? 'ghost' : /undead/.test(p) ? 'undead' : /ooze|blob/.test(p) ? 'blob' : /plant/.test(p) ? 'plant' : 'poof';
+  }
+  async function dropFx(n) {
+    const u = unit(n); if (!u || u.classList.contains('down')) return;
+    const V = VFX(), k = deathKind(n);
+    if (V && V.death && k && canv() && spd() < 4) { const p = centre(u); V.death(canv(), { kind: k, at: p, speed: spd() }); await wait(180 / spd()); }
+    u.classList.add('down'); await wait(220 / spd());
+  }
+  async function playHeal(v) {
+    const T = unit(v.target || v.who), H = unit(v.who) || T, V = VFX(); if (!T) return;
+    if (V && V.heal && canv() && spd() < 4) {
+      if (H && H !== T) { const r = recOf({}, { who: v.who, spell: v.spell || 'Healing Word', text: '' }); if (r && r.m === 'cast') move(H, r, 0, 500, 200); }
+      await V.heal(canv(), { from: H ? centre(H) : centre(T), to: [centre(T)], speed: spd() });
+    }
+    pop(T, '+' + v.amt, 'heal'); T.classList.remove('down'); await wait(200 / spd());
+  }
+  async function playBuff(ctx, v) {
+    const U = unit(v.who), V = VFX(); if (!U || !V || !V.buff || !canv() || spd() >= 4) return;
+    const c = charOf(ctx, v.who), sin = c && /sinful/i.test(c.cls || '') ? ((String(c.sub || '').match(/wrath|gluttony|sloth|envy|pride|lust|greed/i) || [])[0] || '').toLowerCase() : '';
+    await V.buff(canv(), { kind: v.kind, at: centre(U), to: [centre(U)], sin: sin || undefined, speed: spd() });
+  }
   async function pump() { if (busy) return; busy = true; try { while (queue.length) { const j = queue.shift(); try { await j(); } catch (e) {} } } finally { busy = false; } }
-  function push(j) { if (queue.length > 8) queue.splice(0, queue.length - 6); queue.push(j); pump(); }
+  function push(j) { if (queue.length > 10) queue.splice(0, queue.length - 8); queue.push(j); pump(); }
 
   window.gocScene = {
     fill, active, owns, hold, famOf,
@@ -287,10 +379,12 @@
         if (!fresh.length || calm() || !owns()) return;
         const names = last ? last.party.map(u => u.n).concat(last.foes.map(u => u.n)) : [];
         const evs = []; fresh.filter(e => e.k === 'dm').forEach(e => eventsOf(e.text, names).forEach(v => evs.push(v)));
-        for (const v of evs.slice(-10)) {
-          if (v.k === 'atk') push(async () => { if (await ready()) await playAtk(ctx, v); });
-          else if (v.k === 'heal') push(async () => { await ready(); const u = unit(v.who); if (u) { pop(u, '+' + v.amt, 'heal'); await wait(300 / spd()); } });
-          else if (v.k === 'drop') push(async () => { await ready(); const u = unit(v.who); if (u) { u.classList.add('down'); await wait(250 / spd()); } });
+        let prev = null;
+        for (const v of evs.slice(-14)) {
+          if (v.k === 'atk') { const p = prev; push(async () => { if (await ready()) await playAtk(ctx, v, p); }); prev = v; }
+          else if (v.k === 'heal') push(async () => { await ready(); await playHeal(v); });
+          else if (v.k === 'buff') push(async () => { if (await ready()) await playBuff(ctx, v); });
+          else if (v.k === 'drop') push(async () => { await ready(); await dropFx(v.who); });
         }
       } catch (e) {}
     },

@@ -396,7 +396,8 @@ button.gsl:hover{border-color:var(--acc)}
 <div id="modal"></div>
 <script src="tabledm.js?v=27da34f0"></script>
 <script src="fx.js?v=9c78177f"></script>
-<script src="scene.js?v=21c957d0"></script>
+<script src="sprlooks.js?v=6053ca42"></script><script src="sprites.js?v=f1448af1"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=5ec56cf5"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
+<script src="scene.js?v=ef1bfcac"></script>
 <script src="auto.js?v=b6d11aea"></script>
 <script src="craft.js?v=d3b3abcb"></script>
 <script src="gather.js?v=731e8348"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
@@ -781,7 +782,7 @@ function tokens(){const g=G();const pcs=g.chars.map(c=>({n:c.name,pc:1}));const 
 /* Battle scene (Claude Duet, 2026-12-13, Jonathan: "make it a visual of the party's pixel art on the left and the enemies' pixel art on the right"): app/scene.js draws it; the grid stays one tap away (▦). */
 if(window.gocScene)gocScene.on=()=>{const g=G();return!!(g&&g.type!=='god'&&g.dm&&g.dm.type==='ai'&&!scGrid())};
 const scGrid=()=>{try{return localStorage.getItem('goc-scene')==='grid'}catch(e){return false}};
-function sceneData(){const g=G(),pcs=new Set(g.chars.map(c=>c.name)),cur=(g.init||[])[g.turn||0];return{gid:S.gid,turn:cur?cur.name:'',mini:S.cmapOpen===false,dice:!storyOn(),log:S.log,party:g.chars.map(c=>{let img='',svg='';try{img=pxURL(pxOf(c))||''}catch(e){}if(!img)try{svg=pxSVG(pxOf(c),2)}catch(e){}return{n:c.name,hp:c.hp,max:c.maxhp,img,svg}}),foes:(g.init||[]).filter(x=>!pcs.has(x.name)&&!x.pc).map(x=>({n:x.name}))}}
+function sceneData(){const g=G(),pcs=new Set(g.chars.map(c=>c.name)),cur=(g.init||[])[g.turn||0];return{gid:S.gid,world:g.world||'',turn:cur?cur.name:'',mini:S.cmapOpen===false,dice:!storyOn(),log:S.log,party:g.chars.map(c=>{let img='',svg='';try{img=pxURL(pxOf(c))||''}catch(e){}if(!img)try{svg=pxSVG(pxOf(c),2)}catch(e){}return{n:c.name,hp:c.hp,max:c.maxhp,img,svg}}),foes:(g.init||[]).filter(x=>!pcs.has(x.name)&&!x.pc).map(x=>({n:x.name}))}}
 function cmapFill(){const el=$('#cmap');if(!el)return;const g=G();let h='';const fight=g&&g.dm&&g.dm.type==='ai'&&(g.init||[]).length&&!(desk()&&S.ta==='map');
   if(!fight&&el._h==='scene'&&window.gocScene&&gocScene.hold&&gocScene.hold(el,()=>{el._h='x';cmapFill()}))return;
   if(fight&&window.gocScene&&!scGrid()){el._h='scene';try{gocScene.fill(el,sceneData());return}catch(e){el._h=''}}
