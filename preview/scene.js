@@ -266,6 +266,7 @@
   }
 
   /* ---------- animation ---------- */
+  const seen = {};
   const queue = []; let busy = false;
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function unit(n) { return n && root ? root.querySelector(`.gu[data-gu="${CSS.escape(n)}"]`) : null; }

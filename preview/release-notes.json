@@ -243,6 +243,10 @@
   {
    "id": "2026-12-14-43",
    "text": "God mode and the Pantheon: ＋ Add a party now opens a party creation screen. Name the party, pick how many members, and choose each member's class and race, or leave them on random. Random parties are more varied and never repeat a class. In the Pantheon, ＋ Add a party sits under each world's parties. If a world is full, the screen says so."
+  },
+  {
+   "id": "2026-12-15-01",
+   "text": "Fights come alive: every monster now has its own pixel sprite that breathes, lunges and flinches, and every attack, spell, shot and thrown item plays as an animated pixel effect in the battle scene. Battle speed 4× skips the effects."
   }
  ]
 }
