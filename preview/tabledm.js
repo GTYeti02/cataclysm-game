@@ -2481,6 +2481,25 @@ function words(s, n) {
 
     if (!narration) narration = partyName + ' hold their ground at ' + location + ' and wait for the next true thing.';
     if (ruling && kind !== 'open') narration = narrBits.join(' ') + ' ' + narration;
+    /* Claude Duet, 2026-12-16 (leftover playtest bugs): Pantheon parties never rested, so a hero knocked to 0 hit points stayed
+       down for the rest of the campaign (one 200-turn world had a party with three heroes at 0 for over 100 turns) and the
+       others walked on at 1 hit point. Rules used: a day or more of travel includes a long rest (all hit points back; in a Small world a trip is an hour or two, so it is a short rest); a quieter turn
+       allows a short rest (a fallen hero stabilizes and wakes at 1 hit point, the wounded spend hit dice, about a quarter of
+       their maximum). Dead heroes stay dead. */
+    if (kind === 'travel' || kind === 'clue' || kind === 'social' || kind === 'loot' || kind === 'ruling' || kind === 'meet') {
+      const longRest = kind === 'travel' && !/Travel between places takes (?:an hour|a few hours|about an hour|minutes)/i.test(prompt) && /Travel between places takes[^.\n]*\bdays?\b/i.test(prompt); // a Small world's trips take an hour or two: no long rest
+      let rested = 0;
+      for (const c of chars) {
+        if (c.dead || !c.max || c.hp >= c.max) continue;
+        const prior = changes.filter(x => x.who === c.name).reduce((a, x) => a + (+x.hp || 0), 0);
+        const now = c.hp + prior;
+        if (now >= c.max) continue;
+        const gain = longRest ? c.max - now : now <= 0 ? 1 - now : Math.min(c.max - now, Math.max(1, Math.ceil(c.max / 4)));
+        if (gain > 0) { changes.push({ who: c.name, hp: gain, removeCondition: now <= 0 ? 'unconscious' : '' }); rested++; }
+      }
+      if (rested) narration += longRest ? ' They camp on the road, and everyone wakes rested.' : ' They take an hour to rest and bind their wounds.';
+    }
+    // end Claude Duet
     return packGod({ narration, headline: headline || words(narration, 12), location, goal, changes, loot, decision, major, joinEvent, meet, partyName, prompt, chars, wiped: [] });
   }
   function packGod(o) {
@@ -4372,6 +4391,17 @@ function words(s, n) {
      harvestSpot(spot, total) -> {ok, rows}; shopQuote(world, mode, text, 'buy'|'sell', qty); townRumor(world, mode).
      mode is CORE (Classic), ASC (Ascension) or DIVE (Dungeon Dive). */
   window.gocTown = { starterTown, localMap, areaFight, travelLeg, bossMapDrop, harvestSpot, shopQuote, townRumor, normMode };
+  /* Claude Duet, 2026-12-16 (leftover playtest bugs): the inventory's "Open it" on a loot box, cache or chest with no listed
+     contents. rollHoard(world, cr) is the same hoard roll the Table DM uses; magicItem(world, 'weapon'|'wondrous', rarity) picks
+     one book item of that rarity as an inventory line. */
+  window.gocTown.rollHoard = (world, cr) => rollHoard(normWorld(world), cr, null);
+  window.gocTown.magicItem = async (world, kind, rar) => {
+    const cat = await catalog(normWorld(world));
+    if (kind === 'gear') { const g = cat.gear && cat.gear.length ? pick(cat.gear) : null; return g ? itemLine({ name: g.name, stat: g.effect }, 'tech') : ''; }
+    const src = ((cat.items[kind === 'weapon' ? 'weapon' : 'wondrous']) || {})[rar] || [];
+    return src.length ? itemLine(pick(src), (rar === 'veryrare' ? 'very rare' : rar) + (kind === 'weapon' ? ' weapon' : '')) : '';
+  };
+  // end Claude Duet
   ['TG', 'PG'].forEach(k => { loadBook(k).catch(() => {}); });
   if (typeof GOC_BALANCE !== 'undefined' && GOC_BALANCE) {
     window.gocBalance = {
