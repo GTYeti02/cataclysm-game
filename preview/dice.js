@@ -110,65 +110,74 @@
   /* ---------- the hand ---------- */
   // s skin, d skin shade, c sleeve, l sleeve light. Faces right, toward the tray.
   const FIST = [
-    '................',
-    '........ssss....',
-    '......ssssssss..',
-    'cccc.ssssssssss.',
-    'llccssssssssdss.',
-    'ccccsssssssssss.',
-    'ccccssssssdddss.',
-    'llccsssssssssss.',
-    'ccccssssssdddss.',
-    'cccc.ssssssssss.',
-    '......sssssss...',
-    '................'];
+    '......................',
+    '..........ttttt.......',
+    '........tttttttts.....',
+    'cccccc.sssddddddsss...',
+    'llllccssssssssssssss..',
+    'ccccccsssssssssddsss..',
+    'ccccccssssssssssssss..',
+    'ccccccsssssssssddsss..',
+    'llllccssssssssssssss..',
+    'ccccccsssssssssddsss..',
+    'cccccc.sssssssssssss..',
+    '........ssssssssss....',
+    '......................'];
   const OPEN = [
-    '................',
-    '................',
-    '.......ss.......',
-    'cccc..sss.......',
-    'llccssssssssssss',
-    'ccccsssssssddddd',
-    'ccccssssssssssss',
-    'llccsssssssddddd',
-    'ccccssssssssssss',
-    'cccc.sssssss....',
-    '................',
-    '................'];
+    '......................',
+    '......................',
+    '........tt............',
+    '.........tt...........',
+    'cccccc...ttt..........',
+    'llllccsssssssssssssss.',
+    'ccccccssssssssssssssss',
+    'ccccccssssssssssddddd.',
+    'ccccccssssssssssssssss',
+    'llllccsssssssssddddd..',
+    'ccccccssssssssssssss..',
+    'cccccc.ssssssssss.....',
+    '......................'];
   function shade(hex, k) { const n = parseInt(String(hex).replace('#', ''), 16); if (isNaN(n)) return hex; const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, f = v => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join(''); }
   function drawHand(x, rows, X, Y, o) {
-    const col = { s: o.skin, d: shade(o.skin, 0.78), c: o.sleeve, l: shade(o.sleeve, 1.35) };
-    const at = (i, j) => j >= 0 && j < rows.length && i >= 0 && i < 16 && rows[j][i] !== '.';
-    for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= 16; i++) {
-      if (at(i, j)) px(x, X + i, Y + j, col[rows[j][i]] || o.skin);
-      else if (at(i - 1, j) || at(i + 1, j) || at(i, j - 1) || at(i, j + 1)) px(x, X + i, Y + j, OUT);
-    }
+    const n = rows[0].length, col = { s: o.skin, t: shade(o.skin, 1.12), d: shade(o.skin, 0.76), c: o.sleeve, l: shade(o.sleeve, 1.35) };
+    const at = (i, j) => j >= 0 && j < rows.length && i >= 0 && i < n && rows[j][i] !== '.';
     // the arm runs off the left edge
-    x.fillStyle = OUT; x.fillRect(0, Y + 2, Math.max(0, X), 1); x.fillRect(0, Y + 10, Math.max(0, X), 1);
-    x.fillStyle = o.sleeve; x.fillRect(0, Y + 3, Math.max(0, X), 7);
-    x.fillStyle = shade(o.sleeve, 1.35); x.fillRect(0, Y + 4, Math.max(0, X), 1);
+    if (X > 0) { x.fillStyle = OUT; x.fillRect(0, Y + 3, X, 1); x.fillRect(0, Y + 11, X, 1); x.fillStyle = o.sleeve; x.fillRect(0, Y + 4, X, 7); x.fillStyle = shade(o.sleeve, 1.35); x.fillRect(0, Y + 5, X, 1); x.fillStyle = shade(o.sleeve, 0.7); x.fillRect(0, Y + 9, X, 1); }
+    for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= n; i++) {
+      if (at(i, j)) px(x, X + i, Y + j, col[rows[j][i]] || o.skin);
+      else if (i >= 0 && (at(i - 1, j) || at(i + 1, j) || at(i, j - 1) || at(i, j + 1))) px(x, X + i, Y + j, OUT);
+    }
   }
 
   /* ---------- the d20 ---------- */
   // flat-topped hexagon with the triangle face in the middle; spins by turning the outline and face
   function drawDie(x, cx, cy, ang, face, o) {
-    const R = 6.6, sq = o.squash || 1, lit = o.lit;
-    const body = o.dim ? '#7a7f8c' : (o.col || '#f4f1ea'), side = o.dim ? '#555a66' : shade(o.col || '#f4f1ea', 0.72), faceC = o.dim ? '#8a8f9c' : '#ffffff';
-    const ink = o.dim ? '#3a3f4a' : (o.ink || '#b3261e');
+    const R = 8.2, sq = o.squash || 1, dim = o.dim;
+    // facet colours: lit top-left, mid top-right, dark bottom; the face itself brightest
+    const C = dim ? { face: '#8a8f9c', l: '#7a7f8c', m: '#666b78', d: '#4a4f5a', line: '#3a3f4a', ink: '#e8e8ee' }
+                  : { face: '#e0453b', l: '#c4302a', m: '#a3241f', d: '#741612', line: '#5a0f0c', ink: '#ffffff' };
     const ca = Math.cos(-ang), sa = Math.sin(-ang);
-    const inHex = (u, v) => { const a = Math.abs(u), b = Math.abs(v); return b <= R * 0.866 && (a * 0.866 + b * 0.5) <= R * 0.866; };
-    const triV = [[0, -4.6], [4.0, 2.3], [-4.0, 2.3]];
-    const inTri = (u, v) => { const s = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]); const P = [u, v], d1 = s(P, triV[0], triV[1]), d2 = s(P, triV[1], triV[2]), d3 = s(P, triV[2], triV[0]); const neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0; return !(neg && pos); };
-    for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) {
+    const inHex = (u, v, r) => { const a = Math.abs(u), b = Math.abs(v); return b <= r * 0.866 && (a * 0.866 + b * 0.5) <= r * 0.866; };
+    const T = 5.9, V = [[0, -T], [T * 0.866, T * 0.5], [-T * 0.866, T * 0.5]];
+    const side = (P, A, B) => (B[0] - A[0]) * (P[1] - A[1]) - (B[1] - A[1]) * (P[0] - A[0]);
+    for (let j = -10; j <= 10; j++) for (let i = -10; i <= 10; i++) {
       const xx = i + 0.5, yy = (j + 0.5) / sq;
-      const u = xx * ca - yy * sa, v = xx * sa + yy * ca;
-      if (!inHex(u, v)) { if (inHex(u * 0.86, v * 0.86)) px(x, cx + i, cy + j, OUT); continue; }
-      let c = inTri(u, v) ? faceC : (v > 0 ? side : body);
-      if (!inTri(u, v) && (Math.abs(u) < 0.6 && v < -4.6)) c = side;       // the edge running up from the face
+      const u = xx * ca - yy * sa, v = xx * sa + yy * ca, P = [u, v];
+      if (!inHex(u, v, R)) { if (inHex(u, v, R + 1.15)) px(x, cx + i, cy + j, OUT); continue; }
+      const s0 = side(P, V[0], V[1]), s1 = side(P, V[1], V[2]), s2 = side(P, V[2], V[0]);
+      const inside = s0 >= 0 && s1 >= 0 && s2 >= 0;
+      let c;
+      if (inside) { const edge = Math.min(s0, s1, s2) / T; c = edge < 0.55 ? C.line : C.face; }
+      else if (s0 < 0) c = C.m;          // across the right edge
+      else if (s2 < 0) c = C.l;          // across the left edge
+      else c = C.d;                      // below the bottom edge
+      // facet ridges from the triangle's corners out to the rim
+      if (!inside) { for (const Q of V) { const L = Math.hypot(Q[0], Q[1]), dx = Q[0] / L, dy = Q[1] / L, t = u * dx + v * dy; if (t > L && Math.abs(u * dy - v * dx) < 0.55) c = C.line; } }
       px(x, cx + i, cy + j, c);
     }
-    if (face != null) num(x, face, cx + 0.5, cy + 0.5, ink);
-    if (lit) { px(x, cx - 4, cy - 5, '#ffffff'); px(x, cx - 5, cy - 4, '#ffffff'); }
+    if (face != null) num(x, face, cx + 0.5, cy + 1.5, C.ink);
+    if (!dim) { px(x, cx - 5, cy - 4, '#ff9a8a'); px(x, cx - 4, cy - 5, '#ff9a8a'); }
+    if (o.lit) { px(x, cx - 6, cy - 3, '#ffffff'); px(x, cx - 3, cy - 6, '#ffffff'); }
   }
 
   /* ---------- styles and the panel ---------- */
@@ -206,13 +215,13 @@
     const dice = (o.dice && o.dice.length ? o.dice : [o.keep || 1]).slice(0, 2);
     const keepIdx = dice.length > 1 ? dice.indexOf(o.keep) : 0;
     // each die: start in the fist, thrown with a random push
-    const D = dice.map((v, i) => ({ v, x: 30, y: 30 + i * 3, z: 8, vx: rnd(78, 104) - i * 8, vy: rnd(-26, 26), vz: rnd(34, 58), ang: rnd(0, 6.28), w: rnd(9, 16) * (Math.random() < 0.5 ? -1 : 1), face: 1 + Math.floor(Math.random() * 20), flick: 0, sq: 1, rest: false, bounces: 0 }));
+    const D = dice.map((v, i) => ({ v, x: 30, y: 31 + i * 3, z: 6, vx: rnd(78, 104) - i * 8, vy: rnd(-26, 26), vz: rnd(34, 58), ang: rnd(0, 6.28), w: rnd(9, 16) * (Math.random() < 0.5 ? -1 : 1), face: 1 + Math.floor(Math.random() * 20), flick: 0, sq: 1, rest: false, bounces: 0 }));
     const SHAKE = 760, THROW = 160, MAXT = 2600;
     let t0 = null, tick = 0, done = false, settledAt = 0, resolveP, last = 0;
     const P = new Promise(r => { resolveP = r; });
     const finish = (fast) => {
       if (done) return; done = true;
-      D.forEach(d => { d.rest = true; d.face = d.v; d.ang = 0; d.z = 0; d.sq = 1; d.x = Math.max(FX0 + 8, Math.min(FX1 - 8, d.x)); d.y = Math.max(FY0 + 8, Math.min(FY1 - 8, d.y)); });
+      D.forEach(d => { d.rest = true; d.face = d.v; d.ang = 0; d.z = 0; d.sq = 1; d.x = Math.max(FX0 + 8, Math.min(FX1 - 8, d.x)); d.y = Math.max(FY0 + 10, Math.min(FY1 - 9, d.y)); });
       draw(9999);
       showRes();
       const out = () => { el.style.transition = 'opacity .15s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 160); if (cur && cur.el === el) cur = null; resolveP(); };
@@ -229,7 +238,7 @@
       drawTray(x, t, tick);
       // shadows first, then dice (farther back drawn first)
       const order = D.map((d, i) => i).sort((a, b) => D[a].y - D[b].y);
-      for (const i of order) { const d = D[i]; if (ms < SHAKE + THROW && !d.rest) continue; const s = Math.max(2, 6 - d.z / 6); x.fillStyle = '#00000066'; x.fillRect(Math.round(d.x - s), Math.round(d.y + 6), Math.round(s * 2), 2); }
+      for (const i of order) { const d = D[i]; if (ms < SHAKE + THROW && !d.rest) continue; const s = Math.max(2, 6 - d.z / 6); x.fillStyle = '#00000066'; x.fillRect(Math.round(d.x - s), Math.round(d.y + 8), Math.round(s * 2), 2); }
       for (const i of order) {
         const d = D[i]; if (ms < SHAKE + THROW && !d.rest) continue;
         const settledAll = done || D.every(q => q.rest);
@@ -238,16 +247,16 @@
       // the hand
       if (ms < SHAKE) {
         const bob = Math.round(Math.sin(ms / 1000 * 2 * Math.PI * 9) * 2.4), sway = Math.round(Math.sin(ms / 1000 * 2 * Math.PI * 4.5));
-        drawHand(x, FIST, 12 + sway, 24 + bob, o);
+        drawHand(x, FIST, 6 + sway, 21 + bob, o);
         // a corner of the die peeks out of the fist, and the rattle
-        px(x, 22 + sway, 24 + bob, '#f4f1ea', 2, 1);
-        if ((tick >> 1) % 3 === 0) { px(x, 30 + sway, 21 + bob, '#ffffff'); px(x, 31 + sway, 33 + bob, '#ffffff'); }
+        px(x, 22 + sway, 22 + bob, '#c4302a', 2, 2); px(x, 22 + sway, 21 + bob, OUT, 2, 1);
+        if ((tick >> 1) % 3 === 0) { px(x, 29 + sway, 19 + bob, '#ffffff'); px(x, 30 + sway, 33 + bob, '#ffffff'); px(x, 31 + sway, 26 + bob, '#ffffff'); }
       } else if (ms < SHAKE + THROW + 260) {
         const p = Math.min(1, (ms - SHAKE) / (THROW + 260));
-        drawHand(x, p < 0.35 ? FIST : OPEN, Math.round(12 + Math.sin(p * Math.PI) * 9), 24 - Math.round(Math.sin(p * Math.PI) * 4), o);
+        drawHand(x, p < 0.35 ? FIST : OPEN, Math.round(6 + Math.sin(p * Math.PI) * 9), 21 - Math.round(Math.sin(p * Math.PI) * 4), o);
       } else if (ms < SHAKE + THROW + 700) {
         const p = (ms - SHAKE - THROW - 260) / 440;
-        drawHand(x, OPEN, Math.round(12 - p * 22), 24 + Math.round(p * 4), o);
+        drawHand(x, OPEN, Math.round(6 - p * 26), 21 + Math.round(p * 4), o);
       }
       // sparkle on the kept die once it rests
       if ((done || D.every(q => q.rest)) && o.keep === 20) { const d = D[keepIdx] || D[0]; const r = 9 + (tick % 8); for (let a = 0; a < 6.28; a += 1.05) px(x, d.x + Math.cos(a + tick / 6) * r, d.y + Math.sin(a + tick / 6) * r * 0.7, '#ffd23f'); }
@@ -267,10 +276,10 @@
           }
           d.sq += (1 - d.sq) * Math.min(1, dt * 14);
           // tray walls: bounce off them, with a knock
-          if (d.x < FX0 + 7 && d.vx < 0 && ms > SHAKE + THROW + 200) { d.x = FX0 + 7; d.vx = -d.vx * 0.6; d.w = -d.w; }
-          if (d.x > FX1 - 7) { d.x = FX1 - 7; d.vx = -Math.abs(d.vx) * rnd(0.5, 0.7); d.w = -d.w * 0.8; d.face = 1 + Math.floor(Math.random() * 20); }
-          if (d.y < FY0 + 8) { d.y = FY0 + 8; d.vy = Math.abs(d.vy) * 0.6; }
-          if (d.y > FY1 - 8) { d.y = FY1 - 8; d.vy = -Math.abs(d.vy) * 0.6; }
+          if (d.x < FX0 + 9 && d.vx < 0 && ms > SHAKE + THROW + 200) { d.x = FX0 + 9; d.vx = -d.vx * 0.6; d.w = -d.w; }
+          if (d.x > FX1 - 9) { d.x = FX1 - 9; d.vx = -Math.abs(d.vx) * rnd(0.5, 0.7); d.w = -d.w * 0.8; d.face = 1 + Math.floor(Math.random() * 20); }
+          if (d.y < FY0 + 10) { d.y = FY0 + 10; d.vy = Math.abs(d.vy) * 0.6; }
+          if (d.y > FY1 - 9) { d.y = FY1 - 9; d.vy = -Math.abs(d.vy) * 0.6; }
           // the face flickers while it tumbles
           d.flick += dt; if (d.flick > 0.07 && Math.abs(d.w) > 1.2) { d.flick = 0.0001; d.face = 1 + Math.floor(Math.random() * 20); }
           const still = d.z === 0 && Math.abs(d.vx) + Math.abs(d.vy) < 5 && Math.abs(d.w) < 1.4;
