@@ -2823,7 +2823,7 @@ function words(s, n) {
       lines.push('Every hero is down.');
       if (foe && foe.watch) lines.push('The watch hauls the party to the cells in ' + place + '. They wake behind bars with 1 hit point each, sit out a night and a stern lecture, and are let out at dawn with a warning.');
       else lines.push(captured
-        ? foes + ' strip what they can carry and drag the party off. They wake in a cage with 1 hit point each. A bent bar and a bored guard give them a way out before dawn, and they limp back to ' + place + '.'
+        ? (() => { const one = foes !== 'The foes' && ((foe && foe.pack) || []).filter(m => m.hp > 0).length === 1; return foes + (one ? ' strips what it can carry and drags' : ' strip what they can carry and drag') + ' the party off. They wake in a cage with 1 hit point each. A bent bar and a bored guard give them a way out before dawn, and they limp back to ' + place + '.'; })()
         : 'Darkness closes in. A passing patrol drives ' + foes + ' off and drags the party back to ' + place + '. They wake there with 1 hit point each, no fight left in them.');
       for (const c of alive) {
         c.hp = 1;
@@ -2883,6 +2883,26 @@ function words(s, n) {
           const r0 = Object.assign({}, m0, { eff: effOf(m0), base: m0.name }), full = xpOf(r0.eff), hard = bud * 1.5;
           if (full > hard) r0.hp = Math.max(Math.ceil(m0.hp * 0.4), Math.ceil(m0.hp * hard / full));
           if (soloFight) r0.hp = Math.min(r0.hp, soloHpCap(level));
+          /* Grok, 2026-12-16 (preview review): cutting hit points alone left a too-strong named foe hitting at full
+             strength. A CR 4 Glitchfiend (two claws, 2d8+4 each, +7 to hit) on Dive floor 2 dropped a level 1 party
+             with 14 to 19 damage blows. Bring its attacks, damage and to-hit down toward what this party can take:
+             average damage a round no more than about 3.5 per hero at level 1-2 (4.5 at 3-4, 5.5 later), and to-hit
+             no more than the proficiency bonus plus 3. */
+          if (full > hard) {
+            const per = level <= 2 ? 3.5 : level <= 4 ? 4.5 : 5.5;
+            const cap = Math.max(6, Math.round(Math.max(1, chars.length) * per * (soloFight ? 0.7 : 1)));
+            if ((r0.attacks || 1) > 1 && numDice(r0.dmg) <= cap) r0.attacks = 1;
+            for (let guard = 0; onHit(r0) > cap && guard < 10; guard++) {
+              const mm = String(r0.dmg || '').replace(/\s/g, '').match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+              if (!mm) break;
+              let n = +mm[1], die = +mm[2], flat = mm[3] ? +mm[3] : 0;
+              if (n > 1) n -= 1; else if (flat > 0) flat -= 1; else if (die > 4) die -= 2; else break;
+              r0.dmg = n + 'd' + die + (flat ? (flat > 0 ? '+' : '') + flat : '');
+            }
+            if ((r0.attacks || 1) > 1 && onHit(r0) > cap) r0.attacks = 1;
+            const fairAtk = prof(level) + 3;
+            if ((r0.atk || 0) > fairAtk) r0.atk = fairAtk;
+          }
           roomEnc = [r0];
         }
         if (!(roomEnc && roomEnc.length) && beat.miniBoss) roomEnc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, rTilt);
