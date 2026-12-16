@@ -271,6 +271,13 @@
   {
    "id": "2026-12-16-30",
    "text": "Finer monster art: fur, scales, armour plates, feathers, stone, bark and cloth now show texture up close, beasts have claws on their toes, and big monsters' eyes catch the light."
+  },
+  {
+   "id": "2026-12-16-40",
+   "text": "Battle scene: the turn label now names the hero whose roll is waiting, so it no longer shows someone else during your move."
+  },
+  {
+   "text": "New artwork: about 580 new paintings across both ages, including pictures for the 57 newest monsters, and seven new menu backgrounds."
   }
  ]
 }
