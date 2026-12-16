@@ -396,9 +396,8 @@ button.gsl:hover{border-color:var(--acc)}
 <div id="modal"></div>
 <script src="tabledm.js?v=27da34f0"></script>
 <script src="fx.js?v=9c78177f"></script>
-<script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f8a18beb"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=9bc5b998"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
+<script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f97846aa"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=9bc5b998"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
 <script src="scene.js?v=8c881855"></script>
-<script src="dice.js?v=3a16daf9"></script>
 <script src="auto.js?v=b6d11aea"></script>
 <script src="craft.js?v=d3b3abcb"></script>
 <script src="gather.js?v=731e8348"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
@@ -560,12 +559,8 @@ async function applyChanges(ch){const cs=G().chars,xpGot=[];for(let x of ch){con
   if(x.removeCondition)c.conds=c.conds.filter(k=>k.toLowerCase()!==String(x.removeCondition).toLowerCase());
   if(x.resource&&typeof x.resourceDelta==='number'){const r=c.res.find(r=>r.n.toLowerCase()===String(x.resource).toLowerCase());if(r)r.c=Math.max(0,Math.min(r.m,r.c+x.resourceDelta))}}
   if(xpGot.length){try{await saveGame({chars:cs})}catch(e){}try{await post('sys','⭐ XP',xpGot.join('. ')+'.')}catch(e){}}}
-async function doRoll(p,adv,show){const c=G().chars.find(c=>c.name===p.who);const m=c?rollMod(c,p.roll):0;let a=d(20),b=adv?d(20):null;const nat=adv==='adv'?Math.max(a,b):adv==='dis'?Math.min(a,b):a;
+async function doRoll(p,adv){const c=G().chars.find(c=>c.name===p.who);const m=c?rollMod(c,p.roll):0;let a=d(20),b=adv?d(20):null;const nat=adv==='adv'?Math.max(a,b):adv==='dis'?Math.min(a,b):a;
   const tot=nat+m,isAtk=/attack|to hit|strike/i.test(p.roll||'');const ok=p.dc?(isAtk?(nat===20?' — critical hit!':nat===1?' — miss (natural 1)':tot>=p.dc?' — hit':' — miss'):(tot>=p.dc?' — success':' — failure')):'';
-  /* Claude Duet, 2026-12-15 (Jonathan: "the character's hand shaking the die, throwing it into a tray that changes based on the setting"): app/dice.js plays the throw before the result is posted. show is true for a tap on Roll, 'auto' when battle speed 2x/4x pressed it. */
-  if(show&&window.gocDice){try{let skin='#c68642';try{skin=pxOf(c).skin||skin}catch(e){}const g=G(),w=ok.replace(/^ — /,''),ds=/death sav/i.test(p.roll||'');let sp=gocDice.speed();if(show==='auto'&&sp!=='skip'){const bs=+(window.gocSpeed&&window.gocSpeed())||1;sp=String(Math.max(+sp||1,bs>=4?4:bs>=2?2:1))}
-    await gocDice.roll({who:p.who,what:p.roll,dice:b!==null?[a,b]:[a],keep:nat,adv:b!==null?adv:'',total:tot,showNums:!storyOn(),skin,sleeve:g.world==='T'?'#3a4a5e':g.world==='P'?'#6b2a2a':'#5b4a3a',setting:gocDice.settingOf(g),speed:sp,
-      word:ds?(nat===20?'Back on their feet!':nat===1?'Two failures':tot>=10?'Holds on':'Slips toward death'):w==='critical hit!'?'Critical hit!':/^miss/.test(w)?'Miss':w==='hit'?'Hit!':w==='success'?'Success!':w==='failure'?'Failure':''})}catch(e){}}
   await post('roll',p.who,`${p.roll}: ${tot} (d20 ${b!==null?a+'/'+b+' '+(adv==='adv'?'advantage':'disadvantage'):nat} ${sg(m)})${p.dc?(isAtk?' vs AC ':' vs DC ')+p.dc:''}${ok}`);
   let rest=(G().pending||[]).filter(q=>q.id!==p.id);
   /* Claude Duet, 2026-12-14 (Jonathan's Dive game): the DM asked for a Medicine check and a death save in the same turn, Seven's Medicine succeeded and Yeti still rolled the death save and failed it. A stabilized hero makes no more death saves, so a successful Medicine check on a downed hero drops that hero's waiting death save. */
@@ -638,7 +633,7 @@ function table(){const L=tlay(),r=role(),D=desk(),Wd=wide(),ck=isDM()?'dmsay':'c
     if(D){m.innerHTML=`<div class="tbl ${Wd&&B.length?'three':''}">${stage}${dock(A,S.ta,'a')}${Wd?dock(B,S.tb,'b'):''}</div>`;
       [ 'story',ck,S.ta,Wd?S.tb:null].filter(Boolean).forEach(k=>fillW(k,true))}
     else{const cur=S.mt,isStory=cur==='story';const more=cur==='more';
-      m.innerHTML=`<div class="tbl mob">${isStory?stage:more?`<section class="dock"><div class="dhead"><b>More</b></div><div class="pb dbody"><div class="moregrid">${[...A,...B].filter(k=>!mob.includes(k)).map(k=>`<button data-mt="${k}"><span>${ICON[k]||''}</span>${esc(SHORT[k]||WG[k].t)}</button>`).join('')+(window.gocTester?'<button id="fbOpen"><span>💬</span>Feedback</button><button id="logExport"><span>📤</span>Export log</button>':'')}<button id="diceSpd"><span>🎲</span>${(()=>{const v=window.gocDice?gocDice.speed():"1";return v==="skip"?"Dice: skip":"Dice: "+v+"×"})()}</button><button id="fxToggle"><span>✨</span>${(()=>{try{return localStorage.getItem('goc-fx')==='off'}catch(e){return false}})()?'Animations off':'Animations on'}</button><button id="layoutBtn2"><span>⚙️</span>Customize</button></div></div></section>`:`<section class="dock"><div class="dhead"><b>${esc(WG[cur].t)}</b></div><div class="pb dbody" id="pb-${cur}"></div></section>`}
+      m.innerHTML=`<div class="tbl mob">${isStory?stage:more?`<section class="dock"><div class="dhead"><b>More</b></div><div class="pb dbody"><div class="moregrid">${[...A,...B].filter(k=>!mob.includes(k)).map(k=>`<button data-mt="${k}"><span>${ICON[k]||''}</span>${esc(SHORT[k]||WG[k].t)}</button>`).join('')+(window.gocTester?'<button id="fbOpen"><span>💬</span>Feedback</button><button id="logExport"><span>📤</span>Export log</button>':'')}<button id="fxToggle"><span>✨</span>${(()=>{try{return localStorage.getItem('goc-fx')==='off'}catch(e){return false}})()?'Animations off':'Animations on'}</button><button id="layoutBtn2"><span>⚙️</span>Customize</button></div></div></section>`:`<section class="dock"><div class="dhead"><b>${esc(WG[cur].t)}</b></div><div class="pb dbody" id="pb-${cur}"></div></section>`}
       <nav class="mbar">${['story',...mob,'more'].map(k=>`<button data-mt="${k}" aria-current="${k===cur||(k==='more'&&![ 'story',...mob].includes(cur))}"><span>${ICON[k]}</span>${esc(k==='more'?'More':SHORT[k])}</button>`).join('')}</nav></div>`;
       if(isStory){fillW('story',true);fillW(ck,true)}else if(!more)fillW(cur,true)}
     const st=$('#strip');if(st)st.innerHTML=stripHTML();cmapFill();
@@ -2998,7 +2993,6 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('button,a
   if(t.id==='welcomeOk'){try{localStorage.setItem('goc-welcomed',(window.gocTester||{}).slug||'1')}catch(e){}const w0=t.closest('.welcomebox');if(w0)w0.remove();return}
   if(t.id==='fbOpen'){return fbOpen()}
   if(t.id==='logExport'){return exportLog()}
-  if(t.id==='diceSpd'&&window.gocDice){const o=['1','2','4','skip'],v=o[(o.indexOf(gocDice.speed())+1)%o.length];gocDice.setSpeed(v);t.innerHTML=`<span>🎲</span>${v==='skip'?'Dice: skip':'Dice: '+v+'×'}`;note(v==='skip'?'Dice rolls now skip the animation.':'Dice rolls now play at '+v+'× speed.');return}
   if(t.id==='fxToggle'){let off=false;try{off=localStorage.getItem('goc-fx')!=='off';localStorage.setItem('goc-fx',off?'off':'on')}catch(e){}t.innerHTML=`<span>✨</span>${off?'Animations off':'Animations on'}`;note(off?'Combat and equip animations are off.':'Combat and equip animations are on.');return}
   if(t.id==='relOk'){try{localStorage.setItem('goc-seen-release',(S.relLive||{}).version||'')}catch(e){}$('#modal').innerHTML='';return}
   if(t.dataset&&t.dataset.fb){return fbAct(t.dataset.fb,t)}
@@ -3031,7 +3025,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('button,a
   if(t.id==='dmGo'){S.chain=0;if(aiChars().length)await aiParty();return aiDM()}
   if(t.id==='narrate'){const tx=$('#say').value.trim();if(!tx)return;$('#say').value='';await post('dm','Dungeon Master',tx);if(S.autoParty!==false&&aiChars().length)await aiParty();return}
   if(t.id==='partyGo')return aiParty();
-  if(t.dataset.roll){const p=(g.pending||[]).find(q=>q.id===t.dataset.roll);if(!p||S.rolling)return;S.rolling=1;let rest;try{rest=await doRoll(p,g.dm.type==='ai'&&!isDM()?p.adv:t.dataset.adv,ev.isTrusted?true:'auto')}finally{S.rolling=0}/* Claude Duet, 2026-12-15: one roll at a time while the dice are in the air */
+  if(t.dataset.roll){const p=(g.pending||[]).find(q=>q.id===t.dataset.roll);if(!p)return;const rest=await doRoll(p,g.dm.type==='ai'&&!isDM()?p.adv:t.dataset.adv);
     if(!rest.length&&g.dm.type==='ai')await aiDM();return}
   if(t.dataset.take){const c=g.chars.find(c=>c.id===t.dataset.take);c.ctrl=S.uid;await saveGame({chars:g.chars});await post('sys','',`${c.name} is now played by a person at the table.`);return}
   if(t.dataset.free){const c=g.chars.find(c=>c.id===t.dataset.free);c.ctrl='ai';await saveGame({chars:g.chars});return}

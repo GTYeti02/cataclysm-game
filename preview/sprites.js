@@ -56,7 +56,7 @@
   GP.mat = function (hex, o) {
     o = o || {}; const key = hex + '|' + (o.em ? 1 : 0) + '|' + (o.a || 1) + '|' + (o.no ? 1 : 0) + '|' + (o.fy || 0);
     if (this.mc[key]) return this.mc[key];
-    this.M.push({ r: o.em ? eramp(hex) : ramp(hex), em: !!o.em, a: o.a || 1, no: !!o.no, fy: o.fy || 0 });
+    this.M.push({ r: o.em ? eramp(hex) : ramp(hex), em: !!o.em, a: o.a || 1, no: !!o.no, fy: o.fy || 0, hx: String(hex || '').toLowerCase() });
     return (this.mc[key] = this.M.length);
   };
   GP.tf = function (x, y) {
@@ -156,6 +156,29 @@
       const i = y * S + x; if (!m[i] || this.bg[i]) continue; const a = i - 1, b = i + 1, c = i - S, d = i + S;
       if (m[a] === m[i] && m[b] === m[i] && m[c] === m[i] && m[d] === m[i] && l2[a] === l2[b] && l2[b] === l2[c] && l2[c] === l2[d] && l2[a] !== l2[i] && id[a] === id[i] && id[b] === id[i]) l2[i] = l2[a];
     }
+    // surface texture on the body colours: fur, scales, plates, feathers, stone, bark, cloth folds (Claude Duet, 2026-12-16)
+    let tx = S >= 26 ? texOf(L) : ''; if (tx === 'cloth' && S < 32) tx = '';
+    if (tx) {
+      const hs = hash(L.name) & 255, body = [L.h, L.k, L.k2].filter(Boolean).map(c => String(c).toLowerCase());
+      const rh = (x, y) => { let t = (x * 374761393 + y * 668265263 + hs * 2654435761) | 0; t = Math.imul(t ^ (t >>> 13), 1274126177); return ((t ^ (t >>> 16)) >>> 0) & 255; };
+      const l3 = l2.slice();
+      for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) {
+        const i = y * S + x, mi = m[i]; if (!mi) continue; const mt = M[mi - 1];
+        if (mt.em || mt.a < 1 || body.indexOf(mt.hx) < 0 || m[i - 1] !== mi || m[i + 1] !== mi || m[i - S] !== mi || m[i + S] !== mi || id[i - 1] !== id[i] || id[i - S] !== id[i]) continue;
+        const l = l2[i]; if (l < 1 || l > 3) continue; let d = 0;
+        if (tx === 'fur') { if ((x + 2 * y + hs) % 7 === 0 && (y & 1)) d = -1; else if ((x + 2 * y + hs) % 7 === 6 && (y & 1) && l < 3) d = 1; }
+        else if (tx === 'scale') { const row = (y / 3) | 0, cx = (x + (row & 1) * 2 + hs) % 4, cy = y % 3; if (cy === 2 && (cx === 1 || cx === 2)) d = -1; else if (cy === 1 && (cx === 0 || cx === 3)) d = -1; else if (cy === 0 && cx === 1 && l < 3) d = 1; }
+        else if (tx === 'metal') { const px2 = (x + hs) % 8, py2 = (y + (hs >> 3)) % 7; if (px2 === 0 || py2 === 0) d = -1; else if (px2 === 2 && py2 === 2) d = 1; }
+        else if (tx === 'chitin') { if (y % 4 === 0) d = -1; else if (y % 4 === 1 && (x + hs) % 5 === 0) d = 1; }
+        else if (tx === 'feather') { const row = (y / 3) | 0, cx = (x + (row & 1) * 2 + hs) % 4; if (y % 3 === 2 && cx !== 0) d = -1; }
+        else if (tx === 'stone') { const r0 = rh(x >> 1, y >> 1); if (r0 < 22 && ((x + y) & 1)) d = -1; else if (rh(x, y) > 246) d = 1; }
+        else if (tx === 'bark') { if ((x * 3 + hs) % 5 === 0 && rh(x, y >> 2) > 60) d = -1; }
+        else if (tx === 'flesh') { const r0 = rh(x, y); if (r0 < 10) d = -1; else if (r0 > 244 && l < 3) d = 1; }
+        else if (tx === 'cloth') { if ((x + hs) % 6 === 0 && rh(x, y >> 2) > 120 && l > 1) d = -1; else if ((x + hs) % 6 === 2 && y % 5 === 0 && l === 2) d = 1; }
+        if (d) l3[i] = mx(0, mn(3, l + d));
+      }
+      l2.set(l3);
+    }
     const fade = (mt, y) => { if (!mt.fy) return mt.a; const f = y / S; return f <= mt.fy ? mt.a : mt.a * mx(.18, 1 - (f - mt.fy) / (1 - mt.fy)); };
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const i = y * S + x, o = i * 4;
@@ -202,7 +225,7 @@
 
   /* ---------- shared body parts ---------- */
   const MET = '#9aa2b4', DMET = '#555c6e', WOOD = '#7d5434', BONE = '#ddd3b8', GOLD = '#e0b03a', LEAF = '#4f9a3a';
-  function eye(g, x, y, col, s) { g.d(x, y, col, s); }
+  function eye(g, x, y, col, s) { g.d(x, y, col, s); if ((s || g.es) > 1) g.d(x, y, '#d8d4e8', 1); } // dark eye with a one-pixel catchlight
   function glowEye(g, x, y, col) { const s = g.es; g.d(x, y, col, s); if (s > 1) g.d(x, y, '#ffffff', 1); }
   // two horns from a head at (x,y) radius r; style 0 swept back, 1 forward, 2 ram curl, 3 antlers
   function horns(g, x, y, r, m, sty, far) {
@@ -439,6 +462,7 @@
       if (o.splay) { g.c(x, by + bry * .3, x + (front ? -1.5 : 1.5), fl - .6, lr, lr * .9, B, ob); g.e(x + (front ? -2.2 : .9), fl, lr * 1.2, .9, K, Object.assign({ j: 1 }, ob)); return; }
       g.c(x, by, x + (front ? .3 : 1.2), ky, lr * (front ? 1.1 : 1.45), lr, B, ob);
       g.c(x + (front ? .3 : 1.2), ky, fx, fl - .3, lr, lr * .8, B, Object.assign({ j: 1 }, ob)); g.e(fx - .7, fl, lr * 1.15, .9, K, Object.assign({ j: 1 }, ob));
+      if (g.S >= 32 && !o.shell) { const cc = ob && ob.b ? '#a89c84' : '#e4dac0', tx = fx - .7 - lr * 1.15; g.d(tx - .2, fl + .3, cc, 1); if (g.S >= 40) g.d(tx + lr * .7, fl + .5, cc, 1); } // toe claws
     };
     leg(bx + brx * .55, false, far); leg(bx - brx * .45, true, far);
     if (o.wings) wing(g, bx - 1, by - bry * .8, o.wings, g.mat(L.k2 || shade(L.h, -10, -.05, -.12)), 'bat', P.f % 2 ? .55 : 1, -.3, B);
@@ -1100,6 +1124,16 @@
     } catch (e) { return ''; }
   }
   // f: 0 idle, 1 idle breathing, 2 attack, 3 hurt
+  const TXP = { beast: 'fur', canine: 'fur', rodent: 'fur', ape: 'fur', brute: 'flesh', dragon: 'scale', serpent: 'scale', fish: 'scale', bird: 'feather', robot: 'metal', drone: 'metal', vehicle: 'metal', tower: 'metal', insect: 'chitin', fiend: 'flesh', aberration: 'flesh', plant: 'bark', elemental: 'stone', humanoid: 'cloth' };
+  function texOf(L) {
+    const v = L.v || '';
+    if (L.p === 'beast' && /lizard|turtle/.test(v)) return 'scale';
+    if (L.p === 'brute' && /golem/.test(v)) return 'stone';
+    if (L.p === 'elemental' && !/stone|earth|golem|crystal/.test(v + ' ' + (L.e || ''))) return '';
+    if (L.p === 'plant' && /flower|fungus/.test(v)) return '';
+    if (L.p === 'undead') return /zombie|ghoul/.test(v) ? 'flesh' : '';
+    return TXP[L.p] || '';
+  }
   function render(L, f) {
     const S = SZ[L.s], fly = L.fl ? 1 : 0, hov = fly ? -Math.round(S * .1) : 0;
     const P = { f, i: f < 2 ? f : 0, a: f === 2, h: f === 3, br: !fly && f === 1 ? 1 : 0, dx: f === 2 ? -Math.round(S * .04) : f === 3 ? Math.round(S * .05) : 0, dy: hov + (fly && f === 1 ? 1 : 0), lean: f === 2 ? .07 : f === 3 ? -.06 : 0, sq: f === 3 ? .93 : 1 };
