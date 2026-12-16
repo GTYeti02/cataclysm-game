@@ -275,8 +275,18 @@
       if (me.paused && me.paused.sub && hero(g) && hero(g).sub) { me.paused = null; render(); }   // Claude Duet, 2026-12-14: the subclass was picked
       if (me.paused) { await wait(400); if (me.paused && me.userMoved && !S.busy) { me.paused = null; me.userMoved = false; render(); } continue; }
       const v = view(g);
+      /* Claude Duet, 2026-12-16 (Jonathan: "It should pause and give you the option to start a new hero or the option to take over a companion until you reach a point they can revive you"): a knocked-out hero pauses Autoplay on that choice (the box under the story, in index.html). Playing on as a companion, Autoplay heads back to town and prays at the shrine there (free), then hands the hero back. A revive item is the player's to use. */
+      if (hero(g) && hero(g).hp <= 0) { const h = hero(g); if (me.mode === 'auto') S.koBox = h.name; return stop(h.name + (isDead(h) ? ' has died.' : ' is knocked out.') + (me.mode === 'auto' ? ' Autoplay is paused: take over a companion or start a new hero.' : '')); }
+      const RV = window.gocHost || {}, isDownC = RV.isDownC, heroBack = RV.heroBack, shrineHere = RV.shrineHere, reviveAct = RV.reviveAct;   // the revive helpers live in index.html
+      if (!v.inCombat && g.waitHero && typeof isDownC === 'function') {
+        const w = g.chars.find(c => c.name === g.waitHero);
+        if (w && !isDownC(w) && typeof heroBack === 'function') { const was = heroBack(g); if (was) { await saveGame({ chars: g.chars, hero: g.hero, waitHero: null }); await post('sys', '', was + ' is back on their feet, and you play as ' + was + ' again.'); render(); continue; } }
+        if (w && isDownC(w)) {
+          if (typeof shrineHere === 'function' && shrineHere(g)) { await reviveAct(g, 'shrine'); me.backTries = 0; render(); await wait(600); continue; }
+          if (me.mode === 'auto' && !v.town && (me.backTries || 0) < 4) { me.backTries = (me.backTries || 0) + 1; if (!me.townName) { try { me.townName = (await atTown(g)).town || ''; } catch (e) {} } await act('Return to ' + (me.townName || 'town')); await wait(1200); continue; }
+        }
+      }
       if (!v.inCombat) { const why = stopCheck(g); if (why) return stop(why); }
-      else if (hero(g) && hero(g).hp <= 0) return stop(hero(g).name + ' is down.');
       const pend = (g.pending || []).filter(p => g.chars.some(c => c.name === p.who && c.ctrl !== 'ai'));
       if (pend.length) { for (const p of pend) { if (!me.on) return; await doRoll(p, p.adv); } if (!me.on) return; await dmTurn(); await wait(me.mode === 'auto' ? 900 : 350); continue; }
       /* Claude Duet, 2026-12-14 (merged-main playtest): Auto and Autoplay never pressed Level up, so a hero ran whole sessions
@@ -309,7 +319,7 @@
     if (R && R.on) stop('Started something else.', true);
     /* Claude Duet, 2026-12-14 (merged-main playtest): Auto started "Grind experience" for a hero who had died, then stopped at
        once with "is down". It now refuses up front, and a dead hero is called dead, not down. */
-    { const h0 = hero(g); if (h0 && h0.hp <= 0) { note(isDead(h0) ? h0.name + ' has died. Raise them or play on as a companion first.' : h0.name + ' is down. Heal them first, then start Auto.'); return; } }
+    { const h0 = hero(g); if (h0 && h0.hp <= 0) { S.koBox = h0.name; S.koSkip = ''; note(h0.name + (isDead(h0) ? ' has died.' : ' is knocked out.') + ' Take over a companion or start a new hero first.'); render(); return; } }   // Claude Duet, 2026-12-16: the choice box opens
     R = newRun(cfg); LAST = null;
     if (DM_MODES[R.mode] && !started()) { R = null; note('Start the adventure first, then turn on Auto.'); return; }
     /* Claude Duet, 2026-12-13 (merged-main playtest): Auto opened mid-fight posted "Auto: Attune" and then stopped with

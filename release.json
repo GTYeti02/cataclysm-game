@@ -1,10 +1,30 @@
 {
- "version": "20261214131145",
- "date": "2026-12-14T13:11:45Z",
+ "version": "20261216173848",
+ "date": "2026-12-16T17:38:48Z",
  "notes": [
   {
-   "id": "2026-12-14-43",
-   "text": "God mode and the Pantheon: \uff0b Add a party now opens a party creation screen. Name the party, pick how many members, and choose each member's class and race, or leave them on random. Random parties are more varied and never repeat a class. In the Pantheon, \uff0b Add a party sits under each world's parties. If a world is full, the screen says so."
+   "id": "2026-12-15-01",
+   "text": "Fights come alive: every monster now has its own pixel sprite that breathes, lunges and flinches, and every attack, spell, shot and thrown item plays as an animated pixel effect in the battle scene. Battle speed 4\u00d7 skips the effects."
+  },
+  {
+   "id": "2026-12-15-02",
+   "text": "Sharper monsters: bat swarms, crabs, goblins, qilin and demons have new pixel art. Crabs snap their pincers, qilin burn with a flame mane, and goblins are green again."
+  },
+  {
+   "id": "2026-12-15-10",
+   "text": "Watch your dice: when you tap Roll, your hero's hand shakes the d20 and throws it into a tray that matches where you are (tavern felt, dungeon stone, steel, scrap, jade, a camp board, bone or ice). It bounces and spins until it lands on your roll. Pick 1\u00d7, 2\u00d7, 4\u00d7 or Skip on the roll, or under More \u2192 Dice. Tap the tray to finish a roll early."
+  },
+  {
+   "id": "2026-12-16-30",
+   "text": "Finer monster art: fur, scales, armour plates, feathers, stone, bark and cloth now show texture up close, beasts have claws on their toes, and big monsters' eyes catch the light."
+  },
+  {
+   "id": "2026-12-16-20",
+   "text": "New games no longer open the same way every time. Each new story starts with one of several opening scenes in your hub town, picked at random: waking in the bunkhouse after a wreck, getting paid off by a caravan, a streamer's camera in your face on Guild Row, tea with a ghost in the Gate Hall and more."
+  },
+  {
+   "id": "2026-12-16-21",
+   "text": "When your hero falls: the game pauses and lets you take over a companion, start a new hero, or keep watching. Every town has a shrine to the god of its main faction, where you can pray to bring a fallen friend back for free. New rare revive items (Restart Ampoule in the Machine Age, Soul-Returning Pill in the Primal Age) can be crafted at the table, and area bosses sometimes leave one. Autoplay playing as a companion heads back to town and prays at the shrine. Also fixed: loot boxes with no listed contents now open, and in the Pantheon a party whose heroes are all at 0 hit points rests instead of travelling on."
   }
  ],
  "ids": [
@@ -63,6 +83,12 @@
   "2026-12-14-50",
   "2026-12-14-51",
   "2026-12-14-60",
-  "2026-12-14-43"
+  "2026-12-14-43",
+  "2026-12-15-01",
+  "2026-12-15-02",
+  "2026-12-15-10",
+  "2026-12-16-30",
+  "2026-12-16-20",
+  "2026-12-16-21"
  ]
 }

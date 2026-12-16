@@ -2342,7 +2342,8 @@ function words(s, n) {
     let openHook = '';
     if (opening) {
       const townW = (prompt.match(/STARTER TOWN: ([^.\n]+)\.\s*([^\n]*?)\s*Merchants:/) || []);
-      openHook = (townW[1] ? partyName + ' gear up in ' + townW[1].trim() + ', a safe haven. ' + words(townW[2] || '', 22) + ' ' : partyName + ' set out at ' + here + '. ') + (quest ? 'Everyone has heard the same charge: ' + words(quest, 16) + '. ' : '');
+      const storyStart = ((prompt.match(/^STORY START: [^|\n]*\| ([^\n]+)/m) || [])[1] || '').trim(); /* Claude Duet, 2026-12-16: one of several opening scenes, picked by the page (app/starts.js) */
+      openHook = (storyStart ? storyStart + ' ' : (townW[1] ? partyName + ' gear up in ' + townW[1].trim() + ', a safe haven. ' + words(townW[2] || '', 22) + ' ' : partyName + ' set out at ' + here + '. ')) + (quest ? 'Everyone has heard the same charge: ' + words(quest, 16) + '. ' : '');
       kind = 'open';  /* Claude, 2026-12-09: openings start in the starter town, no fight on turn one */
     } else if (walker) kind = 'walker';
     else if (/FACE TO FACE|crossover scene/.test(prompt)) kind = 'meet';
@@ -2480,6 +2481,25 @@ function words(s, n) {
 
     if (!narration) narration = partyName + ' hold their ground at ' + location + ' and wait for the next true thing.';
     if (ruling && kind !== 'open') narration = narrBits.join(' ') + ' ' + narration;
+    /* Claude Duet, 2026-12-16 (leftover playtest bugs): Pantheon parties never rested, so a hero knocked to 0 hit points stayed
+       down for the rest of the campaign (one 200-turn world had a party with three heroes at 0 for over 100 turns) and the
+       others walked on at 1 hit point. Rules used: a day or more of travel includes a long rest (all hit points back; in a Small world a trip is an hour or two, so it is a short rest); a quieter turn
+       allows a short rest (a fallen hero stabilizes and wakes at 1 hit point, the wounded spend hit dice, about a quarter of
+       their maximum). Dead heroes stay dead. */
+    if (kind === 'travel' || kind === 'clue' || kind === 'social' || kind === 'loot' || kind === 'ruling' || kind === 'meet') {
+      const longRest = kind === 'travel' && !/Travel between places takes (?:an hour|a few hours|about an hour|minutes)/i.test(prompt) && /Travel between places takes[^.\n]*\bdays?\b/i.test(prompt); // a Small world's trips take an hour or two: no long rest
+      let rested = 0;
+      for (const c of chars) {
+        if (c.dead || !c.max || c.hp >= c.max) continue;
+        const prior = changes.filter(x => x.who === c.name).reduce((a, x) => a + (+x.hp || 0), 0);
+        const now = c.hp + prior;
+        if (now >= c.max) continue;
+        const gain = longRest ? c.max - now : now <= 0 ? 1 - now : Math.min(c.max - now, Math.max(1, Math.ceil(c.max / 4)));
+        if (gain > 0) { changes.push({ who: c.name, hp: gain, removeCondition: now <= 0 ? 'unconscious' : '' }); rested++; }
+      }
+      if (rested) narration += longRest ? ' They camp on the road, and everyone wakes rested.' : ' They take an hour to rest and bind their wounds.';
+    }
+    // end Claude Duet
     return packGod({ narration, headline: headline || words(narration, 12), location, goal, changes, loot, decision, major, joinEvent, meet, partyName, prompt, chars, wiped: [] });
   }
   function packGod(o) {
@@ -3413,7 +3433,11 @@ function words(s, n) {
       let restHeal = [];
       const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
       let narration;
-      if (opening) narration = `${who} arrive${names.length === 1 ? 's' : ''} in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
+      /* Claude Duet, 2026-12-16 (story starts): the page picks one of several opening scenes (app/starts.js) and sends it as
+         "STORY START: id (title) | text". Use that text; the old arrival line stays for saves and pages without it. */
+      const storyStart = opening ? ((prompt.match(/^STORY START: [^|\n]*\| ([^\n]+)/m) || [])[1] || '').trim() : '';
+      if (opening && storyStart) narration = storyStart;
+      else if (opening) narration = `${who} arrive${names.length === 1 ? 's' : ''} in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
       // Claude (Primal playtest), 2026-12-12: the town's own "Visit <merchant>" chip, "Visit the healer", plain attacks,
       // searches and looking around all got "goes about its day" back, word for word, every time.
       else if (/\b(healer|physician|apothecary|doctor|medic)\b/.test(said)) { narration = `A healer in ${T.name} cleans and binds your wounds. Everyone is back to full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); }
@@ -4367,6 +4391,17 @@ function words(s, n) {
      harvestSpot(spot, total) -> {ok, rows}; shopQuote(world, mode, text, 'buy'|'sell', qty); townRumor(world, mode).
      mode is CORE (Classic), ASC (Ascension) or DIVE (Dungeon Dive). */
   window.gocTown = { starterTown, localMap, areaFight, travelLeg, bossMapDrop, harvestSpot, shopQuote, townRumor, normMode };
+  /* Claude Duet, 2026-12-16 (leftover playtest bugs): the inventory's "Open it" on a loot box, cache or chest with no listed
+     contents. rollHoard(world, cr) is the same hoard roll the Table DM uses; magicItem(world, 'weapon'|'wondrous', rarity) picks
+     one book item of that rarity as an inventory line. */
+  window.gocTown.rollHoard = (world, cr) => rollHoard(normWorld(world), cr, null);
+  window.gocTown.magicItem = async (world, kind, rar) => {
+    const cat = await catalog(normWorld(world));
+    if (kind === 'gear') { const g = cat.gear && cat.gear.length ? pick(cat.gear) : null; return g ? itemLine({ name: g.name, stat: g.effect }, 'tech') : ''; }
+    const src = ((cat.items[kind === 'weapon' ? 'weapon' : 'wondrous']) || {})[rar] || [];
+    return src.length ? itemLine(pick(src), (rar === 'veryrare' ? 'very rare' : rar) + (kind === 'weapon' ? ' weapon' : '')) : '';
+  };
+  // end Claude Duet
   ['TG', 'PG'].forEach(k => { loadBook(k).catch(() => {}); });
   if (typeof GOC_BALANCE !== 'undefined' && GOC_BALANCE) {
     window.gocBalance = {

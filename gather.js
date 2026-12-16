@@ -236,6 +236,8 @@
       const adv = e.boss || !!ctx.floorBoss;
       for (const x of r.rare) { const R = check(h, x.dc, { adv, floorBonus: fb }); if (R.ok) { add(x.name, x.qty); hits.push(x.name); xp += x.dc; } else { miss.push(x.name); xp += 1; } }
       if (r.trophy) { const R = check(h, r.trophy.dc, { adv, floorBonus: fb }); if (R.ok) { add(r.trophy.name, 1); hits.push(r.trophy.name); xp += r.trophy.dc + 5; } else { miss.push(r.trophy.name); xp += 1; } }
+      /* Claude Duet, 2026-12-16 (Jonathan: revive items "more rare or a boss drop", craftable too): an area boss leaves a revive item 1 time in 10 (GM's guides, Monster Drops). Not in the Dive, which has its own Revive Charm; gods leave relics instead. */
+      if (e.boss && !ctx.floor && !ctx.floorBoss && !/dive/i.test(String(ctx.mode || '')) && !e.mon.god && rnd(100) <= 10) { const rv = /^p/i.test(String(ctx.world || '')) ? 'Soul-Returning Pill' : 'Restart Ampoule'; add(rv, 1); hits.push(rv); }
       xp += 2;
     }
     const real = realHero(h) || h, k0 = skill(real).lv;
