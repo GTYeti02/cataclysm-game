@@ -275,6 +275,10 @@
   {
    "id": "2026-12-16-40",
    "text": "New artwork: about 580 new paintings across both ages, including pictures for the 57 newest monsters, and seven new menu backgrounds."
+  },
+  {
+   "id": "2026-12-16-50",
+   "text": "Changing a setting on the Home menu, like which modes use the AI Dungeon Master or the Table DM, no longer jumps the screen back to the top."
   }
  ]
 }
