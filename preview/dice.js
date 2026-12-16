@@ -299,7 +299,7 @@
       const b = document.createElement('button'); let i = 0; const names = Object.keys(TRAY);
       b.textContent = 'Test dice'; b.style.cssText = 'position:fixed;right:8px;bottom:90px;z-index:9001;padding:10px 14px;border-radius:12px;background:#facc15;color:#111;font-weight:800;border:0';
       b.onclick = () => { const s = names[i++ % names.length], v = 1 + Math.floor(Math.random() * 20), adv = i % 3 === 0; const w = 1 + Math.floor(Math.random() * 20);
-        roll({ who: 'Test hero', what: 'Attack (' + TRAY[s].n + ')', dice: adv ? [v, w] : [v], keep: adv ? Math.max(v, w) : v, adv: adv ? 'adv' : '', total: (adv ? Math.max(v, w) : v) + 4, showNums: true, skin: ['#f1c27d', '#8d5524', '#c68642', '#e0ac69'][i % 4], sleeve: '#5b4a3a', setting: s, word: (adv ? Math.max(v, w) : v) >= 11 ? 'Hit!' : 'Miss' }); };
+        roll({ who: 'Test hero', what: 'Attack (' + TRAY[s].n + ')', dice: adv ? [v, w] : [v], keep: adv ? Math.max(v, w) : v, adv: adv ? 'adv' : '', total: (adv ? Math.max(v, w) : v) + 4, showNums: true, skin: ['#f1c27d', '#8d5524', '#c68642', '#e0ac69'][i % 4], sleeve: '#5b4a3a', setting: s, word: (adv ? Math.max(v, w) : v) >= 11 ? 'Hit!' : 'Miss', speed: (location.search.match(/dicetest=([\d.]+)/) || [])[1] }); };
       document.body.appendChild(b);
     });
   } catch (e) {}
