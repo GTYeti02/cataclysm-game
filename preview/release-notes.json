@@ -278,7 +278,11 @@
   },
   {
    "id": "2026-12-16-50",
-   "text": "Changing a setting on the Home menu, like which modes use the AI Dungeon Master or the Table DM, no longer jumps the screen back to the top."
+   "text": "Every roll you make now plays the dice tray: your ability scores in hero creation (four six-sided dice per score, the dropped one greyed out), quick rolls and damage on your sheet, initiative, the tutorial, and the rolls the DM makes for your hero. Companions and Autoplay stay instant, and 1×, 2×, 4× and Skip work on every throw."
+  },
+  {
+   "id": "2026-12-16-41",
+   "text": "Battle scene: the turn label now names the hero whose roll is waiting, so it no longer shows someone else during your move."
   }
  ]
 }
