@@ -151,6 +151,14 @@
   function sentence(t) { t = String(t || '').trim(); return t && !/[.!?"]$/.test(t) ? t + '.' : t; }
   function cap(t) { return t ? t[0].toUpperCase() + t.slice(1) : t; }
   /* render(start, {world, town, names, adv}) -> narration text */
+  /* The adventure menu labels carry level notes ("Lights Out in Dimwater (level 1)") and a
+     "Free play: surprise us" choice. Story text wants just the name, or the hub's own job. */
+  function cleanAdv(a) {
+    a = String(a || '').replace(/\s*·.*$/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+    if (!a || /^free play/i.test(a)) return '';
+    return a.replace(/^A /, 'a ');
+  }
+
   function render(start, ctx) {
     ctx = ctx || {};
     const names = (ctx.names || []).filter(Boolean);
@@ -161,7 +169,7 @@
     const hub = hubId(town);
     const words = Object.assign({}, WORDS[ctx.world] || WORDS.T, {
       town: town.name || 'town', trouble: sentence(town.trouble || ''), desc: sentence(town.desc || ''),
-      adv: ctx.adv || (HUBS[hub] || HUBS.any).job,
+      adv: cleanAdv(ctx.adv) || (HUBS[hub] || HUBS.any).job,
       who, Who: cap(who), party, Party: cap(party), "party's": party + "'s"
     });
     let out = String(start.text)
