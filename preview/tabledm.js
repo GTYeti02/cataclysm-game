@@ -2342,7 +2342,8 @@ function words(s, n) {
     let openHook = '';
     if (opening) {
       const townW = (prompt.match(/STARTER TOWN: ([^.\n]+)\.\s*([^\n]*?)\s*Merchants:/) || []);
-      openHook = (townW[1] ? partyName + ' gear up in ' + townW[1].trim() + ', a safe haven. ' + words(townW[2] || '', 22) + ' ' : partyName + ' set out at ' + here + '. ') + (quest ? 'Everyone has heard the same charge: ' + words(quest, 16) + '. ' : '');
+      const storyStart = ((prompt.match(/^STORY START: [^|\n]*\| ([^\n]+)/m) || [])[1] || '').trim(); /* Claude Duet, 2026-12-16: one of several opening scenes, picked by the page (app/starts.js) */
+      openHook = (storyStart ? storyStart + ' ' : (townW[1] ? partyName + ' gear up in ' + townW[1].trim() + ', a safe haven. ' + words(townW[2] || '', 22) + ' ' : partyName + ' set out at ' + here + '. ')) + (quest ? 'Everyone has heard the same charge: ' + words(quest, 16) + '. ' : '');
       kind = 'open';  /* Claude, 2026-12-09: openings start in the starter town, no fight on turn one */
     } else if (walker) kind = 'walker';
     else if (/FACE TO FACE|crossover scene/.test(prompt)) kind = 'meet';
@@ -3413,7 +3414,11 @@ function words(s, n) {
       let restHeal = [];
       const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
       let narration;
-      if (opening) narration = `${who} arrive${names.length === 1 ? 's' : ''} in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
+      /* Claude Duet, 2026-12-16 (story starts): the page picks one of several opening scenes (app/starts.js) and sends it as
+         "STORY START: id (title) | text". Use that text; the old arrival line stays for saves and pages without it. */
+      const storyStart = opening ? ((prompt.match(/^STORY START: [^|\n]*\| ([^\n]+)/m) || [])[1] || '').trim() : '';
+      if (opening && storyStart) narration = storyStart;
+      else if (opening) narration = `${who} arrive${names.length === 1 ? 's' : ''} in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
       // Claude (Primal playtest), 2026-12-12: the town's own "Visit <merchant>" chip, "Visit the healer", plain attacks,
       // searches and looking around all got "goes about its day" back, word for word, every time.
       else if (/\b(healer|physician|apothecary|doctor|medic)\b/.test(said)) { narration = `A healer in ${T.name} cleans and binds your wounds. Everyone is back to full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); }
