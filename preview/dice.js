@@ -293,6 +293,11 @@
       requestAnimationFrame(step);
     }
     requestAnimationFrame(step);
+    // never hold up the game: if the tab is hidden or frames stop, finish the roll
+    const vis = () => { if (document.visibilityState === 'hidden') finish(true); };
+    document.addEventListener('visibilitychange', vis);
+    P.then(() => document.removeEventListener('visibilitychange', vis));
+    if (!o.freeze && k >= 1) setTimeout(() => finish(true), 9000);
     // a tap on the tray finishes this roll; the chips set the speed (Skip also stops this one)
     cv.addEventListener('click', () => finish(true));
     el.querySelectorAll('[data-gdsp]').forEach(b => b.addEventListener('click', ev => {
