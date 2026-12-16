@@ -172,9 +172,14 @@
       adv: cleanAdv(ctx.adv) || (HUBS[hub] || HUBS.any).job,
       who, Who: cap(who), party, Party: cap(party), "party's": party + "'s"
     });
+    let seen = 0;
     let out = String(start.text)
       .replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => (solo ? a : b))
-      .replace(/\{([A-Za-z']+)\}/g, (m, k) => (k in words ? words[k] : m));
+      .replace(/\{([A-Za-z']+)\}/g, (m, k) => {
+        /* A group is named once; after that it is "they", so four names don't repeat. */
+        if ((k === 'who' || k === 'Who') && names.length > 1) { seen++; if (seen > 1) return k === 'Who' ? 'They' : 'they'; }
+        return k in words ? words[k] : m;
+      });
     out = out.replace(/\s+/g, ' ').replace(/\.\./g, '.').replace(/ \./g, '.').trim();
     return out.replace(/(^|[.!?]\s+)(the party)\b/g, (m, a, b) => a + 'The party');
   }
