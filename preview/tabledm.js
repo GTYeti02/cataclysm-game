@@ -191,7 +191,7 @@ function words(s, n) {
     const dice = dmg ? dmg[1].replace(/−/g, '-').replace(/\s/g, '') : '1d6+1';
     const mon = {
       name, ac, hp: Math.max(1, hp), atk: atk ? +atk[1] : 3,
-      dmg: dice, attacks, dex: abil ? +abil[2] : 10, con: +((x.match(/^ABIL\s+\d+\s+\d+\s+(\d+)/m) || [])[1] || 10), // Grok, 2026-12-12: Constitution for stun saves
+      dmg: dice, dt: ((x.match(/Hit:[^\n]*?\)\s*([a-z]+) damage/i) || [])[1] || '').toLowerCase(), attacks, dex: abil ? +abil[2] : 10, con: +((x.match(/^ABIL\s+\d+\s+\d+\s+(\d+)/m) || [])[1] || 10), // Grok, 2026-12-12: Constitution for stun saves
       cr, lore: prose(lore, 22), chapter: sec.c || '', raw: x
     };
     mon.rated = rateBlock(x).cr;
@@ -2117,7 +2117,7 @@ function words(s, n) {
     const plus = +((w.match(/\+(\d)\b/) || [])[1] || 0);
     return { atk: plus + (/^fine\b/i.test(w) ? 1 : 0), dmg: plus };
   }
-  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c); return q.dmg ? e + sg(q.dmg) : e; }
+  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c), du = (((c && c.rc) || {}).style === 'Dueling' && !/wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) ? 2 : 0, b = q.dmg + du; return b ? e + sg(b) : e; } // Claude Duet, 2026-12-16: Dueling style +2 damage
   /* end Claude Duet (crafting everything) */
   function strikeExpr0(c) {
     c = c || {};
@@ -2153,10 +2153,13 @@ function words(s, n) {
     if (/barbarian/i.test(cls)) flat += lv >= 16 ? 4 : lv >= 9 ? 3 : 2;
     return '1d' + (lv >= 11 ? 10 : 8) + sg(flat);
   }
+  /* Claude Duet, 2026-12-16 (hero choices): resistances and styles picked at hero creation (choices.js). */
+  function resists(c, dt) { return !!dt && Array.isArray(c && c.resist) && c.resist.indexOf(String(dt).toLowerCase()) >= 0; }
+  function styleOf(c) { return ((c && c.rc) || {}).style || ''; }
   function attackBonus(c) {
     const s = (c && c.stats) || {};
     const best = Math.max(s.str || 10, s.dex || 10, s.int || 10, s.wis || 10, s.cha || 10);
-    return mod(best) + prof((c && c.level) || 1) + wieldQ(c).atk; // Claude Duet, 2026-12-14 (crafting everything): Fine / Masterwork weapons
+    return mod(best) + prof((c && c.level) || 1) + wieldQ(c).atk + (styleOf(c) === 'Archery' && /bow|gun|pistol|rifle|crossbow|sling|blaster/i.test(String((c && c.inv) || '').split(';')[0] + ' ' + ((c && c.cls) || '')) ? 2 : 0); // Claude Duet, 2026-12-14 (crafting everything): Fine / Masterwork weapons; 2026-12-16: Archery style
   }
   function saveBonus(c, saveName) {
     const key = String(saveName || '').slice(0, 3).toLowerCase();
@@ -2172,8 +2175,9 @@ function words(s, n) {
       const n = strikeCount(c);
       // Claude, 2026-12-12 (class powers): a Rogue (2nd level+) uses Cunning Action to Hide first, so they attack with advantage.
       const hide = /rogue/i.test(c.cls || '') && (+c.level || 1) >= 2;
+      const pack = !hide && live.length > 1 && window.gocChoices && window.gocChoices.packTactics(c); // Claude Duet, 2026-12-16: Canine template / Pack Spawn
       for (let i = 0; i < n; i++) {
-        req.push({ who: c.name, roll: 'attack', dc: ac, adv: hide ? 'advantage' : null, reason: hide ? (reason ? reason + ' ' : '') + '(Cunning Action: you hide first, so you have advantage.)' : reason });
+        req.push({ who: c.name, roll: 'attack', dc: ac, adv: hide || pack ? 'advantage' : null, reason: hide ? (reason ? reason + ' ' : '') + '(Cunning Action: you hide first, so you have advantage.)' : pack ? (reason ? reason + ' ' : '') + '(An ally is beside your target, so you have advantage.)' : reason });
         if (req.length >= 16) return req;
       }
     }
@@ -2261,6 +2265,7 @@ function words(s, n) {
           const tk = kOf(tgt);
           if (/barbarian/i.test(tk)) raw = Math.max(1, Math.floor(raw / 2)); // Rage
           else if (/rogue/i.test(tk) && lvOfC(tgt) >= 5 && !dodged[tgt.name]) { dodged[tgt.name] = true; raw = Math.max(1, Math.floor(raw / 2)); } // Uncanny Dodge
+          else if (resists(tgt, foe.dt)) raw = Math.max(1, Math.floor(raw / 2)); // Claude Duet, 2026-12-16: resistance from a hero choice (Draconic Element, Stout, Ichorblood, Slime Spawn)
           const delta = hurt(tgt, -raw, flags, changes);
           lines.push(foe.name + ' strikes ' + tgt.name + ' for ' + Math.abs(delta) + '.');
         } else lines.push(foe.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
@@ -2707,7 +2712,7 @@ function words(s, n) {
       let ac = +c.ac || 10;
       if (isK(c, /cultivator/i)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con)); // Qi Body
       if (isK(c, /wizard|sorcerer/i) && hu[c.name + ':armor']) ac = Math.max(ac, 13 + mod(s.dex)); // Mage Armor
-      if (isK(c, /^player$/i)) ac += 1; // Hunter's Style: Defense
+      if (isK(c, /^player$/i) && !styleOf(c)) ac += 1; // Hunter's Style: Defense (older heroes with no style picked; a picked Defense style is already in c.ac)
       if (isK(c, /artificer/i) && lv >= 2) ac += lv >= 10 ? 2 : 1; // Enhanced Defense infusion
       if (isK(c, /sinful/i) && fx && fx[c.name + ':indulge'] && /sloth|pride/i.test(c.sub || '')) ac += 1; // Languid Grace / Peerless
       return ac;
@@ -2937,7 +2942,7 @@ function words(s, n) {
       const lair = lairFor(cat, enc[0], lairHay, level);
       const pack = enc.map(m => ({
         name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
-        dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr,
+        dmg: m.dmg, dt: m.dt || '', attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr, // Claude Duet, 2026-12-16: dt = damage type
         eff: m.eff != null ? m.eff : m.rated
       }));
       const pos = layoutOf(chars, pack, prompt, {});
@@ -3941,6 +3946,7 @@ function words(s, n) {
               let raw = Math.max(1, dmg.total), why = '';
               if (fx[tgt.name + ':rage']) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
               else if (isK(tgt, /rogue/i) && lvOf(tgt) >= 5 && tgt.hp > 0 && !rnd[tgt.name + ':react']) { rnd[tgt.name + ':react'] = true; raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Uncanny Dodge'; }
+              else if (resists(tgt, m.dt)) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by ' + tgt.name + "'s " + m.dt + ' resistance'; } // Claude Duet, 2026-12-16 (hero choices)
               // Grok, 2026-12-12 (class powers): a Druid's beast form takes the blow first; what is left carries over.
               let soak = 0;
               if (fx[tgt.name + ':beast'] > 0) {
