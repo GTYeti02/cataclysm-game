@@ -130,6 +130,17 @@
     const S = this.S, n = S * S, m = this.m, v = this.v, id = this.id, M = this.M, lv = new Int8Array(n), out = new Uint8ClampedArray(n * 4);
     const at = (x, y) => x >= 0 && y >= 0 && x < S && y < S ? m[y * S + x] : 0;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x; if (m[i] && !at(x - 1, y) && !at(x + 1, y) && !at(x, y - 1) && !at(x, y + 1)) m[i] = 0; }
+    // soften the silhouette: trim the outer corner pixel of each solid block so bodies read a little rounder (Claude Duet, 2026-12-17)
+    if (S >= 26) {
+      const m0 = m.slice(), a0 = (x, y) => x >= 0 && y >= 0 && x < S && y < S ? m0[y * S + x] : 0;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const i = y * S + x, k = m0[i]; if (!k || M[k - 1].em) continue;
+        for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          if (a0(x + dx, y) || a0(x, y + dy) || a0(x + dx, y + dy)) continue;
+          if (a0(x - dx, y) === k && a0(x, y - dy) === k && a0(x - dx, y - dy) === k && a0(x - 2 * dx, y) === k && a0(x, y - 2 * dy) === k && a0(x - 2 * dx, y - dy) === k && a0(x - dx, y - 2 * dy) === k) { m[i] = 0; break; }
+        }
+      }
+    }
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const i = y * S + x; if (!m[i]) continue; const mt = M[m[i] - 1], s = v[i]; let l;
       if (mt.em) l = s > .55 ? 4 : s > .34 ? 3 : s > .14 ? 2 : 1;
