@@ -277,10 +277,6 @@
    "text": "New artwork: about 580 new paintings across both ages, including pictures for the 57 newest monsters, and seven new menu backgrounds."
   },
   {
-   "id": "2026-12-16-51",
-   "text": "Hero creation asks for every choice your race, class and background give you: a Splicekin's animal template and claw or fang damage, subraces, race variants, extra languages, a Fighter's fighting style, a Rogue's expertise and more. Your picks show on your character sheet and work in fights."
-  },
-  {
    "id": "2026-12-16-50",
    "text": "Changing a setting on the Home menu, like which modes use the AI Dungeon Master or the Table DM, no longer jumps the screen back to the top."
   },
@@ -289,16 +285,24 @@
    "text": "Battle scene: the turn label now names the hero whose roll is waiting, so it no longer shows someone else during your move."
   },
   {
+   "id": "2026-12-16-51",
+   "text": "Hero creation asks for every choice your race, class and background give you: a Splicekin's animal template and claw or fang damage, subraces, race variants, extra languages, a Fighter's fighting style, a Rogue's expertise and more. Your picks show on your character sheet and work in fights."
+  },
+  {
    "id": "2026-12-16-55",
    "text": "Every roll you make now plays the dice tray: your ability scores in hero creation (four six-sided dice per score, the dropped one greyed out), quick rolls and damage on your sheet, initiative, the tutorial, and the rolls the DM makes for your hero. Companions and Autoplay stay instant, and 1×, 2×, 4× and Skip work on every throw."
   },
   {
    "id": "2026-12-16-60",
    "text": "Hero creation: the Background step now recommends two backgrounds for your race and class, each with a short reason, and the picks change with your ability scores (a high Wisdom roll leans toward backgrounds that use Wisdom skills). You can still pick any background."
-   },
-   {
+  },
+  {
    "id": "2026-12-17-60",
    "text": "A world map on the Map tab when no fight is on. Places you've been are in full colour, places you've only heard of are grey pins, and the rest is fog. Beat an area's boss to get its hidden map of caches and gathering spots, or craft a Surveyor's chart (Machine) or Spirit-ink chart (Primal) to map one area yourself."
+  },
+  {
+   "id": "2026-12-17-75",
+   "text": "Dice that land in the tray no longer sit on top of each other, so every die you rolled is easy to read."
   }
  ]
 }
