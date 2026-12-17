@@ -194,14 +194,14 @@
     : f === 10 ? Math.abs(u) * 1.3 + Math.abs(v) * (v < 0 ? 0.8 : 1.05) <= r * 1.1
     : Math.abs(u) <= r * 0.92 && Math.abs(v) <= r * 0.92 && Math.abs(u) + Math.abs(v) <= r * 1.3;
   function drawSmall(x, cx, cy, ang, face, f, o) {
-    const R = 5.6, sq = o.squash || 1, C = o.dim ? ['#9a9fac', '#7a7f8c', '#555a66', '#e8e8ee'] : (DCOL[f] || DCOL[100]);
+    const R = f === 6 ? 6.4 : 5.6, sq = o.squash || 1, C = o.dim ? ['#9a9fac', '#7a7f8c', '#555a66', '#e8e8ee'] : (DCOL[f] || DCOL[100]);
     const ca = Math.cos(-ang), sa = Math.sin(-ang);
     for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) {
       const xx = i + 0.5, yy = (j + 0.5) / sq, u = xx * ca - yy * sa, v = xx * sa + yy * ca;
       if (!inShape(f, u, v, R)) { if (inShape(f, u * 0.84, v * 0.84, R)) px(x, cx + i, cy + j, OUT); continue; }
       let c = C[1];
       if (!inShape(f, u * 1.22, v * 1.22, R)) c = (xx + yy < 0) ? C[0] : C[2];   // the bevel: lit top-left, shade bottom-right
-      if (f === 6 && face != null) for (const [a, b] of PIPS[face] || []) if (Math.hypot(u - a * 2.5, v - b * 2.5) < 1.05) c = o.dim ? '#3a3f4a' : C[3];
+      if (f === 6 && face != null) for (const [a, b] of PIPS[face] || []) if (Math.abs(u - a * 3) < 1 && Math.abs(v - b * 3) < 1) c = o.dim ? '#3a3f4a' : C[3];
       px(x, cx + i, cy + j, c);
     }
     if (f !== 6 && face != null) num(x, face, cx + 0.5, cy + (f === 4 ? 1.5 : 0.5), C[3]);
@@ -226,7 +226,7 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   function roll(o) {
-    o = o || {};
+    o = Object.assign({}, o || {}); o.skin = o.skin || '#c68642'; o.sleeve = o.sleeve || '#5b4a3a';
     const sp = o.speed || speed();
     if (sp === 'skip' || calm() || document.visibilityState === 'hidden') return Promise.resolve();
     if (cur) cur.finish(true);
@@ -248,7 +248,7 @@
     const faceOf = f => 1 + Math.floor(Math.random() * f);
     const stepOf = f => f === 20 ? Math.PI / 3 : f === 4 ? Math.PI * 2 / 3 : f === 10 ? Math.PI * 2 : Math.PI / 2;
     // each die: start in the fist, thrown with a random push
-    const D = dice.map((q, i) => { const r = q.f === 20 ? 8.2 : 5.6; return { v: q.v, f: q.f, r, mx: q.f === 20 ? 9 : 7, mt: q.f === 20 ? 10 : 8, mb: q.f === 20 ? 9 : 7, x: 30, y: many ? 25 + i * 2 : 31 + i * 3, z: 6, vx: rnd(78, 104) - (many ? (i % 3) * 9 : i * 8), vy: rnd(-26, 26), vz: rnd(34, 58), ang: rnd(0, 6.28), w: rnd(9, 16) * (Math.random() < 0.5 ? -1 : 1), face: faceOf(q.f), flick: 0, sq: 1, rest: false, bounces: 0 }; });
+    const D = dice.map((q, i) => { const r = q.f === 20 ? 8.2 : q.f === 6 ? 6.4 : 5.6; return { v: q.v, f: q.f, r, mx: q.f === 20 ? 9 : 7, mt: q.f === 20 ? 10 : 8, mb: q.f === 20 ? 9 : 7, x: 30, y: many ? 25 + i * 2 : 31 + i * 3, z: 6, vx: rnd(78, 104) - (many ? (i % 3) * 9 : i * 8), vy: rnd(-26, 26), vz: rnd(34, 58), ang: rnd(0, 6.28), w: rnd(9, 16) * (Math.random() < 0.5 ? -1 : 1), face: faceOf(q.f), flick: 0, sq: 1, rest: false, bounces: 0 }; });
     // dice push each other apart, so a handful never lands in one heap
     const spread = all => { for (let a = 0; a < D.length; a++) for (let b = a + 1; b < D.length; b++) { const A = D[a], B = D[b]; if (!all && Math.abs(A.z - B.z) > 8) continue; const dx = B.x - A.x, dy = B.y - A.y, dist = Math.hypot(dx, dy) || 0.01, min = A.r + B.r + 1; if (dist >= min) continue; const pa = all || !A.rest, pb = all || !B.rest; if (!pa && !pb) continue; const k2 = (min - dist) / (pa && pb ? 2 : 1), nx = dx / dist, ny = dy / dist; if (pa) { A.x -= nx * k2; A.y -= ny * k2; } if (pb) { B.x += nx * k2; B.y += ny * k2; } } };
     const clamp = d => { d.x = Math.max(FX0 + d.mx, Math.min(FX1 - d.mx, d.x)); d.y = Math.max(FY0 + d.mt, Math.min(FY1 - d.mb, d.y)); };
