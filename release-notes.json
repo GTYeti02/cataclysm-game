@@ -153,23 +153,23 @@
    "text": "Dungeon Dive rooms on floors 2 to 9 now play as what they are: fights use the monster the room names, traps ask for saves, contests ask for a check, and a merchant or hidden room no longer starts a fight. Heroes who show mercy or help people drift toward good. Paladin, Monk, Cultivator, Artificer, Sinful One and Druid have their class powers in no-AI fights, and The Walker Wakes is now a true Primal Age story."
   },
   {
-   "id": "2026-12-12-01",
+   "id": "2026-12-12-32",
    "text": "Pantheon: every world now takes its turn together each round, and \"Until every Veil opens\" keeps the cosmos running until all the realms have met."
   },
   {
-   "id": "2026-12-12-02",
+   "id": "2026-12-12-33",
    "text": "Veils stay shut until your parties are strong enough (level 7, 11 or 14 depending on the world's setting). Look for 🔒 on each world."
   },
   {
-   "id": "2026-12-12-03",
+   "id": "2026-12-12-34",
    "text": "A new-look cosmos: living planets with clouds, rings and moons, zoom and pan, and room for many more worlds."
   },
   {
-   "id": "2026-12-12-04",
+   "id": "2026-12-12-35",
    "text": "Random names for worlds, parties and heroes. Tap 🎲 for another."
   },
   {
-   "id": "2026-12-12-05",
+   "id": "2026-12-12-36",
    "text": "God and faction artwork in the Pantheon."
   },
   {
@@ -253,20 +253,52 @@
    "text": "Sharper monsters: bat swarms, crabs, goblins, qilin and demons have new pixel art. Crabs snap their pincers, qilin burn with a flame mane, and goblins are green again."
   },
   {
-   "id": "2026-12-15-10",
-   "text": "Watch your dice: when you tap Roll, your hero's hand shakes the d20 and throws it into a tray that matches where you are (tavern felt, dungeon stone, steel, scrap, jade, a camp board, bone or ice). It bounces and spins until it lands on your roll. Pick 1×, 2×, 4× or Skip on the roll, or under More → Dice. Tap the tray to finish a roll early."
-  },
-  {
-   "id": "2026-12-16-30",
-   "text": "Finer monster art: fur, scales, armour plates, feathers, stone, bark and cloth now show texture up close, beasts have claws on their toes, and big monsters' eyes catch the light."
+   "id": "2026-12-16-01",
+   "text": "Dungeon Dive: a named foe that is too strong for the party still comes alone with fewer hit points, and now also hits softer, so a low-level party is no longer dropped by one oversized monster. When a single foe defeats the party, the line now reads correctly (\"strips what it can carry and drags\")."
   },
   {
    "id": "2026-12-16-20",
    "text": "New games no longer open the same way every time. Each new story starts with one of several opening scenes in your hub town, picked at random: waking in the bunkhouse after a wreck, getting paid off by a caravan, a streamer's camera in your face on Guild Row, tea with a ghost in the Gate Hall and more."
   },
   {
+   "id": "2026-12-15-10",
+   "text": "Watch your dice: when you tap Roll, your hero's hand shakes the d20 and throws it into a tray that matches where you are (tavern felt, dungeon stone, steel, scrap, jade, a camp board, bone or ice). It bounces and spins until it lands on your roll. Pick 1×, 2×, 4× or Skip on the roll, or under More → Dice. Tap the tray to finish a roll early."
+  },
+  {
    "id": "2026-12-16-21",
    "text": "When your hero falls: the game pauses and lets you take over a companion, start a new hero, or keep watching. Every town has a shrine to the god of its main faction, where you can pray to bring a fallen friend back for free. New rare revive items (Restart Ampoule in the Machine Age, Soul-Returning Pill in the Primal Age) can be crafted at the table, and area bosses sometimes leave one. Autoplay playing as a companion heads back to town and prays at the shrine. Also fixed: loot boxes with no listed contents now open, and in the Pantheon a party whose heroes are all at 0 hit points rests instead of travelling on."
+  },
+  {
+   "id": "2026-12-16-30",
+   "text": "Finer monster art: fur, scales, armour plates, feathers, stone, bark and cloth now show texture up close, beasts have claws on their toes, and big monsters' eyes catch the light."
+  },
+  {
+   "id": "2026-12-16-40",
+   "text": "New artwork: about 580 new paintings across both ages, including pictures for the 57 newest monsters, and seven new menu backgrounds."
+  },
+  {
+   "id": "2026-12-16-51",
+   "text": "Hero creation asks for every choice your race, class and background give you: a Splicekin's animal template and claw or fang damage, subraces, race variants, extra languages, a Fighter's fighting style, a Rogue's expertise and more. Your picks show on your character sheet and work in fights."
+  },
+  {
+   "id": "2026-12-16-50",
+   "text": "Changing a setting on the Home menu, like which modes use the AI Dungeon Master or the Table DM, no longer jumps the screen back to the top."
+  },
+  {
+   "id": "2026-12-16-41",
+   "text": "Battle scene: the turn label now names the hero whose roll is waiting, so it no longer shows someone else during your move."
+  },
+  {
+   "id": "2026-12-16-55",
+   "text": "Every roll you make now plays the dice tray: your ability scores in hero creation (four six-sided dice per score, the dropped one greyed out), quick rolls and damage on your sheet, initiative, the tutorial, and the rolls the DM makes for your hero. Companions and Autoplay stay instant, and 1×, 2×, 4× and Skip work on every throw."
+  },
+  {
+   "id": "2026-12-16-60",
+   "text": "Hero creation: the Background step now recommends two backgrounds for your race and class, each with a short reason, and the picks change with your ability scores (a high Wisdom roll leans toward backgrounds that use Wisdom skills). You can still pick any background."
+   },
+   {
+   "id": "2026-12-17-60",
+   "text": "A world map on the Map tab when no fight is on. Places you've been are in full colour, places you've only heard of are grey pins, and the rest is fog. Beat an area's boss to get its hidden map of caches and gathering spots, or craft a Surveyor's chart (Machine) or Spirit-ink chart (Primal) to map one area yourself."
   }
  ]
 }

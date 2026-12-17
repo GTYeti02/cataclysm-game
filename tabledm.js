@@ -191,7 +191,7 @@ function words(s, n) {
     const dice = dmg ? dmg[1].replace(/−/g, '-').replace(/\s/g, '') : '1d6+1';
     const mon = {
       name, ac, hp: Math.max(1, hp), atk: atk ? +atk[1] : 3,
-      dmg: dice, attacks, dex: abil ? +abil[2] : 10, con: +((x.match(/^ABIL\s+\d+\s+\d+\s+(\d+)/m) || [])[1] || 10), // Grok, 2026-12-12: Constitution for stun saves
+      dmg: dice, dt: ((x.match(/Hit:[^\n]*?\)\s*([a-z]+) damage/i) || [])[1] || '').toLowerCase(), attacks, dex: abil ? +abil[2] : 10, con: +((x.match(/^ABIL\s+\d+\s+\d+\s+(\d+)/m) || [])[1] || 10), // Grok, 2026-12-12: Constitution for stun saves
       cr, lore: prose(lore, 22), chapter: sec.c || '', raw: x
     };
     mon.rated = rateBlock(x).cr;
@@ -2117,7 +2117,7 @@ function words(s, n) {
     const plus = +((w.match(/\+(\d)\b/) || [])[1] || 0);
     return { atk: plus + (/^fine\b/i.test(w) ? 1 : 0), dmg: plus };
   }
-  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c); return q.dmg ? e + sg(q.dmg) : e; }
+  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c), du = (((c && c.rc) || {}).style === 'Dueling' && !/wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) ? 2 : 0, b = q.dmg + du; return b ? e + sg(b) : e; } // Claude Duet, 2026-12-16: Dueling style +2 damage
   /* end Claude Duet (crafting everything) */
   function strikeExpr0(c) {
     c = c || {};
@@ -2153,10 +2153,13 @@ function words(s, n) {
     if (/barbarian/i.test(cls)) flat += lv >= 16 ? 4 : lv >= 9 ? 3 : 2;
     return '1d' + (lv >= 11 ? 10 : 8) + sg(flat);
   }
+  /* Claude Duet, 2026-12-16 (hero choices): resistances and styles picked at hero creation (choices.js). */
+  function resists(c, dt) { return !!dt && Array.isArray(c && c.resist) && c.resist.indexOf(String(dt).toLowerCase()) >= 0; }
+  function styleOf(c) { return ((c && c.rc) || {}).style || ''; }
   function attackBonus(c) {
     const s = (c && c.stats) || {};
     const best = Math.max(s.str || 10, s.dex || 10, s.int || 10, s.wis || 10, s.cha || 10);
-    return mod(best) + prof((c && c.level) || 1) + wieldQ(c).atk; // Claude Duet, 2026-12-14 (crafting everything): Fine / Masterwork weapons
+    return mod(best) + prof((c && c.level) || 1) + wieldQ(c).atk + (styleOf(c) === 'Archery' && /bow|gun|pistol|rifle|crossbow|sling|blaster/i.test(String((c && c.inv) || '').split(';')[0] + ' ' + ((c && c.cls) || '')) ? 2 : 0); // Claude Duet, 2026-12-14 (crafting everything): Fine / Masterwork weapons; 2026-12-16: Archery style
   }
   function saveBonus(c, saveName) {
     const key = String(saveName || '').slice(0, 3).toLowerCase();
@@ -2172,8 +2175,9 @@ function words(s, n) {
       const n = strikeCount(c);
       // Claude, 2026-12-12 (class powers): a Rogue (2nd level+) uses Cunning Action to Hide first, so they attack with advantage.
       const hide = /rogue/i.test(c.cls || '') && (+c.level || 1) >= 2;
+      const pack = !hide && live.length > 1 && window.gocChoices && window.gocChoices.packTactics(c); // Claude Duet, 2026-12-16: Canine template / Pack Spawn
       for (let i = 0; i < n; i++) {
-        req.push({ who: c.name, roll: 'attack', dc: ac, adv: hide ? 'advantage' : null, reason: hide ? (reason ? reason + ' ' : '') + '(Cunning Action: you hide first, so you have advantage.)' : reason });
+        req.push({ who: c.name, roll: 'attack', dc: ac, adv: hide || pack ? 'advantage' : null, reason: hide ? (reason ? reason + ' ' : '') + '(Cunning Action: you hide first, so you have advantage.)' : pack ? (reason ? reason + ' ' : '') + '(An ally is beside your target, so you have advantage.)' : reason });
         if (req.length >= 16) return req;
       }
     }
@@ -2261,6 +2265,7 @@ function words(s, n) {
           const tk = kOf(tgt);
           if (/barbarian/i.test(tk)) raw = Math.max(1, Math.floor(raw / 2)); // Rage
           else if (/rogue/i.test(tk) && lvOfC(tgt) >= 5 && !dodged[tgt.name]) { dodged[tgt.name] = true; raw = Math.max(1, Math.floor(raw / 2)); } // Uncanny Dodge
+          else if (resists(tgt, foe.dt)) raw = Math.max(1, Math.floor(raw / 2)); // Claude Duet, 2026-12-16: resistance from a hero choice (Draconic Element, Stout, Ichorblood, Slime Spawn)
           const delta = hurt(tgt, -raw, flags, changes);
           lines.push(foe.name + ' strikes ' + tgt.name + ' for ' + Math.abs(delta) + '.');
         } else lines.push(foe.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
@@ -2707,7 +2712,7 @@ function words(s, n) {
       let ac = +c.ac || 10;
       if (isK(c, /cultivator/i)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con)); // Qi Body
       if (isK(c, /wizard|sorcerer/i) && hu[c.name + ':armor']) ac = Math.max(ac, 13 + mod(s.dex)); // Mage Armor
-      if (isK(c, /^player$/i)) ac += 1; // Hunter's Style: Defense
+      if (isK(c, /^player$/i) && !styleOf(c)) ac += 1; // Hunter's Style: Defense (older heroes with no style picked; a picked Defense style is already in c.ac)
       if (isK(c, /artificer/i) && lv >= 2) ac += lv >= 10 ? 2 : 1; // Enhanced Defense infusion
       if (isK(c, /sinful/i) && fx && fx[c.name + ':indulge'] && /sloth|pride/i.test(c.sub || '')) ac += 1; // Languid Grace / Peerless
       return ac;
@@ -2823,7 +2828,7 @@ function words(s, n) {
       lines.push('Every hero is down.');
       if (foe && foe.watch) lines.push('The watch hauls the party to the cells in ' + place + '. They wake behind bars with 1 hit point each, sit out a night and a stern lecture, and are let out at dawn with a warning.');
       else lines.push(captured
-        ? foes + ' strip what they can carry and drag the party off. They wake in a cage with 1 hit point each. A bent bar and a bored guard give them a way out before dawn, and they limp back to ' + place + '.'
+        ? (() => { const one = foes !== 'The foes' && ((foe && foe.pack) || []).filter(m => m.hp > 0).length === 1; return foes + (one ? ' strips what it can carry and drags' : ' strip what they can carry and drag') + ' the party off. They wake in a cage with 1 hit point each. A bent bar and a bored guard give them a way out before dawn, and they limp back to ' + place + '.'; })()
         : 'Darkness closes in. A passing patrol drives ' + foes + ' off and drags the party back to ' + place + '. They wake there with 1 hit point each, no fight left in them.');
       for (const c of alive) {
         c.hp = 1;
@@ -2883,6 +2888,26 @@ function words(s, n) {
           const r0 = Object.assign({}, m0, { eff: effOf(m0), base: m0.name }), full = xpOf(r0.eff), hard = bud * 1.5;
           if (full > hard) r0.hp = Math.max(Math.ceil(m0.hp * 0.4), Math.ceil(m0.hp * hard / full));
           if (soloFight) r0.hp = Math.min(r0.hp, soloHpCap(level));
+          /* Grok, 2026-12-16 (preview review): cutting hit points alone left a too-strong named foe hitting at full
+             strength. A CR 4 Glitchfiend (two claws, 2d8+4 each, +7 to hit) on Dive floor 2 dropped a level 1 party
+             with 14 to 19 damage blows. Bring its attacks, damage and to-hit down toward what this party can take:
+             average damage a round no more than about 3.5 per hero at level 1-2 (4.5 at 3-4, 5.5 later), and to-hit
+             no more than the proficiency bonus plus 3. */
+          if (full > hard) {
+            const per = level <= 2 ? 3.5 : level <= 4 ? 4.5 : 5.5;
+            const cap = Math.max(6, Math.round(Math.max(1, chars.length) * per * (soloFight ? 0.7 : 1)));
+            if ((r0.attacks || 1) > 1 && numDice(r0.dmg) <= cap) r0.attacks = 1;
+            for (let guard = 0; onHit(r0) > cap && guard < 10; guard++) {
+              const mm = String(r0.dmg || '').replace(/\s/g, '').match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+              if (!mm) break;
+              let n = +mm[1], die = +mm[2], flat = mm[3] ? +mm[3] : 0;
+              if (n > 1) n -= 1; else if (flat > 0) flat -= 1; else if (die > 4) die -= 2; else break;
+              r0.dmg = n + 'd' + die + (flat ? (flat > 0 ? '+' : '') + flat : '');
+            }
+            if ((r0.attacks || 1) > 1 && onHit(r0) > cap) r0.attacks = 1;
+            const fairAtk = prof(level) + 3;
+            if ((r0.atk || 0) > fairAtk) r0.atk = fairAtk;
+          }
           roomEnc = [r0];
         }
         if (!(roomEnc && roomEnc.length) && beat.miniBoss) roomEnc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, rTilt);
@@ -2917,7 +2942,7 @@ function words(s, n) {
       const lair = lairFor(cat, enc[0], lairHay, level);
       const pack = enc.map(m => ({
         name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
-        dmg: m.dmg, attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr,
+        dmg: m.dmg, dt: m.dt || '', attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr, // Claude Duet, 2026-12-16: dt = damage type
         eff: m.eff != null ? m.eff : m.rated
       }));
       const pos = layoutOf(chars, pack, prompt, {});
@@ -3218,6 +3243,26 @@ function words(s, n) {
     if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area') && !(curDive && curDive.floor > 1)) { try { G = await geo(world, mode); } catch (e) { G = null; } }
     if (G && G.areas.length) {
       if (!st.geo) st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
+      /* Claude Duet, 2026-12-17 (world map): the page's world map keeps the hidden maps the party holds, including ones
+         read from a Surveyor's chart or Spirit-ink chart, and sends them as "MAPS HELD: <area id> (<name>; spots done 1,3)".
+         Add any the table doesn't know yet, so "Search the hidden map" works for them too. */
+      {
+        const held = (String(prompt || '').match(/MAPS HELD: ([^\n]+)/) || [])[1] || '';
+        for (const m of held.matchAll(/([a-z0-9-]+) \(([^;)]*)(?:; spots done ([\d,]+))?\)/g)) {
+          const a = areaOf(G, m[1]);
+          if (!a) continue;
+          const done = (m[3] || '').split(',').filter(Boolean).map(n => a.id + '#' + n);
+          let have = st.geo.maps.find(x => x.area === a.id);
+          if (!have) {
+            const d = await bossMapDrop(world, mode, a.id).catch(() => null);
+            if (!d) continue;
+            have = { area: d.area, name: d.name, spots: d.spots.map(sp => ({ id: sp.id, name: sp.name, dc: sp.dc, check: sp.check, rows: sp.rows, done: false })) };
+            st.geo.maps.push(have);
+          }
+          for (const sp of have.spots) if (done.includes(sp.id)) sp.done = true;
+        }
+      }
+      /* end Claude Duet (world map) */
       const geoParty = { level, size: Math.max(1, chars.length) };
       const sorted = G.areas.slice().sort((a, b) => a.hours - b.hours);
       const here = st.phase === 'area' ? areaOf(G, st.geo.at) : null;
@@ -3901,6 +3946,7 @@ function words(s, n) {
               let raw = Math.max(1, dmg.total), why = '';
               if (fx[tgt.name + ':rage']) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
               else if (isK(tgt, /rogue/i) && lvOf(tgt) >= 5 && tgt.hp > 0 && !rnd[tgt.name + ':react']) { rnd[tgt.name + ':react'] = true; raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Uncanny Dodge'; }
+              else if (resists(tgt, m.dt)) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by ' + tgt.name + "'s " + m.dt + ' resistance'; } // Claude Duet, 2026-12-16 (hero choices)
               // Grok, 2026-12-12 (class powers): a Druid's beast form takes the blow first; what is left carries over.
               let soak = 0;
               if (fx[tgt.name + ':beast'] > 0) {
@@ -4391,6 +4437,7 @@ function words(s, n) {
      harvestSpot(spot, total) -> {ok, rows}; shopQuote(world, mode, text, 'buy'|'sell', qty); townRumor(world, mode).
      mode is CORE (Classic), ASC (Ascension) or DIVE (Dungeon Dive). */
   window.gocTown = { starterTown, localMap, areaFight, travelLeg, bossMapDrop, harvestSpot, shopQuote, townRumor, normMode };
+  window.gocTown.diveFloors = (world) => DIVE_FLOORS.map(f => f ? (normWorld(world) === 'P' ? f[1] : f[0]) : null); // Claude Duet, 2026-12-17 (world map): floor names for the Dive ladder
   /* Claude Duet, 2026-12-16 (leftover playtest bugs): the inventory's "Open it" on a loot box, cache or chest with no listed
      contents. rollHoard(world, cr) is the same hoard roll the Table DM uses; magicItem(world, 'weapon'|'wondrous', rarity) picks
      one book item of that rarity as an inventory line. */

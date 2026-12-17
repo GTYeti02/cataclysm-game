@@ -7,6 +7,9 @@
      gocDice.roll(o) -> Promise, resolves when the die has settled (or at once when skipped)
        o = {who, what, dice:[a] or [a,b], keep, adv:'adv'|'dis'|undefined, word:'Hit!'|..., total, showNums,
             skin, sleeve, setting, speed}
+       Claude Duet, 2026-12-16 (Jonathan: "I want the table roll animation for this screen too. Any roll should have it"):
+       dice may also hold {v, f} objects for other dice (d4, d6, d8, d10, d12, d100), up to 8 in one throw;
+       drop:[i] dims the dice that don't count (4d6 drop lowest); quick:true shortens the shake for a run of throws.
      gocDice.settingOf(game) -> tray name
      gocDice.speed() / gocDice.setSpeed('1'|'2'|'4'|'skip')
    The result is decided before the throw (index.html rolls it); the bounces and spins only show it.
@@ -180,6 +183,31 @@
     if (o.lit) { px(x, cx - 6, cy - 3, '#ffffff'); px(x, cx - 3, cy - 6, '#ffffff'); }
   }
 
+  /* ---------- the other dice (Claude Duet, 2026-12-16: "Any roll should have it") ---------- */
+  // d6 is an ivory cube with pips; d4 a triangle, d8 a diamond, d10 a kite, d12 a cut square, each with its number.
+  // colours: lit, mid, shade, ink
+  const DCOL = { 4: ['#4fc06a', '#2f9a4a', '#1a6230', '#ffffff'], 6: ['#fbf4e2', '#e2d6b8', '#b0a080', '#2a2018'], 8: ['#5a8af0', '#3866c8', '#22428e', '#ffffff'], 10: ['#a868e0', '#8044c0', '#522888', '#ffffff'], 12: ['#ee9a3a', '#c87020', '#844610', '#ffffff'], 100: ['#9aa0ac', '#767c88', '#50555f', '#ffffff'] };
+  const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+  const inShape = (f, u, v, r) => f === 6 ? Math.abs(u) <= r * 0.86 && Math.abs(v) <= r * 0.86
+    : f === 4 ? v <= r * 0.6 && (v + r * 0.95) >= Math.abs(u) * 1.6
+    : f === 8 ? Math.abs(u) + Math.abs(v) <= r * 1.1
+    : f === 10 ? Math.abs(u) * 1.3 + Math.abs(v) * (v < 0 ? 0.8 : 1.05) <= r * 1.1
+    : Math.abs(u) <= r * 0.92 && Math.abs(v) <= r * 0.92 && Math.abs(u) + Math.abs(v) <= r * 1.3;
+  function drawSmall(x, cx, cy, ang, face, f, o) {
+    const R = f === 6 ? 6.4 : 5.6, sq = o.squash || 1, C = o.dim ? ['#9a9fac', '#7a7f8c', '#555a66', '#e8e8ee'] : (DCOL[f] || DCOL[100]);
+    const ca = Math.cos(-ang), sa = Math.sin(-ang);
+    for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) {
+      const xx = i + 0.5, yy = (j + 0.5) / sq, u = xx * ca - yy * sa, v = xx * sa + yy * ca;
+      if (!inShape(f, u, v, R)) { if (inShape(f, u * 0.84, v * 0.84, R)) px(x, cx + i, cy + j, OUT); continue; }
+      let c = C[1];
+      if (!inShape(f, u * 1.22, v * 1.22, R)) c = (xx + yy < 0) ? C[0] : C[2];   // the bevel: lit top-left, shade bottom-right
+      if (f === 6 && face != null) for (const [a, b] of PIPS[face] || []) if (Math.abs(u - a * 3) < 1 && Math.abs(v - b * 3) < 1) c = o.dim ? '#3a3f4a' : C[3];
+      px(x, cx + i, cy + j, c);
+    }
+    if (f !== 6 && face != null) num(x, face, cx + 0.5, cy + (f === 4 ? 1.5 : 0.5), C[3]);
+    if (o.lit) { px(x, cx - 3, cy - 4, '#ffffff'); px(x, cx - 4, cy - 3, '#ffffff'); }
+  }
+
   /* ---------- styles and the panel ---------- */
   function css() {
     if (document.getElementById('gdicecss')) return;
@@ -198,7 +226,7 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
   function roll(o) {
-    o = o || {};
+    o = Object.assign({}, o || {}); o.skin = o.skin || '#c68642'; o.sleeve = o.sleeve || '#5b4a3a';
     const sp = o.speed || speed();
     if (sp === 'skip' || calm() || document.visibilityState === 'hidden') return Promise.resolve();
     if (cur) cur.finish(true);
@@ -212,16 +240,25 @@
     const cv = el.querySelector('canvas'), x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
     const res = el.querySelector('.gdres');
 
-    const dice = (o.dice && o.dice.length ? o.dice : [o.keep || 1]).slice(0, 2);
-    const keepIdx = dice.length > 1 ? dice.indexOf(o.keep) : 0;
+    // Claude Duet, 2026-12-16: a die is a number (a d20, as before) or {v, f} for any other die; up to 8 in one throw
+    const dice = (o.dice && o.dice.length ? o.dice : [o.keep || 1]).slice(0, 8).map(q => q && typeof q === 'object' ? { v: +q.v || 1, f: +q.f || 20 } : { v: +q || 1, f: +o.sides || 20 });
+    const drop = new Set(o.drop || []), many = dice.length > 2;
+    const pair = dice.length === 2 && dice.every(q => q.f === 20) && !drop.size;
+    const keepIdx = dice.length === 1 ? 0 : pair ? dice.findIndex(q => q.v === o.keep) : -1;
+    const faceOf = f => 1 + Math.floor(Math.random() * f);
+    const stepOf = f => f === 20 ? Math.PI / 3 : f === 4 ? Math.PI * 2 / 3 : f === 10 ? Math.PI * 2 : Math.PI / 2;
     // each die: start in the fist, thrown with a random push
-    const D = dice.map((v, i) => ({ v, x: 30, y: 31 + i * 3, z: 6, vx: rnd(78, 104) - i * 8, vy: rnd(-26, 26), vz: rnd(34, 58), ang: rnd(0, 6.28), w: rnd(9, 16) * (Math.random() < 0.5 ? -1 : 1), face: 1 + Math.floor(Math.random() * 20), flick: 0, sq: 1, rest: false, bounces: 0 }));
-    const SHAKE = 760, THROW = 160, MAXT = 2600;
+    const D = dice.map((q, i) => { const r = q.f === 20 ? 8.2 : q.f === 6 ? 6.4 : 5.6; return { v: q.v, f: q.f, r, mx: q.f === 20 ? 9 : 7, mt: q.f === 20 ? 10 : 8, mb: q.f === 20 ? 9 : 7, x: 30, y: many ? 25 + i * 2 : 31 + i * 3, z: 6, vx: rnd(78, 104) - (many ? (i % 3) * 9 : i * 8), vy: rnd(-26, 26), vz: rnd(34, 58), ang: rnd(0, 6.28), w: rnd(9, 16) * (Math.random() < 0.5 ? -1 : 1), face: faceOf(q.f), flick: 0, sq: 1, rest: false, bounces: 0 }; });
+    // dice push each other apart, so a handful never lands in one heap
+    const spread = all => { for (let a = 0; a < D.length; a++) for (let b = a + 1; b < D.length; b++) { const A = D[a], B = D[b]; if (!all && Math.abs(A.z - B.z) > 8) continue; const dx = B.x - A.x, dy = B.y - A.y, dist = Math.hypot(dx, dy) || 0.01, min = A.r + B.r + 1; if (dist >= min) continue; const pa = all || !A.rest, pb = all || !B.rest; if (!pa && !pb) continue; const k2 = (min - dist) / (pa && pb ? 2 : 1), nx = dx / dist, ny = dy / dist; if (pa) { A.x -= nx * k2; A.y -= ny * k2; } if (pb) { B.x += nx * k2; B.y += ny * k2; } } };
+    const clamp = d => { d.x = Math.max(FX0 + d.mx, Math.min(FX1 - d.mx, d.x)); d.y = Math.max(FY0 + d.mt, Math.min(FY1 - d.mb, d.y)); };
+    const SHAKE = o.quick ? 320 : 760, THROW = 160, MAXT = 2600, HOLD = o.quick ? 450 : 900;
     let t0 = null, tick = 0, done = false, settledAt = 0, resolveP, last = 0;
     const P = new Promise(r => { resolveP = r; });
     const finish = (fast) => {
       if (done) return; done = true;
-      D.forEach(d => { d.rest = true; d.face = d.v; d.ang = 0; d.z = 0; d.sq = 1; d.x = Math.max(FX0 + 8, Math.min(FX1 - 8, d.x)); d.y = Math.max(FY0 + 10, Math.min(FY1 - 9, d.y)); });
+      D.forEach(d => { d.rest = true; d.face = d.v; d.ang = 0; d.z = 0; d.sq = 1; clamp(d); });
+      for (let n = 0; n < 6; n++) { spread(true); D.forEach(clamp); }
       draw(9999);
       showRes();
       const out = () => { el.style.transition = 'opacity .15s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 160); if (cur && cur.el === el) cur = null; resolveP(); };
@@ -238,18 +275,20 @@
       drawTray(x, t, tick);
       // shadows first, then dice (farther back drawn first)
       const order = D.map((d, i) => i).sort((a, b) => D[a].y - D[b].y);
-      for (const i of order) { const d = D[i]; if (ms < SHAKE + THROW && !d.rest) continue; const s = Math.max(2, 6 - d.z / 6); x.fillStyle = '#00000066'; x.fillRect(Math.round(d.x - s), Math.round(d.y + 8), Math.round(s * 2), 2); }
+      for (const i of order) { const d = D[i]; if (ms < SHAKE + THROW && !d.rest) continue; const s = Math.max(2, d.r * 0.73 - d.z / 6); x.fillStyle = '#00000066'; x.fillRect(Math.round(d.x - s), Math.round(d.y + d.r - 0.2), Math.round(s * 2), 2); }
       for (const i of order) {
         const d = D[i]; if (ms < SHAKE + THROW && !d.rest) continue;
         const settledAll = done || D.every(q => q.rest);
-        drawDie(x, Math.round(d.x), Math.round(d.y - d.z), d.ang, d.rest || d.flick ? d.face : null, { squash: d.sq, dim: settledAll && dice.length > 1 && i !== keepIdx, lit: settledAll && i === keepIdx });
+        const dimmed = settledAll && (pair ? i !== keepIdx : drop.has(i)), lit = settledAll && i === keepIdx;
+        if (d.f === 20) drawDie(x, Math.round(d.x), Math.round(d.y - d.z), d.ang, d.rest || d.flick ? d.face : null, { squash: d.sq, dim: dimmed, lit });
+        else drawSmall(x, Math.round(d.x), Math.round(d.y - d.z), d.ang, d.rest || d.flick || d.f === 6 ? d.face : null, d.f, { squash: d.sq, dim: dimmed, lit });
       }
       // the hand
       if (ms < SHAKE) {
         const bob = Math.round(Math.sin(ms / 1000 * 2 * Math.PI * 9) * 2.4), sway = Math.round(Math.sin(ms / 1000 * 2 * Math.PI * 4.5));
         drawHand(x, FIST, 6 + sway, 21 + bob, o);
         // a corner of the die peeks out of the fist, and the rattle
-        px(x, 22 + sway, 22 + bob, '#c4302a', 2, 2); px(x, 22 + sway, 21 + bob, OUT, 2, 1);
+        px(x, 22 + sway, 22 + bob, D[0].f === 20 ? '#c4302a' : (DCOL[D[0].f] || DCOL[100])[1], 2, 2); px(x, 22 + sway, 21 + bob, OUT, 2, 1);
         if ((tick >> 1) % 3 === 0) { px(x, 29 + sway, 19 + bob, '#ffffff'); px(x, 30 + sway, 33 + bob, '#ffffff'); px(x, 31 + sway, 26 + bob, '#ffffff'); }
       } else if (ms < SHAKE + THROW + 260) {
         const p = Math.min(1, (ms - SHAKE) / (THROW + 260));
@@ -259,7 +298,7 @@
         drawHand(x, OPEN, Math.round(6 - p * 26), 21 + Math.round(p * 4), o);
       }
       // sparkle on the kept die once it rests
-      if ((done || D.every(q => q.rest)) && o.keep === 20) { const d = D[keepIdx] || D[0]; const r = 9 + (tick % 8); for (let a = 0; a < 6.28; a += 1.05) px(x, d.x + Math.cos(a + tick / 6) * r, d.y + Math.sin(a + tick / 6) * r * 0.7, '#ffd23f'); }
+      if ((done || D.every(q => q.rest)) && o.keep === 20 && (D[keepIdx] || D[0]).f === 20) { const d = D[keepIdx] || D[0]; const r = 9 + (tick % 8); for (let a = 0; a < 6.28; a += 1.05) px(x, d.x + Math.cos(a + tick / 6) * r, d.y + Math.sin(a + tick / 6) * r * 0.7, '#ffd23f'); }
     }
     function step(now) {
       if (done) return;
@@ -271,25 +310,26 @@
           d.vz -= 320 * dt; d.z += d.vz * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.ang += d.w * dt;
           if (d.z <= 0) {
             d.z = 0;
-            if (Math.abs(d.vz) > 14) { d.vz = -d.vz * rnd(0.42, 0.58); d.vx *= rnd(0.72, 0.88); d.vy = d.vy * 0.7 + rnd(-18, 18); d.w = d.w * rnd(0.55, 0.8) + rnd(-5, 5); d.sq = 0.7; d.bounces++; d.face = 1 + Math.floor(Math.random() * 20); }
+            if (Math.abs(d.vz) > 14) { d.vz = -d.vz * rnd(0.42, 0.58); d.vx *= rnd(0.72, 0.88); d.vy = d.vy * 0.7 + rnd(-18, 18); d.w = d.w * rnd(0.55, 0.8) + rnd(-5, 5); d.sq = 0.7; d.bounces++; d.face = faceOf(d.f); }
             else { d.vz = 0; const f = Math.pow(0.04, dt); d.vx *= f; d.vy *= f; d.w *= Math.pow(0.02, dt); }
           }
           d.sq += (1 - d.sq) * Math.min(1, dt * 14);
           // tray walls: bounce off them, with a knock
-          if (d.x < FX0 + 9 && d.vx < 0 && ms > SHAKE + THROW + 200) { d.x = FX0 + 9; d.vx = -d.vx * 0.6; d.w = -d.w; }
-          if (d.x > FX1 - 9) { d.x = FX1 - 9; d.vx = -Math.abs(d.vx) * rnd(0.5, 0.7); d.w = -d.w * 0.8; d.face = 1 + Math.floor(Math.random() * 20); }
-          if (d.y < FY0 + 10) { d.y = FY0 + 10; d.vy = Math.abs(d.vy) * 0.6; }
-          if (d.y > FY1 - 9) { d.y = FY1 - 9; d.vy = -Math.abs(d.vy) * 0.6; }
+          if (d.x < FX0 + d.mx && d.vx < 0 && ms > SHAKE + THROW + 200) { d.x = FX0 + d.mx; d.vx = -d.vx * 0.6; d.w = -d.w; }
+          if (d.x > FX1 - d.mx) { d.x = FX1 - d.mx; d.vx = -Math.abs(d.vx) * rnd(0.5, 0.7); d.w = -d.w * 0.8; d.face = faceOf(d.f); }
+          if (d.y < FY0 + d.mt) { d.y = FY0 + d.mt; d.vy = Math.abs(d.vy) * 0.6; }
+          if (d.y > FY1 - d.mb) { d.y = FY1 - d.mb; d.vy = -Math.abs(d.vy) * 0.6; }
           // the face flickers while it tumbles
-          d.flick += dt; if (d.flick > 0.07 && Math.abs(d.w) > 1.2) { d.flick = 0.0001; d.face = 1 + Math.floor(Math.random() * 20); }
+          d.flick += dt; if (d.flick > 0.07 && Math.abs(d.w) > 1.2) { d.flick = 0.0001; d.face = faceOf(d.f); }
           const still = d.z === 0 && Math.abs(d.vx) + Math.abs(d.vy) < 5 && Math.abs(d.w) < 1.4;
-          if ((still && d.bounces >= 2) || ms > MAXT) { d.rest = true; d.face = d.v; d.vx = d.vy = d.w = 0; d.ang = Math.round(d.ang / (Math.PI / 3)) * (Math.PI / 3); d.sq = 1; }
+          if ((still && d.bounces >= 2) || ms > MAXT) { d.rest = true; d.face = d.v; d.vx = d.vy = d.w = 0; d.ang = Math.round(d.ang / stepOf(d.f)) * stepOf(d.f); d.sq = 1; }
         }
+        if (D.length > 1 && ms > SHAKE + THROW + 200) { spread(false); D.forEach(d => { if (d.x > FX0) clamp(d); }); }
         if (D.every(d => d.rest) && !settledAt) { settledAt = ms; showRes(); }
       }
       draw(ms);
       if (o.freeze && ms >= o.freeze) return; // test page: hold this frame
-      if (settledAt && ms - settledAt > 900) { finish(false); return; }
+      if (settledAt && ms - settledAt > HOLD) { finish(false); return; }
       requestAnimationFrame(step);
     }
     requestAnimationFrame(step);
@@ -314,6 +354,9 @@
       const b = document.createElement('button'); let i = 0; const names = Object.keys(TRAY);
       b.textContent = 'Test dice'; b.style.cssText = 'position:fixed;right:8px;bottom:90px;z-index:9001;padding:10px 14px;border-radius:12px;background:#facc15;color:#111;font-weight:800;border:0';
       b.onclick = () => { const pick = (location.search.match(/dicetray=(\w+)/) || [])[1]; const s = pick && TRAY[pick] ? pick : names[i++ % names.length]; if (pick) i++; const v = 1 + Math.floor(Math.random() * 20), adv = i % 3 === 0; const w = 1 + Math.floor(Math.random() * 20);
+        const kind = (location.search.match(/dicekind=(\w+)/) || [])[1];
+        if (kind === '4d6') { const r = [1, 2, 3, 4].map(() => 1 + Math.floor(Math.random() * 6)), lo = r.indexOf(Math.min(...r)); return roll({ who: 'Test hero', what: 'Score 1 of 6', dice: r.map(v => ({ v, f: 6 })), drop: [lo], total: r.reduce((a, b) => a + b, 0) - r[lo], showNums: true, setting: s, speed: (location.search.match(/dicetest=([\d.]+)/) || [])[1], freeze: +((location.search.match(/dicefreeze=(\d+)/) || [])[1] || 0) }); }
+        if (kind === 'mix') { const q = [4, 6, 8, 10, 12, 20].map(f => ({ f, v: 1 + Math.floor(Math.random() * f) })); return roll({ who: 'Test hero', what: 'Damage', dice: q, total: q.reduce((a, b) => a + b.v, 0), showNums: true, setting: s, speed: (location.search.match(/dicetest=([\d.]+)/) || [])[1], freeze: +((location.search.match(/dicefreeze=(\d+)/) || [])[1] || 0) }); }
         roll({ who: 'Test hero', what: 'Attack (' + TRAY[s].n + ')', dice: adv ? [v, w] : [v], keep: adv ? Math.max(v, w) : v, adv: adv ? 'adv' : '', total: (adv ? Math.max(v, w) : v) + 4, showNums: true, skin: ['#f1c27d', '#8d5524', '#c68642', '#e0ac69'][i % 4], sleeve: '#5b4a3a', setting: s, word: (adv ? Math.max(v, w) : v) >= 11 ? 'Hit!' : 'Miss', speed: (location.search.match(/dicetest=([\d.]+)/) || [])[1], freeze: +((location.search.match(/dicefreeze=(\d+)/) || [])[1] || 0) }); };
       document.body.appendChild(b);
     });
