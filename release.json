@@ -1,58 +1,22 @@
 {
- "version": "20261217021115",
- "date": "2026-12-17T02:11:15Z",
+ "version": "20261217120136",
+ "date": "2026-12-17T12:01:36Z",
  "notes": [
   {
-   "id": "2026-12-12-32",
-   "text": "Pantheon: every world now takes its turn together each round, and \"Until every Veil opens\" keeps the cosmos running until all the realms have met."
+   "id": "2026-12-17-75",
+   "text": "Dice that land in the tray no longer sit on top of each other, so every die you rolled is easy to read."
   },
   {
-   "id": "2026-12-12-33",
-   "text": "Veils stay shut until your parties are strong enough (level 7, 11 or 14 depending on the world's setting). Look for \ud83d\udd12 on each world."
+   "id": "2026-12-17-80",
+   "text": "New in hero creation: pick an Aura color and your hero's gear and drops come in shades of it. More hairstyles, hair colours, skin tones, eyes, marks and builds, a Neutral body, and smoother, rounder pixel heroes and monsters."
   },
   {
-   "id": "2026-12-12-34",
-   "text": "A new-look cosmos: living planets with clouds, rings and moons, zoom and pan, and room for many more worlds."
+   "id": "2026-12-17-85",
+   "text": "Hero creation: Auto-assign now drops your scores in one at a time, best score first, into the abilities your class wants most, and the screen shakes as each one lands (harder for big scores). It follows the dice speed, Skip fills them in at once, and a tap finishes it."
   },
   {
-   "id": "2026-12-12-35",
-   "text": "Random names for worlds, parties and heroes. Tap \ud83c\udfb2 for another."
-  },
-  {
-   "id": "2026-12-12-36",
-   "text": "God and faction artwork in the Pantheon."
-  },
-  {
-   "id": "2026-12-16-01",
-   "text": "Dungeon Dive: a named foe that is too strong for the party still comes alone with fewer hit points, and now also hits softer, so a low-level party is no longer dropped by one oversized monster. When a single foe defeats the party, the line now reads correctly (\"strips what it can carry and drags\")."
-  },
-  {
-   "id": "2026-12-16-40",
-   "text": "New artwork: about 580 new paintings across both ages, including pictures for the 57 newest monsters, and seven new menu backgrounds."
-  },
-  {
-   "id": "2026-12-16-51",
-   "text": "Hero creation asks for every choice your race, class and background give you: a Splicekin's animal template and claw or fang damage, subraces, race variants, extra languages, a Fighter's fighting style, a Rogue's expertise and more. Your picks show on your character sheet and work in fights."
-  },
-  {
-   "id": "2026-12-16-50",
-   "text": "Changing a setting on the Home menu, like which modes use the AI Dungeon Master or the Table DM, no longer jumps the screen back to the top."
-  },
-  {
-   "id": "2026-12-16-41",
-   "text": "Battle scene: the turn label now names the hero whose roll is waiting, so it no longer shows someone else during your move."
-  },
-  {
-   "id": "2026-12-16-55",
-   "text": "Every roll you make now plays the dice tray: your ability scores in hero creation (four six-sided dice per score, the dropped one greyed out), quick rolls and damage on your sheet, initiative, the tutorial, and the rolls the DM makes for your hero. Companions and Autoplay stay instant, and 1\u00d7, 2\u00d7, 4\u00d7 and Skip work on every throw."
-  },
-  {
-   "id": "2026-12-16-60",
-   "text": "Hero creation: the Background step now recommends two backgrounds for your race and class, each with a short reason, and the picks change with your ability scores (a high Wisdom roll leans toward backgrounds that use Wisdom skills). You can still pick any background."
-  },
-  {
-   "id": "2026-12-17-60",
-   "text": "A world map on the Map tab when no fight is on. Places you've been are in full colour, places you've only heard of are grey pins, and the rest is fog. Beat an area's boss to get its hidden map of caches and gathering spots, or craft a Surveyor's chart (Machine) or Spirit-ink chart (Primal) to map one area yourself."
+   "id": "2026-12-17-90",
+   "text": "Hero creation: spellcasters now pick their cantrips and 1st-level spells, and every class picks its starting gear options. Level ups bring their own picks too: a Paladin's or Ranger's fighting style, new spells and cantrips, a Warlock's pact, Bard and Rogue expertise, a Ranger's new favored enemy or terrain, and a Spawnling's evolution."
   }
  ],
  "ids": [
@@ -130,6 +94,10 @@
   "2026-12-16-41",
   "2026-12-16-55",
   "2026-12-16-60",
-  "2026-12-17-60"
+  "2026-12-17-60",
+  "2026-12-17-75",
+  "2026-12-17-80",
+  "2026-12-17-85",
+  "2026-12-17-90"
  ]
 }

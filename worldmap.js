@@ -25,6 +25,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nn = s => String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const bare = s => nn(s).replace(/^(the|a|an) /, '');
+  const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
   const slug = s => nn(s).replace(/ /g, '-').slice(0, 40);
   const hash = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const rng = seed => { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
@@ -90,7 +91,7 @@
     const gateAng = start; // the main exit (where the adventure opening begins) has the free gap
     const ex = exits.slice(0, 3).map((e, i) => {
       const ang = i === 0 ? gateAng : gateAng + Math.PI + (i - 1.5) * 0.5;
-      return { id: 'exit:' + slug(e.name), name: e.name.replace(/^(Out|Through) /, ''), text: e.text || '', x: 0.5 + Math.cos(ang) * 0.45, y: 0.53 + Math.sin(ang) * 0.42, ang, kind: 'exit', main: i === 0 };
+      return { id: 'exit:' + slug(e.name), name: cap(e.name.replace(/^(out|through) /i, '')), text: e.text || '', x: 0.5 + Math.cos(ang) * 0.43, y: 0.53 + Math.sin(ang) * 0.4, ang, kind: 'exit', main: i === 0 };
     });
     const locs = ((town && town.locations) || []).map(l => ({ name: l.name, type: l.type, text: l.text }));
     return { world, mode, hub, areas, exits: ex, gateAng, locs, rumors: (town && town.rumors) || [], shrine: '', townDesc: (town && town.desc) || '', townRegion: '' };
@@ -152,7 +153,8 @@
   }
   function addTrail(e, name, floor) {
     const id = 'x:' + slug(name);
-    let t = e.trail.find(x => x.id === id);
+    const sl = id.slice(2), part = (a, b) => b.length >= 5 && ('-' + a + '-').includes('-' + b + '-');
+    let t = e.trail.find(x => x.id === id) || e.trail.find(x => (x.floor || 0) === (floor || 0) && (part(x.id.slice(2), sl) || part(sl, x.id.slice(2)))); // "Lights Out in Dimwater" and "Dimwater" are one place
     if (!t) { t = { id, name: String(name).slice(0, 40), floor: floor || 0 }; e.trail.push(t); if (e.trail.length > 30) e.trail.splice(0, e.trail.length - 30); }
     return t;
   }
@@ -176,10 +178,13 @@
       const to = o.travel.to === 'town' ? 'town' : (geo.areas.find(x => x.id === o.travel.to) || {}).id;
       if (to) moved = to;
     }
+    // the same scene name as before means the party has not gone anywhere (the Table DM keeps the adventure's name as the scene while the party is still in town)
+    const sameScene = !!(before && before.scene && e.at && nn(before.scene) === nn(o && o.scene || ''));
     if (!moved && o && o.scene) {
       const p = placeOfScene(geo, o.scene);
       if (p && p.id) moved = p.id;
       else if (p && p.floor) { e.floors[p.floor] = 1; if (p.floor > 1) moved = 'floor'; }
+      else if (p && p.other && sameScene) { /* stays where it is */ }
       else if (p && p.other && !(floor > 1) && e.at === 'town' && !(o.travel) && (' ' + nn(text) + ' ').includes(' ' + bare(geo.hub.name).split(' ')[0] + ' ')) moved = 'town'; // a tavern or square inside town that the books don't list
       else if (p && p.other && !(floor > 1)) { const t = addTrail(e, p.other, 0); moved = t.id; }
       else if (p && p.other && floor > 1) { addTrail(e, p.other, floor); moved = 'floor'; }
@@ -375,7 +380,7 @@
     const sel = SEL[gid] && placeById(geo, e, SEL[gid]) ? SEL[gid] : (e.at && e.at !== 'floor' && placeById(geo, e, e.at) ? e.at : 'town');
     const trail = trailPos(geo, e);
     const marks = [];
-    const mk = (p, ic, col, label, cls) => marks.push(`<button class="wm-pin ${cls || ''} ${sel === p.id ? 'sel' : ''}" data-wmsel="${esc(p.id)}" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" aria-label="${esc(label)}">${icon(ic, col)}<span>${esc(short(p.name))}</span></button>`);
+    const mk = (p, ic, col, label, cls) => marks.push(`<button class="wm-pin ${cls || ''} ${sel === p.id ? 'sel' : ''} ${p.x > 0.84 ? 'er' : p.x < 0.16 ? 'el' : ''}" data-wmsel="${esc(p.id)}" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" aria-label="${esc(label)}">${icon(ic, col)}<span>${esc(short(p.name))}</span></button>`);
     mk(geo.hub, 'town', '#f2d27a', geo.hub.name + ', explored', 'seen');
     for (const a of geo.areas) {
       if (e.seen[a.id]) mk(a, e.cleared[a.id] ? 'flag' : 'skull', e.cleared[a.id] ? '#8fe08a' : '#f0e6d2', a.name + (e.cleared[a.id] ? ', boss defeated' : ', explored'), 'seen');
@@ -408,7 +413,7 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
   }
   const KINDWORD = { leaf: 'Materials to gather', kit: 'A sealed kit', chest: 'A hidden cache' }; // what is in a spot stays secret until it is searched
   const short = s => String(s || '').replace(/^The /, '').replace(/ of the Thousand Peaks$/, '').slice(0, 22);
-  const spotKind = s => /survival|harvest|gather|herb|grove/i.test(s.check + ' ' + s.name) || (s.goods > 0 && s.coins === 0) ? 'leaf' : /medicine|kit|seal/i.test(s.check) ? 'kit' : 'chest';
+  const spotKind = s => /medicine|\bkit\b|seal/i.test(s.check) ? 'kit' : /survival|harvest|gather|herb|grove/i.test(s.check + ' ' + s.name) || (s.goods > 0 && s.coins === 0) ? 'leaf' : 'chest';
   function placeById(geo, e, id) {
     if (!id) return null;
     if (id === 'town') return geo.hub;
@@ -474,7 +479,7 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
       if (nb.length) h += `<p class="muted">The map also shows the way to ${nb.map(b => esc(b.name)).join(' and ')}.</p>`;
     } else if (a.hasHiddenMap) {
       const holder = chartHolder(g);
-      h += `<p class="muted">${esc(a.boss || 'The boss')} guards a hidden map of this area${e.cleared[a.id] ? '' : ': defeat it to see its treasure spots and gathering ground'}.</p>`;
+      h += `<p class="muted">${e.seen[a.id] && a.boss ? esc(a.boss) : 'The boss here'} guards a hidden map of this area${e.cleared[a.id] ? '' : ': defeat it to see its treasure spots and gathering ground'}.</p>`;
       if (holder) h += `<div class="chips"><button class="chip" data-wmchart="${esc(a.id)}">Read ${esc(holder.item.replace(/\s*×\d+$/, ''))} (${esc(holder.c.name)})</button></div>`;
       else h += `<p class="muted"><small>A ${esc(CHART[geo.world] || CHART.T)}, made at a crafting table, also maps one area.</small></p>`;
     }
@@ -551,7 +556,8 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
 .wm-box{position:relative;width:100%;max-width:560px;aspect-ratio:1/1;margin:0 auto;border:2px solid var(--line);border-radius:6px;overflow:hidden;background:#3a3e44}
 .wm-cv{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .wm-pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:0;padding:2px;min-width:30px;min-height:30px;background:none;border:0;color:#fff;cursor:pointer;z-index:2}
-.wm-pin span{font:600 10.5px/1.1 var(--bf);text-shadow:0 1px 0 #000,0 0 3px #000,1px 0 0 #000,-1px 0 0 #000;max-width:84px;text-align:center;white-space:normal}
+.wm-pin span{width:max-content;font:600 10.5px/1.1 var(--bf);text-shadow:0 1px 0 #000,0 0 3px #000,1px 0 0 #000,-1px 0 0 #000;max-width:84px;text-align:center;white-space:normal}
+.wm-pin.er{align-items:flex-end;transform:translate(-80%,-50%)}.wm-pin.el{align-items:flex-start;transform:translate(-20%,-50%)}.wm-pin.er span{text-align:right}.wm-pin.el span{text-align:left}
 .wm-pin.heard span{color:#c9ced4;font-style:italic}.wm-pin.trail span{display:none}.wm-pin.sel span{display:block;color:#ffe9a8}.wm-pin.sel svg{filter:drop-shadow(0 0 3px #ffe9a8)}
 .wm-spot{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:3px;z-index:1;cursor:pointer}.wm-spot.done{opacity:.35}
 .wm-you{position:absolute;transform:translate(-50%,-92%);z-index:3;pointer-events:none;width:22px;animation:wmb 1.4s ease-in-out infinite}.wm-you svg,.wm-you img{width:22px;height:auto;display:block;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #000)}

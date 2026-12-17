@@ -250,6 +250,8 @@
     // each die: start in the fist, thrown with a random push
     const D = dice.map((q, i) => { const r = q.f === 20 ? 8.2 : q.f === 6 ? 6.4 : 5.6; return { v: q.v, f: q.f, r, mx: q.f === 20 ? 9 : 7, mt: q.f === 20 ? 10 : 8, mb: q.f === 20 ? 9 : 7, x: 30, y: many ? 25 + i * 2 : 31 + i * 3, z: 6, vx: rnd(78, 104) - (many ? (i % 3) * 9 : i * 8), vy: rnd(-26, 26), vz: rnd(34, 58), ang: rnd(0, 6.28), w: rnd(9, 16) * (Math.random() < 0.5 ? -1 : 1), face: faceOf(q.f), flick: 0, sq: 1, rest: false, bounces: 0 }; });
     // dice push each other apart, so a handful never lands in one heap
+    /* Claude Duet, 2026-12-17: settled dice lie square, so on the final pass test the boxes, not circles, or corners overlap. */
+    const box = () => { for (let a = 0; a < D.length; a++) for (let b = a + 1; b < D.length; b++) { const A = D[a], B = D[b], min = A.r + B.r + 3, dx = B.x - A.x, dy = B.y - A.y, ox = min - Math.abs(dx), oy = min - Math.abs(dy); if (ox <= 0 || oy <= 0) continue; if (ox < oy) { const s = (dx >= 0 ? 1 : -1) * ox / 2; A.x -= s; B.x += s; } else { const s = (dy >= 0 ? 1 : -1) * oy / 2; A.y -= s; B.y += s; } } };
     const spread = all => { for (let a = 0; a < D.length; a++) for (let b = a + 1; b < D.length; b++) { const A = D[a], B = D[b]; if (!all && Math.abs(A.z - B.z) > 8) continue; const dx = B.x - A.x, dy = B.y - A.y, dist = Math.hypot(dx, dy) || 0.01, min = A.r + B.r + 1; if (dist >= min) continue; const pa = all || !A.rest, pb = all || !B.rest; if (!pa && !pb) continue; const k2 = (min - dist) / (pa && pb ? 2 : 1), nx = dx / dist, ny = dy / dist; if (pa) { A.x -= nx * k2; A.y -= ny * k2; } if (pb) { B.x += nx * k2; B.y += ny * k2; } } };
     const clamp = d => { d.x = Math.max(FX0 + d.mx, Math.min(FX1 - d.mx, d.x)); d.y = Math.max(FY0 + d.mt, Math.min(FY1 - d.mb, d.y)); };
     const SHAKE = o.quick ? 320 : 760, THROW = 160, MAXT = 2600, HOLD = o.quick ? 450 : 900;
@@ -259,6 +261,7 @@
       if (done) return; done = true;
       D.forEach(d => { d.rest = true; d.face = d.v; d.ang = 0; d.z = 0; d.sq = 1; clamp(d); });
       for (let n = 0; n < 6; n++) { spread(true); D.forEach(clamp); }
+      for (let n = 0; n < 20; n++) { box(); D.forEach(clamp); }
       draw(9999);
       showRes();
       const out = () => { el.style.transition = 'opacity .15s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 160); if (cur && cur.el === el) cur = null; resolveP(); };
