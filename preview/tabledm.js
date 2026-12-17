@@ -2098,14 +2098,19 @@ function words(s, n) {
     /* Claude, 2026-12-12 (class powers): a cantrip is one attack a turn; only Eldritch Blast adds beams (1/2/3/4 at 1/5/11/17).
        Casters used to get both more dice and more attacks. Sinful One is a weapon warrior (Extra Attack at 5), not a caster.
        Cultivator's Qi Strike gives a bonus unarmed strike, like the Monk. Bards fight with a weapon. */
-    if (/warlock/i.test(cls)) return lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+    if (/warlock/i.test(cls)) return (pickedCantrip(c) || 'Eldritch Blast') !== 'Eldritch Blast' ? 1 : lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1; // Claude Duet, 2026-12-17: beams only for Eldritch Blast
     if (/wizard|sorcerer|cleric|druid|bard/i.test(cls)) return 1;
     if (/rogue/i.test(cls)) return 1;
     if (/monk|cultivator/i.test(cls)) return lv >= 5 ? 3 : 2; // Claude, 2026-12-12: Martial Arts / Qi Strike bonus strike (+ Extra Attack at 5)
     return lv >= 5 ? 2 : 1;
   }
   // Claude, 2026-12-12 (playtest): casters' attacks read as weapon swings; now the line names the cantrip.
+  /* Claude Duet, 2026-12-17 (hero choices): spells picked at hero creation (choices.js). CH() is null in tests without choices.js. */
+  const CH = () => (typeof window !== 'undefined' && window.gocChoices) || null;
+  const knowsSp = (c, sp) => { const C = CH(); return !C || C.knows(c, sp); };
+  const pickedCantrip = c => { const C = CH(); return C ? C.atkCantrip(c) : ''; };
   function cantripOf(c) {
+    const pc = pickedCantrip(c); if (pc && /wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c || {}).cls || ''))) return pc;
     const k = String((c || {}).cls || '');
     return /wizard|sorcerer/i.test(k) ? 'Fire Bolt' : /warlock/i.test(k) ? 'Eldritch Blast' : /cleric/i.test(k) ? 'Sacred Flame' : /druid/i.test(k) ? 'Produce Flame' : /bard/i.test(k) ? 'Vicious Mockery' : ''; // Claude (helper), 2026-12-12: Bards mock
   }
@@ -2130,6 +2135,9 @@ function words(s, n) {
        modifier (a Cleric adds Wisdom from 8th, Potent Spellcasting). Eldritch Blast is 1d10 a beam, plus Charisma from 2nd
        (Agonizing Blast). Class dice from the books: Sin Die (Sinful One), Maw Die (Gorger), Qi Die (Cultivator). */
     const tierN = lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+    /* Claude Duet, 2026-12-17: a picked attack cantrip sets the die (Ray of Frost d8, Poison Spray d12...). Eldritch Blast keeps its beams. */
+    const pc = /wizard|sorcerer|cleric|druid|warlock|bard/i.test(cls) ? pickedCantrip(c) : '', pcd = pc && CH().ATK[pc];
+    if (pcd && pc !== 'Eldritch Blast' && !(pc === 'Vicious Mockery' && /bard/i.test(cls))) return tierN + pcd[0] + (/cleric/i.test(cls) && lv >= 8 ? sg(mod(s.wis)) : '');
     if (/wizard|sorcerer/i.test(cls)) return tierN + 'd10';
     if (/cleric/i.test(cls)) return tierN + 'd8' + (lv >= 8 ? sg(mod(s.wis)) : '');
     if (/druid/i.test(cls)) return tierN + 'd8';
@@ -2205,6 +2213,7 @@ function words(s, n) {
     const kOf = c => String((c && c.cls) || ''), lvOfC = c => Math.max(1, +(c && c.level) || 1);
     const clashSpell = c => {
       const k = kOf(c), lv = lvOfC(c);
+      if (lv < 3 && /wizard|sorcerer|bard/i.test(k) && CH()) { const p1 = CH().sp1Dmg(c); if (p1 !== undefined) return p1 ? p1[1] : ''; } // Claude Duet, 2026-12-17: the 1st-level spell they picked
       if (/wizard|sorcerer/i.test(k)) return lv >= 5 ? '8d6' : lv >= 3 ? '6d6' : '3d8';
       if (/cleric/i.test(k)) return lv >= 3 ? '5d6' : '4d6';
       if (/druid/i.test(k)) return lv >= 5 ? '3d10' : lv >= 3 ? '2d10' : '2d8';
@@ -2233,7 +2242,7 @@ function words(s, n) {
           if (/paladin/i.test(k) && lv >= 2 && first) extra += (await dice(tools, '2d8', c.name + ' Divine Smite')).total;
           if (/paladin/i.test(k) && lv >= 11) extra += (await dice(tools, '1d8', c.name + ' Improved Divine Smite')).total;
           if (/ranger/i.test(k) && lv >= 2) extra += (await dice(tools, '1d6', c.name + " Hunter's Mark")).total;
-          if (/warlock/i.test(k)) extra += (await dice(tools, '1d6', c.name + ' Hex')).total;
+          if (/warlock/i.test(k) && knowsSp(c, 'Hex')) extra += (await dice(tools, '1d6', c.name + ' Hex')).total;
           first = false;
           const total = Math.max(1, dmg.total + extra);
           foe.hp -= total;
@@ -2730,6 +2739,7 @@ function words(s, n) {
         if (lv >= 5 && living >= 2) return { name: 'Fireball', dice: (lv >= 9 ? 10 : lv >= 7 ? 9 : 8) + 'd6', area: 'dex', big: 1 };
         // Grok, 2026-12-12 (class powers): Scorching Ray is three rays at 2nd level, one more for each slot level above (PHB).
         if (lv >= 3) return { name: 'Scorching Ray', dice: '2d6', rays: lv >= 9 ? 6 : lv >= 7 ? 5 : lv >= 5 ? 4 : 3, big: lv >= 5 ? 1 : 0 };
+        const p1 = CH() && CH().sp1Dmg(c); if (p1 === null) return null; if (p1) return { name: p1[0], dice: p1[1] }; // Claude Duet, 2026-12-17: the 1st-level spell they picked
         return { name: 'Chromatic Orb', dice: '3d8' };
       }
       if (isK(c, /cleric/i)) return lv >= 5 ? { name: 'Spirit Guardians', dice: Math.min(9, 3 + Math.floor((lv - 5) / 2)) + 'd8', area: 'aura', big: 1 } : { name: 'Guiding Bolt', dice: (lv >= 3 ? 5 : 4) + 'd6' };
@@ -2737,7 +2747,7 @@ function words(s, n) {
       if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: (lv >= 9 ? 5 : 3) + 'd10', big: 1, conc: 'dex' } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10', conc: 'con' } : { name: 'Thunderwave', dice: '2d8' };
       // Grok, 2026-12-12 (class powers): the Artificer opens with Catapult (3d8, +1d8 a slot level: 2nd-level slots at 5th, 3rd at 9th).
       if (isK(c, /artificer/i)) return { name: 'Catapult', dice: (lv >= 9 ? 5 : lv >= 5 ? 4 : 3) + 'd8', big: lv >= 9 ? 1 : 0 };
-      if (isK(c, /bard/i)) return lv >= 5 ? { name: 'Shatter', dice: '4d8', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8' } : { name: 'Dissonant Whispers', dice: '3d6' };
+      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() && CH().sp1Dmg(c); if (p1 === null) return null; if (p1) return { name: p1[0], dice: p1[1] }; } return lv >= 5 ? { name: 'Shatter', dice: '4d8', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8' } : { name: 'Dissonant Whispers', dice: '3d6' }; }
       return null;
     }
     // Healers keep one slot back for healing; wizards and sorcerers keep one back for Shield.
@@ -2754,7 +2764,7 @@ function words(s, n) {
           const lv = +c.level || 1, k = String(c.cls || '');
           const slots = lv >= 5 ? lv + 4 : lv + 1;
           if (/cleric|druid/i.test(k)) return { sp: 'Healing Word', die: '1d4', m: mod(c.stats.wis), max: slots };
-          if (/bard/i.test(k)) return { sp: 'Healing Word', die: '1d4', m: mod(c.stats.cha), max: slots };
+          if (/bard/i.test(k)) return knowsSp(c, 'Healing Word') ? { sp: 'Healing Word', die: '1d4', m: mod(c.stats.cha), max: slots } : knowsSp(c, 'Cure Wounds') ? { sp: 'Cure Wounds', die: '1d8', m: mod(c.stats.cha), max: slots } : null; // Claude Duet, 2026-12-17: only a Bard who picked a healing spell heals
           if (/paladin/i.test(k)) return { sp: 'Lay on Hands', pool: 5 * lv };
           if (/ranger/i.test(k) && lv >= 2) return { sp: 'Cure Wounds', die: '1d8', m: mod(c.stats.wis), max: lv };
           if (/artificer/i.test(k)) return { sp: 'Cure Wounds', die: '1d8', m: mod(c.stats.int), max: slotMax(c) }; // Grok, 2026-12-12: half-caster slots
@@ -3710,7 +3720,7 @@ function words(s, n) {
           lines.push(n + ' spends 1 Essence to Gorge and regains ' + (now - c.hp) + ' hit points (' + now + '/' + c.max + ').');
           c.hp = now;
         }
-        if (isK(c, /wizard|sorcerer/i) && !(st.healUse || {})[n + ':armor'] && 13 + mod(s.dex) > (+c.ac || 10) && slotsLeft(c) >= 1) {
+        if (isK(c, /wizard|sorcerer/i) && knowsSp(c, 'Mage Armor') && !(st.healUse || {})[n + ':armor'] && 13 + mod(s.dex) > (+c.ac || 10) && slotsLeft(c) >= 1) {
           spendSlot(c); useOne(c, 'armor');
           lines.push(n + ' has Mage Armor up (AC ' + (13 + mod(s.dex)) + ').');
         }
@@ -3830,7 +3840,7 @@ function words(s, n) {
             /* Claude (helper), 2026-12-12 (balance): Hex lasts an hour and moves to a new foe, so one pact slot covers every
                fight until the next rest (was a slot every fight, which left a Warlock nothing for later fights). */
             if (!fx[c.name + ':hex'] && useCount(c, 'hex') > 0) fx[c.name + ':hex'] = true;
-            if (!fx[c.name + ':hex'] && slotsLeft(c) >= 1) { fx[c.name + ':hex'] = true; spendSlot(c); useOne(c, 'hex'); bonusTxt += ' (' + r.who + ' lays a Hex on ' + tgt.name + ')'; }
+            if (!fx[c.name + ':hex'] && slotsLeft(c) >= 1 && knowsSp(c, 'Hex')) { fx[c.name + ':hex'] = true; spendSlot(c); useOne(c, 'hex'); bonusTxt += ' (' + r.who + ' lays a Hex on ' + tgt.name + ')'; }
             if (fx[c.name + ':hex']) { const hx = await dice(tools, r.crit ? '2d6' : '1d6', r.who + ' Hex'); bonus += hx.total; bonusTxt += ', with ' + hx.total + ' from Hex'; }
           }
           if (c && isK(c, /sinful/i) && fx[c.name + ':indulge']) {
