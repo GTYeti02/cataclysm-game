@@ -44,6 +44,155 @@
   ];
   /* Races whose book says they speak "one other language of your choice" (t_00c_races.md, p_00c_races.md). */
   const LANG_RACES = ['Rustborn', 'Glowkin', 'Synth', 'Vatborn', 'Splicekin', 'Mycelid', 'Hollowborn', 'Beastblood'];
+  /* Claude Duet, 2026-12-17 (hero choices, part 2): cantrips, 1st-level spells and starting gear picked at hero creation.
+     SP: every spell a hero can pick, [short rules text, classes, age (T, P or both)]. ATK: attack cantrips, [die, type]. */
+  const SP = {
+    // cantrips
+    'Acid Splash': ['Attack: 1d6 acid to one or two creatures standing together (Dex save).', 'Sorcerer Wizard Artificer'],
+    'Chill Touch': ['Attack: 1d8 necrotic, 120 feet. The target can\u2019t regain hit points until your next turn.', 'Sorcerer Warlock Wizard'],
+    'Dancing Lights': ['Up to four floating lights you can move.', 'Bard Sorcerer Wizard'],
+    'Druidcraft': ['Small nature tricks: predict the weather, make a flower bloom.', 'Druid'],
+    'Eldritch Blast': ['Attack: 1d10 force beam, 120 feet. More beams at 5th, 11th and 17th level.', 'Warlock'],
+    'Fire Bolt': ['Attack: 1d10 fire, 120 feet.', 'Sorcerer Wizard Artificer'],
+    'Guidance': ['A touched ally adds 1d4 to one ability check.', 'Cleric Druid'],
+    'Light': ['An object shines like a torch for an hour.', 'Bard Cleric Sorcerer Wizard Artificer'],
+    'Mage Hand': ['A floating hand that can lift 10 pounds.', 'Bard Sorcerer Warlock Wizard Artificer'],
+    'Mending': ['Repairs a small break or tear.', 'Bard Cleric Druid Sorcerer Wizard Artificer'],
+    'Message': ['Whisper to a creature 120 feet away; it can answer.', 'Bard Sorcerer Wizard Artificer'],
+    'Minor Illusion': ['A sound or a small still image.', 'Bard Sorcerer Warlock Wizard'],
+    'Poison Spray': ['Attack: 1d12 poison, 10 feet (Con save).', 'Druid Sorcerer Warlock Wizard Artificer'],
+    'Prestidigitation': ['Small magic tricks: clean, warm, flavor, spark.', 'Bard Sorcerer Warlock Wizard Artificer'],
+    'Produce Flame': ['Attack: 1d8 fire, thrown 30 feet. Also a light in your hand.', 'Druid'],
+    'Ray of Frost': ['Attack: 1d8 cold, 60 feet. Slows the target 10 feet.', 'Sorcerer Wizard Artificer'],
+    'Resistance': ['A touched ally adds 1d4 to one saving throw.', 'Cleric Druid'],
+    'Sacred Flame': ['Attack: 1d8 radiant, 60 feet (Dex save, cover doesn\u2019t help).', 'Cleric'],
+    'Shillelagh': ['Your club or staff hits with your Wisdom and deals 1d8.', 'Druid'],
+    'Shocking Grasp': ['Attack: 1d8 lightning, touch. Advantage against metal armor; no reactions for the target.', 'Sorcerer Wizard Artificer'],
+    'Spare the Dying': ['Stabilizes a dying creature you touch.', 'Cleric'],
+    'Thaumaturgy': ['Booming voice, flickering flames, trembling ground.', 'Cleric'],
+    'Thorn Whip': ['Attack: 1d6 piercing, 30 feet, and pull the target 10 feet.', 'Druid'],
+    'True Strike': ['Advantage on your next attack against one target.', 'Bard Sorcerer Warlock Wizard'],
+    'Vicious Mockery': ['Attack: 1d4 psychic (Wis save) and the target has disadvantage on its next attack.', 'Bard'],
+    'Arcane Spark': ['Attack: 1d8 lightning, 60 feet. Advantage against metal armor.', 'Sorcerer Wizard Artificer'],
+    'Chilling Breath': ['Attack: 1d6 cold in a 15-foot cone (Con save) and slows foes 10 feet.', 'Druid Sorcerer Warlock Wizard'],
+    'Flicker': ['Bonus action: advantage on Stealth, and the first attack against you has disadvantage.', 'Bard Sorcerer Warlock Wizard'],
+    'Soothe': ['A willing creature adds 1d4 to a Wisdom save and resists psychic damage.', 'Bard Cleric Druid'],
+    'Static Touch': ['Attack: 1d10 lightning, touch. A construct loses its reactions.', 'Sorcerer Wizard Artificer', 'T'],
+    'Ping': ['Learn where every construct, machine and implant within 60 feet is.', 'Bard Wizard Artificer', 'T'],
+    'Qi Bolt': ['Attack: 1d10 force, 60 feet. A target with Qi Points loses 1.', 'Cleric Druid Sorcerer Warlock Wizard', 'P'],
+    'Lotus Step': ['Bonus action: walk on water and jump twice as far this turn.', 'Bard Druid Sorcerer Wizard', 'P'],
+    // 1st-level spells
+    'Alarm': ['A ward that warns you when something enters an area.', 'Wizard'],
+    'Animal Friendship': ['A beast becomes friendly to you for a day.', 'Bard'],
+    'Armor of Agathys': ['5 temporary hit points; a creature that hits you takes 5 cold.', 'Warlock'],
+    'Bane': ['Up to three foes subtract 1d4 from attacks and saves.', 'Bard'],
+    'Burning Hands': ['Damage: 3d6 fire in a 15-foot cone (Dex save).', 'Sorcerer Wizard'],
+    'Charm Person': ['A humanoid treats you as a friend for an hour.', 'Bard Sorcerer Warlock Wizard'],
+    'Chromatic Orb': ['Damage: 3d8 of a type you choose, 90 feet.', 'Sorcerer Wizard'],
+    'Color Spray': ['Blinds weak creatures for a round.', 'Sorcerer Wizard'],
+    'Comprehend Languages': ['Understand any spoken or written language for an hour.', 'Bard Sorcerer Warlock Wizard'],
+    'Cure Wounds': ['Heal: a touched creature regains 1d8 plus your modifier.', 'Bard Artificer'],
+    'Detect Magic': ['Sense magic within 30 feet.', 'Bard Sorcerer Wizard Artificer'],
+    'Disguise Self': ['Change how you look for an hour.', 'Bard Sorcerer Wizard Artificer'],
+    'Dissonant Whispers': ['Damage: 3d6 psychic (Wis save); the target runs from you.', 'Bard'],
+    'Expeditious Retreat': ['Dash as a bonus action for 10 minutes.', 'Sorcerer Warlock Wizard Artificer'],
+    'Faerie Fire': ['Outlined creatures give advantage to attacks against them.', 'Bard Artificer'],
+    'False Life': ['Gain 1d4 + 4 temporary hit points.', 'Sorcerer Wizard Artificer'],
+    'Feather Fall': ['Up to five falling creatures drift down safely.', 'Bard Sorcerer Wizard Artificer'],
+    'Find Familiar': ['A spirit animal that scouts and helps you.', 'Wizard'],
+    'Fog Cloud': ['A 20-foot sphere of thick fog.', 'Sorcerer Wizard'],
+    'Grease': ['Slippery ground; creatures there may fall prone.', 'Wizard Artificer'],
+    'Healing Word': ['Heal: bonus action, a creature within 60 feet regains 1d4 plus your modifier.', 'Bard'],
+    'Hellish Rebuke': ['Reaction: the creature that hurt you takes 2d10 fire (Dex save).', 'Warlock'],
+    'Heroism': ['A touched ally is immune to fear and gains temporary hit points each turn.', 'Bard'],
+    'Hex': ['Your hits on the cursed target deal an extra 1d6 necrotic.', 'Warlock'],
+    'Hideous Laughter': ['A creature falls prone, laughing, and can\u2019t act (Wis save).', 'Bard Wizard'],
+    'Identify': ['Learn what a magic item does.', 'Bard Wizard Artificer'],
+    'Illusory Script': ['Write a message only chosen readers can see.', 'Bard Warlock Wizard'],
+    'Jump': ['A creature\u2019s jump distance triples for a minute.', 'Sorcerer Wizard Artificer'],
+    'Longstrider': ['A creature\u2019s speed rises by 10 feet for an hour.', 'Bard Wizard Artificer'],
+    'Mage Armor': ['Your AC becomes 13 + Dex for 8 hours when you wear no armor.', 'Sorcerer Wizard'],
+    'Magic Missile': ['Damage: three darts of 1d4 + 1 force that never miss.', 'Sorcerer Wizard'],
+    'Protection from Evil and Good': ['Fiends, undead and others have disadvantage against one ally.', 'Warlock Wizard'],
+    'Shield': ['Reaction: +5 AC until your next turn.', 'Sorcerer Wizard'],
+    'Silent Image': ['A moving illusion up to 15 feet across.', 'Bard Sorcerer Wizard'],
+    'Sleep': ['Puts 5d8 hit points of creatures to sleep.', 'Bard Sorcerer Wizard'],
+    'Speak with Animals': ['Talk with beasts for 10 minutes.', 'Bard'],
+    'Thunderwave': ['Damage: 2d8 thunder in a 15-foot cube and a push (Con save).', 'Bard Sorcerer Wizard'],
+    'Unseen Servant': ['An invisible helper does simple chores.', 'Bard Warlock Wizard'],
+    'Witch Bolt': ['Damage: 1d12 lightning, then 1d12 each turn you keep it up.', 'Sorcerer Warlock Wizard'],
+    'Blazing Shield': ['Reaction: resist fire and burn attackers for 2d6.', 'Sorcerer Wizard'],
+    'Earthen Grasp': ['A hand of earth restrains a creature and deals 1d6 a turn.', 'Wizard Artificer'],
+    'Echoing Strike': ['Your next hit deals 1d6 thunder, and 1d6 more next turn.', 'Bard'],
+    'Water Whip': ['Damage: 3d6 bludgeoning and pull or knock prone (Str save).', 'Sorcerer Wizard'],
+    'Holo Decoy': ['A hologram of you draws attacks away.', 'Bard Sorcerer Wizard Artificer', 'T'],
+    'Overclock': ['A touched machine or creature moves faster for a minute.', 'Sorcerer Wizard Artificer', 'T'],
+    'Paper Talisman': ['A paper ward that blocks one spell or curse.', 'Wizard', 'P']
+  };
+  const CANTRIP_NAMES = ['Acid Splash', 'Chill Touch', 'Dancing Lights', 'Druidcraft', 'Eldritch Blast', 'Fire Bolt', 'Guidance', 'Light', 'Mage Hand', 'Mending', 'Message', 'Minor Illusion', 'Poison Spray', 'Prestidigitation', 'Produce Flame', 'Ray of Frost', 'Resistance', 'Sacred Flame', 'Shillelagh', 'Shocking Grasp', 'Spare the Dying', 'Thaumaturgy', 'Thorn Whip', 'True Strike', 'Vicious Mockery', 'Arcane Spark', 'Chilling Breath', 'Flicker', 'Soothe', 'Static Touch', 'Ping', 'Qi Bolt', 'Lotus Step'];
+  const ATK = { 'Eldritch Blast': ['d10', 'force'], 'Fire Bolt': ['d10', 'fire'], 'Static Touch': ['d10', 'lightning'], 'Qi Bolt': ['d10', 'force'], 'Poison Spray': ['d12', 'poison'], 'Ray of Frost': ['d8', 'cold'], 'Chill Touch': ['d8', 'necrotic'], 'Shocking Grasp': ['d8', 'lightning'], 'Sacred Flame': ['d8', 'radiant'], 'Produce Flame': ['d8', 'fire'], 'Arcane Spark': ['d8', 'lightning'], 'Acid Splash': ['d6', 'acid'], 'Thorn Whip': ['d6', 'piercing'], 'Chilling Breath': ['d6', 'cold'], 'Vicious Mockery': ['d4', 'psychic'] };
+  /* 1st-level damage spells: what a 1st- or 2nd-level caster opens a fight with. */
+  const SP1DMG = { 'Chromatic Orb': '3d8', 'Magic Missile': '3d4+3', 'Burning Hands': '3d6', 'Water Whip': '3d6', 'Thunderwave': '2d8', 'Witch Bolt': '1d12', 'Dissonant Whispers': '3d6' };
+  const CANTRIP_N = { Bard: 2, Cleric: 3, Druid: 2, Sorcerer: 4, Warlock: 2, Wizard: 3, Artificer: 2 };
+  const SPELL1_N = { Bard: 4, Sorcerer: 2, Warlock: 2, Wizard: 6 };
+  const spList = (w, cls, cantrip) => Object.keys(SP).filter(n => CANTRIP_NAMES.includes(n) === !!cantrip && SP[n][1].split(' ').includes(cls) && (!SP[n][2] || SP[n][2] === w)).map(n => [n, SP[n][0]]);
+  /* What the random fill (companions, quick heroes) picks first, so an auto hero can still fight and heal. */
+  const SP_PREF = { cantrips: { Bard: [['Vicious Mockery']], Cleric: [['Sacred Flame', 'Qi Bolt']], Druid: [['Produce Flame', 'Thorn Whip', 'Poison Spray', 'Chilling Breath', 'Qi Bolt']], Sorcerer: [['Fire Bolt', 'Ray of Frost', 'Arcane Spark', 'Static Touch', 'Qi Bolt']], Warlock: [['Eldritch Blast']], Wizard: [['Fire Bolt', 'Ray of Frost', 'Arcane Spark', 'Static Touch', 'Qi Bolt']], Artificer: [['Fire Bolt', 'Ray of Frost', 'Arcane Spark', 'Static Touch']] },
+    spells1: { Bard: [['Healing Word', 'Cure Wounds'], ['Dissonant Whispers', 'Thunderwave']], Sorcerer: [['Mage Armor'], ['Chromatic Orb', 'Magic Missile', 'Burning Hands']], Warlock: [['Hex']], Wizard: [['Mage Armor'], ['Chromatic Orb', 'Magic Missile', 'Burning Hands'], ['Shield']] } };
+  /* Starting gear (a)/(b) picks. Each option: [name, text, patch]; patch rm lists kit keys to drop, add lists [key, stats] to add.
+     ac marks a pick that can change armor or shield, so the hero's starting AC is worked out from the kit. */
+  const GEAR = {
+    Barbarian: [{ id: 'gw', label: 'Starting weapon', opts: [['Greataxe', '1d12 slashing, heavy.', {}], ['Greatsword', '2d6 slashing, heavy.', { rm: ['greataxe'], add: [['greatsword', '2d6 slashing, heavy']] }], ['Maul', '2d6 bludgeoning, heavy.', { rm: ['greataxe'], add: [['maul', '2d6 bludgeoning, heavy']] }]] }],
+    Bard: [{ id: 'gw', label: 'Starting weapon', opts: [['Rapier', '1d8 piercing, finesse.', {}], ['Longsword', '1d8 slashing, versatile 1d10.', { rm: ['rapier'], add: [['longsword', '1d8 slashing, versatile 1d10']] }]] }],
+    Cleric: [{ id: 'garm', label: 'Starting armor', ac: 1, opts: [['Scale mail', 'AC 14 + Dex (max 2), with your shield +2.', {}], ['Leather armor', 'AC 11 + Dex, with your shield +2. Quieter, better for high Dex.', { rm: ['scale mail'], add: [['leather armor', 'AC 11 + Dex']] }]] },
+      { id: 'grng', label: 'Second weapon', opts: [['Light crossbow', '1d8 piercing, range 80/320.', {}], ['Spear', '1d6 piercing, thrown 20/60.', { rm: ['light crossbow'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] }],
+    Druid: [{ id: 'gw', label: 'Starting weapon', opts: [['Scimitar', '1d6 slashing, finesse.', {}], ['Quarterstaff', '1d6 bludgeoning, versatile 1d8.', { rm: ['scimitar'], add: [['quarterstaff', '1d6, versatile 1d8']] }]] }],
+    Fighter: [{ id: 'garm', label: 'Starting armor', ac: 1, opts: [['Chain mail', 'AC 16. Heavy: Stealth at disadvantage.', {}], ['Leather armor and longbow', 'AC 11 + Dex, and a longbow (1d8, 150/600). Best for a Dex fighter.', { rm: ['chain mail'], add: [['leather armor', 'AC 11 + Dex'], ['longbow', '1d8, 150/600, 20 arrows']] }]] },
+      { id: 'gwpn', label: 'Starting weapons', ac: 1, opts: [['Longsword and shield', '1d8 slashing and +2 AC.', {}], ['Greatsword', '2d6 slashing, two hands, no shield.', { rm: ['longsword', 'shield'], add: [['greatsword', '2d6 slashing, heavy']] }], ['Two shortswords', '1d6 piercing each, for two-weapon fighting, no shield.', { rm: ['longsword', 'shield'], add: [['shortsword', '×2, 1d6 piercing, light']] }]] },
+      { id: 'grng', label: 'Ranged or thrown', opts: [['Light crossbow', '1d8 piercing, range 80/320.', {}], ['Two handaxes', '1d6 slashing, thrown 20/60.', { rm: ['light crossbow'], add: [['handaxe', '×2, 1d6, thrown 20/60']] }]] }],
+    Monk: [{ id: 'gw', label: 'Starting weapon', opts: [['Shortsword', '1d6 piercing.', {}], ['Spear', '1d6 piercing, thrown 20/60, versatile 1d8.', { rm: ['shortsword'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] }],
+    Paladin: [{ id: 'gwpn', label: 'Starting weapons', ac: 1, opts: [['Longsword and shield', '1d8 slashing and +2 AC.', {}], ['Greatsword', '2d6 slashing, two hands, no shield.', { rm: ['longsword', 'shield'], add: [['greatsword', '2d6 slashing, heavy']] }]] },
+      { id: 'grng', label: 'Second weapon', opts: [['Five javelins', '1d6 piercing, thrown 30/120.', {}], ['Mace', '1d6 bludgeoning.', { rm: ['javelin'], add: [['mace', '1d6 bludgeoning']] }]] }],
+    Ranger: [{ id: 'garm', label: 'Starting armor', ac: 1, opts: [['Scale mail', 'AC 14 + Dex (max 2). Stealth at disadvantage.', {}], ['Leather armor', 'AC 11 + Dex. Quiet, better for high Dex.', { rm: ['scale mail'], add: [['leather armor', 'AC 11 + Dex']] }]] }],
+    Rogue: [{ id: 'gw', label: 'Starting weapon', opts: [['Rapier', '1d8 piercing, finesse.', {}], ['Shortsword', '1d6 piercing, finesse, light.', { rm: ['rapier'], add: [['shortsword', '1d6 piercing, finesse, light']] }]] }],
+    Sorcerer: [{ id: 'grng', label: 'Starting weapon', opts: [['Light crossbow', '1d8 piercing, range 80/320.', {}], ['Quarterstaff', '1d6 bludgeoning, versatile 1d8.', { rm: ['light crossbow'], add: [['quarterstaff', '1d6, versatile 1d8']] }]] }],
+    Warlock: [{ id: 'grng', label: 'Starting weapon', opts: [['Light crossbow', '1d8 piercing, range 80/320.', {}], ['Spear', '1d6 piercing, thrown 20/60.', { rm: ['light crossbow'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] }],
+    Wizard: [{ id: 'gw', label: 'Starting weapon', opts: [['Quarterstaff', '1d6 bludgeoning, versatile 1d8.', {}], ['Dagger', '1d4 piercing, finesse, thrown.', { rm: ['quarterstaff'], add: [['dagger', '1d4, finesse, thrown']] }]] }],
+    'Sinful One': [{ id: 'garm', label: 'Starting armor', ac: 1, opts: [['Scale mail', 'AC 14 + Dex (max 2).', {}], ['Leather armor and shield', 'AC 11 + Dex, +2 for the shield.', { rm: ['scale mail'], add: [['leather armor', 'AC 11 + Dex'], ['shield', '+2 AC']] }]] },
+      { id: 'gwpn', label: 'Starting weapons', opts: [['Longsword', '1d8 slashing, versatile 1d10.', {}], ['Two spears', '1d6 piercing each, thrown 20/60.', { rm: ['longsword'], add: [['spear', '×2, 1d6 piercing, thrown 20/60, versatile 1d8']] }]] },
+      { id: 'gpack', label: 'Pack', opts: [["Priest's pack", 'Candles, alms box, incense, vestments, rations.', {}], ["Explorer's pack", 'Bedroll, rope, torches, rations, waterskin.', { rm: ["priest's pack"], add: [["explorer's pack"]] }]] }],
+    Gorger: [{ id: 'garm', label: 'Starting armor', ac: 1, opts: [['Hide armor and shield', 'AC 12 + Dex (max 2), +2 for the shield.', {}], ['Scale mail', 'AC 14 + Dex (max 2), hands free for a big weapon.', { rm: ['hide armor', 'shield'], add: [['scale mail', 'AC 14 + Dex, max 2']] }]] },
+      { id: 'gwpn', label: 'Starting weapon', opts: [['Battleaxe', '1d8 slashing, versatile 1d10.', {}], ['Two handaxes', '1d6 slashing, thrown 20/60.', { rm: ['battleaxe'], add: [['handaxe', '×2, 1d6, thrown 20/60']] }]] }],
+    Cultivator: [{ id: 'gwpn', label: 'Starting weapon', opts: [['Quarterstaff', '1d6 bludgeoning, versatile 1d8.', {}], ['Longsword', '1d8 slashing, versatile 1d10.', { rm: ['quarterstaff'], add: [['longsword', '1d8 slashing, versatile 1d10']] }], ['Spear', '1d6 piercing, thrown 20/60.', { rm: ['quarterstaff'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] }]
+  };
+  /* The class kit with the gear picks applied: [[key, stats], ...]. */
+  function kit(cls, rc, base) {
+    let K = (base || []).map(x => x.slice());
+    for (const g of (GEAR[cls] || [])) {
+      const o = g.opts.find(x => x[0] === (rc || {})[g.id]); const p = o && o[2]; if (!p) continue;
+      if (p.rm) K = K.filter(x => !p.rm.includes(x[0]));
+      if (p.add) K.push(...p.add.map(x => x.slice()));
+    }
+    return K;
+  }
+  /* Starting AC from the kit when a gear pick changed armor or shield; null otherwise (the class's usual AC stands). */
+  const ARM = { 'chain mail': [16, 0], 'scale mail': [14, 2], 'leather armor': [11, 99], 'studded leather': [12, 99], 'hide armor': [12, 2] };
+  function kitAC(cls, rc, base, dex) {
+    if (!(GEAR[cls] || []).some(g => g.ac && (rc || {})[g.id] && g.opts[0][0] !== rc[g.id])) return null;
+    const K = kit(cls, rc, base), a = K.find(x => ARM[x[0]]), dx = Math.floor(((+dex || 10) - 10) / 2);
+    return (a ? ARM[a[0]][0] + Math.min(dx, ARM[a[0]][1]) : 10 + dx) + (K.some(x => x[0] === 'shield') ? 2 : 0);
+  }
+  /* The attack cantrip a caster uses in fights: the strongest attack cantrip picked, or '' when none was picked. */
+  const dieN = d => +String(d).slice(1);
+  function atkCantrip(c) {
+    const L = ((c && c.rc) || {}).cantrips; if (!Array.isArray(L)) return '';
+    return L.filter(n => ATK[n]).sort((a, b) => dieN(ATK[b][0]) - dieN(ATK[a][0]))[0] || '';
+  }
+  /* Does the hero know this spell? Heroes made before spell picks (no list) know their class's usual spells. */
+  function knows(c, sp) { const rc = (c && c.rc) || {}, L = [...(Array.isArray(rc.spells1) ? rc.spells1 : []), ...(Array.isArray(rc.cantrips) ? rc.cantrips : [])]; return !Array.isArray(rc.spells1) || L.includes(sp); }
+  /* The 1st-level damage spell a low-level caster opens with: [name, dice] or null. */
+  const avg = e => { const m = String(e).match(/^(\d+)d(\d+)(?:\+(\d+))?/); return m ? m[1] * (+m[2] + 1) / 2 + (+m[3] || 0) : 0; };
+  function sp1Dmg(c) { const L = ((c && c.rc) || {}).spells1; if (!Array.isArray(L)) return undefined; const n = L.filter(x => SP1DMG[x]).sort((a, b) => avg(SP1DMG[b]) - avg(SP1DMG[a]))[0]; return n ? [n, SP1DMG[n]] : null; }
   const o = (list, desc) => list.map(x => Array.isArray(x) ? { v: x[0], t: x[1] || '' } : { v: x, t: desc || '' });
   const lang = (w, race) => ({ id: 'lang', grp: 'race', label: 'Extra language', help: race + 's speak one other language of your choice.', opts: o(LANG[w] || LANG.T) });
 
@@ -104,7 +253,7 @@
     if (race === 'Human' || LANG_RACES.includes(race) || /one other language of your choice/.test(opt.langText || '')) out.push(lang(w, race));
     const V = (VARS[w] || {})[race];
     if (V) {
-      out.push({ id: 'variant', grp: 'race', label: 'Race variant (optional)', help: 'A variant replaces one trait of your race.', opts: [{ v: 'None', t: 'Keep every trait as written.' }, ...V.map(x => ({ v: x[0], t: 'Replaces ' + x[1] + '. ' + x[2] }))] });
+      out.push({ id: 'variant', grp: 'race', def: 'None', label: 'Race variant (optional)', help: 'A variant replaces one trait of your race.', opts: [{ v: 'None', t: 'Keep every trait as written.' }, ...V.map(x => ({ v: x[0], t: 'Replaces ' + x[1] + '. ' + x[2] }))] });
       if (variant === 'Combat Chassis') out.push({ id: 'cweap', grp: 'race', label: 'Combat Chassis: martial weapon', help: 'You are proficient with one martial weapon.', opts: o(MARTIAL) });
       if (variant === 'Thin Blood') out.push({ id: 'thin', grp: 'race', n: 2, label: 'Thin Blood: two skills', help: 'You gain proficiency in two skills of your choice.', opts: o(skills) });
       if (variant === 'Unstable') out.push({ id: 'cantrip', grp: 'race', label: 'Unstable: sorcerer cantrip', help: 'You know one sorcerer cantrip.', opts: o(SORC_CANTRIPS) });
@@ -119,12 +268,17 @@
     if (cls === 'Cultivator') out.push({ id: 'manual', grp: 'class', label: 'Technique manual', help: 'You start with a Mortal-grade technique manual of your choice.', opts: o(MORTAL) });
     if (cls === 'Rogue') out.push({ id: 'exp', grp: 'skills', n: 2, label: 'Expertise', help: 'Choose two of your skills (or thieves\u2019 tools). Your proficiency bonus is doubled for them.', opts: o([...(opt.has || []), "Thieves' tools"]) });
     // background
+    /* Claude Duet, 2026-12-17: spells and starting gear (gear picks start on option (a), so they never block Next). */
+    if (CANTRIP_N[cls]) { const cl = spList(w, cls, 1), need = /Cleric|Druid|Sorcerer|Warlock|Wizard/.test(cls) ? cl.map(x => x[0]).filter(x => ATK[x]) : null;
+      out.push({ id: 'cantrips', grp: 'class', n: CANTRIP_N[cls], label: 'Cantrips', help: 'Spells you can cast at will.' + (need ? ' Pick at least one attack cantrip (it says Attack); in fights you use the strongest one.' : ''), opts: o(cl), pref: SP_PREF.cantrips[cls], need }); }
+    if (SPELL1_N[cls]) out.push({ id: 'spells1', grp: 'class', n: SPELL1_N[cls], label: cls === 'Wizard' ? 'Spellbook: 1st-level spells' : '1st-level spells known', help: cls === 'Wizard' ? 'The spells written in your spellbook.' : 'The spells you know. You learn more as you level up.', opts: o(spList(w, cls, 0)), pref: SP_PREF.spells1[cls] });
+    for (const g of (GEAR[cls] || [])) out.push({ id: g.id, grp: 'class', label: g.label, help: 'Starting equipment: pick one.', def: g.opts[0][0], opts: o(g.opts.map(x => [x[0], x[1]])) });
     if (opt.bg === 'Pit Fighter') out.push({ id: 'game', grp: 'bg', label: 'Pit Fighter: gaming set', help: 'One type of gaming set.', opts: o(GAMING) });
     // keep only picks that still exist in the list
     return out;
   }
   const val = (rc, d) => rc && rc[d.id];
-  const ok1 = (rc, d) => { const v = val(rc, d); if (d.id === 'variant' && !v) return true; /* optional: no pick means None */ return d.n ? Array.isArray(v) && v.length === d.n && v.every(x => d.opts.some(y => y.v === x)) : !!v && d.opts.some(y => y.v === v); };
+  const ok1 = (rc, d) => { const v = val(rc, d); if (d.def && !v) return true; /* optional: no pick means the default (None, or gear option (a)) */ return d.n ? Array.isArray(v) && v.length === d.n && v.every(x => d.opts.some(y => y.v === x)) && (!d.need || v.some(x => d.need.includes(x))) : !!v && d.opts.some(y => y.v === v); };
   function missing(list, rc, grp) { return list.filter(d => (!grp || d.grp === grp) && !ok1(rc, d)); }
   function toggle(list, rc, id, v) {
     const d = list.find(x => x.id === id); if (!d) return rc;
@@ -132,13 +286,14 @@
     else rc[id] = v;
     return rc;
   }
-  function html(list, rc, grp, esc) {
+  function html(list, rc, grp, esc, attr) {
+    attr = attr || 'hbch';
     const L = list.filter(d => d.grp === grp); if (!L.length) return '';
     return '<div class="card hbch" style="margin-top:8px"><b>Your choices</b>' + L.map(d => {
-      const v = val(rc, d) || (d.id === 'variant' ? 'None' : ''), sel = x => d.n ? (Array.isArray(v) && v.includes(x)) : v === x;
+      const v = val(rc, d) || d.def || '', sel = x => d.n ? (Array.isArray(v) && v.includes(x)) : v === x;
       const picked = d.n ? (Array.isArray(v) ? v : []) : (v ? [v] : []), info = picked.map(p => (d.opts.find(x => x.v === p) || {}).t).filter(Boolean);
       return '<div style="margin-top:10px"><div><b>' + esc(d.label) + '</b>' + (ok1(rc, d) ? ' \u2713' : '') + ' <span class="muted" style="font-size:13px">' + esc(d.help) + (d.n ? ' (' + (picked.length) + '/' + d.n + ')' : '') + '</span></div>' +
-        '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' + d.opts.map(x => '<button class="chip ' + (sel(x.v) ? 'on' : '') + '" data-hbch="' + esc(d.id) + '" data-v="' + esc(x.v) + '" aria-pressed="' + sel(x.v) + '">' + esc(x.v) + '</button>').join('') + '</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' + d.opts.map(x => '<button class="chip ' + (sel(x.v) ? 'on' : '') + '" data-' + attr + '="' + esc(d.id) + '" data-v="' + esc(x.v) + '" aria-pressed="' + sel(x.v) + '">' + esc(x.v) + '</button>').join('') + '</div>' +
         (info.length ? '<div class="muted" style="font-size:13px;margin-top:4px">' + info.map(esc).join('<br>') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
   }
@@ -149,7 +304,11 @@
     for (const d of list) {
       if (ok1(rc, d)) continue;
       if (d.id === 'variant') { rc.variant = 'None'; continue; }
-      if (d.n) { const pool = d.opts.map(x => x.v).sort(() => Math.random() - .5); rc[d.id] = pool.slice(0, d.n); }
+      if (d.n) {
+        const all = d.opts.map(x => x.v), first = [];
+        for (const g of (d.pref || [])) { const can = g.filter(x => all.includes(x) && !first.includes(x)); if (can.length && first.length < d.n) first.push(pickR(can)); }
+        const pool = all.filter(x => !first.includes(x)).sort(() => Math.random() - .5); rc[d.id] = [...first, ...pool].slice(0, d.n);
+      }
       else rc[d.id] = pickR(d.opts).v;
     }
     return rc;
@@ -198,6 +357,7 @@
     if (T.includes('Avian')) extra.push('glide');
     if (rc.variant === 'Burrower') extra.push('burrow 10 feet');
     if (rc.variant === 'Reefbreaker') extra.push('swim 40 feet');
+    if ([11, 17].some(l => rc['evo' + l] === 'Feral' && evoStage(rc, l, 'Feral') === 2)) { b = b.replace(/^\d+/, m => String(+m + 10)); extra.push('climb ' + (b.match(/^\d+/) || ['40'])[0] + ' feet'); }
     return b + (extra.length ? ', ' + extra.join(', ') : '');
   }
   /* The natural weapon item, for the pack (Splicekin without Chimera). */
@@ -231,6 +391,77 @@
     if (rc.manual) L.push(['Technique: ' + rc.manual, (MORTAL.find(m => m[0] === rc.manual) || [])[1] || '']);
     if (Array.isArray(rc.exp)) L.push(['Expertise', rc.exp.join(' and ') + ': proficiency bonus doubled.']);
     if (rc.game) L.push(['Gaming set', rc.game + '.']);
+    if (Array.isArray(rc.cantrips)) { const a = atkCantrip(c); L.push(['Cantrips', rc.cantrips.join(', ') + '.' + (a ? ' Attack cantrip in fights: ' + a + '.' : '')]); }
+    if (Array.isArray(rc.spells1)) L.push([c.cls === 'Wizard' ? 'Spellbook (1st level)' : '1st-level spells', rc.spells1.join(', ') + '.']);
+    L.push(...lvLines(c));
+    return L;
+  }
+  /* Claude Duet, 2026-12-17 (hero choices, part 3): picks that come with a level up. Stored in c.rc like the creation picks;
+     lvDefs lists the ones due by the hero's level, lvApply puts them into play once (rc.lvDone keeps what was applied). */
+  const LV_STYLE = { Paladin: ['Defense', 'Dueling', 'Great Weapon Fighting', 'Protection'], Ranger: ['Archery', 'Defense', 'Dueling', 'Two-Weapon Fighting'], 'Sinful One': ['Defense', 'Dueling', 'Great Weapon Fighting', 'Two-Weapon Fighting'] };
+  const EVO = {
+    Brute: ['Your size becomes Medium and your Strength increases by 1. Your unarmed strikes deal 1d6.', 'Resistance to bludgeoning damage; you count as Large for grappling.', 'Your size becomes Large, Strength +2 (max 22), and your reach grows 5 feet.'],
+    Sly: ['Proficiency in Stealth and Sleight of Hand (expertise if already proficient).', 'You see invisible creatures within 30 feet.', 'Turn invisible as an action until you attack or cast, once per short rest.'],
+    Mystic: ['You learn two sorcerer cantrips (Charisma).', 'Cast misty step once per long rest without a slot.', 'Cast counterspell once per long rest without a slot.'],
+    Feral: ['Your bite is a natural weapon (1d8 piercing); a hit heals you by your proficiency bonus once a turn.', 'Speed +10 feet, and you climb as fast as you walk.', 'A breath weapon: 30-foot cone, 8d6, Dexterity save, once per short rest.']
+  };
+  const PACTS = [['Pact of the Chain', 'A familiar of a special form serves you.'], ['Pact of the Blade', 'You summon a pact weapon and are proficient with it.'], ['Pact of the Tome', 'A Book of Shadows gives you three cantrips from any class.']];
+  const CANT_LV = [4, 10];
+  const evoOrder = rc => [5, 11, 17].map(l => rc['evo' + l]).filter(Boolean);
+  const evoStage = (rc, lv, path) => [5, 11, 17].filter(l => l < lv && rc['evo' + l] === path).length + 1;
+  function lvDefs(w, c, opt) {
+    c = c || {}; opt = opt || {};
+    const rc = c.rc || {}, lv = +c.level || 1, cls = c.cls, out = [];
+    if (LV_STYLE[cls] && lv >= 2) out.push({ id: 'style', grp: 'lv', lv: 2, label: 'Fighting Style (level 2)', help: 'You adopt a style of fighting.', opts: o(STYLES.filter(s => LV_STYLE[cls].includes(s[0]))) });
+    if (SPELL1_N[cls] && lv >= 2 && Array.isArray(rc.spells1)) out.push({ id: 'sp2', grp: 'lv', lv: 2, n: cls === 'Wizard' ? 2 : 1, label: cls === 'Wizard' ? 'Spellbook: new spells (level 2)' : 'New spell (level 2)', help: cls === 'Wizard' ? 'Copy two more spells into your spellbook.' : 'You learn one more spell.', opts: o(spList(w, cls, 0).filter(x => !rc.spells1.includes(x[0]) || (rc.sp2 || []).includes(x[0]))) });
+    if (cls === 'Warlock' && lv >= 3) out.push({ id: 'pact', grp: 'lv', lv: 3, label: 'Pact Boon (level 3)', help: 'Your patron grants a gift.', opts: o(PACTS) });
+    if (cls === 'Bard' && lv >= 3) out.push({ id: 'exp3', grp: 'lv', lv: 3, n: 2, label: 'Expertise (level 3)', help: 'Two of your skills: proficiency bonus doubled.', opts: o((opt.has || c.skills || []).filter(x => !(c.exp || []).includes(x) || (rc.exp3 || []).includes(x))) });
+    if (cls === 'Rogue' && lv >= 6) out.push({ id: 'exp6', grp: 'lv', lv: 6, n: 2, label: 'Expertise (level 6)', help: 'Two more skills (or thieves\u2019 tools): proficiency bonus doubled.', opts: o([...(opt.has || c.skills || []), "Thieves' tools"].filter(x => !(c.exp || []).includes(x) || (rc.exp6 || []).includes(x))) });
+    if (cls === 'Bard' && lv >= 10) out.push({ id: 'exp10', grp: 'lv', lv: 10, n: 2, label: 'Expertise (level 10)', help: 'Two more skills: proficiency bonus doubled.', opts: o((opt.has || c.skills || []).filter(x => !(c.exp || []).includes(x) || (rc.exp10 || []).includes(x))) });
+    if (cls === 'Ranger') for (const [k, l, wh] of [['foe6', 6, 'foe'], ['terrain6', 6, 'terrain'], ['terrain10', 10, 'terrain'], ['foe14', 14, 'foe']]) if (lv >= l) {
+      const taken = ['foe', 'foe6', 'foe14', 'terrain', 'terrain6', 'terrain10'].filter(x => x !== k).map(x => rc[x]);
+      out.push({ id: k, grp: 'lv', lv: l, label: (wh === 'foe' ? 'Another favored enemy' : 'Another favored terrain') + ' (level ' + l + ')', help: wh === 'foe' ? 'Advantage to track and recall facts about them.' : 'Travel and foraging there are easier.', opts: o((wh === 'foe' ? ENEMIES : TERRAIN).filter(x => !taken.includes(x))) });
+    }
+    if (CANTRIP_N[cls] && Array.isArray(rc.cantrips)) for (const l of CANT_LV) if (lv >= l) out.push({ id: 'cant' + l, grp: 'lv', lv: l, label: 'New cantrip (level ' + l + ')', help: 'You learn one more cantrip.', opts: o(spList(w, cls, 1).filter(x => !rc.cantrips.includes(x[0]) || rc['cant' + l] === x[0])) });
+    if (c.race === 'Spawnling') for (const l of [5, 11, 17]) if (lv >= l) {
+      out.push({ id: 'evo' + l, grp: 'lv', lv: l, label: 'Evolution (level ' + l + ')', help: 'Choose a path. Taking a path again gives its next stage.', opts: Object.keys(EVO).filter(p => evoStage(rc, l, p) <= 3).map(p => ({ v: p, t: 'Stage ' + evoStage(rc, l, p) + ': ' + EVO[p][evoStage(rc, l, p) - 1] })) });
+      if (rc['evo' + l] === 'Mystic' && evoStage(rc, l, 'Mystic') === 1) out.push({ id: 'evoC', grp: 'lv', lv: l, n: 2, label: 'Mystic: two sorcerer cantrips', help: 'Charisma is your spellcasting ability for them.', opts: o(spList(w, 'Sorcerer', 1)) });
+      if (rc['evo' + l] === 'Feral' && evoStage(rc, l, 'Feral') === 3) out.push({ id: 'evoB', grp: 'lv', lv: l, label: 'Feral: breath weapon', help: 'The damage type of your breath.', opts: o(['Acid', 'Fire', 'Cold', 'Poison']) });
+    }
+    return out;
+  }
+  /* Put level picks into play: skills, expertise, Strength, cantrips and spells, pack items. Each applies once. */
+  function lvApply(c) {
+    if (!c) return c; const rc = c.rc = c.rc || {}, done = rc.lvDone = rc.lvDone || [];
+    const once = (k, f) => { if (rc[k] != null && !done.includes(k + ':' + JSON.stringify(rc[k]))) { f(rc[k]); done.push(k + ':' + JSON.stringify(rc[k])); } };
+    once('sp2', v => { rc.spells1 = [...new Set([...(rc.spells1 || []), ...v])]; });
+    for (const l of CANT_LV) once('cant' + l, v => { rc.cantrips = [...new Set([...(rc.cantrips || []), v])]; });
+    for (const k of ['exp3', 'exp6', 'exp10']) once(k, v => { c.exp = [...new Set([...(c.exp || []), ...v])]; });
+    once('evoC', v => { rc.cantripsR = [...new Set([...(rc.cantripsR || []), ...v])]; });
+    for (const l of [5, 11, 17]) once('evo' + l, p => {
+      const s = evoStage(rc, l, p), st = c.stats = c.stats || {};
+      if (p === 'Brute' && s === 1) st.str = Math.min(20, (st.str || 10) + 1);
+      if (p === 'Brute' && s === 3) st.str = Math.min(22, (st.str || 10) + 2);
+      if (p === 'Brute' && s === 2) c.resist = [...new Set([...(c.resist || []), 'bludgeoning'])];
+      if (p === 'Sly' && s === 1) for (const k of ['Stealth', 'Sleight of Hand']) { if ((c.skills || []).includes(k)) c.exp = [...new Set([...(c.exp || []), k])]; else c.skills = [...(c.skills || []), k]; }
+      if (p === 'Feral' && s === 1 && !/bite \(1d8/i.test(c.inv || '')) c.inv = [c.inv, 'Natural weapon: bite (1d8 piercing)'].filter(Boolean).join('; ');
+    });
+    for (const k of ['style', 'pact', 'foe6', 'terrain6', 'terrain10', 'foe14', 'evoB']) once(k, () => {});   /* nothing to add: marks them made */
+    return c;
+  }
+  /* Level picks still to make, and a random fill for companions. */
+  /* The level picks not yet put into play: what the level-up box shows (stays the same while the player picks). */
+  const lvOpen = (w, c, opt) => { const done = ((c && c.rc) || {}).lvDone || []; return lvDefs(w, c, opt).filter(d => !done.some(x => x.indexOf(d.id + ':') === 0)); };
+  const lvMissing = (w, c, opt) => missing(lvDefs(w, c, opt), (c && c.rc) || {}, 'lv');
+  function lvAuto(w, c, opt) { c.rc = c.rc || {}; for (let i = 0; i < 4 && lvMissing(w, c, opt).length; i++) auto(lvDefs(w, c, opt), c.rc); return lvApply(c); }
+  function lvLines(c) {
+    const rc = (c && c.rc) || {}, L = [];
+    if (rc.pact) L.push([rc.pact, (PACTS.find(p => p[0] === rc.pact) || [])[1] || '']);
+    const ev = evoOrder(rc); if (ev.length) L.push(['Evolution', [5, 11, 17].filter(l => rc['evo' + l]).map(l => rc['evo' + l] + ' stage ' + evoStage(rc, l, rc['evo' + l])).join(', ') + '.']);
+    if (Array.isArray(rc.cantripsR)) L.push(['Mystic cantrips', rc.cantripsR.join(', ') + ' (Charisma).']);
+    if (rc.evoB) L.push(['Breath weapon', rc.evoB + ', 30-foot cone, 8d6, Dexterity save, once per short rest.']);
+    for (const k of ['foe6', 'foe14']) if (rc[k]) L.push(['Favored Enemy: ' + rc[k], 'Advantage to track them and recall facts about them.']);
+    for (const k of ['terrain6', 'terrain10']) if (rc[k]) L.push(['Natural Explorer: ' + rc[k], 'Travel and foraging here are easier for your group.']);
     return L;
   }
   /* A short sentence for the DM's notes. */
@@ -240,7 +471,7 @@
     if (!c) return c;
     c.rc = c.rc || {};
     const add = skillsOf(c); if (add.length) c.skills = [...new Set([...(c.skills || []), ...add])];
-    if (Array.isArray(c.rc.exp)) c.exp = c.rc.exp.slice();
+    if (Array.isArray(c.rc.exp)) c.exp = [...new Set([...c.rc.exp, ...(c.exp || [])])]; /* keep level-up expertise too */
     const r = resist(c); if (r.length) c.resist = [...new Set([...(c.resist || []), ...r])];
     const inv = String(c.inv || ''), items = [];
     const nw = natWeapon(c); if (nw && !/natural weapons/i.test(inv)) items.push(nw);
@@ -250,5 +481,5 @@
     const n = note(c); if (n && !/Choices: /.test(c.notes || '')) c.notes = (c.notes ? c.notes + ' | ' : '') + n;
     return c;
   }
-  window.gocChoices = { defs, missing, toggle, html, auto, asi, apply, lines, speed, natAC, resist, packTactics, natWeapon, skillsOf, ok: (list, rc, grp) => !missing(list, rc, grp).length, TEMPLATES };
+  window.gocChoices = { lvDefs, lvOpen, lvApply, lvMissing, lvAuto, kit, kitAC, atkCantrip, knows, sp1Dmg, ATK, SP, GEAR, defs, missing, toggle, html, auto, asi, apply, lines, speed, natAC, resist, packTactics, natWeapon, skillsOf, ok: (list, rc, grp) => !missing(list, rc, grp).length, TEMPLATES };
 })();

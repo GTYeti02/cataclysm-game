@@ -272,7 +272,8 @@
       const g = g0();
       if (!g || !canAuto(g)) return stop('The game closed.');
       if (S.busy) { await wait(300); continue; }
-      if (me.paused && me.paused.sub && hero(g) && hero(g).sub) { me.paused = null; render(); }   // Claude Duet, 2026-12-14: the subclass was picked
+      if (me.paused && me.paused.sub === 1 && hero(g) && hero(g).sub) { me.paused = null; render(); }
+      if (me.paused && me.paused.sub === 2 && !document.querySelector('#modal [data-lvch]')) { me.paused = null; render(); }   // Claude Duet, 2026-12-17: the level-up picks were made (or put off with Later)   // Claude Duet, 2026-12-14: the subclass was picked
       if (me.paused) { await wait(400); if (me.paused && me.userMoved && !S.busy) { me.paused = null; me.userMoved = false; render(); } continue; }
       const v = view(g);
       /* Claude Duet, 2026-12-16 (Jonathan: "It should pause and give you the option to start a new hero or the option to take over a companion until you reach a point they can revive you"): a knocked-out hero pauses Autoplay on that choice (the box under the story, in index.html). Playing on as a companion, Autoplay heads back to town and prays at the shrine there (free), then hands the hero back. A revive item is the player's to use. */
@@ -295,12 +296,16 @@
       if (!v.inCombat && levelReady(hero(g))) {
         const c = hero(g), was = c.level, b = document.createElement('button');
         b.id = 'lvlC'; b.dataset.id = c.id; b.style.display = 'none'; document.body.appendChild(b); b.click(); b.remove();
-        for (let i = 0; i < 15 && !document.querySelector('#modal [data-subpick]'); i++) await wait(100);   // the path prompt opens after the level-up is saved
+        for (let i = 0; i < 15 && !document.querySelector('#modal [data-subpick], #modal [data-lvch]'); i++) await wait(100);   // the path prompt opens after the level-up is saved
         if (hero(g0()).level > was) continue;
       }
       if (!v.inCombat && document.querySelector('#modal [data-subpick]') && hero(g) && !hero(g).sub) {   // the subclass prompt is open: that pick is the player's
         if (me.mode !== 'auto') return stop(hero(g).name + ' reached level ' + hero(g).level + ' and picks a subclass path first.');
         me.paused = { why: hero(g).name + ' reached level ' + hero(g).level + ' and picks a subclass path.', opts: [], at: Date.now(), sub: 1 }; render(); continue;
+      }
+      if (!v.inCombat && document.querySelector('#modal [data-lvch]')) {   // Claude Duet, 2026-12-17: the level-up picks box is open: those picks are the player's too
+        if (me.mode !== 'auto') return stop(hero(g).name + ' reached level ' + hero(g).level + ' and makes level-up choices first.');
+        me.paused = { why: hero(g).name + ' reached level ' + hero(g).level + ' and has level-up choices to make.', opts: [], at: Date.now(), sub: 2 }; render(); continue;
       }
       if (me.mode === 'xp' && me.area && hero(g).level > me.area.band[1] && !me.target) { const a = await pickArea(me); if (a) me.area = a; }
       const d = decide(me, v);
@@ -507,7 +512,7 @@
     if (!canAuto(g)) return '';
     addCss();
     if (R && R.on) {
-      if (R.paused) return `<div class="aubar pause"><b>⏸️ Autoplay is waiting for you</b><div class="sub">${E(R.paused.why)} ${R.paused.sub ? 'Choose the path in the box on screen, and A' : 'Pick what ' + E(hero(g).name) + ' does below, and A'}utoplay carries on after.</div><div class="row"><button class="chip" id="auGo">▶️ Let Autoplay choose</button><button class="chip" id="auStop">✋ Take control</button></div></div>`;
+      if (R.paused) return `<div class="aubar pause"><b>⏸️ Autoplay is waiting for you</b><div class="sub">${E(R.paused.why)} ${R.paused.sub === 2 ? 'Make the picks in the box on screen (or press Later), and A' : R.paused.sub ? 'Choose the path in the box on screen, and A' : 'Pick what ' + E(hero(g).name) + ' does below, and A'}utoplay carries on after.</div><div class="row"><button class="chip" id="auGo">▶️ Let Autoplay choose</button><button class="chip" id="auStop">✋ Take control</button></div></div>`;
       const sub = R.mode === 'auto' ? 'Playing on its own. It stops for big decisions.' : (R.count ? R.n + ' of ' + R.count + ' · ' : '') + (R.wins ? R.wins + (R.wins === 1 ? ' fight won · ' : ' fights won · ') : '') + (R.crafted ? R.crafted + ' made · ' : '') + R.turns + ' turns';
       return `<div class="aubar"><b>🤖 ${E(R.mode === 'auto' ? 'Autoplay' : label(R))}</b><div class="sub">${E(sub)}</div><div class="row"><button class="chip" id="auStop">✋ Take control</button></div></div>`;
     }

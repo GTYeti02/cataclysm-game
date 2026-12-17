@@ -311,6 +311,10 @@
   {
    "id": "2026-12-17-85",
    "text": "Hero creation: Auto-assign now drops your scores in one at a time, best score first, into the abilities your class wants most, and the screen shakes as each one lands (harder for big scores). It follows the dice speed, Skip fills them in at once, and a tap finishes it."
+  },
+  {
+   "id": "2026-12-17-90",
+   "text": "Hero creation: spellcasters now pick their cantrips and 1st-level spells, and every class picks its starting gear options. Level ups bring their own picks too: a Paladin's or Ranger's fighting style, new spells and cantrips, a Warlock's pact, Bard and Rogue expertise, a Ranger's new favored enemy or terrain, and a Spawnling's evolution."
   }
  ]
 }
