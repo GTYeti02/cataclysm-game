@@ -287,6 +287,10 @@
   {
    "id": "2026-12-16-41",
    "text": "Battle scene: the turn label now names the hero whose roll is waiting, so it no longer shows someone else during your move."
+  },
+  {
+   "id": "2026-12-16-51",
+   "text": "Hero creation asks for every choice your race, class and background give you: a Splicekin's animal template and claw or fang damage, subraces, race variants, extra languages, a Fighter's fighting style, a Rogue's expertise and more. Your picks show on your character sheet and work in fights."
   }
  ]
 }
