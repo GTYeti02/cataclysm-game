@@ -287,6 +287,10 @@
   {
    "id": "2026-12-16-60",
    "text": "Hero creation: the Background step now recommends two backgrounds for your race and class, each with a short reason, and the picks change with your ability scores (a high Wisdom roll leans toward backgrounds that use Wisdom skills). You can still pick any background."
+   },
+   {
+   "id": "2026-12-17-60",
+   "text": "A world map on the Map tab when no fight is on. Places you've been are in full colour, places you've only heard of are grey pins, and the rest is fog. Beat an area's boss to get its hidden map of caches and gathering spots, or craft a Surveyor's chart (Machine) or Spirit-ink chart (Primal) to map one area yourself."
   }
  ]
 }

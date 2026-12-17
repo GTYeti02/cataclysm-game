@@ -3238,6 +3238,26 @@ function words(s, n) {
     if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area') && !(curDive && curDive.floor > 1)) { try { G = await geo(world, mode); } catch (e) { G = null; } }
     if (G && G.areas.length) {
       if (!st.geo) st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
+      /* Claude Duet, 2026-12-17 (world map): the page's world map keeps the hidden maps the party holds, including ones
+         read from a Surveyor's chart or Spirit-ink chart, and sends them as "MAPS HELD: <area id> (<name>; spots done 1,3)".
+         Add any the table doesn't know yet, so "Search the hidden map" works for them too. */
+      {
+        const held = (String(prompt || '').match(/MAPS HELD: ([^\n]+)/) || [])[1] || '';
+        for (const m of held.matchAll(/([a-z0-9-]+) \(([^;)]*)(?:; spots done ([\d,]+))?\)/g)) {
+          const a = areaOf(G, m[1]);
+          if (!a) continue;
+          const done = (m[3] || '').split(',').filter(Boolean).map(n => a.id + '#' + n);
+          let have = st.geo.maps.find(x => x.area === a.id);
+          if (!have) {
+            const d = await bossMapDrop(world, mode, a.id).catch(() => null);
+            if (!d) continue;
+            have = { area: d.area, name: d.name, spots: d.spots.map(sp => ({ id: sp.id, name: sp.name, dc: sp.dc, check: sp.check, rows: sp.rows, done: false })) };
+            st.geo.maps.push(have);
+          }
+          for (const sp of have.spots) if (done.includes(sp.id)) sp.done = true;
+        }
+      }
+      /* end Claude Duet (world map) */
       const geoParty = { level, size: Math.max(1, chars.length) };
       const sorted = G.areas.slice().sort((a, b) => a.hours - b.hours);
       const here = st.phase === 'area' ? areaOf(G, st.geo.at) : null;
@@ -4411,6 +4431,7 @@ function words(s, n) {
      harvestSpot(spot, total) -> {ok, rows}; shopQuote(world, mode, text, 'buy'|'sell', qty); townRumor(world, mode).
      mode is CORE (Classic), ASC (Ascension) or DIVE (Dungeon Dive). */
   window.gocTown = { starterTown, localMap, areaFight, travelLeg, bossMapDrop, harvestSpot, shopQuote, townRumor, normMode };
+  window.gocTown.diveFloors = (world) => DIVE_FLOORS.map(f => f ? (normWorld(world) === 'P' ? f[1] : f[0]) : null); // Claude Duet, 2026-12-17 (world map): floor names for the Dive ladder
   /* Claude Duet, 2026-12-16 (leftover playtest bugs): the inventory's "Open it" on a loot box, cache or chest with no listed
      contents. rollHoard(world, cr) is the same hoard roll the Table DM uses; magicItem(world, 'weapon'|'wondrous', rarity) picks
      one book item of that rarity as an inventory line. */
