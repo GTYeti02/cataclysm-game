@@ -52,7 +52,7 @@
     const c = pixHand(h, !!up); if (!c) return false;
     x.save(); x.setTransform(2, 0, 0, 2, 0, 0); x.imageSmoothingEnabled = false;
     x.translate(M.round(X * 2) / 2, M.round(Y * 2) / 2); if (flip) x.scale(-1, 1); if (up) x.rotate(-M.PI / 2);
-    x.drawImage(c, -c.width / 2 + (up ? 4 : -4), -c.height / 2, c.width / 2, c.height / 2);
+    x.drawImage(c, -c.width / 4 - (up ? 0 : 6), -c.height / 4, c.width / 2, c.height / 2); // the knuckles sit right of centre
     x.restore(); return true;
   }
   function sparkle(x, c, X, Y, k) { if (k <= 0) return; box(x, c, X - .5, Y - 1.5 * k, 1, 3 * k); box(x, c, X - 1.5 * k, Y - .5, 3 * k, 1); }
