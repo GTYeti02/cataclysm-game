@@ -318,7 +318,7 @@
   }
   function avSVG(p, sc, fr) {
     const px = avOf(p), f = fr || frOf(p)[3];
-    const inner = !px || !H().pxSVG ? `<div class="pfnoav">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>` : `<svg class="pfav" viewBox="-2 -2 36 52" shape-rendering="crispEdges">${H().pxSVG(px, sc || 4)}</svg>`;
+    const inner = !px || !H().pxSVG ? `<div class="pfnoav">${esc((p.name || '?').slice(0, 1).toUpperCase())}</div>` : String(H().pxSVG(px, sc || 4)).replace('<svg class="pxhero"', '<svg class="pxhero pfav"');
     return `<span class="pffr pff-${esc(f)}">${inner}</span>`;
   }
   function editStart() {
@@ -445,7 +445,7 @@
 
   /* ---------- look ---------- */
   const css = document.createElement('style');
-  css.textContent = `.pfview h2{margin:0}.pfhead{display:flex;gap:14px;align-items:center}.pfhi{flex:1;min-width:0}.pfhi .chip{margin-top:8px}
+  css.textContent = `.pfview h2{margin:0}.pfhead{display:flex;gap:14px;align-items:center}.pfhi{flex:1;min-width:0}.pfhi .chip{margin-top:8px;color:#0f172a;background:#f8fafc;border-color:#f8fafc}
 .pfav{width:72px;height:104px;flex:0 0 auto;image-rendering:pixelated}.pfnoav{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:32px;font-weight:700;background:var(--line);flex:0 0 auto}
 .pftitle{color:#facc15;font-weight:600;margin-top:2px}.pfsm{font-size:12.5px}.pftabs{display:flex;gap:6px;overflow-x:auto;margin:4px 0 10px;padding-bottom:2px}
 .pfgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.pfgrid.pfsmall{margin-top:8px}.pfbig{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
