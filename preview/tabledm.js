@@ -4252,8 +4252,9 @@ function words(s, n) {
           for (const q of requests) if (q.roll === 'attack' && (foe.hidden || {})[q.who]) { q.adv = 'advantage'; q.reason = (q.reason || '') + ' (You are hidden, so you have advantage.)'; }
           /* Claude Duet, 2026-12-18 (tester bug: "I hide" typed while the others' attacks were rolled): the hero who said it
              rolls Stealth next instead of attacking. */
-          if (SNEAK_RE.test(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said) && actions[0]) {
-            const hider = chars.find(c => c.name === actions[0].who && c.hp > 0);
+          const wantHide = foe.wantHide; delete foe.wantHide;
+          if ((wantHide || (SNEAK_RE.test(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said) && actions[0]))) {
+            const hider = chars.find(c => c.name === (wantHide || actions[0].who) && c.hp > 0);
             if (hider && !attackRolls.concat(stealthRolls).some(r => r.who === hider.name)) {
               const dc = foesSpotDC(pack);
               foe.hideTry = Object.assign(foe.hideTry || {}, { [hider.name]: dc });
@@ -4263,6 +4264,9 @@ function words(s, n) {
             }
           }
           st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
+        } else if (SNEAK_RE.test(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said) && actions[0] && chars.some(c => c.name === actions[0].who && c.hp > 0)) {
+          foe.wantHide = actions[0].who; // Claude Duet, 2026-12-18: a save comes first, then the Stealth roll
+          lines.push(actions[0].who + ' looks for cover and can roll Stealth once the save is done.');
         }
         lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + (Math.max(0, m.hp) === 1 ? ' hit point' : ' hit points')).join('. ') + '.');
       }
