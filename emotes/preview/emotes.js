@@ -1,0 +1,98 @@
+/* God of the Cataclysm: hero emotes (Claude Duet, 2026-12-18, Jonathan: "Make animations for anything that happens during the
+   game as well. Like Emily rubbing hands together when something evil happens. Make it pray with a halo pop above when you do
+   something for a good god.") STARTED, not wired into play yet.
+
+   gocEmote.play(el, kind, hand) lays a short pixel animation over a hero portrait element `el` (position:relative is set):
+     evil  - two hands rub together under the chin, a purple glow flickers
+     pray  - hands press together, a golden halo pops above the head with sparkles
+     hurt  - a red flash and a shake
+     level - a gold ring rises with sparkles
+     loot  - a coin and a glint pop up
+   `hand` is the hero's hand look from pxHandOf (skin, sleeve, trim), so the hands match the hero.
+   gocEmote.frame(ctx, kind, t, hand) draws one frame (t from 0 to 1) on a 48 x 64 grid; tests use it without a page.
+   Next: hook alignShift (evil/good), god favour, level up, loot, crafting and damage to play() on the hero's portrait. */
+(function () {
+  'use strict';
+  const W = typeof window !== 'undefined' ? window : globalThis;
+  const M = Math, GW = 48, GH = 64, DUR = { evil: 1800, pray: 1900, hurt: 700, level: 1700, loot: 1500 } // Jonathan: a little longer than a second, not overbearing;
+  const RGB = h => { h = String(h || '#c68642').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h.slice(0, 6), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const MIX = (a, b, k) => { const x = RGB(a), y = RGB(b); return 'rgb(' + x.map((v, i) => M.round(v + (y[i] - v) * k)).join(',') + ')'; };
+  const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - (1 - t) * (1 - t);
+  const box = (x, c, X, Y, w, h) => { x.fillStyle = c; x.fillRect(M.round(X * 2) / 2, M.round(Y * 2) / 2, w, h); };
+
+  // one hand seen from the front: a rounded fist of fingers, `flip` mirrors it
+  function hand(x, h, X, Y, flip, up) {
+    const s = h.skin || '#c68642', dk = MIX(s, '#0b0b12', .35), lt = MIX(s, '#fffbeb', .25), sl = h.sleeve || '#6b4f3a', tr = h.trim || MIX(sl, '#0b0b12', .25);
+    const f = flip ? -1 : 1, o = (dx, w) => flip ? X - dx - w : X + dx;
+    // sleeve and cuff coming in from the side
+    box(x, '#0b0b12', o(-8, 8.5), Y + 1.5, 8.5, 7); box(x, sl, o(-8, 8), Y + 2, 8, 6); box(x, tr, o(-1.5, 1.5), Y + 2, 1.5, 6);
+    // palm and fingers (up = fingers pointing up, for prayer)
+    if (up) {
+      box(x, '#0b0b12', o(-.5, 6), Y - 5.5, 6, 13); box(x, s, o(0, 5), Y - 5, 5, 12); box(x, lt, o(0, 1), Y - 5, 1, 11);
+      for (let i = 1; i < 4; i++) box(x, dk, o(i * 1.25, .5), Y - 4.5, .5, 3);
+    } else {
+      box(x, '#0b0b12', o(-.5, 7), Y - .5, 7, 9); box(x, s, o(0, 6), Y, 6, 8); box(x, lt, o(0, 6), Y, 6, 1);
+      for (let i = 1; i < 4; i++) box(x, dk, o(5, 1), Y + i * 2, 1, .5);
+      box(x, MIX(s, '#0b0b12', .2), o(0, 2), Y + 5, 2, 3); // thumb
+    }
+    if (h.claw) for (let i = 0; i < 3; i++) box(x, h.claw, o(6, 1), Y + 1 + i * 2.5, 1, 1);
+    if (h.glow) box(x, h.glow, o(2, 1.5), Y + 3, 1.5, 1.5);
+    void f;
+  }
+  function sparkle(x, c, X, Y, k) { if (k <= 0) return; box(x, c, X - .5, Y - 1.5 * k, 1, 3 * k); box(x, c, X - 1.5 * k, Y - .5, 3 * k, 1); }
+
+  function frame(x, kind, t, h) {
+    h = h || {};
+    x.clearRect(0, 0, GW, GH);
+    if (kind === 'evil') {
+      const rub = M.sin(t * M.PI * 8) * 2.5, a = M.min(1, t * 4, (1 - t) * 4);
+      const fl = .6 + .4 * M.sin(t * 40); // a dithered purple glow, round, that flickers
+      for (let yy = 28; yy < 58; yy += 1) for (let xx = 6; xx < 42; xx += 1) { const d = M.hypot((xx - 24) / 17, (yy - 44) / 13); if (d < 1 && ((xx + yy) & 1 || d < .6)) { x.globalAlpha = a * (1 - d) * .5 * fl; box(x, d < .5 ? '#a855f7' : '#6d28d9', xx, yy, 1, 1); } }
+      x.globalAlpha = a;
+      hand(x, h, 16 + rub, 42, false); hand(x, h, 32 - rub, 42, true);
+      if (t > .3) sparkle(x, '#c084fc', 24, 36 - t * 10, (M.sin(t * 30) + 1) / 2);
+    } else if (kind === 'pray') {
+      const a = M.min(1, t * 4, (1 - t) * 4), pop = ease((t - .2) / .25), bob = M.sin(t * M.PI * 4) * .5;
+      x.globalAlpha = a;
+      hand(x, h, 18.5, 44 + bob, false, true); hand(x, h, 29.5, 44 + bob, true, true);
+      if (pop > 0) {
+        const rw = 9 + 3 * pop, cy = 8 - 4 * pop + bob;
+        x.globalAlpha = a * .35; box(x, '#fde68a', 24 - rw - 1, cy - 2, (rw + 1) * 2, 5);
+        x.globalAlpha = a;
+        box(x, '#b45309', 24 - rw, cy, rw * 2, 2); box(x, '#facc15', 24 - rw + 1, cy - .5, rw * 2 - 2, 2); box(x, '#fffbeb', 24 - rw + 3, cy - .5, rw * 2 - 8, .5);
+        for (let i = 0; i < 4; i++) sparkle(x, '#fef3c7', 24 + M.cos(i * 1.7 + t * 6) * (rw + 4), cy + M.sin(i * 2.3 + t * 5) * 4, (M.sin(t * 20 + i * 2) + 1) / 2);
+      }
+    } else if (kind === 'hurt') {
+      x.globalAlpha = .45 * (1 - t); box(x, '#ef4444', 0, 0, GW, GH);
+    } else if (kind === 'level') {
+      const y = 56 - 50 * ease(t), a = M.min(1, (1 - t) * 3);
+      x.globalAlpha = a; box(x, '#facc15', 8, y, 32, 1.5); box(x, '#fffbeb', 14, y, 20, .5);
+      for (let i = 0; i < 5; i++) sparkle(x, '#fde68a', 6 + i * 9, y - 3 - (i % 2) * 4, (M.sin(t * 18 + i) + 1) / 2);
+    } else if (kind === 'loot') {
+      const y = 40 - 18 * ease(t * 1.4), a = M.min(1, (1 - t) * 3);
+      x.globalAlpha = a; box(x, '#0b0b12', 20.5, y - .5, 7, 7); box(x, '#eab308', 21, y, 6, 6); box(x, '#fde047', 22, y + .5, 3, 1.5); box(x, '#a16207', 23.5, y + 2, 1, 2.5);
+      sparkle(x, '#fffbeb', 28, y - 1, (M.sin(t * 24) + 1) / 2);
+    }
+    x.globalAlpha = 1;
+  }
+
+  // o.speed: the battle speed (1, 2 or 4; 'skip' plays nothing). A tap on the animation ends it.
+  function play(el, kind, h, o) {
+    o = o || {};
+    if (!el || !DUR[kind] || !W.document || o.speed === 'skip') return;
+    try {
+      const cv = W.document.createElement('canvas');
+      cv.width = GW * 2; cv.height = GH * 2; cv.className = 'goc-emote';
+      cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:pointer;image-rendering:pixelated;z-index:3';
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+      el.appendChild(cv);
+      const x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0);
+      const t0 = performance.now(), d = DUR[kind] / (+o.speed > 0 ? +o.speed : 1); let done = 0;
+      cv.addEventListener('click', ev => { ev.stopPropagation(); done = 1; cv.remove(); });
+      if (kind === 'hurt' && el.animate) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }], { duration: 300 });
+      const step = now => { const t = (now - t0) / d; if (done) return; if (t >= 1) { cv.remove(); return; } frame(x, kind, t, h); requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    } catch (e) {}
+  }
+  W.gocEmote = { play, frame, kinds: Object.keys(DUR), GW, GH };
+})();
