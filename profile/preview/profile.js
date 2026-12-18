@@ -278,6 +278,7 @@
     ['ncVet', 'nc', 'Veteran Silver', 'vet', 'runs25'],
     ['ncMend', 'nc', 'Mender Green', 'mend', 'heal500'],
   ];
+  const KINDN = { bg: 'background', fr: 'frame', nc: 'name colour' };
   const REWBY = Object.fromEntries(REW.map(r => [r[0], r])), REWOF = Object.fromEntries(REW.filter(r => r[4]).map(r => [r[4], r]));
   const owned = r => !r[4] || !!(P && P.ach[r[4]]);
   const bgOf = p => { const r = REWBY[p.bg]; return r && r[1] === 'bg' && owned(r) ? r : REWBY.bg0; };
@@ -299,7 +300,7 @@
     try { if (navigator.vibrate) navigator.vibrate([30, 40, 60]); } catch (e) {}
     let el = document.getElementById('pfToast');
     if (!el) { el = document.createElement('div'); el.id = 'pfToast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-    el.innerHTML = `<span class="pfti">${a[1]}</span><span><small>Player achievement</small><b>${esc(a[2])}</b><em>${esc(a[3])}</em>${REWOF[a[0]] ? `<em>🎁 New ${REWOF[a[0]][1] === 'bg' ? 'background' : 'frame'}: ${esc(REWOF[a[0]][2])}</em>` : ''}</span>`;
+    el.innerHTML = `<span class="pfti">${a[1]}</span><span><small>Player achievement</small><b>${esc(a[2])}</b><em>${esc(a[3])}</em>${REWOF[a[0]] ? `<em>🎁 New ${KINDN[REWOF[a[0]][1]]}: ${esc(REWOF[a[0]][2])}</em>` : ''}</span>`;
     el.className = 'pfshow'; el.onclick = () => { el.className = ''; H().S.menu = 'profile'; UI.tab = 'ach'; if (H().G && H().G()) return; H().render && H().render(); };
     setTimeout(() => { el.className = ''; setTimeout(() => { showing = false; pump(); }, 350); }, 4200);
   }
@@ -386,7 +387,7 @@
       ${groups.map(gr => `<h3 class="pfgh">${esc(gr)}</h3><div class="pfach">${ACH.filter(a => a[4] === gr).map(a => {
       const at = P.ach[a[0]]; let pr = [0, 1]; try { pr = a[5](T); } catch (e) {}
       const pct = Math.max(0, Math.min(100, pr[0] / pr[1] * 100));
-      return `<button class="pfa${at ? ' got' : ''}${P.title === a[0] ? ' worn' : ''}" ${at ? `data-pf="title" data-v="${a[0]}"` : 'disabled'} aria-label="${esc(a[2] + (at ? ', earned' : ', not earned yet'))}"><span class="pfai">${at ? a[1] : '🔒'}</span><span class="pfat"><b>${esc(a[2])}</b><span>${esc(a[3])}</span>${REWOF[a[0]] ? `<small class="pfrw">🎁 Unlocks ${/^the /i.test(REWOF[a[0]][2]) ? '' : 'the '}${esc(REWOF[a[0]][2])} ${REWOF[a[0]][1] === 'bg' ? 'background' : 'frame'}</small>` : ''}${at ? `<small>Earned ${esc(ago(at))}${P.title === a[0] ? ' · your title' : ''}</small>` : pr[1] > 1 ? `<span class="bar pfbar"><i style="width:${pct}%"></i></span><small>${num(pr[0])} / ${num(pr[1])}</small>` : ''}</span></button>`;
+      return `<button class="pfa${at ? ' got' : ''}${P.title === a[0] ? ' worn' : ''}" ${at ? `data-pf="title" data-v="${a[0]}"` : 'disabled'} aria-label="${esc(a[2] + (at ? ', earned' : ', not earned yet'))}"><span class="pfai">${at ? a[1] : '🔒'}</span><span class="pfat"><b>${esc(a[2])}</b><span>${esc(a[3])}</span>${REWOF[a[0]] ? `<small class="pfrw">🎁 Unlocks ${/^the /i.test(REWOF[a[0]][2]) ? '' : 'the '}${esc(REWOF[a[0]][2])} ${KINDN[REWOF[a[0]][1]]}</small>` : ''}${at ? `<small>Earned ${esc(ago(at))}${P.title === a[0] ? ' · your title' : ''}</small>` : pr[1] > 1 ? `<span class="bar pfbar"><i style="width:${pct}%"></i></span><small>${num(pr[0])} / ${num(pr[1])}</small>` : ''}</span></button>`;
     }).join('')}</div>`).join('')}`;
   }
   function collHTML() {
