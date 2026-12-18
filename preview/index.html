@@ -402,9 +402,9 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="tabledm.js?v=72f0904b"></script>
 <script src="starts.js?v=39193253"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
-<script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=8e318ed3"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=9bc5b998"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
+<script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f1dbf497"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=9bc5b998"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
 <script src="scene.js?v=8c881855"></script>
-<script src="dice.js?v=de040887"></script>
+<script src="dice.js?v=4ae9287d"></script>
 <script src="auto.js?v=f78b8052"></script>
 <script src="craft.js?v=d3b3abcb"></script>
 <script src="gather.js?v=5bda4116"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
@@ -573,7 +573,7 @@ async function applyChanges(ch){const cs=G().chars,xpGot=[];for(let x of ch){con
 /* Claude Duet, 2026-12-16 (Jonathan: "I want the table roll animation for this screen too. Any roll should have it"): one way in for every roll the player watches.
    diceShow(c,o) throws o's dice with hero c's hand in the tray for the scene; diceOf turns rollExpr's "2d6[3,4] +3" into the dice to draw;
    diceMine plays the rolls the DM makes for a hero this player controls (attacks, damage, saves, checks, death saves). Companions, monsters, Autoplay and Auto stay instant. */
-async function diceShow(c,o){if(!window.gocDice)return;try{const g=G(),w=o.world||(g&&g.world);let skin='#c68642';try{if(c)skin=pxOf(c).skin||skin}catch(e){}await gocDice.roll(Object.assign({skin,sleeve:w==='T'?'#3a4a5e':w==='P'?'#6b2a2a':'#5b4a3a',setting:g&&g.chars?gocDice.settingOf(g):w==='T'?'steel':w==='P'?'jade':'felt'},o))}catch(e){}}
+async function diceShow(c,o){if(!window.gocDice)return;try{const g=G(),w=o.world||(g&&g.world);let skin='#c68642',hand;try{if(c){const p=pxOf(c);skin=p.skin||skin;hand=pxHandOf(p)}}catch(e){}await gocDice.roll(Object.assign({skin,hand,sleeve:w==='T'?'#3a4a5e':w==='P'?'#6b2a2a':'#5b4a3a',setting:g&&g.chars?gocDice.settingOf(g):w==='T'?'steel':w==='P'?'jade':'felt'},o))}catch(e){}}
 function diceOf(det){const out=[];for(const m of String(det||'').matchAll(/(\d+)d(\d+)\[([\d,]+)\]/g))for(const v of m[3].split(','))out.push({f:+m[2],v:+v});return out}
 function diceFast(){let sp=gocDice.speed();if(sp==='skip')return sp;const bs=+(window.gocSpeed&&window.gocSpeed())||1;return String(Math.max(+sp||1,bs>=4?4:bs>=2?2:1))}
 async function diceMine(label,r){try{if(!window.gocDice||gocDice.speed()==='skip'||(window.gocAuto&&gocAuto.running()))return;const g=G();if(!g||!Array.isArray(g.chars))return;const L=String(label||'');
@@ -583,8 +583,8 @@ async function diceMine(label,r){try{if(!window.gocDice||gocDice.speed()==='skip
 async function doRoll(p,adv,show){const c=G().chars.find(c=>c.name===p.who);const m=c?rollMod(c,p.roll):0;let a=d(20),b=adv?d(20):null;const nat=adv==='adv'?Math.max(a,b):adv==='dis'?Math.min(a,b):a;
   const tot=nat+m,isAtk=/attack|to hit|strike/i.test(p.roll||'');const ok=p.dc?(isAtk?(nat===20?' — critical hit!':nat===1?' — miss (natural 1)':tot>=p.dc?' — hit':' — miss'):(tot>=p.dc?' — success':' — failure')):'';
   /* Claude Duet, 2026-12-15 (Jonathan: "the character's hand shaking the die, throwing it into a tray that changes based on the setting"): app/dice.js plays the throw before the result is posted. show is true for a tap on Roll, 'auto' when battle speed 2x/4x pressed it. */
-  if(show&&window.gocDice){try{let skin='#c68642';try{skin=pxOf(c).skin||skin}catch(e){}const g=G(),w=ok.replace(/^ — /,''),ds=/death sav/i.test(p.roll||'');let sp=gocDice.speed();if(show==='auto'&&sp!=='skip'){const bs=+(window.gocSpeed&&window.gocSpeed())||1;sp=String(Math.max(+sp||1,bs>=4?4:bs>=2?2:1))}
-    await gocDice.roll({who:p.who,what:p.roll,dice:b!==null?[a,b]:[a],keep:nat,adv:b!==null?adv:'',total:tot,showNums:!storyOn(),skin,sleeve:g.world==='T'?'#3a4a5e':g.world==='P'?'#6b2a2a':'#5b4a3a',setting:gocDice.settingOf(g),speed:sp,
+  if(show&&window.gocDice){try{let skin='#c68642',hand;try{const q=pxOf(c);skin=q.skin||skin;hand=pxHandOf(q)}catch(e){}const g=G(),w=ok.replace(/^ — /,''),ds=/death sav/i.test(p.roll||'');let sp=gocDice.speed();if(show==='auto'&&sp!=='skip'){const bs=+(window.gocSpeed&&window.gocSpeed())||1;sp=String(Math.max(+sp||1,bs>=4?4:bs>=2?2:1))}
+    await gocDice.roll({who:p.who,what:p.roll,dice:b!==null?[a,b]:[a],keep:nat,adv:b!==null?adv:'',total:tot,showNums:!storyOn(),skin,hand,sleeve:g.world==='T'?'#3a4a5e':g.world==='P'?'#6b2a2a':'#5b4a3a',setting:gocDice.settingOf(g),speed:sp,
       word:ds?(nat===20?'Back on their feet!':nat===1?'Two failures':tot>=10?'Holds on':'Slips toward death'):w==='critical hit!'?'Critical hit!':/^miss/.test(w)?'Miss':w==='hit'?'Hit!':w==='success'?'Success!':w==='failure'?'Failure':''})}catch(e){}}
   await post('roll',p.who,`${p.roll}: ${tot} (d20 ${b!==null?a+'/'+b+' '+(adv==='adv'?'advantage':'disadvantage'):nat} ${sg(m)})${p.dc?(isAtk?' vs AC ':' vs DC ')+p.dc:''}${ok}`);
   let rest=(G().pending||[]).filter(q=>q.id!==p.id);
@@ -2073,7 +2073,7 @@ document.addEventListener('click',async ev=>{const t=ev.target.closest('button,s
   else if(a==='style')h.style=v;else if(a==='race'){if(h.race!==v){const keep={};/* keep the class and gear picks from My choices when only the race changes */if(h.cls&&h.rc)for(const d of hbChoices(h))if((d.grp==='class'||d.grp==='gear')&&h.rc[d.id]!=null)keep[d.id]=h.rc[d.id];h.rc=keep}h.race=v;const R=raceInfo(h.w,v)||{};h.p2=R.p2||'';h.p1=R.p1&&R.p1!==R.p2?R.p1:''}else if(a==='cls'){if(h.cls!==v){h.cls=v;h.sub='';h.skills=[];h.bg='';if(h.rc)for(const k of ['style','foe','terrain','sect','manual','exp','game','cantrips','spells1','gw','garm','gwpn','grng','gpack'])delete h.rc[k]}}else if(a==='sub')h.sub=v;else if(a==='bg'){h.bg=v;const bs=BGS[h.w][v].sk;h.skills=h.skills.filter(x=>!bs.includes(x))}
   else if(a==='method'){if(h.method!==v){h.method=v;h.asg={};h.pick=null}}else if(a==='roll'){if(S.rolling)return;const rs=Array.from({length:6},hbRoll);h.asg={};h.pick=null;
     /* Claude Duet, 2026-12-16 (Jonathan, on this screen: "I want the table roll animation for this screen too"): the four d6 of each score go in one throw, the dropped die greys out, and the score appears under it. Later throws shake shorter; Skip on the tray fills in the rest at once. */
-    if(window.gocDice&&gocDice.speed()!=='skip'){S.rolling=1;h.rolls=[];heroRedraw();try{let skin='#c68642';try{skin=hbPx(h).skin||skin}catch(e){}for(let i=0;i<6;i++){const r=rs[i];await diceShow(null,{world:h.w,skin,who:String(h.name||'').trim()||'Your hero',what:'score '+(i+1)+' of 6',dice:r.dice.map(v=>({f:6,v})),drop:[r.drop],total:r.total,showNums:true,quick:i>0});h.rolls.push(r);if(S.hb!==h)break;heroRedraw()}}finally{S.rolling=0}}
+    if(window.gocDice&&gocDice.speed()!=='skip'){S.rolling=1;h.rolls=[];heroRedraw();try{let skin='#c68642',hand;try{const q=hbPx(h);skin=q.skin||skin;hand=pxHandOf(q)}catch(e){}for(let i=0;i<6;i++){const r=rs[i];await diceShow(null,{world:h.w,skin,hand,who:String(h.name||'').trim()||'Your hero',what:'score '+(i+1)+' of 6',dice:r.dice.map(v=>({f:6,v})),drop:[r.drop],total:r.total,showNums:true,quick:i>0});h.rolls.push(r);if(S.hb!==h)break;heroRedraw()}}finally{S.rolling=0}}
     h.rolls=rs}else if(a==='auto'){if(S.rolling)return;await hbAutoFx(h)}
   else if(a==='pick')h.pick=h.pick===+v?null:+v;else if(a==='slot'){if(h.method!=='point'){if(h.pick!=null){for(const k of AB)if(h.asg[k]===h.pick)delete h.asg[k];h.asg[v]=h.pick;const pool=hbPool(h),used=new Set(Object.values(h.asg));const nx=pool.findIndex((_,i)=>!used.has(i));h.pick=nx<0?null:nx}else delete h.asg[v]}}
   else if(a==='pb'){const nv=h.pb[v]+(+t.dataset.d);if(nv>=8&&nv<=15)h.pb[v]=nv}else if(a==='skill'){const n=(CLSK[h.cls]||[2])[0];if(h.skills.includes(v))h.skills=h.skills.filter(x=>x!==v);else if(h.skills.length<n)h.skills.push(v)}
@@ -2267,7 +2267,18 @@ function invPic(t){const cat=invCat(t),gk=gKind(t);if(gk==='bow'||gk==='xbow')re
 /* au: the owner's aura colour; gear and drops are drawn in its shades (coins, food, potions and materials keep their colours) */
 const ICOAU=new Set(['sword','axe','bow','gun','dagger','mace','staff','spear','armor','shield','cloth','belt','trinket','tech','gem','badge']);
 const auOf=c=>c&&c.px&&AURAN[c.px.au]?c.px.au:null;
-function invIcon(cat,mg,sz,au){const m=ICO[cat]||ICO.trinket,tn=au&&ICOAU.has(cat);let r='';m.forEach((row,y)=>[...row.padEnd(12)].forEach((ch,x)=>{let c=ICOC[ch];if(c&&tn)c=auraShade(c,au);if(c)r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`}));
+/* Claude Duet, 2026-12-18. Jonathan: "Make the pixel sprites even high quality too for everything". Item icons are drawn at twice
+   the detail: corners rounded (Scale2x), lit top edges, shaded bottom edges and a thin dark outline. Same 12x11 art in ICO. */
+const ICOHD=new Map();
+function invIconHD(cat,au){const k=cat+'|'+(au||'');let r=ICOHD.get(k);if(r!=null)return r;const m=ICO[cat]||ICO.trinket,tn=au&&ICOAU.has(cat),h=m.length,w=12,g=(i,j)=>{const c=j<0||j>=h||i<0||i>=w?' ':((m[j]||'')[i]||' ');return ICOC[c]?c:' '};
+ const F=[];for(let j=0;j<h*2;j++)F.push(new Array(w*2).fill(' '));
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){const E=g(i,j),B=g(i,j-1),D=g(i-1,j),R=g(i+1,j),U=g(i,j+1);let a=E,b=E,c=E,d=E;if(B!==U&&D!==R){if(D===B)a=D;if(B===R)b=R;if(D===U)c=D;if(U===R)d=R}F[2*j][2*i]=a;F[2*j][2*i+1]=b;F[2*j+1][2*i]=c;F[2*j+1][2*i+1]=d}
+ const at=(x,y)=>y<0||y>=h*2||x<0||x>=w*2?' ':F[y][x],C=[];
+ for(let y=0;y<h*2;y++){const row=[];for(let x=0;x<w*2;x++){const ch=at(x,y);if(ch===' '){row.push(at(x-1,y)!==' '||at(x+1,y)!==' '||at(x,y-1)!==' '||at(x,y+1)!==' '?'#0b0b1299':null);continue}
+  let c=ICOC[ch];if(tn)c=auraShade(c,au);if(at(x,y-1)!==ch||at(x-1,y)===' ')c=pxMix(c,'#fffbeb',.2);else if(at(x,y+1)!==ch||at(x+1,y)===' ')c=pxMix(c,'#0b0b12',.24);row.push(c)}C.push(row)}
+ r='';C.forEach((row,y)=>{for(let x=0;x<row.length;){const c=row[x];let n=1;while(x+n<row.length&&row[x+n]===c)n++;if(c)r+=`<rect x="${x/2}" y="${y/2}" width="${n/2+.01}" height=".51" fill="${c.slice(0,7)}"${c.length>7?' opacity=".6"':''}/>`;x+=n}});
+ ICOHD.set(k,r);return r}
+function invIcon(cat,mg,sz,au){const tn=au&&ICOAU.has(cat),r=invIconHD(cat,tn?au:'');
  return`<svg viewBox="0 0 12 11" width="${sz||36}" height="${(sz||36)*11/12}" shape-rendering="crispEdges" aria-hidden="true">${mg?`<rect x="-1" y="-1" width="14" height="13" fill="${tn?auraShade('#a78bfa',au):'#a78bfa'}" opacity=".18"/>`:''}${r}</svg>`}
 const ITEMDESC={"explorer's pack":"Backpack, bedroll, mess kit, tinderbox, 10 torches, 10 days of rations, waterskin and 50 feet of rope.","dungeoneer's pack":"Backpack, crowbar, hammer, 10 pitons, 10 torches, tinderbox, 10 days of rations, waterskin and 50 feet of rope.","burglar's pack":"Backpack, ball bearings, string, bell, 5 candles, crowbar, hammer, 10 pitons, hooded lantern, 2 flasks of oil, 5 days of rations, tinderbox, waterskin and 50 feet of rope.","priest's pack":"Backpack, blanket, 10 candles, tinderbox, alms box, 2 blocks of incense, censer, vestments, 2 days of rations and a waterskin.","scholar's pack":"Backpack, book of lore, ink, ink pen, 10 sheets of parchment, a little bag of sand and a small knife.","entertainer's pack":"Backpack, bedroll, 2 costumes, 5 candles, 5 days of rations, waterskin and a disguise kit.","diplomat's pack":"Chest, 2 map or scroll cases, fine clothes, ink, ink pen, lamp, 2 flasks of oil, 5 sheets of paper, perfume, sealing wax and soap.",
  "healing potion":"Drink it as an action to regain 2d4 + 2 hit points.","potion of healing":"Drink it as an action to regain 2d4 + 2 hit points.","stim-pack":"Jab it in as an action to regain 2d4 + 2 hit points. The Machine Age's healing potion.","torch":"Burns for 1 hour: bright light 20 feet, dim light 20 feet more. Can be used as a club for 1 fire damage.","rope":"50 feet of rope. It has 2 hit points and can be burst with a DC 17 Strength check.","ration":"One day of food that keeps: jerky, hard bread, dried fruit or tinned goods.","waterskin":"Holds 4 pints of water.","thieves' tool":"Lockpicks, a file, a small mirror and pliers. Add your proficiency to pick locks and disarm traps if you are proficient.","crowbar":"Gives advantage on Strength checks where leverage helps, like forcing a door.","bedroll":"Sleep on it during a rest.","tinderbox":"Flint and steel to light a fire or torch as an action.","gas mask":"Advantage on saving throws against inhaled poisons, gases and spores while worn.","holy symbol":"A spellcasting focus for clerics and paladins.","arcane focus":"A spellcasting focus for wizards, sorcerers and warlocks.","shield":"+2 to your Armor Class while you carry it in one hand."};
@@ -2624,6 +2635,34 @@ const PXMK=['None','Scar','Freckles','War paint','Eyepatch','Cross scar','Tattoo
 for(const k of Object.keys(RSKIN)){const a=RSKIN[k];RSKIN[k]=[...a,pxMix(a[0],'#ffffff',.25),pxMix(a[0],'#000000',.3)]}
 function pxSkins(race){return RSKIN[race]||PXSKIN}
 function pxEyes(race){return(PXR[race]||{}).eye?[PXR[race].eye,...PXGEYE.filter(c=>c!==PXR[race].eye)]:PXEYE}
+/* Claude Duet, 2026-12-18. Jonathan: "make the pixel art of the hand rolling the dice match the character".
+   What the dice hand looks like for a hero's look o (from pxOf or hbPx): skin, sleeve and cuff from the class and armor,
+   tinted by the aura like the portrait, and the race's own touches (claws, scales, metal, fur, bark, crystals, glow,
+   cracks, seams, fins...) and a mark on the back of the hand. dice.js draws it (gocDice.roll's o.hand). */
+function pxHandOf(o){o=o||{};const RV=(RVAR[o.race]||[])[o.rv||0],rr=Object.fromEntries(Object.entries({...(PXR[o.race]||{}),...(RV?RV[1]:{})}).filter(([k,v])=>v!=null)),cc=PXC[o.cls]||PXC.Fighter,G0=o.gear||{},au=o.au,A=c=>au?auraShade(c,au):c,ARMC={heavy:'#9ca3af',hide:'#8d6e63',leather:'#7c4a25'};
+ const bare=!G0.armor&&cc.bare,plate=G0.armor==='heavy'||(!G0.armor&&!o.gear&&/^(Fighter|Paladin)$/.test(o.cls));
+ const h={skin:o.skin||'#c68642',sleeve:A(G0.armor&&ARMC[G0.armor]?ARMC[G0.armor]:cc.t),trim:A(cc.a),cuff:bare?'wrap':plate?'plate':G0.armor==='leather'||G0.armor==='hide'?'leather':cc.robe||cc.hat||G0.armor==='robe'?'robe':'cloth'};
+ if(bare)h.trim=o.cls==='Monk'?'#e7dccf':A(cc.a);
+ if(rr.metal||rr.metal2){h.metal=rr.metal||'#8a919c';h.cuff='metal'}
+ const earT=rr.earT;
+ if(o.race==='Wyrmblood'){h.scales=rr.scales||'#b91c1c';h.claw=rr.horns||'#e5e7eb'}
+ if(o.race==='Beastblood'){h.claw='#2b2118';h.fur=o.hair||'#6b4a23'}
+ if(o.race==='Splicekin'&&earT!=='rabbit'){h.claw='#2b2118';if(earT!=='cat')h.fur=o.hair||'#6b4a23'}
+ if(o.race==='Scavkin'){h.claw='#3f2d17';h.fur=pxMix(h.skin,'#000000',.25);if(rr.spots)h.spots=rr.spots;if(rr.stripes)h.stripes=rr.stripes}
+ if(o.race==='Tiefling')h.nail=rr.horns||'#2b2b2b';
+ if(o.race==='Dwarf')h.hairy=o.hair||'#6b4a23';
+ if(rr.fins||rr.gills||rr.tent)h.fins=rr.fins||rr.gills||rr.tent;
+ if(o.race==='Rootborn'){h.bark=1;if(rr.leaves)h.leaf=1;if(rr.flowers)h.flower=1;if(rr.moss)h.moss=1}
+ if(rr.crystal)h.crystal=rr.crystal;
+ if(rr.glow)h.motes=rr.glow;if(rr.aura)h.motes=rr.aura;if(rr.veins)h[o.race==='Ashborn'?'crack':'veins']=rr.veins;if(rr.crack)h.crack=rr.crack;if(rr.smoke)h.smoke='#9ca3af';
+ if(rr.seam)h.seam=1;if(rr.plate)h.plate=1;if(rr.circuit)h.circuit=rr.circuit;
+ if(o.race==='Swarmkin'){h.chitin=1;if(rr.spark)h.spark=rr.spark}
+ if(rr.code)h.code=1;if(rr.tubes)h.tube=rr.tubes;
+ if(o.race==='Mycelid'){h.spore=rr.cap||'#b91c1c';if(rr.capglow)h.motes=rr.cap}
+ if(o.race==='Hollowborn'){h.hollow=1;if(rr.wisps)h.wisps=rr.wisps}
+ if(o.race==='Spawnling')h.warts=1;
+ const MK={1:'scar',3:'paint',5:'scar',6:'tattoo',9:'burn',12:'rune'};if(MK[o.mk]){h.mark=MK[o.mk];if(h.mark==='rune')h.glow=au||'#facc15'}
+ return h}
 window.__ctpx={RVAR,pxSkins,pxEyes,PXHS,PXMK,PXEYE,PXSKIN,PXHAIR};
 function pxDefaults(h){const rr=PXR[h.race]||{};let seed=0;for(const ch of (h.name||h.race||'x'))seed=(seed*31+ch.charCodeAt(0))>>>0;return{skin:rr.skin?pxSkins(h.race)[0]:PXSKIN[seed%5],hair:PXHAIR[(seed>>3)%6],hs:(seed>>>5)%5===3?0:(seed>>>5)%5,eye:pxEyes(h.race)[0],rv:0,mk:0,bd:0,sx:(seed>>>9)%2?'f':'m'}}
 function pxGrid(o){const W0=16,H0=22,g=Array.from({length:H0},()=>Array(W0).fill(null));const P=(x,y,c)=>{if(x>=0&&x<W0&&y>=0&&y<H0&&c)g[y][x]=c};const R=(x0,y0,x1,y1,c)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)P(x,y,c)};
@@ -2937,20 +2976,70 @@ function pxFinish(h,meta){const H=h.length,W=h[0].length,at=(x,y)=>y>=0&&y<H&&x>
   if(n)fin[y][x]=k>=2?pxMix(pxMix(n,'#1a1030',.5),'#000',y>H*.7?.3:.16):pxMix(pxMix(n,'#1a1030',.72),'#000',y>H*.7?.45:.28)}
  if(emis.size)for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=h[y][x];if(!c||!emis.has(c))continue;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const X=x+i,Y=y+j;if(Y<0||Y>=H||X<0||X>=W||fin[Y][X])continue;fin[Y][X]=c+(Math.max(Math.abs(i),Math.abs(j))<2?'70':'30')}}
  return fin}
+/* ---------- HD+ heroes (Claude Duet, 2026-12-18; Jonathan: "Make the pixel sprites even high quality too for everything") ----------
+   Portraits are 128x192 now. The 64x96 EPX sprite is lit as before (a light value per pixel, light from the upper left),
+   then doubled again with EPX; each fine pixel takes its light from the 64x96 pixels of the same colour around it, so the
+   shading becomes a smooth gradient. It is cut into nine tones with a 4x4 ordered dither, hair gets fine strands, metal a
+   sharp glint, the eyes, nose and mouth are drawn at full size (iris, pupil, two catchlights, lids and lashes), and the
+   outline is one pixel on the lit side and two on the shadow side. Same inputs, same 32x48 layout, so saves and looks are unchanged. */
+const PXBAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function pxFinish4(h2,meta){const H=h2.length,W=h2[0].length,emis=meta.emis||new Set(),metalS=meta.metal||PXMETAL,at=(x,y)=>y>=0&&y<H&&x>=0&&x<W?h2[y][x]:null;
+ /* 1. light value on the 64x96 grid (as pxFinish, before it is cut into tones) */
+ const V=new Float32Array(W*H),MT=new Uint8Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=h2[y][x];if(!c||emis.has(c))continue;let ul=0,dr=0;
+  for(let j=1;j<=3;j++)for(let i=1;i<=3;i++){if(at(x-i,y-j)!==c)ul++;if(at(x+i,y+j)!==c)dr++}
+  const mat=c===meta.skin?1:c===meta.hair?2:metalS.has(c)?3:0;MT[y*W+x]=mat;
+  V[y*W+x]=(ul-dr)/9*(mat===3?1.15:mat===1?.8:1)+(y<H*.5?.04:-.05)}
+ /* 2. double again; each fine pixel blends the light of the same-coloured pixels around its spot */
+ const h=pxEPX(h2),H4=H*2,W4=W*2,out=h.map(r=>r.slice());
+ for(let Y=0;Y<H4;Y++)for(let X=0;X<W4;X++){const c=h[Y][X];if(!c||emis.has(c))continue;
+  const u=(X+.5)/2-.5,v=(Y+.5)/2-.5,x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;let sw=0,sv=0,mat=0,n=0;
+  for(const[a,b,w]of[[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const xx=x0+a,yy=y0+b;if(at(xx,yy)!==c)continue;sw+=w;sv+=w*V[yy*W+xx];mat=MT[yy*W+xx]}
+  if(!sw){const xx=X>>1,yy=Y>>1;sv=V[yy*W+xx]||0;sw=1;mat=MT[yy*W+xx]||0}
+  for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]])if(h[Y+b]&&h[Y+b][X+a]===c)n++;if(n<3)continue;
+  let t=sv/sw;
+  if(mat===2){const q=(X*3+Y*5)%17,r=(X*7+Y*2)%23;t+=q===0?.3:q===8?-.26:r===0?.18:0}
+  t+=(PXBAY[(Y&3)*4+(X&3)]-7.5)/16*(mat===2?.06:.11);
+  const k=t>.74?.5:t>.52?.38:t>.33?.26:t>.15?.13:t<-.74?-.52:t<-.52?-.4:t<-.33?-.28:t<-.15?-.14:0;
+  out[Y][X]=mat===3&&t>.95?'#ffffff':pxTone(c,k,mat===1?'skin':mat===3?'metal':mat===2?'hair':'cloth')}
+ const P=(x,y,c)=>{if(x>=0&&x<W4&&y>=0&&y<H4)out[y][x]=c},R=(x0,y0,x1,y1,c)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)P(x,y,c)};
+ /* 3. the face at full size */
+ if(meta.face){const{hy,eye,fem,mk,glowE,skin}=meta.face,Y=4*(hy+7),lash='#1d1418',sd=pxMix(skin,'#5a2330',.28);
+  for(const ex of[12,18]){if(mk===4&&ex===18)continue;const X=4*ex;
+   if(glowE){R(X,Y+1,X+7,Y+6,pxMix(eye,'#000000',.15));R(X+1,Y+1,X+6,Y+6,eye);R(X+2,Y+2,X+5,Y+5,pxMix(eye,'#ffffff',.45));R(X+3,Y+3,X+4,Y+4,'#ffffff');R(X,Y,X+7,Y,pxMix(skin,'#000000',.45))}
+   else{const ir=eye,irD=pxShade(ir,-.35),irL=pxMix(ir,'#ffffff',.3);
+    /* upper lid, a little white at the corners, a big round iris (darker under the lid, lighter below), pupil, two catchlights */
+    R(X,Y,X+7,Y,lash);R(X,Y+1,X+7,Y+1,lash);P(X,Y,pxMix(lash,skin,.5));P(X+7,Y,pxMix(lash,skin,.5));
+    R(X,Y+2,X+7,Y+5,'#efe9df');P(X,Y+5,'#d6cdbf');P(X+7,Y+5,'#d6cdbf');
+    R(X+1,Y+2,X+6,Y+6,irD);R(X+1,Y+4,X+6,Y+6,ir);R(X+2,Y+6,X+5,Y+6,irL);P(X+1,Y+6,pxMix(ir,skin,.5));P(X+6,Y+6,pxMix(ir,skin,.5));
+    R(X+3,Y+3,X+4,Y+5,'#0b0f19');P(X+2,Y+2,'#ffffff');P(X+2,Y+3,'#ffffff');P(X+3,Y+2,'#ffffff');P(X+5,Y+5,pxMix(irL,'#ffffff',.6));
+    R(X+1,Y+7,X+6,Y+7,sd);
+    if(fem){const ox=ex===12?X-1:X+8,dx=ex===12?-1:1;P(ox,Y+1,lash);P(ox,Y,lash);P(ox+dx,Y-1,lash);P(ox+dx,Y,lash)}}}
+  if(meta.face.nose){const N=4*(hy+9),hl=pxMix(skin,'#fff1dc',.35);P(61,N-3,hl);P(61,N-2,hl);P(62,N-1,hl);P(64,N-1,pxMix(skin,'#5a2330',.18));P(64,N,pxMix(skin,'#5a2330',.3));P(64,N+1,pxMix(skin,'#5a2330',.36));R(61,N+2,63,N+2,pxMix(skin,'#5a2330',.24));P(60,N+2,pxMix(skin,'#5a2330',.34));P(64,N+2,pxMix(skin,'#5a2330',.45))}
+  if(meta.face.mouth){const M=4*(hy+11),lip=meta.face.lip,ln=pxMix(skin,'#3a0f14',.62);R(60,M,67,M,pxMix(lip,'#3a0f14',.2));R(59,M+1,68,M+1,ln);R(60,M+2,67,M+3,lip);R(62,M+2,65,M+2,pxMix(lip,'#ffffff',.25));P(58,M+1,pxMix(skin,'#5a2330',.3));P(69,M+1,pxMix(skin,'#5a2330',.3));R(61,M+4,66,M+4,pxMix(skin,'#5a2330',.16))}}
+ /* 4. outline: lit side one pixel, shadow side two; a pixel in a stair step of the outline gets a lighter tone */
+ const fin=out.map(r=>r.slice()),o1=out;
+ for(let y=0;y<H4;y++)for(let x=0;x<W4;x++){if(o1[y][x])continue;let n=null,k=0;for(const[a,b]of[[0,1],[1,0],[-1,0],[0,-1]]){const c=o1[y+b]&&o1[y+b][x+a];if(c){k++;if(!n||b===-1)n=c}}
+  if(n)fin[y][x]=k>=2?pxMix(pxMix(n,'#1a1030',.5),'#000',y>H4*.7?.3:.16):pxMix(pxMix(n,'#1a1030',.72),'#000',y>H4*.7?.45:.28)}
+ const f2=fin.map(r=>r.slice());
+ for(let y=1;y<H4;y++)for(let x=1;x<W4;x++){if(fin[y][x])continue;for(const[a,b]of[[-1,0],[0,-1]]){const j=fin[y+b][x+a];if(!j||o1[y+b][x+a])continue;const src=o1[y+b*2]&&o1[y+b*2][x+a*2];if(!src||emis.has(src))continue;f2[y][x]=pxMix(pxMix(src,'#1a1030',.82),'#000',.4);break}}
+ /* 5. glowing parts get a soft halo */
+ if(emis.size)for(let y=0;y<H4;y++)for(let x=0;x<W4;x++){const c=h[y][x];if(!c||!emis.has(c))continue;for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const X=x+i,Y=y+j;if(Y<0||Y>=H4||X<0||X>=W4||f2[Y][X])continue;const d=Math.max(Math.abs(i),Math.abs(j));f2[Y][X]=c+(d<2?'78':d<4?'40':'1c')}}
+ return f2}
 const PXCACHE=new Map();
 function pxHD(o){const key=JSON.stringify(o);let r=PXCACHE.get(key);if(r)return r;
  const w=pxWarp(o),rr=w.rr||{},G0=o.gear||{},gearGlow=[G0.mg?(G0.mgc||'#c4b5fd'):null,'#60a5fa','#22c55e','#86efac','#4ade80','#fde68a','#38bdf8','#a5f3fc'].filter(Boolean),emis=new Set([rr.glow,rr.crack,rr.veins,rr.spark,rr.circuit,rr.wisps,rr.capglow?rr.cap:null,rr.ccrown?rr.crystal:null,w.glowE?w.eye:null,...gearGlow,...(o.au?gearGlow.map(c=>auraShade(c,o.au)):[])].filter(Boolean));
  const metal=o.au?new Set([...PXMETAL,...[...PXMETAL].map(c=>auraShade(c,o.au))]):PXMETAL;
  const faceOK=!rr.compound&&!rr.hollow,mouthRow=w.g[w.hy+11];
- const g=pxFinish(pxEPX(w.g),{skin:w.skin,hair:w.hair,emis,metal,face:faceOK?{hy:w.hy,eye:w.eye,fem:w.fem,mk:w.mk,glowE:w.glowE,skin:w.skin,lip:w.lip,nose:!rr.muzzle&&!rr.plate&&!rr.jaw,mouth:!!mouthRow&&mouthRow[15]===w.lip&&!rr.muzzle}:null});
- r={g,wm:pxEPX(w.wm),ty:w.ty,ly:w.ly,hy:w.hy};if(PXCACHE.size>400)PXCACHE.clear();PXCACHE.set(key,r);return r}
+ const g=pxFinish4(pxEPX(w.g),{skin:w.skin,hair:w.hair,emis,metal,face:faceOK?{hy:w.hy,eye:w.eye,fem:w.fem,mk:w.mk,glowE:w.glowE,skin:w.skin,lip:w.lip,nose:!rr.muzzle&&!rr.plate&&!rr.jaw,mouth:!!mouthRow&&mouthRow[15]===w.lip&&!rr.muzzle}:null});
+ r={g,wm:pxEPX(pxEPX(w.wm)),ty:w.ty,ly:w.ly,hy:w.hy};if(PXCACHE.size>400)PXCACHE.clear();PXCACHE.set(key,r);return r}
 function pxHex8(c){if(!c)return null;const n=parseInt(c.slice(1,7),16);return[n>>16,(n>>8)&255,n&255,c.length>7?parseInt(c.slice(7,9),16):255]}
 function pxImageData(ctx,g,flip,white){const H=g.length,W=g[0].length,id=ctx.createImageData(W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=pxHex8(g[y][flip?W-1-x:x]);if(!c)continue;const i=(y*W+x)*4;id.data[i]=white?255:c[0];id.data[i+1]=white?255:c[1];id.data[i+2]=white?255:c[2];id.data[i+3]=c[3]}return id}
 function pxCanvas(g,flip,white){if(typeof document==='undefined')return null;const cv=document.createElement('canvas');cv.width=g[0].length;cv.height=g.length;const x=cv.getContext&&cv.getContext('2d');if(!x)return null;x.putImageData(pxImageData(x,g,flip,white),0,0);return cv}
 function pxURL(o){const r=pxHD(o);if(r.url!==undefined)return r.url;r.url=null;try{const cv=pxCanvas(r.g);if(cv)r.url=cv.toDataURL('image/png')}catch(e){r.url=null}return r.url}
 function pxSVG(o,scale){const s=(scale||6)/2,W2=32,H2=48;let r=`<defs><radialGradient id="pxbg" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#3b4b5c"/><stop offset="1" stop-color="#121a22"/></radialGradient></defs><rect x="-2" y="-2" width="${W2+4}" height="${H2+4}" rx="4" fill="url(#pxbg)"/><ellipse cx="${W2/2}" cy="${H2-1.2}" rx="${W2*.34}" ry="1.6" fill="#000" opacity=".28"/>`;
  const u=pxURL(o);if(u)r+=`<image href="${u}" xlink:href="${u}" x="0" y="0" width="${W2}" height="${H2}" preserveAspectRatio="none" style="image-rendering:crisp-edges;image-rendering:pixelated"/>`;
- else{const g=pxHD(o).g;g.forEach((row,y)=>{let x=0;while(x<row.length){const c=row[x];if(!c){x++;continue}let e=x;while(e+1<row.length&&row[e+1]===c)e++;r+=`<rect x="${x/2}" y="${y/2}" width="${(e-x+1)/2+.01}" height=".51" fill="${c}"/>`;x=e+1}})}
+ else{const g=pxHD(o).g,f=g.length/H2;g.forEach((row,y)=>{let x=0;while(x<row.length){const c=row[x];if(!c){x++;continue}let e=x;while(e+1<row.length&&row[e+1]===c)e++;r+=`<rect x="${x/f}" y="${y/f}" width="${(e-x+1)/f+.01}" height="${1/f+.01}" fill="${c}"/>`;x=e+1}})}
  return`<svg class="pxhero" viewBox="0 0 ${W2} ${H2}" width="${W2*s}" height="${H2*s}" shape-rendering="crispEdges" role="img" aria-label="Pixel portrait">${r}</svg>`}
 /* ---------- equip animation: the portrait hops, the new gear gleams and pixel stars pop ---------- */
 /* ---------- equipment → portrait ---------- */
