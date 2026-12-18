@@ -656,6 +656,41 @@ function words(s, n) {
     return [one];
   }
   function normName(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  /* Claude Duet, 2026-12-18 (tester bug: with no AI, sneak and hide were mishandled). Sneaking or hiding in town got
+     "goes about its day", out at a map area it started the fight with no roll, on the road a good Stealth roll still
+     started the fight with no edge, and in a fight "I hide" was ignored. These read what the player wants. */
+  const SNEAK_RE = /\b(sneak\w*|hid(?:e|es|ing)|stealth\w*|creep\w*|tiptoe\w*|slip (?:past|by|around|away|through|in|up)|stay (?:hidden|out of sight|low)|keep (?:low|out of sight|to the shadows|quiet)|take cover|duck (?:behind|down|out of sight)|ambush|lie in wait|lay in wait|get the drop)\b/;
+  function sneakGoal(said) {
+    if (/\b(up on|up to|up behind|ambush|surprise|attack|strike|jump|lie in wait|lay in wait|close in|get the drop|take (?:them|it|him|her) out|backstab)\b/.test(said)) return 'ambush';
+    if (/\b(past|by|around|through|avoid|away)\b/.test(said)) return 'past';
+    return 'hide';
+  }
+  // A foe's passive Perception, near enough: 11 for the weakest foes, up to 17 for the strongest.
+  function foesSpotDC(pack) {
+    const top = Math.max(0, ...(pack || []).filter(m => m && m.hp > 0).map(m => +(m.eff != null ? m.eff : crNum(m.cr)) || 0));
+    return 10 + Math.min(7, 1 + Math.floor(top / 3));
+  }
+  /* Claude Duet, 2026-12-18 (tester bug: markets won't open): which shop the player named, by the shop's name or its
+     keeper's ("Visit the Tower Market", "Visit Ozzie Kwan", "Visit Thirteen-Who-Left"). */
+  // "Market clerk" reads as a role, not a name: "the market clerk".
+  function keeperName(k, start) {
+    const w = String(k || 'the keeper').trim();
+    const role = /^the /i.test(w) || /\s[a-z][\w'-]*$/.test(w);
+    const out = role ? 'the ' + w.replace(/^the /i, '').replace(/^\w/, c => c.toLowerCase()) : w;
+    return start ? out.replace(/^\w/, c => c.toUpperCase()) : out;
+  }
+  function shopNamed(town, said) {
+    const stop = new Set(['the', 'and', 'old', 'man', 'shop', 'shops', 'store', 'stall', 'market', 'cart', 'keeper', 'clerk', 'hall', 'house', 'steward', 'apprentice', 'visit', 'with', 'from', 'local']);
+    const t = ' ' + normName(said).replace(/\b(\w+?)s\b/g, '$1') + ' ';
+    let best = null, score = 0;
+    for (const sh of (town && town.shops) || []) {
+      const toks = [...new Set(normName(sh.name + ' ' + (sh.keeper || '')).split(' ').map(w => w.replace(/s$/, '')).filter(w => w.length >= 4 && !stop.has(w) && !stop.has(w + 's')))];
+      const kp = normName(String(sh.keeper || '').replace(/^the /i, ''));
+      const hit = toks.filter(w => t.includes(' ' + w + ' ')).length + (kp.length >= 4 && t.includes(' ' + kp + ' ') ? 2 : 0);
+      if (hit > score) { best = sh; score = hit; }
+    }
+    return best;
+  }
   function findNamed(list, name) {
     const n = normName(name);
     if (!n || !list) return null;
@@ -1435,7 +1470,8 @@ function words(s, n) {
         const n = normName(it.name.replace(/\([^)]*\)/g, ''));
         if (!n || it.gp == null) continue;
         const head = normName(it.name.split(/[,(]/)[0]); // Claude (Primal playtest), 2026-12-12: "buy rope" missed "Rope, hempen (50 feet)"
-        if (t.includes(n) || n.includes(t) || n.split(' ').every(w => t.includes(w.replace(/s$/, ''))) || (head.length >= 4 && new RegExp('\\b' + head.replace(/s$/, '') + 's?\\b').test(t))) {
+        const tail = normName(it.name.replace(/\([^)]*\)/g, '').split(',')[0]).split(' ').pop() || ''; // Claude Duet, 2026-12-18: "buy noodles" found nothing next to "Bowl of noodles"
+        if ((tail.length >= 5 && new RegExp('\\b' + tail.replace(/s$/, '') + 's?\\b').test(t)) || t.includes(n) || n.includes(t) || n.split(' ').every(w => t.includes(w.replace(/s$/, ''))) || (head.length >= 4 && new RegExp('\\b' + head.replace(/s$/, '') + 's?\\b').test(t))) {
           if (!best || n.length > best.n.length) best = { n, shop, item: it };
         }
       }
@@ -2959,11 +2995,13 @@ function words(s, n) {
       st.combat = {
         pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
         lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, bookDC: lair.bookDC, writtenCR: lair.writtenCR || 0, level, actions: lair.actions, last: -1 } : null,
-        pending: null, geo: opts.geo || null, watch: !!opts.watch, floorBoss: bossFight
+        pending: null, geo: opts.geo || null, watch: !!opts.watch, floorBoss: bossFight,
+        surprise: !!opts.surprise // Claude Duet, 2026-12-18: a party that crept up unseen gets the first round to itself
       };
       st.phase = 'attack';
       const lead = pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name : pack.map(m => m.name).join(''); // Claude, 2026-12-12: 'A, B and C close in'
       const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit, the DM rolls the damage.'); // Claude, 2026-12-12: plain words for players
+      if (opts.surprise) for (const q of requests) if (q.roll === 'attack') { q.adv = 'advantage'; q.reason = 'Against ' + lead + ' (AC ' + pack[0].ac + '). They have not seen you, so you have advantage.'; }
       st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
       const bKey = (bridge || '').split(/[.!?]/)[0].trim(); // Claude, 2026-12-12: a place's opening line shows on the first fight there only; later fights open on the foe
       if (bKey && bKey === st.lastBridge) bridge = ''; else if (bKey) st.lastBridge = bKey;
@@ -2977,7 +3015,7 @@ function words(s, n) {
       remember();
       const hook = bridge ? words(bridge, 40) : (loreNew ? words(enc[0].lore, 16) : '');
       return finishTable({
-        narration: (hook ? hook + ' ' : '') + lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.',
+        narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours. Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.'),
         scene: scn,
         summary: 'Fighting ' + (enc[0].base || enc[0].name) + ' at ' + scn + '.',
         options: ['Press the attack', 'Fall back', 'Protect an ally'],
@@ -3250,6 +3288,66 @@ function words(s, n) {
     let G = null;
     /* Claude, 2026-12-12 (overnight playtest): the book maps only Floor 1 place by place. Floors 2 to 9 are one area each
        (their adventure beats), so the Floor 1 mall or paddies map no longer follows the party down the stairwell. */
+    /* Claude Duet, 2026-12-18 (tester bug: markets won't open): the town's shops, in one place. The local-map town turn uses
+       it, and so does the Dive Lobby past floor 1, which skips the local map and used to skip every shop with it ("Visit
+       Patty", "buy rope" and "Buy it" all got the same line, and nothing was ever sold). Returns null when the player did
+       not mean the shops. */
+    const townShopTurn = async (tn, say) => {
+      /* Claude, 2026-12-12 (playtest): "Buy it" after a price never bought anything; the page ignored `trade`, so no item
+         and no coins moved, and "Buy it" listed the shops again. Now "Buy it" / "Sell it" (or "yes", "deal") closes the last
+         quote with trade.done; the page takes the coins and hands over the item, or says the purse is short. */
+      if (st.quote && /^\s*(buy it|sell it|yes|yeah|deal|i'?ll take it|take it|pay|pay (?:for )?it|purchase it|sold|done)\b/.test(said) ) {
+        const q = st.quote; st.quote = null;
+        const sell = q.action === 'sell';
+        return say({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
+      }
+      if (st.quote && !/\b(buy|sell)\b/.test(said)) st.quote = null;
+      /* Claude, 2026-12-12 (playtest): "Head out: Floor 3: The Department Store" matched "store" and listed the shops, so a
+         Dive party could never leave for Floor 3. A head-out line is never a shopping trip unless it says buy or sell. */
+      const headingOut = /^\s*(head out|set out|take the job|travel|go to)\b/.test(said) && !/\b(buy|purchase|sell)\b/.test(said);
+      // Claude Duet, 2026-12-18 (tester bug): sneaking or hiding in town got "goes about its day".
+      if (!headingOut && SNEAK_RE.test(said) && !/\b(buy|purchase|sell)\b/.test(said))
+        return say({ narration: 'You keep to the shadows of ' + st.town.name + ' for a while. Nobody here is hunting you: it is a safe haven. Out on the road, sneaking lets you strike first or slip past trouble.', scene: st.town.name, summary: 'Kept out of sight in ' + st.town.name + '.', options: ['Look at the local map', 'Visit the shops', 'Head out: ' + advChip(st.adv)] });
+      /* Claude Duet, 2026-12-18 (tester bug: markets won't open). "Visit the market", "Visit the shops", the town's own
+         "Visit <keeper>" chip and "Visit the Tower Market" matched none of the shop words below (\bshop\b misses "shops",
+         and "market", "stall" and keepers' names were not there), so they fell through to a line with no wares, no prices
+         and nothing to buy. Opening a shop now lists its wares and prices with Buy chips; a general visit lists every shop. */
+      {
+        const named = shopNamed(tn, said);
+        const more = st.shopAt && /\b(more|next|other) (?:wares|items|goods|stock)\b|\bsee more\b/.test(said) ? tn.shops.find(x => x.name === st.shopAt.name) : null;
+        const person = /\bvisit\b/.test(said) && String(st.town.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.replace(/\s*\(.*\)/, '').trim()).find(m => m && normName(said).includes(normName(m).split(' ').slice(-1)[0]));
+        const generic = /\b(markets?|bazaar|shops?|stores?|stalls?|merchants?|traders?|vendors?|wares|stock|shopping|browse)\b/.test(said);
+        const healerVisit = /\b(healer|physician|apothecary|doctor|medic)\b/.test(said); // the healer still patches you up
+        const anyBuy = /^\s*(?:buy|shop for) (?:something|anything)(?: else)?\s*$/.test(said); // the "Buy something else" chip
+        if (!headingOut && !healerVisit && tn.shops.length && (anyBuy || !/\b(buy|purchase|sell|price|cost|how much|haggle|bargain)\b/.test(said)) && (named || more || generic || person || anyBuy)) {
+          const listOf = (sh, from, n) => sh.items.slice(from, from + n).map(i => i.name + ' ' + i.price).join(', ');
+          const sh = more || named;
+          if (sh) {
+            const from = more ? (st.shopAt.from + 8 < sh.items.length ? st.shopAt.from + 8 : 0) : 0;
+            st.shopAt = { name: sh.name, from };
+            const left = sh.items.length - (from + 8);
+            const others = tn.shops.filter(x => x !== sh);
+            return say({ narration: keeperName(sh.keeper, true) + ' at ' + sh.name + ' shows you the wares: ' + listOf(sh, from, 8) + (left > 0 ? ', and ' + left + ' more' : '') + '. Name what you want, like "buy ' + sh.items[from].name.split(/[,(]/)[0].trim().toLowerCase() + '", to get a price. Shops pay half price for what you sell.', scene: st.town.name, summary: 'Visited ' + sh.name + ' in ' + st.town.name + '.', options: ['Buy ' + sh.items[from].name.toLowerCase()].concat(sh.items[from + 1] ? ['Buy ' + sh.items[from + 1].name.toLowerCase()] : [], left > 0 ? ['See more wares'] : others.length ? ['Visit ' + others[0].name] : ['Look at the local map']) });
+          }
+          st.shopAt = null;
+          const intro = person ? person + ' greets you. ' : '';
+          return say({ narration: intro + 'The shops in ' + st.town.name + ': ' + tn.shops.map(x => x.name + ' (' + keeperName(x.keeper) + '): ' + listOf(x, 0, 3) + (x.items.length > 3 ? ', and more' : '')).join('. ') + '. Pick a shop to see everything it sells.', scene: st.town.name, summary: 'Looked over the shops in ' + st.town.name + '.', options: tn.shops.slice(0, 3).map(x => 'Visit ' + x.name) });
+        }
+      }
+      if (!headingOut && /\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|traders?|shop|store|merchant|gear|supplies|haggle|bargain|strike a deal)\b/.test(said)) { // Claude, 2026-12-12 (playtest): + trader, haggle, strike a deal
+        const act = /\bsell\b/.test(said) ? 'sell' : 'buy';
+        const qty = +((said.match(/\b(\d+)\s*(?:x|×)?\s+[a-z]/) || [])[1] || 1);
+        const q = await shopQuote(world, mode, said, act, qty);
+        if (q) st.quote = Object.assign({}, q, { who: deedWho.name });
+        if (q) return say({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + fmtGp(q.totalGp) + ' for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + fmtGp(q.unitGp) + ' each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
+        const sh = tn.shops[0];
+        // Claude (Primal playtest), 2026-12-12: asking for something no shop stocks just listed wares; say so first.
+        const wantIt = (said.match(/\b(?:buy|purchase)\s+(?:some |a |an |the |\d+ )?([a-z][a-z' -]{2,30})/) || [])[1];
+        const noneHere = wantIt && !/^(something|anything|more|stuff|things?|else)\b/.test(wantIt.trim()) ? 'Nobody in ' + st.town.name + ' sells ' + wantIt.trim().replace(/[.!?]+$/, '') + '. ' : act === 'sell' && !/\b(gear|wares|stock)\b/.test(said) ? 'Name the item to sell, like "sell a dagger". ' : '';
+        if (sh) return say({ narration: noneHere + tn.shops.slice(0, 2).map(s => s.keeper + ' at ' + s.name + ' sells ' + s.items.slice(0, 4).map(i => i.name + ' (' + i.price + ')').join(', ') + '.').join(' ') + ' Shops pay half price for goods.', scene: st.town.name, summary: 'Browsed the shops in ' + st.town.name + '.', options: [sh.items[0] ? 'Buy ' + sh.items[0].name.toLowerCase() : 'Buy something', sh.items[1] ? 'Buy ' + sh.items[1].name.toLowerCase() : 'Sell something', 'Look at the local map'] });
+      }
+      return null;
+    };
     if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area') && !(curDive && curDive.floor > 1)) { try { G = await geo(world, mode); } catch (e) { G = null; } }
     if (G && G.areas.length) {
       if (!st.geo) st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
@@ -3364,6 +3462,37 @@ function words(s, n) {
           return geoSay({ narration: gv.text, scene: here.name, summary: 'Gathered materials at ' + here.name + '.', options: areaOpts(here), loot: gv.loot });
         }
         /* end Claude Duet (crafting everything) */
+        /* Claude Duet, 2026-12-18 (tester bug: sneak and hide with no AI). Out at a map area, "sneak up on the boss" started
+           the boss fight with no roll and "sneak past" or "hide" did nothing of their own. Now every standing hero rolls
+           Stealth (a group check: half or more must pass). Pass, and a sneak attack opens the fight with the first round to
+           yourselves, a sneak past gets through unseen, and hiding keeps you out of sight. Fail, and the foes find you. */
+        if (st.sneak && rolls.length && st.sneak.area === here.id) {
+          const sn = st.sneak; st.sneak = null;
+          const rows = rolls.filter(l => /stealth/i.test(l)).map(l => Object.assign({ line: l }, parseRollLine(l) || { total: 0 }));
+          const pass = rows.filter(r => /success/i.test(r.line) || (!/fail/i.test(r.line) && r.total >= sn.dc)).length;
+          const okS = rows.length ? pass * 2 >= rows.length : /success/i.test(rolls.join(' '));
+          const tally = rows.length > 1 ? ' (' + pass + ' of ' + rows.length + ' pass)' : '';
+          const bossFight = async (lead2, surprise) => { const f = await areaFight(world, mode, here.id, geoParty, { boss: true }); return f ? startFight(lead2, { pack: f.pack, scene: here.name + ': the boss', geo: { area: here.id, boss: true }, surprise }) : null; };
+          const hunt = async (lead2, surprise) => { const f = await areaFight(world, mode, here.id, geoParty, {}); return f ? startFight(lead2, { pack: f.pack, scene: here.name, geo: { area: here.id, boss: false }, surprise }) : null; };
+          if (okS && sn.goal === 'past') return geoSay({ narration: 'You work your way through ' + here.name + ' without a sound' + tally + '. ' + (sn.boss ? here.boss + ' never knows you were there.' : 'Nothing out here knows you came.'), scene: here.name, summary: 'Sneaked through ' + here.name + '.', options: areaOpts(here) });
+          if (okS && sn.goal === 'hide') return geoSay({ narration: 'You find good cover and stay out of sight' + tally + '. Nothing at ' + here.name + ' spots you. From here you can pick your moment.', scene: here.name, summary: 'Hid at ' + here.name + '.', options: [st.geo.cleared[here.id] ? 'Sneak up on the local ' + ((here.enemies[0] && here.enemies[0].name.toLowerCase()) || 'foes') : 'Sneak up on the boss: ' + here.boss, 'Sneak past', 'Return to ' + st.town.name] });
+          const lead2 = okS ? 'You get close without being seen' + tally + '.' : 'A loose stone gives you away' + tally + '.';
+          const body = sn.boss ? await bossFight(lead2, okS) : await hunt(lead2, okS);
+          if (body) return body;
+        }
+        if (!rolls.length && st.sneak) st.sneak = null;
+        if (!rolls.length && SNEAK_RE.test(said) && !/\b(map|bodies|body)\b/.test(said)) {
+          const goal = sneakGoal(said);
+          const wantsBoss = /\b(boss|leader|lair|chief|heart)\b/.test(said) || normName(said).includes(normName(here.boss));
+          if (wantsBoss && st.geo.cleared[here.id]) return geoSay({ narration: here.boss + ' is already down. Nothing at ' + here.name + ' is left to sneak past.', scene: here.name, summary: 'The boss at ' + here.name + ' is down.', options: areaOpts(here) });
+          const dc = 10 + Math.min(7, 1 + Math.floor(level / 3)) + (wantsBoss ? 1 : 0);
+          const team = chars.filter(c => c.hp > 0);
+          st.sneak = { goal, boss: wantsBoss, dc, area: here.id };
+          const reqs = (team.length ? team : chars.slice(0, 1)).map(c => ({ who: c.name, roll: 'Stealth check', dc, adv: null, reason: 'DC ' + dc + '. Everyone rolls; if half or more of you pass, you are not seen.' }));
+          st.asked = reqs.map(q => ({ who: q.who, roll: q.roll }));
+          const aim = goal === 'past' ? 'slip past ' + (wantsBoss ? here.boss : 'whatever lives here') : goal === 'ambush' ? 'get close to ' + (wantsBoss ? here.boss : 'the nearest foes') + ' unseen' : 'stay out of sight';
+          return geoSay({ narration: 'You try to ' + aim + ' at ' + here.name + '. Everyone rolls Stealth.', scene: here.name, summary: 'Sneaking at ' + here.name + '.', options: ['Roll it', 'Call it off'], requests: reqs });
+        }
         const map = st.geo.maps.find(m => m.area === here.id);
         if (/\b(search|spot|hidden|dig|loot|dig|check the map|follow the map)\b/.test(said) && map && !/\b(bodies|body|corpses?)\b/.test(said)) {
           const open = map.spots.filter(s => !s.done);
@@ -3441,30 +3570,7 @@ function words(s, n) {
         if (goTo && !target && !/\b(adventure|job|quest|dungeon|rift|road)\b/.test(goTo) && !(st.adv && normName(st.adv).includes(normName(goTo))))
           return geoSay({ narration: 'Nobody in ' + st.town.name + ' knows the way to ' + goTo.replace(/\b\w/g, x => x.toUpperCase()) + '. The local map shows: ' + mapTxt() + '.', scene: st.town.name, summary: 'Asked the way somewhere not on the map.', options: mapOpts() });
         if (wantsMap && !/\bquest\b/.test(said)) return sayMap();
-        /* Claude, 2026-12-12 (playtest): "Buy it" after a price never bought anything; the page ignored `trade`, so no item
-           and no coins moved, and "Buy it" listed the shops again. Now "Buy it" / "Sell it" (or "yes", "deal") closes the last
-           quote with trade.done; the page takes the coins and hands over the item, or says the purse is short. */
-        if (st.quote && /^\s*(buy it|sell it|yes|yeah|deal|i'?ll take it|take it|pay|pay (?:for )?it|purchase it|sold|done)\b/.test(said) ) {
-          const q = st.quote; st.quote = null;
-          const sell = q.action === 'sell';
-          return geoSay({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
-        }
-        if (st.quote && !/\b(buy|sell)\b/.test(said)) st.quote = null;
-        /* Claude, 2026-12-12 (playtest): "Head out: Floor 3: The Department Store" matched "store" and listed the shops, so a
-           Dive party could never leave for Floor 3. A head-out line is never a shopping trip unless it says buy or sell. */
-        const headingOut = /^\s*(head out|set out|take the job|travel|go to)\b/.test(said) && !/\b(buy|purchase|sell)\b/.test(said);
-        if (!headingOut && /\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|traders?|shop|store|merchant|gear|supplies|haggle|bargain|strike a deal)\b/.test(said)) { // Claude, 2026-12-12 (playtest): + trader, haggle, strike a deal
-          const act = /\bsell\b/.test(said) ? 'sell' : 'buy';
-          const qty = +((said.match(/\b(\d+)\s*(?:x|×)?\s+[a-z]/) || [])[1] || 1);
-          const q = await shopQuote(world, mode, said, act, qty);
-          if (q) st.quote = Object.assign({}, q, { who: deedWho.name });
-          if (q) return geoSay({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + q.totalGp + ' gp for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + q.unitGp + ' gp each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
-          const sh = tn.shops[0];
-          // Claude (Primal playtest), 2026-12-12: asking for something no shop stocks just listed wares; say so first.
-          const wantIt = (said.match(/\b(?:buy|purchase)\s+(?:some |a |an |the |\d+ )?([a-z][a-z' -]{2,30})/) || [])[1];
-          const noneHere = wantIt ? 'Nobody in ' + st.town.name + ' sells ' + wantIt.trim().replace(/[.!?]+$/, '') + '. ' : act === 'sell' && !/\b(gear|wares|stock)\b/.test(said) ? 'Name the item to sell, like "sell a dagger". ' : '';
-          if (sh) return geoSay({ narration: noneHere + tn.shops.slice(0, 2).map(s => s.keeper + ' at ' + s.name + ' sells ' + s.items.slice(0, 4).map(i => i.name + ' (' + i.price + ')').join(', ') + '.').join(' ') + ' Shops pay half price for goods.', scene: st.town.name, summary: 'Browsed the shops in ' + st.town.name + '.', options: [sh.items[0] ? 'Buy ' + sh.items[0].name.toLowerCase() : 'Buy something', sh.items[1] ? 'Buy ' + sh.items[1].name.toLowerCase() : 'Sell something', 'Look at the local map'] });
-        }
+        { const shopBody = await townShopTurn(tn, geoSay); if (shopBody) return shopBody; }
         if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && tn.board.length) {
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + tn.board.map(b => b.title + ' (' + words(b.pitch || '', 12).replace(/\.$/, '') + ')').join('; ') + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(tn.board[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: tn.board.map(b => ({ title: b.title, level: b.level })) } });
         }
@@ -3488,6 +3594,15 @@ function words(s, n) {
       let restHeal = [];
       const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
       let narration;
+      // Claude Duet, 2026-12-18 (tester bug: markets won't open): the shops work here too (the Dive Lobby past floor 1).
+      if (!opening && !G) {
+        let tn2 = null;
+        try { tn2 = (await geo(world, mode)).town; } catch (e) { tn2 = null; }
+        if (tn2 && (tn2.shops || []).length) {
+          const sb2 = await townShopTurn(tn2, o => { st.phase = 'town'; st.watches = watches; remember(); return finishTable(Object.assign({ scene: T.name, chars, hero, dive, watches }, o)); });
+          if (sb2) return sb2;
+        }
+      }
       /* Claude Duet, 2026-12-16 (story starts): the page picks one of several opening scenes (app/starts.js) and sends it as
          "STORY START: id (title) | text". Use that text; the old arrival line stays for saves and pages without it. */
       const storyStart = opening ? ((prompt.match(/^STORY START: [^|\n]*\| ([^\n]+)/m) || [])[1] || '').trim() : '';
@@ -3507,6 +3622,7 @@ function words(s, n) {
       else if (/\b(rest|sleep|inn|bed|recover|camp)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: + camp // Claude (Primal playtest), 2026-12-12: \b, or "nearest" meant rest
         narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested, at full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); st.healUse = {}; } // Claude, 2026-12-12 (playtest): healing uses come back
       else if (/\bstay (?:in|here|put|a while)\b/.test(said)) narration = `You stay in ${T.name} for now. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`]); // Claude (Primal playtest), 2026-12-12: the map's own "Stay in" chip was ignored
+      else if (SNEAK_RE.test(said)) narration = `You keep to the shadows of ${T.name} for a while. Nobody here is hunting you: it is a safe haven. Out on the road, sneaking lets you strike first or slip past trouble.`; // Claude Duet, 2026-12-18 (tester bug)
       else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
       // Claude (Primal playtest), 2026-12-12: praying, meditating and "what do we know about this place?" in town were ignored.
       else if (/\b(pray|shrine|temple|worship|offering|altar)\b/.test(said)) narration = `You find the shrine in ${T.name} and pray for a while. The keeper there is worried about the same thing as everyone else: ${T.trouble}`;
@@ -3630,6 +3746,7 @@ function words(s, n) {
       const changes = [];
       const saveRolls = [];
       const attackRolls = [];
+      const stealthRolls = [];
       const ds = foe.ds || (foe.ds = {});
       if (foe.savedLines) { lines.push(...foe.savedLines); changes.push(...foe.savedChanges); delete foe.savedLines; delete foe.savedChanges; }
       else await rollDeathSaves(ds, chars.filter(downNow), lines, changes);
@@ -3640,7 +3757,20 @@ function words(s, n) {
         if (who && who.hp <= 0) continue;
         if (/save/i.test(row.what)) saveRolls.push(row);
         else if (/attack/i.test(row.what)) attackRolls.push(row);
+        else if (/stealth|hide/i.test(row.what)) stealthRolls.push(row);
       }
+      /* Claude Duet, 2026-12-18 (tester bug: hide was ignored in a fight): a hero who took the Hide action rolled Stealth
+         against the foes' passive Perception. Hidden, their next attack has advantage and the foes go for someone they can
+         see. Attacking gives them away again. */
+      foe.hidden = foe.hidden || {};
+      for (const r of attackRolls) if (foe.hidden[r.who]) delete foe.hidden[r.who];
+      for (const r of stealthRolls) {
+        const dc = (foe.hideTry && foe.hideTry[r.who]) || foesSpotDC(pack);
+        const okHide = r.total >= dc;
+        if (okHide) { foe.hidden[r.who] = true; lines.push(r.who + ' slips out of sight (' + r.total + ' vs DC ' + dc + '). Their next attack has advantage, and the foes look for someone else.'); }
+        else lines.push(r.who + ' tries to hide, but ' + ((pack.find(m => m.hp > 0) || pack[0] || { name: 'the foe' }).name) + ' still sees them (' + r.total + ' vs DC ' + dc + ').');
+      }
+      delete foe.hideTry;
       if (foe.pending && saveRolls.length) {
         const pend = foe.pending;
         for (const sv of saveRolls) {
@@ -3668,7 +3798,7 @@ function words(s, n) {
         }
         foe.pending = null;
       }
-      const roundHadAttacks = attackRolls.length > 0; // Claude, 2026-12-12 (class powers): foes still act when a spell or a rescue replaced every attack
+      const roundHadAttacks = attackRolls.length > 0 || stealthRolls.length > 0; // Claude, 2026-12-12 (class powers): foes still act when a spell or a rescue replaced every attack
       // Claude, 2026-12-12: critical hits first, then the player's own heroes, then AI companions, so a player's
       // natural 20 never lands on a foe the companions already dropped (it used to vanish without a line).
       /* Claude, 2026-12-12 (playtest): companions kept swinging while the player's hero bled out beside them; most hero
@@ -3911,14 +4041,18 @@ function words(s, n) {
       }
       const living = pack.filter(m => m.hp > 0);
       let requests = [];
-      if (living.length && roundHadAttacks) {
+      // Claude Duet, 2026-12-18: foes caught by surprise lose their first round; hidden heroes are not their first pick.
+      const caught = !!foe.surprise;
+      if (caught) { delete foe.surprise; if (living.length && roundHadAttacks) lines.push((living.length > 1 ? 'Caught off guard, ' + living.map(m => m.name).slice(0, -1).join(', ') + ' and ' + living[living.length - 1].name + ' do' : 'Caught off guard, ' + living[0].name + ' does') + ' not strike back this round.'); }
+      const seenChars = () => { const v = chars.filter(c => c.hp > 0 && !(foe.hidden || {})[c.name]); return v.length ? v : chars; };
+      if (living.length && roundHadAttacks && !caught) {
         for (const m of living) {
           if (!pos[m.name]) pos[m.name] = [7, 2];
           if ((rnd.stunned || {})[m.name]) { lines.push(m.name + ' is stunned and loses its attacks.'); continue; } // Grok, 2026-12-12 (class powers)
           if ((rnd.fled || {})[m.name]) { lines.push(m.name + ' scrambles away and loses its attacks.'); continue; } // Claude (helper), 2026-12-12
           const swings = Math.max(1, m.attacks || 1);
           for (let i = 0; i < swings; i++) {
-            const tgt = pickTarget(chars, pos, pos[m.name]);
+            const tgt = pickTarget(seenChars(), pos, pos[m.name]);
             if (!tgt) break;
             if (pos[tgt.name]) pos[m.name] = stepToward(pos[m.name], pos[tgt.name], 6);
             const inReach = !pos[tgt.name] || cheb(pos[m.name], pos[tgt.name]) <= 1;
@@ -4115,6 +4249,7 @@ function words(s, n) {
         if (!requests.length) {
           const ac = (living[0] || pack[0]).ac;
           requests = attackAsks(chars, ac, 'Against ' + living.map(m => m.name + ' (AC ' + m.ac + ', ' + Math.max(0, m.hp) + ' hp)').join(', ') + '.');
+          for (const q of requests) if (q.roll === 'attack' && (foe.hidden || {})[q.who]) { q.adv = 'advantage'; q.reason = (q.reason || '') + ' (You are hidden, so you have advantage.)'; }
           st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
         }
         lines.push(living.map(m => m.name + ' still has ' + Math.max(0, m.hp) + (Math.max(0, m.hp) === 1 ? ' hit point' : ' hit points')).join('. ') + '.');
@@ -4144,7 +4279,21 @@ function words(s, n) {
         const pos = layoutOf(chars, pack, prompt, st.combat.pos);
         st.combat.pos = pos;
         const { lines: healL, changes: healC } = await healTurn();
-        const again = attackAsks(chars, pack[0].ac, 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
+        let again = attackAsks(chars, pack[0].ac, 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
+        /* Claude Duet, 2026-12-18 (tester bug: "I hide" in a fight was ignored): the hero who says it takes the Hide action
+           this turn: a Stealth check in place of their attacks. Everyone else still attacks. */
+        let hideLine = '';
+        if (SNEAK_RE.test(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said)) {
+          const hider = chars.find(c => actions[0] && c.name === actions[0].who && c.hp > 0) || chars.find(c => c.human && c.hp > 0) || chars.find(c => c.hp > 0);
+          if (hider) {
+            const dc = foesSpotDC(pack);
+            st.combat.hideTry = Object.assign(st.combat.hideTry || {}, { [hider.name]: dc });
+            again = again.filter(q => q.who !== hider.name);
+            again.unshift({ who: hider.name, roll: 'Stealth check', dc, adv: null, reason: 'Hide instead of attacking this turn. Beat DC ' + dc + ' and your next attack has advantage, and the foes look for someone else.' });
+            hideLine = hider.name + ' looks for cover. ';
+          }
+        }
+        for (const q of again) if (q.roll === 'attack' && (st.combat.hidden || {})[q.who]) { q.adv = 'advantage'; q.reason = (q.reason || '') + ' (You are hidden, so you have advantage.)'; }
         st.asked = again.map(q => ({ who: q.who, roll: q.roll }));
         /* Claude, 2026-12-11: a downed party's death saves rolled above (a natural 20 brings a hero back) were dropped on a turn
            with no rolls, so the page never heard the hero was up but got an attack prompt for them. Carry the lines and changes. */
@@ -4152,7 +4301,7 @@ function words(s, n) {
         delete st.combat.savedLines; delete st.combat.savedChanges;
         remember();
         return finishTable({
-          narration: (svL.length ? svL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. Roll to hit.', // Claude, 2026-12-12: 'A and B are'
+          narration: (svL.length ? svL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', chars.some(c => c.max && c.hp < c.max) ? 'Help the wounded' : 'Protect an ally'], // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
@@ -4206,6 +4355,33 @@ function words(s, n) {
     }
     if (st.phase === 'check' && rolls.length) {
       const ok = /success/.test(rolls.join(' '));
+      /* Claude Duet, 2026-12-18 (tester bug: sneak and hide with no AI): a good Stealth roll on the road still opened the
+         fight like any other, with no edge, and a sneak past was never a way past. Now a pass on a sneak past moves on with
+         no fight, a pass on a sneak attack or hide gives the party the first round, and a fail means the foes find you. */
+      const sneakWas = st.check && st.check.sneak;
+      if (sneakWas) {
+        st.check = null;
+        const fightOK = !(dive && beat && beat.room && beat.room !== 'fight');
+        if (ok && sneakWas === 'past') {
+          st.phase = '';
+          st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+          if (dive) watches = Math.max(0, watches - 1);
+          st.watches = watches;
+          remember();
+          const nb2 = beats[Math.min(st.beat, Math.max(0, beats.length - 1))];
+          return finishTable({ narration: 'You slip past without being seen. ' + (blurb(nb2 ? nb2.text : beat.text, 1) || 'The way ahead is clear.'), scene: ((nb2 && nb2.title) || sceneName).replace(/^Part \d+:\s*/, '').slice(0, 48), summary: 'Sneaked past trouble at ' + sceneName + '.', options: choicesFrom(nb2 && nb2.text), chars, hero, dive, watches });
+        }
+        if (fightOK && (sneakWas === 'ambush' || style !== 'story' || !ok)) {
+          st.phase = '';
+          remember();
+          return startFight(ok ? 'You get close without being seen.' : 'Someone spots you, and the fight comes to you.', { surprise: ok });
+        }
+        if (ok) {
+          st.phase = '';
+          remember();
+          return finishTable({ narration: 'You stay out of sight. Nothing here has seen you, so you can pick your moment.', scene: sceneName, summary: 'Hid at ' + sceneName + '.', options: ['Sneak up and strike first', 'Sneak past', 'Press on'], chars, hero, dive, watches });
+        }
+      }
       st.phase = '';
       st.beat = Math.min((beats.length || 1) - 1, st.beat + (ok ? 1 : 0));
       if (dive) watches = Math.max(0, watches - 1);
@@ -4279,9 +4455,10 @@ function words(s, n) {
         chars, hero, dive, watches
       });
     }
-    const asked = /search|look|investigate|ask|talk|sneak|persuade|climb|listen|check|open|follow|hide/.test(said);
+    const asked = /search|look|investigate|ask|talk|sneak|persuade|climb|listen|check|open|follow|hide/.test(said) || SNEAK_RE.test(said);
+    const sneakTry = !st.combat && SNEAK_RE.test(said) ? sneakGoal(said) : null; // Claude Duet, 2026-12-18 (tester bug: sneak and hide)
     // Grok, 2026-12-12 (Dive rooms): the floor boss does not wait for a skill check; looking around the boss's room starts the fight.
-    if (asked && dive && beat && beat.boss && st.bossDown !== st.adv && !st.combat && !/\b(stair|stairs|stairwell)\b/.test(said)) return startFight('The floor boss is already watching you. ' + blurb(beat.text, 1));
+    if (asked && !sneakTry && dive && beat && beat.boss && st.bossDown !== st.adv && !st.combat && !/\b(stair|stairs|stairwell)\b/.test(said)) return startFight('The floor boss is already watching you. ' + blurb(beat.text, 1));
     if (asked) {
       // Claude (Primal playtest), 2026-12-12: "I talk to the nearest person" called for a Constitution save (a rival's poison
       // needles in the tournament table). A save is something done to you, so a chosen action takes its own skill instead.
@@ -4298,10 +4475,11 @@ function words(s, n) {
         rule = { roll: 'Persuasion check', dc: rule.dc, sentence: 'DC ' + rule.dc + '.' };
       // ... and the scene stays where the party is, not at the location the borrowed rule came from.
       const ruleBeat = ruleHere || blurb(beat.text, 2) ? beat : (beats.find(b => ruleSentence(b.text)) || beat);
-      const skill = rule ? rule.roll : (/sneak|hide/.test(said) ? 'Stealth check' : /ask|talk|persuade/.test(said) ? 'Persuasion check' : /climb|force|break/.test(said) ? 'Athletics check' : 'Perception check');
+      if (sneakTry && rule && !/Stealth/i.test(rule.roll)) rule = { roll: 'Stealth check', dc: rule.dc, sentence: 'DC ' + rule.dc + '.' };
+      const skill = rule ? rule.roll : (sneakTry || /sneak|hide/.test(said) ? 'Stealth check' : /ask|talk|persuade/.test(said) ? 'Persuasion check' : /climb|force|break/.test(said) ? 'Athletics check' : 'Perception check');
       const dc = rule ? rule.dc : 12;
       st.phase = 'check';
-      st.check = { skill, dc };
+      st.check = { skill, dc, sneak: sneakTry && (dive && beat && beat.boss && st.bossDown !== st.adv) ? 'ambush' : sneakTry }; // a Dive floor boss can't be skipped
       remember();
       const who = (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
       return finishTable({

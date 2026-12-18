@@ -347,6 +347,10 @@
   {
    "id": "2026-12-18-hd-03",
    "text": "Battle effects and the world map are drawn with twice the detail too, and the fog on the map now fades softly at its edges."
+  },
+  {
+   "id": "2026-12-18-mk-01",
+   "text": "Fixes: the markets open again. Visit a shop or a shopkeeper to see everything they sell with prices, then tap Buy. Sneaking and hiding work with the built-in game master too: sneak past trouble, sneak up for a free first round, or hide in a fight so the foes look for someone else."
   }
  ]
 }
