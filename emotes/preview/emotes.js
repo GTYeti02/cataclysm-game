@@ -47,14 +47,14 @@
     if (kind === 'evil') {
       const rub = M.sin(t * M.PI * 8) * 2.5, a = M.min(1, t * 4, (1 - t) * 4);
       const fl = .6 + .4 * M.sin(t * 40); // a dithered purple glow, round, that flickers
-      for (let yy = 28; yy < 58; yy += 1) for (let xx = 6; xx < 42; xx += 1) { const d = M.hypot((xx - 24) / 17, (yy - 44) / 13); if (d < 1 && ((xx + yy) & 1 || d < .6)) { x.globalAlpha = a * (1 - d) * .5 * fl; box(x, d < .5 ? '#a855f7' : '#6d28d9', xx, yy, 1, 1); } }
+      for (let yy = 28; yy < 58; yy += 1) for (let xx = 6; xx < 42; xx += 1) { const d = M.hypot((xx - 24) / 17, (yy - 38) / 13); if (d < 1 && ((xx + yy) & 1 || d < .6)) { x.globalAlpha = a * (1 - d) * .75 * fl; box(x, d < .5 ? '#a855f7' : '#6d28d9', xx, yy, 1, 1); } }
       x.globalAlpha = a;
-      hand(x, h, 16 + rub, 42, false); hand(x, h, 32 - rub, 42, true);
-      if (t > .3) sparkle(x, '#c084fc', 24, 36 - t * 10, (M.sin(t * 30) + 1) / 2);
+      hand(x, h, 16 + rub, 35, false); hand(x, h, 32 - rub, 35, true);
+      if (t > .3) sparkle(x, '#c084fc', 24, 30 - t * 10, (M.sin(t * 30) + 1) / 2);
     } else if (kind === 'pray') {
       const a = M.min(1, t * 4, (1 - t) * 4), pop = ease((t - .2) / .25), bob = M.sin(t * M.PI * 4) * .5;
       x.globalAlpha = a;
-      hand(x, h, 18.5, 44 + bob, false, true); hand(x, h, 29.5, 44 + bob, true, true);
+      hand(x, h, 18.5, 37 + bob, false, true); hand(x, h, 29.5, 37 + bob, true, true);
       if (pop > 0) {
         const rw = 9 + 3 * pop, cy = 8 - 4 * pop + bob;
         x.globalAlpha = a * .35; box(x, '#fde68a', 24 - rw - 1, cy - 2, (rw + 1) * 2, 5);
