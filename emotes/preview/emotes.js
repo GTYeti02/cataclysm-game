@@ -39,6 +39,22 @@
     if (h.glow) box(x, h.glow, o(2, 1.5), Y + 3, 1.5, 1.5);
     void f;
   }
+  // the dice hand (app/dice.js gocDice.handPix), drawn on the half-pixel grid; falls back to the block hands above
+  const PCACHE = new Map();
+  function pixHand(h, open) {
+    const D = W.gocDice; if (!D || !D.handPix || !W.document) return null;
+    const k = (open ? 'O' : 'F') + JSON.stringify(h); if (PCACHE.has(k)) return PCACHE.get(k);
+    let c = null; try { const r = D.handPix(open, h, 6); c = W.document.createElement('canvas'); c.width = r.w; c.height = r.h; const g = c.getContext('2d'), id = g.createImageData(r.w, r.h); id.data.set(r.data); g.putImageData(id, 0, 0); c.ox = r.ox; c.oy = r.oy; } catch (e) { c = null; }
+    if (PCACHE.size > 40) PCACHE.clear(); PCACHE.set(k, c); return c;
+  }
+  // (X, Y): where the knuckles meet, on the 48 x 64 grid; flip mirrors the hand; up turns the fingers upward (prayer)
+  function nice(x, h, X, Y, flip, up) {
+    const c = pixHand(h, !!up); if (!c) return false;
+    x.save(); x.setTransform(2, 0, 0, 2, 0, 0); x.imageSmoothingEnabled = false;
+    x.translate(M.round(X * 2) / 2, M.round(Y * 2) / 2); if (flip) x.scale(-1, 1); if (up) x.rotate(-M.PI / 2);
+    x.drawImage(c, -c.width / 2 + (up ? 4 : -4), -c.height / 2, c.width / 2, c.height / 2);
+    x.restore(); return true;
+  }
   function sparkle(x, c, X, Y, k) { if (k <= 0) return; box(x, c, X - .5, Y - 1.5 * k, 1, 3 * k); box(x, c, X - 1.5 * k, Y - .5, 3 * k, 1); }
 
   function frame(x, kind, t, h) {
@@ -49,12 +65,12 @@
       const fl = .6 + .4 * M.sin(t * 40); // a dithered purple glow, round, that flickers
       for (let yy = 28; yy < 58; yy += 1) for (let xx = 6; xx < 42; xx += 1) { const d = M.hypot((xx - 24) / 17, (yy - 38) / 13); if (d < 1 && ((xx + yy) & 1 || d < .6)) { x.globalAlpha = a * (1 - d) * .75 * fl; box(x, d < .5 ? '#a855f7' : '#6d28d9', xx, yy, 1, 1); } }
       x.globalAlpha = a;
-      hand(x, h, 16 + rub, 35, false); hand(x, h, 32 - rub, 35, true);
+      if (!(nice(x, h, 12 + rub, 38, false) && nice(x, h, 36 - rub, 38, true))) { hand(x, h, 16 + rub, 35, false); hand(x, h, 32 - rub, 35, true); }
       if (t > .3) sparkle(x, '#c084fc', 24, 30 - t * 10, (M.sin(t * 30) + 1) / 2);
     } else if (kind === 'pray') {
       const a = M.min(1, t * 4, (1 - t) * 4), pop = ease((t - .2) / .25), bob = M.sin(t * M.PI * 4) * .5;
       x.globalAlpha = a;
-      hand(x, h, 18.5, 37 + bob, false, true); hand(x, h, 29.5, 37 + bob, true, true);
+      if (!(nice(x, h, 20, 44 + bob, false, true) && nice(x, h, 28, 44 + bob, true, true))) { hand(x, h, 18.5, 37 + bob, false, true); hand(x, h, 29.5, 37 + bob, true, true); }
       if (pop > 0) {
         const rw = 9 + 3 * pop, cy = 8 - 4 * pop + bob;
         x.globalAlpha = a * .35; box(x, '#fde68a', 24 - rw - 1, cy - 2, (rw + 1) * 2, 5);
