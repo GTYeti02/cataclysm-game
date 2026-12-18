@@ -83,7 +83,7 @@
     for (const [which, tabs] of [['pg', [['Bench Recipes', 'bench'], ['Artificer Workshop', 'workshop'], ['Item Recipes', 'item']]], ['gm', [['Hidden Recipes', 'hidden'], ['Trophy Recipes', 'trophy']]]]) {
       for (const b of books(g, which)) {
         let d; try { d = await book(b); } catch (e) { continue; }
-        for (const sec of d || []) for (const [h, kind] of tabs) if ((sec.x || '').includes('### ' + h)) parseTable(sec.x, h, kind, kind === 'item' ? String(sec.s || 'Items').replace(/^\d+\.\s*/, '') : '').forEach(add);
+        for (const sec of Array.isArray(d) ? d : []) for (const [h, kind] of tabs) if ((sec.x || '').includes('### ' + h)) parseTable(sec.x, h, kind, kind === 'item' ? String(sec.s || 'Items').replace(/^\d+\.\s*/, '') : '').forEach(add);
       }
     }
     if (out.length) CACHE[key] = out;

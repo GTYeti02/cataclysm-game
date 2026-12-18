@@ -4128,7 +4128,7 @@ function words(s, n) {
         scene: sceneName,
         summary: words((dead ? 'Defeated ' : 'Fighting ') + ((pack[0] && (pack[0].base || pack[0].name)) || 'a foe') + ' at ' + sceneName, 24),
         hiddenMap: geoDrop ? { area: geoDrop.area, name: geoDrop.name, spots: geoDrop.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, done: false })) } : undefined,
-        options: dead ? (finale && st.town ? ['Return to ' + st.town.name, 'Search the bodies', 'Bind wounds'] : geoDrop ? ['Search the hidden map', 'Return to town', 'Bind wounds'] : geoPhase ? ['Search the bodies', 'Look at the local map', 'Bind wounds'] : ['Search the bodies', 'Press on', 'Bind wounds']) : ['Press the attack', 'Fall back', 'Help the wounded'],
+        options: dead ? (finale && st.town ? ['Return to ' + st.town.name, 'Search the bodies', 'Bind wounds'] : geoDrop ? ['Search the hidden map', 'Return to town', 'Bind wounds'] : geoPhase ? ['Search the bodies', 'Look at the local map', 'Bind wounds'] : ['Search the bodies', 'Press on', 'Bind wounds']) : ['Press the attack', 'Fall back', chars.some(c => c.max && c.hp < c.max) ? 'Help the wounded' : 'Protect an ally'], // Claude Duet, 2026-12-18 (playtest): no 'Help the wounded' when nobody is hurt
         changes, loot, requests,
         xp: dead ? partyXP(pack, chars) : null,
         endCombat: dead,
@@ -4155,7 +4155,7 @@ function words(s, n) {
           narration: (svL.length ? svL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. Roll to hit.', // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
-          options: ['Press the attack', 'Fall back', 'Help the wounded'],
+          options: ['Press the attack', 'Fall back', chars.some(c => c.max && c.hp < c.max) ? 'Help the wounded' : 'Protect an ally'], // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
           changes: svC.concat(healC),
           requests: again,
           positions: pos,

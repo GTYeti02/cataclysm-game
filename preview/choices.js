@@ -291,6 +291,8 @@
       out.push({ id: 'cantrips', grp: 'class', n: CANTRIP_N[cls], label: 'Cantrips', help: 'Spells you can cast at will.' + (need ? ' Pick at least one attack cantrip (it says Attack); in fights you use the strongest one.' : ''), opts: o(cl), pref: SP_PREF.cantrips[cls], need }); }
     if (SPELL1_N[cls]) out.push({ id: 'spells1', grp: 'class', n: SPELL1_N[cls], label: cls === 'Wizard' ? 'Spellbook: 1st-level spells' : '1st-level spells known', help: cls === 'Wizard' ? 'The spells written in your spellbook.' : 'The spells you know. You learn more as you level up.', opts: o(spList(w, cls, 0)), pref: SP_PREF.spells1[cls] });
     for (const g of (GEAR[cls] || [])) out.push({ id: g.id, grp: 'gear', label: g.label, help: 'Starting equipment: pick one.', def: g.opts[0][0], opts: o(g.opts.map(x => [x[0], x[1]])) });
+    /* Claude Duet, 2026-12-18 (playtest): a background whose tools read "X or Y" (Outer Disciple) never asked which. */
+    if (opt.bgTools && / or /.test(opt.bgTools)) out.push({ id: 'bgtool', grp: 'bg', label: opt.bg + ': tool', help: 'Your background gives one of these tools.', def: opt.bgTools.split(/,? or |, /)[0].trim().replace(/^./, c => c.toUpperCase()), opts: o(opt.bgTools.split(/,? or |, /).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1))) });
     if (opt.bg === 'Pit Fighter') out.push({ id: 'game', grp: 'bg', label: 'Pit Fighter: gaming set', help: 'One type of gaming set.', opts: o(GAMING) });
     // keep only picks that still exist in the list
     return out;

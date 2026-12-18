@@ -258,12 +258,33 @@
     ['frCr', 'fr', 'Crimson', 'crimson', 'cr15'], ['frMy', 'fr', 'Mythic', 'mythic', 'cr20'],
     ['frGod', 'fr', 'Godslayer', 'godslayer', 'god1'], ['frStar', 'fr', 'Starless', 'starless', 'star1'],
     ['frNeon', 'fr', 'Spotlight', 'neon', 'fbT'], ['frJade', 'fr', 'Jade Lantern', 'jade', 'fbP'],
-    ['frDice', 'fr', 'Every Seat', 'dice', 'kAll']
+    ['frDice', 'fr', 'Every Seat', 'dice', 'kAll'],
+    ['frCirc', 'fr', 'Circuit', 'circuit', 'lvT'],
+    ['frBone', 'fr', 'Bone and Amber', 'bone', 'lvP'],
+    ['frRule', 'fr', 'Rulebook', 'rule', 'rule10'],
+    ['frEmber', 'fr', 'Ember', 'ember', 'dmg1k'],
+    ['frLaurel', 'fr', 'Laurel', 'laurel', 'hach10'],
+    /* name colours: how your player name looks on Home and your profile */
+    ['nc0', 'nc', 'Plain', 'plain', ''],
+    ['ncSteel', 'nc', 'Steel', 'steel', 'kHero'],
+    ['ncBanner', 'nc', 'Banner Red', 'banner', 'kParty'],
+    ['ncInk', 'nc', 'Storyteller Ink', 'ink', 'kDm'],
+    ['ncDeep', 'nc', 'Deep Blue', 'deep', 'mDIVE'],
+    ['ncAsc', 'nc', 'Ascendant Gold', 'asc', 'mASC'],
+    ['ncHoard', 'nc', 'Hoard Gold', 'hoard', 'loot100'],
+    ['ncForge', 'nc', 'Forge Orange', 'forge', 'craft50'],
+    ['ncVictor', 'nc', 'Victor', 'victor', 'win50'],
+    ['ncWorld', 'nc', 'Worldwalker', 'world', 'worlds3'],
+    ['ncVet', 'nc', 'Veteran Silver', 'vet', 'runs25'],
+    ['ncMend', 'nc', 'Mender Green', 'mend', 'heal500'],
   ];
+  const KINDN = { bg: 'background', fr: 'frame', nc: 'name colour' };
   const REWBY = Object.fromEntries(REW.map(r => [r[0], r])), REWOF = Object.fromEntries(REW.filter(r => r[4]).map(r => [r[4], r]));
   const owned = r => !r[4] || !!(P && P.ach[r[4]]);
   const bgOf = p => { const r = REWBY[p.bg]; return r && r[1] === 'bg' && owned(r) ? r : REWBY.bg0; };
   const frOf = p => { const r = REWBY[p.fr]; return r && r[1] === 'fr' && owned(r) ? r : REWBY.fr0; };
+  const ncOf = p => { const r = REWBY[p.nc]; return r && r[1] === 'nc' && owned(r) ? r : REWBY.nc0; };
+  const ncCls = p => 'pfn pfn-' + ncOf(p)[3];
   const bgStyle = p => `style="background-image:linear-gradient(rgba(8,10,16,.45),rgba(8,10,16,.88)),url('art/${bgOf(p)[3]}.jpg')"`;
   function check(silent) {
     if (!P) return [];
@@ -279,8 +300,8 @@
     try { if (navigator.vibrate) navigator.vibrate([30, 40, 60]); } catch (e) {}
     let el = document.getElementById('pfToast');
     if (!el) { el = document.createElement('div'); el.id = 'pfToast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-    el.innerHTML = `<span class="pfti">${a[1]}</span><span><small>Player achievement</small><b>${esc(a[2])}</b><em>${esc(a[3])}</em>${REWOF[a[0]] ? `<em>🎁 New ${REWOF[a[0]][1] === 'bg' ? 'background' : 'frame'}: ${esc(REWOF[a[0]][2])}</em>` : ''}</span>`;
-    el.className = 'pfshow'; el.onclick = () => { el.className = ''; H().S.menu = 'profile'; UI.tab = 'ach'; if (H().G && H().G()) return; H().render && H().render(); };
+    el.innerHTML = `<span class="pfti">${a[1]}</span><span><small>Player achievement</small><b>${esc(a[2])}</b><em>${esc(a[3])}</em>${REWOF[a[0]] ? `<em>🎁 New ${KINDN[REWOF[a[0]][1]]}: ${esc(REWOF[a[0]][2])}</em>` : ''}</span>`;
+    el.className = 'pfshow'; el.onclick = () => { el.className = ''; openSheet('ach'); };
     setTimeout(() => { el.className = ''; setTimeout(() => { showing = false; pump(); }, 350); }, 4200);
   }
 
@@ -366,20 +387,23 @@
       ${groups.map(gr => `<h3 class="pfgh">${esc(gr)}</h3><div class="pfach">${ACH.filter(a => a[4] === gr).map(a => {
       const at = P.ach[a[0]]; let pr = [0, 1]; try { pr = a[5](T); } catch (e) {}
       const pct = Math.max(0, Math.min(100, pr[0] / pr[1] * 100));
-      return `<button class="pfa${at ? ' got' : ''}${P.title === a[0] ? ' worn' : ''}" ${at ? `data-pf="title" data-v="${a[0]}"` : 'disabled'} aria-label="${esc(a[2] + (at ? ', earned' : ', not earned yet'))}"><span class="pfai">${at ? a[1] : '🔒'}</span><span class="pfat"><b>${esc(a[2])}</b><span>${esc(a[3])}</span>${REWOF[a[0]] ? `<small class="pfrw">🎁 Unlocks ${/^the /i.test(REWOF[a[0]][2]) ? '' : 'the '}${esc(REWOF[a[0]][2])} ${REWOF[a[0]][1] === 'bg' ? 'background' : 'frame'}</small>` : ''}${at ? `<small>Earned ${esc(ago(at))}${P.title === a[0] ? ' · your title' : ''}</small>` : pr[1] > 1 ? `<span class="bar pfbar"><i style="width:${pct}%"></i></span><small>${num(pr[0])} / ${num(pr[1])}</small>` : ''}</span></button>`;
+      return `<button class="pfa${at ? ' got' : ''}${P.title === a[0] ? ' worn' : ''}" ${at ? `data-pf="title" data-v="${a[0]}"` : 'disabled'} aria-label="${esc(a[2] + (at ? ', earned' : ', not earned yet'))}"><span class="pfai">${at ? a[1] : '🔒'}</span><span class="pfat"><b>${esc(a[2])}</b><span>${esc(a[3])}</span>${REWOF[a[0]] ? `<small class="pfrw">🎁 Unlocks ${/^the /i.test(REWOF[a[0]][2]) ? '' : 'the '}${esc(REWOF[a[0]][2])} ${KINDN[REWOF[a[0]][1]]}</small>` : ''}${at ? `<small>Earned ${esc(ago(at))}${P.title === a[0] ? ' · your title' : ''}</small>` : pr[1] > 1 ? `<span class="bar pfbar"><i style="width:${pct}%"></i></span><small>${num(pr[0])} / ${num(pr[1])}</small>` : ''}</span></button>`;
     }).join('')}</div>`).join('')}`;
   }
   function collHTML() {
     const lock = r => { const a = ACHBY[r[4]]; return a ? `Earn “${esc(a[2])}”: ${esc(a[3])}` : ''; };
-    const bgs = REW.filter(r => r[1] === 'bg'), frs = REW.filter(r => r[1] === 'fr');
-    const nb = bgs.filter(owned).length, nf = frs.filter(owned).length, cb = bgOf(P)[0], cf = frOf(P)[0];
+    const bgs = REW.filter(r => r[1] === 'bg'), frs = REW.filter(r => r[1] === 'fr'), ncs = REW.filter(r => r[1] === 'nc');
+    const nb = bgs.filter(owned).length, nf = frs.filter(owned).length, cb = bgOf(P)[0], cf = frOf(P)[0], nn = ncs.filter(owned).length, cn = ncOf(P)[0];
     return `<div class="card"><p class="muted pfsm" style="margin:0">Looks for your profile, earned with player achievements. They change how your profile looks, nothing else. Tap one you own to use it.</p></div>
       <h3 class="pfgh">🖼️ Backgrounds <span class="muted">${nb} of ${bgs.length}</span></h3><div class="pfcoll">${bgs.map(r => owned(r)
         ? `<button class="pfbg${r[0] === cb ? ' on' : ''}" data-pf="bg" data-v="${r[0]}" aria-pressed="${r[0] === cb}"><img src="art/${r[3]}.jpg" alt="" loading="lazy"><b>${esc(r[2])}</b>${r[0] === cb ? '<small>In use</small>' : ''}</button>`
         : `<div class="pfbg locked"><img src="art/${r[3]}.jpg" alt="" loading="lazy"><b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>
       <h3 class="pfgh">🔲 Avatar frames <span class="muted">${nf} of ${frs.length}</span></h3><div class="pfcoll pffrs">${frs.map(r => owned(r)
         ? `<button class="pfbg pffrc${r[0] === cf ? ' on' : ''}" data-pf="fr" data-v="${r[0]}" aria-pressed="${r[0] === cf}">${avSVG(P, 2, r[3])}<b>${esc(r[2])}</b>${r[0] === cf ? '<small>In use</small>' : ''}</button>`
-        : `<div class="pfbg pffrc locked">${avSVG(P, 2, r[3])}<b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>`;
+        : `<div class="pfbg pffrc locked">${avSVG(P, 2, r[3])}<b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>
+      <h3 class="pfgh">✒️ Name colours <span class="muted">${nn} of ${ncs.length}</span></h3><div class="pfcoll pfncs">${ncs.map(r => owned(r)
+        ? `<button class="pfbg pfncc${r[0] === cn ? ' on' : ''}" data-pf="nc" data-v="${r[0]}" aria-pressed="${r[0] === cn}"><span class="pfsw"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span></span><b>${esc(r[2])}</b>${r[0] === cn ? '<small>In use</small>' : ''}</button>`
+        : `<div class="pfbg pfncc locked"><span class="pfsw"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span></span><b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>`;
   }
   function heroesHTML() {
     const L = Object.values(P.runs).sort((a, b) => (b.last || 0) - (a.last || 0)).flatMap(r => (r.heroes || []).map(h => ({ h, r })));
@@ -401,7 +425,7 @@
   function where() { const S0 = H().S || {}; return S0.db ? 'Saved to your Claude account.' : 'Saved on this device.'; }
   function viewHTML() {
     const T = totals(P), have = ACH.filter(a => P.ach[a[0]]).length, t = P.title && ACHBY[P.title];
-    const head = `<div class="card pfhead" ${bgStyle(P)}>${avSVG(P, 4)}<div class="pfhi"><h2>${esc(P.name || 'Player')}</h2>${t ? `<div class="pftitle">${t[1]} ${esc(t[2])}</div>` : ''}<div class="muted pfsm">${num(T.runs)} run${T.runs === 1 ? '' : 's'} · ${have}/${ACH.length} achievements</div><button class="chip" data-pf="edit">${P.av ? '✏️ Edit avatar' : '✨ Make your avatar'}</button></div></div>`;
+    const head = `<div class="card pfhead" ${bgStyle(P)}>${avSVG(P, 4)}<div class="pfhi"><h2><span class="${ncCls(P)}">${esc(P.name || 'Player')}</span></h2>${t ? `<div class="pftitle">${t[1]} ${esc(t[2])}</div>` : ''}<div class="muted pfsm">${num(T.runs)} run${T.runs === 1 ? '' : 's'} · ${have}/${ACH.length} achievements</div><button class="chip" data-pf="edit">${P.av ? '✏️ Edit avatar' : '✨ Make your avatar'}</button></div></div>`;
     const tabs = [['stats', '📊 Stats'], ['ach', '🏆 Achievements'], ['coll', '🎨 Collection'], ['heroes', '🛡️ Heroes'], ['runs', '📜 Runs']];
     const body = UI.tab === 'ach' ? achHTML(T) : UI.tab === 'coll' ? collHTML() : UI.tab === 'heroes' ? heroesHTML() : UI.tab === 'runs' ? runsHTML() : statsHTML(T);
     return `<div class="view pfview"><div class="wrap">${UI.edit ? editHTML() : head}<div class="pftabs" role="tablist">${tabs.map(([k, n]) => `<button class="chip${UI.tab === k ? ' pri' : ''}" role="tab" aria-selected="${UI.tab === k}" data-pf="tab" data-v="${k}">${n}</button>`).join('')}</div>${body}<p class="muted pfsm" style="text-align:center">${esc(where())}</p></div></div>`;
@@ -415,11 +439,53 @@
     if (Date.now() - lastScan > 4000) { lastScan = Date.now(); scanAll().then(() => { if (H().S.menu === 'profile' && !(H().G && H().G())) draw(); }); }
     draw();
   }
-  function draw() { const m = document.getElementById('main'); if (!m || !P) return; const html = viewHTML(); if (H().viewSet) H().viewSet(m, 'profile', html); else m.innerHTML = html; }
+  function draw() {
+    topIcon();
+    const sb = document.getElementById('pfSheetBody');
+    if (sb && P) { const y = sb.scrollTop; sb.innerHTML = viewHTML(); sb.scrollTop = y; return; }
+    const m = document.getElementById('main'); if (!m || !P) return; const html = viewHTML(); if (H().viewSet) H().viewSet(m, 'profile', html); else m.innerHTML = html; }
+  /* Jonathan, 2026-12-18: "I want it above everything where you see the home menu thing. That when you press on it it opens it up. Make sure there's a back button and it's own UI as well. Make that icon visible in the top right of every mode as well." The avatar sits top right in the header bar on every screen; tapping it opens the profile as its own full screen over whatever is open, and Back returns to it. */
+  function topIcon() {
+    const b = document.getElementById('pfTopBtn'); if (!b) return;
+    const k = P ? JSON.stringify([P.av, P.fr, P.name]) : '';
+    if (b.dataset.k === k && b.innerHTML) return; b.dataset.k = k;
+    const px = P && avOf(P);
+    b.innerHTML = px && H().pxSVG ? `<span class="pffr pff-${esc(frOf(P)[3])}">${String(H().pxSVG(px, 1)).replace('<svg class="pxhero"', '<svg class="pxhero pfav"')}</span>` : '<span class="pftopi">👤</span>';
+  }
+  function openSheet(tab) {
+    if (tab) UI.tab = tab;
+    let sh = document.getElementById('pfSheet');
+    if (!sh) {
+      sh = document.createElement('div'); sh.id = 'pfSheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', 'My profile');
+      sh.innerHTML = '<div class="pfsbar"><button class="ghost" id="pfBack" aria-label="Back">← Back</button><div class="t">My profile</div></div><div id="pfSheetBody"><div class="wrap" style="text-align:center;padding-top:16vh"><h2>👤 Opening your profile…</h2></div></div>';
+      document.body.appendChild(sh);
+      sh.querySelector('#pfBack').onclick = closeSheet;
+    }
+    document.documentElement.classList.add('pfopen');
+    requestAnimationFrame(() => sh.classList.add('pfin'));
+    load().then(() => { draw(); return scanAll(); }).then(() => draw()).catch(() => {});
+  }
+  function closeSheet() {
+    const sh = document.getElementById('pfSheet'); if (!sh) return;
+    UI.edit = false; UI.av = null;
+    sh.classList.remove('pfin'); document.documentElement.classList.remove('pfopen');
+    sh.id = 'pfSheetGone'; const b = sh.querySelector('#pfSheetBody'); if (b) b.id = '';
+    setTimeout(() => sh.remove(), 220);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('pfSheet')) closeSheet(); });
+  function initTop() {
+    if (document.getElementById('pfTopBtn')) return;
+    const top = document.querySelector('.top'); if (!top) return;
+    const b = document.createElement('button'); b.id = 'pfTopBtn'; b.className = 'ghost pftop'; b.setAttribute('aria-label', 'My profile');
+    b.onclick = () => openSheet();
+    top.appendChild(b); topIcon();
+    load().then(() => topIcon()).catch(() => {});
+  }
+  try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initTop); else initTop(); } catch (e) {}
   function cardHTML() {
     if (!P || PUID !== uid()) { load().then(p => { if (p && !(H().G && H().G()) && (H().S.menu || 'home') === 'home') { scanAll().then(() => H().render && H().render()); } }); return ''; }
     const have = ACH.filter(a => P.ach[a[0]]).length, t = P.title && ACHBY[P.title], n = Object.keys(P.runs).length;
-    return `<button class="mbtn pfcard" data-mm="profile" ${bgStyle(P)}>${avSVG(P, 3)}<span class="pfci"><span class="mt">${esc(P.name || 'My profile')}${t ? ` <span class="mcount">${t[1]} ${esc(t[2])}</span>` : ''}</span><span class="md">${P.av ? '' : 'Make your avatar. '}${n} run${n === 1 ? '' : 's'} · ${have} of ${ACH.length} player achievements</span><span class="mx">Your stats from every run, and achievements for you, not just your heroes</span></span></button>`;
+    return `<button class="mbtn pfcard" data-mm="profile" ${bgStyle(P)}>${avSVG(P, 3)}<span class="pfci"><span class="mt"><span class="${ncCls(P)}">${esc(P.name || 'My profile')}</span>${t ? ` <span class="mcount">${t[1]} ${esc(t[2])}</span>` : ''}</span><span class="md">${P.av ? '' : 'Make your avatar. '}${n} run${n === 1 ? '' : 's'} · ${have} of ${ACH.length} player achievements</span><span class="mx">Your stats from every run, and achievements for you, not just your heroes</span></span></button>`;
   }
 
   /* ---------- taps ---------- */
@@ -446,7 +512,7 @@
       P.name = UI.name || P.name || ''; UI.edit = false; UI.av = null; check(false); save(true);
       if (H().note) H().note('Your avatar is saved.'); return draw();
     }
-    if ((a === 'bg' || a === 'fr') && REWBY[v] && owned(REWBY[v])) { P[a] = v; save(); return draw(); }
+    if ((a === 'bg' || a === 'fr' || a === 'nc') && REWBY[v] && owned(REWBY[v])) { P[a] = v; save(); return draw(); }
     if (a === 'title' && v && P.ach[v]) { P.title = P.title === v ? '' : v; save(); return draw(); }
   });
 
@@ -482,6 +548,23 @@
 .pff-neon{background:linear-gradient(90deg,#f0abfc,#d946ef,#22d3ee);box-shadow:0 0 12px rgba(217,70,239,.6)}
 .pff-jade{background:linear-gradient(135deg,#065f46,#6ee7b7,#f97316,#065f46);box-shadow:0 0 10px rgba(16,185,129,.5)}
 .pff-dice{background:repeating-linear-gradient(45deg,#e5e7eb 0 5px,#111827 5px 10px)}
+.pff-circuit{background:repeating-linear-gradient(90deg,#0f172a 0 4px,#22d3ee 4px 6px),#0f172a;box-shadow:0 0 10px rgba(34,211,238,.5)}
+.pff-bone{background:linear-gradient(135deg,#f5f5dc,#d97706,#f5f5dc,#92400e)}
+.pff-rule{background:repeating-linear-gradient(0deg,#fef3c7 0 5px,#b45309 5px 6px);box-shadow:inset 0 0 0 1px #78350f}
+.pff-ember{background:radial-gradient(circle at 50% 100%,#fde047,#f97316 40%,#7f1d1d 80%);box-shadow:0 0 12px rgba(249,115,22,.6)}
+.pff-laurel{background:repeating-conic-gradient(#15803d 0 12deg,#facc15 12deg 18deg)}
+.pfn{font-weight:700}.pfn-steel{color:#94a3b8}.pfn-banner{color:#ef4444}.pfn-ink{color:#a78bfa}.pfn-deep{color:#38bdf8}.pfn-asc{color:#facc15;text-shadow:0 0 6px rgba(250,204,21,.6)}
+.pfn-hoard{background:linear-gradient(90deg,#fde047,#f59e0b,#fde047);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-forge{background:linear-gradient(90deg,#f97316,#fde047);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-victor{color:#f8fafc;text-shadow:0 0 8px rgba(248,250,252,.8)}
+.pfn-world{background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-vet{background:linear-gradient(90deg,#e2e8f0,#64748b,#e2e8f0);-webkit-background-clip:text;background-clip:text;color:transparent}.pfn-mend{color:#4ade80}
+.pfsw{display:block;font-size:1.05em;padding:10px 4px;background:#0b1020;border-radius:6px;text-align:center;color:#f8fafc}
+.pftop{margin-left:auto;padding:2px 6px!important;min-height:36px;display:inline-flex;align-items:center}.pftop .pffr{padding:2px;border-radius:7px;display:inline-flex}.pftop .pfav{width:22px;height:33px}.pftopi{font-size:20px}
+#pfSheet,#pfSheetGone{position:fixed;inset:0;z-index:9000;background:var(--bg,#0b1020);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease}#pfSheet.pfin{transform:none}
+.pfsbar{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--panel)}.pfsbar .t{font-weight:700}
+#pfSheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 0 24px}html.pfopen,html.pfopen body{overflow:hidden}
+@media(prefers-reduced-motion:reduce){#pfSheet,#pfSheetGone{transition:none}}
 @keyframes pfglow{0%,100%{box-shadow:0 0 8px rgba(253,224,71,.5)}50%{box-shadow:0 0 22px rgba(253,224,71,.95)}}
 .pfcoll{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:620px){.pfcoll{grid-template-columns:repeat(4,1fr)}}
 .pfbg{display:flex;flex-direction:column;gap:4px;text-align:left;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;min-height:44px}
@@ -494,5 +577,5 @@
   /* for a later real account: the whole record, and a way to load one back */
   function exportData() { return P ? JSON.parse(JSON.stringify(Object.assign({ format: 'cataclysm-player', uid: uid() }, P))) : null; }
 
-  W.gocProfile = { touch, view, cardHTML, scanAll, load, totals: () => P && totals(P), ACH, REW, summarize, merge, exportData, ui: UI, get data() { return P; } };
+  W.gocProfile = { touch, view, cardHTML, scanAll, load, totals: () => P && totals(P), ACH, REW, summarize, merge, exportData, ui: UI, open: openSheet, close: closeSheet, get data() { return P; } };
 })();

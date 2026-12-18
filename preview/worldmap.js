@@ -33,7 +33,9 @@
   const keyOf = g => (g && g.world || 'T') + '|' + modeOf(g);
   const CHART = { T: "Surveyor's chart", P: 'Spirit-ink chart' };
   const CHART_RE = /surveyor'?s chart|spirit[- ]ink chart/i;
-  const SZ = 128; // the map is drawn at 128 x 128 pixels and scaled up with crisp edges
+  const SZ = 128; // the map is laid out on a 128 x 128 grid and scaled up with crisp edges
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+  const HD = 2, N = SZ * HD; // Claude Duet 2026-12-18: drawn at twice that (256 x 256), smoothed and lightly textured
 
   /* ---------- geography from the books ---------- */
   const GEO = {}, LOADING = {};
@@ -297,15 +299,31 @@
       if (d > 7.2 && d < 8.4) set(Math.round(hx + x), Math.round(hy + y), [70, 64, 58]);
       else if (d <= 7.2) set(Math.round(hx + x), Math.round(hy + y), (hash(x * 3 + y * 5 + 9) % 3 === 0) ? [150, 74, 56] : (x + y) % 3 === 0 ? [176, 150, 112] : [120, 108, 90]);
     }
-    TERR[k] = px;
-    return px;
+    // Claude Duet 2026-12-18: smooth to 256 x 256 (Scale2x) and add a light texture, so edges round off and the ground has grain
+    const hd = new Uint8ClampedArray(N * N * 3), at = (x, y) => (Math.min(SZ - 1, Math.max(0, y)) * SZ + Math.min(SZ - 1, Math.max(0, x))) * 3;
+    const same = (a, b) => px[a] === px[b] && px[a + 1] === px[b + 1] && px[a + 2] === px[b + 2];
+    for (let y = 0; y < SZ; y++) for (let x = 0; x < SZ; x++) {
+      const P0 = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+      const q = [P0, P0, P0, P0];
+      if (same(C, A) && !same(C, D) && !same(A, B)) q[0] = A;
+      if (same(A, B) && !same(A, C) && !same(B, D)) q[1] = B;
+      if (same(D, C) && !same(D, B) && !same(C, A)) q[2] = C;
+      if (same(B, D) && !same(B, A) && !same(D, C)) q[3] = D;
+      for (let j = 0; j < 4; j++) {
+        const fx = x * 2 + (j & 1), fy = y * 2 + (j >> 1), o = (fy * N + fx) * 3, s0 = q[j];
+        const t = (hash(fx * 73 + fy * 9151 + 3) % 9) - 4 + ((fx + fy) & 1 ? 0 : -2);
+        hd[o] = px[s0] + t; hd[o + 1] = px[s0 + 1] + t; hd[o + 2] = px[s0 + 2] + t;
+      }
+    }
+    TERR[k] = hd;
+    return hd;
   }
   function paint(cv, g, geo) {
     const e = rec(g);
     const ctx = cv.getContext && cv.getContext('2d');
     if (!ctx) return;
     const base = terrain(geo);
-    const img = ctx.createImageData(SZ, SZ), out = img.data;
+    const img = ctx.createImageData(N, N), out = img.data;
     const lit = [];
     const pos = id => id === 'town' ? geo.hub : geo.areas.find(a => a.id === id) || geo.exits.find(x => x.id === id) || trailPos(geo, e).find(t => t.id === id);
     lit.push([geo.hub.x * SZ, geo.hub.y * SZ, 17, 1]);
@@ -314,22 +332,23 @@
     for (const t of trailPos(geo, e)) lit.push([t.x * SZ, t.y * SZ, 7, 1]);
     for (const id of Object.keys(e.maps)) { const a = geo.areas.find(x => x.id === id); if (a) lit.push([a.x * SZ, a.y * SZ, 17, 1]); }
     const walked = Object.keys(e.seen).map(pos).filter(p => p && p !== geo.hub);
-    for (let y = 0; y < SZ; y++) for (let x = 0; x < SZ; x++) {
+    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) {
+      const x = (X + 0.5) / HD, y = (Y + 0.5) / HD; // logical position on the 128 grid
       let lv = 0;
       for (const [cx, cy, r, v] of lit) {
         const d = Math.hypot(x - cx, y - cy);
         if (d < r - 2.5) lv = Math.max(lv, v);
-        else if (d < r + 1) { const dith = ((x + y) & 1) ? v : (((x ^ y) & 3) === 0 ? v : 0); lv = Math.max(lv, dith * (v === 1 ? 1 : 0.5)); }
+        else if (d < r + 1) { const dith = (r + 1 - d) / 3.5 > BAYER[(Y & 3) * 4 + (X & 3)] ? v : 0; lv = Math.max(lv, dith * (v === 1 ? 1 : 0.5)); } // ordered dither: the fog edge fades out
       }
       if (lv < 1) for (const p of walked) { // the road you walked is clear too
         const ax = geo.hub.x * SZ, ay = geo.hub.y * SZ, bx = p.x * SZ, by = p.y * SZ;
         const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
         if (Math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay))) < 3.2) { lv = Math.max(lv, 0.8); break; }
       }
-      const i = (y * SZ + x), b = i * 3, o = i * 4;
+      const i = (Y * N + X), b = i * 3, o = i * 4;
       const r0 = base[b], g0 = base[b + 1], b0 = base[b + 2];
       const f = FOG[hash(i * 2654435761) % 3];
-      const cloud = (hash((x >> 3) * 977 + (y >> 3) * 131) % 9) - 4;
+      const cloud = (hash((X >> 4) * 977 + (Y >> 4) * 131) % 9) - 4;
       if (lv >= 0.99) { out[o] = r0; out[o + 1] = g0; out[o + 2] = b0; }
       else if (lv > 0) { const gy = Math.round(0.3 * r0 + 0.59 * g0 + 0.11 * b0); const k2 = lv; // heard of: a grey glimpse of the land
         out[o] = Math.round(f[0] * (1 - k2) + gy * k2) + cloud; out[o + 1] = Math.round(f[1] * (1 - k2) + gy * k2) + cloud; out[o + 2] = Math.round(f[2] * (1 - k2) + (gy + 6) * k2) + cloud; }
@@ -407,7 +426,7 @@
     const seenN = geo.areas.filter(a => e.seen[a.id]).length, heardN = geo.areas.filter(a => !e.seen[a.id] && (e.heard[a.id] || e.maps[a.id])).length, mapsN = Object.keys(e.maps).length;
     const ladder = geo.mode === 'DIVE' ? diveLadder(g, e) : '';
     return `<div class="wm" data-wmg="${esc(gid)}"><div class="wm-head"><b>${geo.mode === 'DIVE' ? 'Floor 1: ' : ''}${esc(geo.hub.name)} and around</b><span class="muted">${seenN} of ${geo.areas.length} areas explored${heardN ? ' · ' + heardN + ' heard of' : ''}${mapsN ? ' · ' + mapsN + ' hidden map' + (mapsN > 1 ? 's' : '') : ''}</span></div>
-<div class="wm-box"><canvas class="wm-cv" width="${SZ}" height="${SZ}" data-wmcv="${esc(keyOf(g))}"></canvas>${marks.join('')}</div>
+<div class="wm-box"><canvas class="wm-cv" width="${N}" height="${N}" data-wmcv="${esc(keyOf(g))}"></canvas>${marks.join('')}</div>
 <p class="muted wm-key">Grey is fog: places you haven't explored. A grey pin is a place you've only heard of. Tap a place for more.</p>
 ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
   }
