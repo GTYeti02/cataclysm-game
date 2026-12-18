@@ -1,22 +1,42 @@
 {
- "version": "20261217120136",
- "date": "2026-12-17T12:01:36Z",
+ "version": "20261218231855",
+ "date": "2026-12-18T23:18:55Z",
  "notes": [
   {
-   "id": "2026-12-17-75",
-   "text": "Dice that land in the tray no longer sit on top of each other, so every die you rolled is easy to read."
+   "id": "2026-12-18-10",
+   "text": "Hero creation has a new My choices page after Class. The Class page now shows just the class and where its subclasses lead; your subclass (for classes that pick at 1st level), a Cultivator's sect, fighting style, spells, languages and starting gear all live on My choices. Every pick now says what it does in play, and Quick build fills any pick you skip with a sound choice. Tapping a pick no longer jumps you back to the top of the page."
   },
   {
-   "id": "2026-12-17-80",
-   "text": "New in hero creation: pick an Aura color and your hero's gear and drops come in shades of it. More hairstyles, hair colours, skin tones, eyes, marks and builds, a Neutral body, and smoother, rounder pixel heroes and monsters."
+   "id": "2026-12-18-20",
+   "text": "Before you begin, the last page reviews your whole hero: tap any line to go back and change it. Your heroes are saved too, so you can start a new run with one from the first page of hero creation."
   },
   {
-   "id": "2026-12-17-85",
-   "text": "Hero creation: Auto-assign now drops your scores in one at a time, best score first, into the abilities your class wants most, and the screen shakes as each one lands (harder for big scores). It follows the dice speed, Skip fills them in at once, and a tap finishes it."
+   "id": "2026-12-18-30",
+   "text": "Ability Score Increases are now your pick at each ASI level (Fighters also at 6 and 14, Rogues at 10): +2 to one score, +1 to two, or a feat you have unlocked. A Cultivator who chose a sect at creation joins it at 3rd level, and every class's path choice now shows what each path gives."
   },
   {
-   "id": "2026-12-17-90",
-   "text": "Hero creation: spellcasters now pick their cantrips and 1st-level spells, and every class picks its starting gear options. Level ups bring their own picks too: a Paladin's or Ranger's fighting style, new spells and cantrips, a Warlock's pact, Bard and Rogue expertise, a Ranger's new favored enemy or terrain, and a Spawnling's evolution."
+   "id": "2026-12-18-47",
+   "text": "New: your own player profile. Tap My profile on the Home menu to make an avatar, see your stats from every run in every mode, and earn player achievements that belong to you, not just your heroes. Many of them unlock profile backgrounds and avatar frames: explore to unlock places, and beat tougher monsters, floor bosses and even gods for rarer frames."
+  },
+  {
+   "id": "2026-12-18-hd-01",
+   "text": "Sharper pixel art: heroes, monsters, dice and item icons are drawn with twice the detail, with softer shading and clearer eyes."
+  },
+  {
+   "id": "2026-12-18-hd-02",
+   "text": "The hand that rolls your dice now looks like your hero: skin, claws, scales, metal, fur, crystals or glow, with a sleeve that matches your class and aura."
+  },
+  {
+   "id": "2026-12-18-48",
+   "text": "Your profile now has its own button: tap your avatar at the top right of any screen, on the Home menu or inside any game, to open your profile, and tap Back to return where you were. There are also more looks to earn: five new avatar frames and a new set of name colours, each one unlocked by a player achievement, from playing as a hero, a party or the storyteller to diving, ascending, looting, crafting and healing. Tap Collection on your profile to see what you have and how to earn the rest."
+  },
+  {
+   "id": "2026-12-18-hd-03",
+   "text": "Battle effects and the world map are drawn with twice the detail too, and the fog on the map now fades softly at its edges."
+  },
+  {
+   "id": "2026-12-18-mk-01",
+   "text": "Fixes: the markets open again. Visit a shop or a shopkeeper to see everything they sell with prices, then tap Buy. Sneaking and hiding work with the built-in game master too: sneak past trouble, sneak up for a free first round, or hide in a fight so the foes look for someone else."
   }
  ],
  "ids": [
@@ -98,6 +118,15 @@
   "2026-12-17-75",
   "2026-12-17-80",
   "2026-12-17-85",
-  "2026-12-17-90"
+  "2026-12-17-90",
+  "2026-12-18-10",
+  "2026-12-18-20",
+  "2026-12-18-30",
+  "2026-12-18-47",
+  "2026-12-18-hd-01",
+  "2026-12-18-hd-02",
+  "2026-12-18-48",
+  "2026-12-18-hd-03",
+  "2026-12-18-mk-01"
  ]
 }

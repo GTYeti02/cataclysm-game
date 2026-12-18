@@ -46,11 +46,17 @@
 
   /* ---------- the pixel grid ---------- */
   const T0 = -.33, T1 = .18, T2 = .6, T3 = .88;
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const lit = (nx, ny, nz) => nx * -.55 + ny * -.62 + nz * .56;
-  function G(S, P) {
-    this.S = S; this.k = S / 32; this.P = P; const n = S * S;
+  /* Claude Duet, 2026-12-18 (Jonathan: "Make the pixel sprites even high quality too for everything"): a sprite is drawn on a
+     grid q times finer than its size class (Z art pixels, S = Z*q real pixels). Shapes, shading, outline, rim light and
+     eyes all come out finer; plans still think in the 32-unit box and in Z, so nothing else changes. */
+  const Q = 2;
+  function G(Z, P, q) {
+    q = q || 1; const S = Z * q;
+    this.fq = q; this.Z = Z; this.S = S; this.k = S / 32; this.P = P; const n = S * S;
     this.m = new Uint8Array(n); this.v = new Float32Array(n); this.id = new Uint16Array(n); this.bg = new Uint8Array(n);
-    this.n = 0; this.cur = 0; this.M = []; this.mc = {}; this.dc = []; this.es = S >= 40 ? 2 : 1;
+    this.n = 0; this.cur = 0; this.M = []; this.mc = {}; this.dc = []; this.es = Z >= 40 ? 2 : 1;
   }
   const GP = G.prototype;
   GP.mat = function (hex, o) {
@@ -120,10 +126,12 @@
   GP.ln = function (x1, y1, x2, y2, m, o) {
     o = o || {}; this.nid(o); let [X1, Y1] = this.tf(x1, y1), [X2, Y2] = this.tf(x2, y2); X1 = flo(X1); Y1 = flo(Y1); X2 = flo(X2); Y2 = flo(Y2);
     const dx = abs(X2 - X1), dy = -abs(Y2 - Y1), sx = X1 < X2 ? 1 : -1, sy = Y1 < Y2 ? 1 : -1, v = o.v != null ? o.v : .4; let e = dx + dy;
-    for (let n = 0; n < 200; n++) { this.put(X1, Y1, m, v, 0); if (X1 === X2 && Y1 === Y2) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; X1 += sx; } if (e2 <= dx) { e += dx; Y1 += sy; } }
+    const bq = this.fq;
+    for (let n = 0; n < 400; n++) { for (let a = 0; a < bq; a++) for (let b = 0; b < bq; b++) this.put(X1 + a, Y1 + b, m, v - (bq > 1 && (a || b) ? .12 : 0), 0); if (X1 === X2 && Y1 === Y2) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; X1 += sx; } if (e2 <= dx) { e += dx; Y1 += sy; } }
   };
   // decal: drawn after shading and outline (eyes, glints, sparks); size in real pixels
-  GP.d = function (x, y, col, s, s2) { const [X, Y] = this.tf(x, y); this.dc.push([flo(X), flo(Y), s || this.es, s2 || s || this.es, typeof col === 'string' ? rgb(col) : col]); };
+  // sizes are in art pixels (Z); on a finer grid a size of .5 is one real pixel (catchlights, glints)
+  GP.d = function (x, y, col, s, s2) { const [X, Y] = this.tf(x, y), q = this.fq, w = s || this.es, h = s2 || s || this.es; this.dc.push([flo(X), flo(Y), mx(1, Math.round(w * q)), mx(1, Math.round(h * q)), typeof col === 'string' ? rgb(col) : col]); };
   GP.dp = function (X, Y, col) { this.dc.push([X, Y, 1, 1, typeof col === 'string' ? rgb(col) : col]); };
 
   GP.fin = function (L) {
@@ -131,7 +139,7 @@
     const at = (x, y) => x >= 0 && y >= 0 && x < S && y < S ? m[y * S + x] : 0;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x; if (m[i] && !at(x - 1, y) && !at(x + 1, y) && !at(x, y - 1) && !at(x, y + 1)) m[i] = 0; }
     // soften the silhouette: trim the outer corner pixel of each solid block so bodies read a little rounder (Claude Duet, 2026-12-17)
-    if (S >= 26) {
+    if (this.Z >= 26) {
       const m0 = m.slice(), a0 = (x, y) => x >= 0 && y >= 0 && x < S && y < S ? m0[y * S + x] : 0;
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
         const i = y * S + x, k = m0[i]; if (!k || M[k - 1].em) continue;
@@ -144,7 +152,11 @@
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const i = y * S + x; if (!m[i]) continue; const mt = M[m[i] - 1], s = v[i]; let l;
       if (mt.em) l = s > .55 ? 4 : s > .34 ? 3 : s > .14 ? 2 : 1;
-      else {
+      else if (this.fq > 1) {
+        // finer grid: an ordered (Bayer 4x4) dither across every tone border, so shading reads as a smooth gradient
+        const t = s + (BAY[(y & 3) * 4 + (x & 3)] - 7.5) / 16 * (this.bg[i] ? .11 : .07);
+        l = t > T3 ? 4 : t > T2 ? 3 : t > T1 ? 2 : t > T0 ? 1 : 0;
+      } else {
         l = s > T3 ? 4 : s > T2 ? 3 : s > T1 ? 2 : s > T0 ? 1 : 0;
         if (this.bg[i] && ((x + y) & 1)) { if (s < T1 && s > T1 - .07) l = 2; else if (s < T2 && s > T2 - .06) l = 3; }
       }
@@ -161,6 +173,11 @@
         if (m[j] && id[j] > id[i]) best = mn(best, dk ? mx(0, lv[i] - 1) : 0);
       }
       if (best < 9) l2[i] = mn(lv[i], best);
+      // finer grid: the line gets a soft second pixel, so it keeps its weight and still bends smoothly
+      else if (this.fq > 1) for (const [dx, dy] of [[2, 0], [0, 2], [1, 1]]) {
+        const xx = x + dx, yy = y + dy; if (xx >= S || yy >= S) continue; const j = yy * S + xx;
+        if (m[j] && id[j] > id[i] && m[y * S + x + (dx ? 1 : 0)] === m[i]) { l2[i] = mx(0, lv[i] - 1); break; }
+      }
     }
     // lone off-level pixels take their neighbours' level
     for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) {
@@ -168,7 +185,8 @@
       if (m[a] === m[i] && m[b] === m[i] && m[c] === m[i] && m[d] === m[i] && l2[a] === l2[b] && l2[b] === l2[c] && l2[c] === l2[d] && l2[a] !== l2[i] && id[a] === id[i] && id[b] === id[i]) l2[i] = l2[a];
     }
     // surface texture on the body colours: fur, scales, plates, feathers, stone, bark, cloth folds (Claude Duet, 2026-12-16)
-    let tx = S >= 26 ? texOf(L) : ''; if (tx === 'cloth' && S < 32) tx = '';
+    let tx = this.Z >= 26 ? texOf(L) : ''; if (tx === 'cloth' && this.Z < 32) tx = '';
+    const q = this.fq, LINE = { metal: 1, chitin: 1, scale: 1, feather: 1, bark: 1, cloth: 1 };
     if (tx) {
       const hs = hash(L.name) & 255, body = [L.h, L.k, L.k2].filter(Boolean).map(c => String(c).toLowerCase());
       const rh = (x, y) => { let t = (x * 374761393 + y * 668265263 + hs * 2654435761) | 0; t = Math.imul(t ^ (t >>> 13), 1274126177); return ((t ^ (t >>> 16)) >>> 0) & 255; };
@@ -177,6 +195,7 @@
         const i = y * S + x, mi = m[i]; if (!mi) continue; const mt = M[mi - 1];
         if (mt.em || mt.a < 1 || body.indexOf(mt.hx) < 0 || m[i - 1] !== mi || m[i + 1] !== mi || m[i - S] !== mi || m[i + S] !== mi || id[i - 1] !== id[i] || id[i - S] !== id[i]) continue;
         const l = l2[i]; if (l < 1 || l > 3) continue; let d = 0;
+        const fx0 = x, fy0 = y, sx = x % q, sy = y % q; { x = (x / q) | 0; y = (y / q) | 0; }
         if (tx === 'fur') { if ((x + 2 * y + hs) % 7 === 0 && (y & 1)) d = -1; else if ((x + 2 * y + hs) % 7 === 6 && (y & 1) && l < 3) d = 1; }
         else if (tx === 'scale') { const row = (y / 3) | 0, cx = (x + (row & 1) * 2 + hs) % 4, cy = y % 3; if (cy === 2 && (cx === 1 || cx === 2)) d = -1; else if (cy === 1 && (cx === 0 || cx === 3)) d = -1; else if (cy === 0 && cx === 1 && l < 3) d = 1; }
         else if (tx === 'metal') { const px2 = (x + hs) % 8, py2 = (y + (hs >> 3)) % 7; if (px2 === 0 || py2 === 0) d = -1; else if (px2 === 2 && py2 === 2) d = 1; }
@@ -186,6 +205,14 @@
         else if (tx === 'bark') { if ((x * 3 + hs) % 5 === 0 && rh(x, y >> 2) > 60) d = -1; }
         else if (tx === 'flesh') { const r0 = rh(x, y); if (r0 < 10) d = -1; else if (r0 > 244 && l < 3) d = 1; }
         else if (tx === 'cloth') { if ((x + hs) % 6 === 0 && rh(x, y >> 2) > 120 && l > 1) d = -1; else if ((x + hs) % 6 === 2 && y % 5 === 0 && l === 2) d = 1; }
+        x = fx0; y = fy0;
+        // on the finer grid a groove is one real pixel thick and a glint is one real pixel, so texture reads finer
+        if (q > 1) {
+          if (tx === 'metal') { const a2 = (x + hs * q) % (8 * q), b2 = (y + (hs >> 3) * q) % (7 * q); d = a2 === 0 || b2 === 0 ? -1 : (a2 === 2 * q && b2 === 2 * q) ? 1 : 0; if (d < 0 && (a2 === 0) && b2 === 1) d = 0; }
+          else if (tx === 'chitin') { const b2 = y % (4 * q); d = b2 === 0 ? -1 : (b2 === q && sx === 0 && ((x / q | 0) + hs) % 5 === 0) ? 1 : 0; }
+          else if (d < 0) { if (LINE[tx] ? sy !== q - 1 : tx === 'fur' ? sx !== (sy + 1) % q : ((sx + sy) & 1)) d = 0; }
+          else if (d > 0 && (sx || sy)) d = 0;
+        }
         if (d) l3[i] = mx(0, mn(3, l + d));
       }
       l2.set(l3);
@@ -207,6 +234,18 @@
         out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = a * 255;
       }
     }
+    // finer grid: the outline on the shadow side (below and right) is two real pixels, so a sprite keeps its weight on a phone
+    if (this.fq > 1) {
+      const o0 = out.slice();
+      for (let y = 1; y < S; y++) for (let x = 1; x < S; x++) {
+        const i = y * S + x, o = i * 4; if (m[i] || o0[o + 3]) continue;
+        for (const j of [i - 1, i - S]) {
+          if (m[j] || !o0[j * 4 + 3]) continue; const jx = j % S, jy = (j / S) | 0, src = at(jx - 1, jy) || at(jx, jy - 1);
+          if (!src || M[src - 1].no || M[src - 1].em) continue;
+          const c = mix(M[src - 1].r[0], OUT, .86); out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = o0[j * 4 + 3]; break;
+        }
+      }
+    }
     if (L) post(this, L, out, l2);
     for (const [X, Y, w, h, c] of this.dc) for (let y = Y; y < Y + h; y++) for (let x = X; x < X + w; x++) {
       if (x < 0 || y < 0 || x >= S || y >= S) continue; const o = (y * S + x) * 4; out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255;
@@ -216,28 +255,28 @@
   };
   // surface effects over the finished body: glowing cracks, circuit traces, rad spots, digital glitch rows
   function post(g, L, out, lv) {
-    const S = g.S, m = g.m, R = rng(hash(L.name) ^ 77), inner = i => m[i] && m[i - 1] && m[i + 1] && m[i - S] && m[i + S] && !g.M[m[i] - 1].em;
+    const S = g.S, Z = g.Z, q = g.fq, m = g.m, R = rng(hash(L.name) ^ 77), inner = i => m[i] && m[i - 1] && m[i + 1] && m[i - S] && m[i + S] && !g.M[m[i] - 1].em;
     let x0 = S, x1 = 0, y0 = S, y1 = 0;
     for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) if (m[y * S + x]) { x0 = mn(x0, x); x1 = mx(x1, x); y0 = mn(y0, y); y1 = mx(y1, y); }
     if (x1 <= x0) return;
     const A = eramp(L.a), set = (x, y, c) => { const i = y * S + x; if (x < 1 || y < 1 || x >= S - 1 || y >= S - 1 || !inner(i)) return false; const o = i * 4; out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; return true; };
     const pick = () => [x0 + flo((x1 - x0) * (.15 + R() * .7)), y0 + flo((y1 - y0) * (.2 + R() * .65))];
-    if (has(L, 'cracks')) for (let n = 0; n < 2 + S / 20; n++) { let [x, y] = pick(), dx = R() < .5 ? 1 : -1; for (let s = 0; s < 3 + S / 10; s++) { set(x, y, s % 3 ? A[3] : A[4]); if (R() < .5) x += dx; else y += R() < .7 ? 1 : -1; } }
-    if (has(L, 'circuits')) for (let n = 0; n < 2 + S / 16; n++) { let [x, y] = pick(); const hz = R() < .5, len = 2 + flo(R() * S / 8); for (let s = 0; s < len; s++) { set(x, y, A[3]); if (s === flo(len / 2)) { if (hz) y += 1; else x += 1; set(x, y, A[3]); } else if (hz) x++; else y++; } set(x, y, A[4]); }
-    if (has(L, 'spots')) for (let n = 0; n < 2 + S / 14; n++) { const [x, y] = pick(); set(x, y, A[3]); set(x + 1, y, A[2]); set(x, y + 1, A[2]); }
+    if (has(L, 'cracks')) for (let n = 0; n < 2 + Z / 20; n++) { let [x, y] = pick(), dx = R() < .5 ? 1 : -1; for (let s = 0; s < (3 + Z / 10) * q; s++) { set(x, y, s % 3 ? A[3] : A[4]); if (R() < .5) x += dx; else y += R() < .7 ? 1 : -1; } }
+    if (has(L, 'circuits')) for (let n = 0; n < 2 + Z / 16; n++) { let [x, y] = pick(); const hz = R() < .5, len = (2 + flo(R() * Z / 8)) * q; for (let s = 0; s < len; s++) { set(x, y, A[3]); if (s === flo(len / 2)) { if (hz) y += 1; else x += 1; set(x, y, A[3]); } else if (hz) x++; else y++; } set(x, y, A[4]); }
+    if (has(L, 'spots')) for (let n = 0; n < 2 + Z / 14; n++) { const [x, y] = pick(); if (q > 1) { set(x, y, A[4]); set(x + 1, y, A[3]); set(x, y + 1, A[3]); set(x + 1, y + 1, A[2]); set(x + 2, y, A[2]); set(x, y + 2, A[2]); } else { set(x, y, A[3]); set(x + 1, y, A[2]); set(x, y + 1, A[2]); } }
     if (L.e === 'glitch' || has(L, 'glitch')) {
-      const rows = 1 + (S > 30 ? 1 : 0), cy = [196, 255, 248], mg = [255, 70, 200];
-      for (let n = 0; n < rows; n++) {
-        const y = y0 + flo((y1 - y0) * ((g.P.f * .31 + n * .47 + R() * .2) % 1)), sh = (g.P.f + n) % 2 ? 2 : -2, row = out.slice(y * S * 4, (y + 1) * S * 4);
-        for (let x = 0; x < S; x++) { const sx = x - sh, o = (y * S + x) * 4; if (sx < 0 || sx >= S) { out[o + 3] = 0; continue; } const p = sx * 4; out[o] = row[p]; out[o + 1] = row[p + 1]; out[o + 2] = row[p + 2]; out[o + 3] = row[p + 3]; if (out[o + 3] && (x === x0 + 1 || x % 5 === 0)) { const c = n ? mg : cy; out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; } }
+      const rows = 1 + (Z > 30 ? 1 : 0), cy = [196, 255, 248], mg = [255, 70, 200];
+      for (let n = 0; n < rows * q; n++) {
+        const y = y0 + flo((y1 - y0) * ((g.P.f * .31 + (n / q | 0) * .47 + R() * .2) % 1)) + n % q, sh = ((g.P.f + (n / q | 0)) % 2 ? 2 : -2) * q, row = out.slice(y * S * 4, (y + 1) * S * 4);
+        for (let x = 0; x < S; x++) { const sx = x - sh, o = (y * S + x) * 4; if (sx < 0 || sx >= S) { out[o + 3] = 0; continue; } const p = sx * 4; out[o] = row[p]; out[o + 1] = row[p + 1]; out[o + 2] = row[p + 2]; out[o + 3] = row[p + 3]; if (out[o + 3] && (x === x0 + 1 || x % (5 * q) === 0)) { const c = (n / q | 0) ? mg : cy; out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; } }
       }
     }
   }
 
   /* ---------- shared body parts ---------- */
   const MET = '#9aa2b4', DMET = '#555c6e', WOOD = '#7d5434', BONE = '#ddd3b8', GOLD = '#e0b03a', LEAF = '#4f9a3a';
-  function eye(g, x, y, col, s) { g.d(x, y, col, s); if ((s || g.es) > 1) g.d(x, y, '#d8d4e8', 1); } // dark eye with a one-pixel catchlight
-  function glowEye(g, x, y, col) { const s = g.es; g.d(x, y, col, s); if (s > 1) g.d(x, y, '#ffffff', 1); }
+  function eye(g, x, y, col, s) { g.d(x, y, col, s); if ((s || g.es) > 1) g.d(x, y, '#d8d4e8', 1); else if (g.fq > 1) g.d(x, y, '#d8d4e8', .5); } // dark eye with a one-pixel catchlight
+  function glowEye(g, x, y, col) { const s = g.es; g.d(x, y, col, s); if (s > 1) g.d(x, y, '#ffffff', 1); else if (g.fq > 1) g.d(x, y, '#ffffff', .5); }
   // two horns from a head at (x,y) radius r; style 0 swept back, 1 forward, 2 ram curl, 3 antlers
   function horns(g, x, y, r, m, sty, far) {
     for (const side of far === false ? [0] : [1, 0]) {
@@ -473,7 +512,7 @@
       if (o.splay) { g.c(x, by + bry * .3, x + (front ? -1.5 : 1.5), fl - .6, lr, lr * .9, B, ob); g.e(x + (front ? -2.2 : .9), fl, lr * 1.2, .9, K, Object.assign({ j: 1 }, ob)); return; }
       g.c(x, by, x + (front ? .3 : 1.2), ky, lr * (front ? 1.1 : 1.45), lr, B, ob);
       g.c(x + (front ? .3 : 1.2), ky, fx, fl - .3, lr, lr * .8, B, Object.assign({ j: 1 }, ob)); g.e(fx - .7, fl, lr * 1.15, .9, K, Object.assign({ j: 1 }, ob));
-      if (g.S >= 32 && !o.shell) { const cc = ob && ob.b ? '#a89c84' : '#e4dac0', tx = fx - .7 - lr * 1.15; g.d(tx - .2, fl + .3, cc, 1); if (g.S >= 40) g.d(tx + lr * .7, fl + .5, cc, 1); } // toe claws
+      if (g.Z >= 32 && !o.shell) { const cc = ob && ob.b ? '#a89c84' : '#e4dac0', tx = fx - .7 - lr * 1.15; g.d(tx - .2, fl + .3, cc, 1); if (g.Z >= 40) g.d(tx + lr * .7, fl + .5, cc, 1); } // toe claws
     };
     leg(bx + brx * .55, false, far); leg(bx - brx * .45, true, far);
     if (o.wings) wing(g, bx - 1, by - bry * .8, o.wings, g.mat(L.k2 || shade(L.h, -10, -.05, -.12)), 'bat', P.f % 2 ? .55 : 1, -.3, B);
@@ -735,10 +774,10 @@
   }
 
   function swarm(g, L, P, R) {
-    const v = L.v || 'bug', B = g.mat(L.h), A = g.mat(L.a, { em: 1 }), n = 6 + flo(g.S / 8), W2 = g.mat(L.k2 || '#dfe8f0', { a: .7 });
+    const v = L.v || 'bug', B = g.mat(L.h), A = g.mat(L.a, { em: 1 }), n = 6 + flo(g.Z / 8), W2 = g.mat(L.k2 || '#dfe8f0', { a: .7 });
     const r2 = rng(hash(L.name) + 5);
     if (v === 'bat') { // a few readable bats with scalloped wings, not a cloud of specks (Claude Duet, 2026-12-15 redraw)
-      const spots = [[9, 10], [21.5, 8], [15, 16.5], [26, 15.5], [7, 22.5], [20.5, 23]], nb = mn(spots.length, 4 + flo(g.S / 16));
+      const spots = [[9, 10], [21.5, 8], [15, 16.5], [26, 15.5], [7, 22.5], [20.5, 23]], nb = mn(spots.length, 4 + flo(g.Z / 16));
       for (let i = 0; i < nb; i++) {
         const x = spots[i][0] + (r2() - .5) * 2 - (P.a ? 3 : 0), y = spots[i][1] + (r2() - .5) * 1.5 + ((P.f + i) % 2 ? .7 : -.5), s = 2 + r2() * .6, up = (i + P.f) % 2, wy = up ? -1.7 : .5;
         for (const d of [-1, 1]) g.q([x + d * .5 * s, y - .35 * s, x + d * 1.5 * s, y + (wy - .5) * s, x + d * 2.7 * s, y + wy * s, x + d * 2.3 * s, y + .75 * s, x + d * 1.6 * s, y + .35 * s, x + d * 1.05 * s, y + .85 * s, x + d * .5 * s, y + .55 * s], B, { d: d < 0 ? .32 : .12 });
@@ -1145,21 +1184,21 @@
     if (L.p === 'undead') return /zombie|ghoul/.test(v) ? 'flesh' : '';
     return TXP[L.p] || '';
   }
-  function render(L, f) {
-    const S = SZ[L.s], fly = L.fl ? 1 : 0, hov = fly ? -Math.round(S * .1) : 0;
-    const P = { f, i: f < 2 ? f : 0, a: f === 2, h: f === 3, br: !fly && f === 1 ? 1 : 0, dx: f === 2 ? -Math.round(S * .04) : f === 3 ? Math.round(S * .05) : 0, dy: hov + (fly && f === 1 ? 1 : 0), lean: f === 2 ? .07 : f === 3 ? -.06 : 0, sq: f === 3 ? .93 : 1 };
-    const g = new G(S, P), R = rng(hash(L.name)), anc = PLANS[L.p](g, L, P, R) || { m: [8, 14], h: [8, 16] };
+  function render(L, f, q) {
+    q = q || Q; const Z = SZ[L.s], fly = L.fl ? 1 : 0, hov = fly ? -Math.round(Z * .1) : 0;
+    const P = { f, i: f < 2 ? f : 0, a: f === 2, h: f === 3, br: (!fly && f === 1 ? 1 : 0) * q, dx: (f === 2 ? -Math.round(Z * .04) : f === 3 ? Math.round(Z * .05) : 0) * q, dy: (hov + (fly && f === 1 ? 1 : 0)) * q, lean: f === 2 ? .07 : f === 3 ? -.06 : 0, sq: f === 3 ? .93 : 1 };
+    const g = new G(Z, P, q), S = g.S, R = rng(hash(L.name)), anc = PLANS[L.p](g, L, P, R) || { m: [8, 14], h: [8, 16] };
     const px = g.fin(L);
     const fr = p => { const [X, Y] = g.tf(p[0], p[1]); return [Math.round(cl(X / S, 0, 1) * 100) / 100, Math.round(cl(Y / S, 0, 1) * 100) / 100]; };
-    return { px, S, m: fr(anc.m), h: fr(anc.h) };
+    return { px, S, Z, q, m: fr(anc.m), h: fr(anc.h) };
   }
   const cl = (v, a, b) => v < a ? a : v > b ? b : v;
   const cache = {};
   const base = n => String(n || 'Foe').replace(/\s+\d+$/, '').trim() || 'Foe';
   function foe(name) {
     const b = base(name); if (cache[b]) return cache[b];
-    const L = look(b), fr = [0, 1, 2, 3].map(f => render(L, f)), S = fr[0].S;
-    return (cache[b] = { idle: [toURL(fr[0].px, S), toURL(fr[1].px, S)], atk: toURL(fr[2].px, S), hurt: toURL(fr[3].px, S), w: S, h: S, size: L.s, plan: L.p, fly: !!L.fl, mouth: fr[2].m, hand: fr[2].h });
+    const L = look(b), fr = [0, 1, 2, 3].map(f => render(L, f)), S = fr[0].S, Z = fr[0].Z;
+    return (cache[b] = { idle: [toURL(fr[0].px, S), toURL(fr[1].px, S)], atk: toURL(fr[2].px, S), hurt: toURL(fr[3].px, S), w: Z, h: Z, size: L.s, plan: L.p, fly: !!L.fl, mouth: fr[2].m, hand: fr[2].h });
   }
   W.gocSprites = { foe, plan: n => look(base(n)).p, test: { look, guess, render, SZ, plans: Object.keys(PLANS) } };
 })();

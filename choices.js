@@ -163,7 +163,14 @@
       { id: 'gpack', label: 'Pack', opts: [["Priest's pack", 'Candles, alms box, incense, vestments, rations.', {}], ["Explorer's pack", 'Bedroll, rope, torches, rations, waterskin.', { rm: ["priest's pack"], add: [["explorer's pack"]] }]] }],
     Gorger: [{ id: 'garm', label: 'Starting armor', ac: 1, opts: [['Hide armor and shield', 'AC 12 + Dex (max 2), +2 for the shield.', {}], ['Scale mail', 'AC 14 + Dex (max 2), hands free for a big weapon.', { rm: ['hide armor', 'shield'], add: [['scale mail', 'AC 14 + Dex, max 2']] }]] },
       { id: 'gwpn', label: 'Starting weapon', opts: [['Battleaxe', '1d8 slashing, versatile 1d10.', {}], ['Two handaxes', '1d6 slashing, thrown 20/60.', { rm: ['battleaxe'], add: [['handaxe', '×2, 1d6, thrown 20/60']] }]] }],
-    Cultivator: [{ id: 'gwpn', label: 'Starting weapon', opts: [['Quarterstaff', '1d6 bludgeoning, versatile 1d8.', {}], ['Longsword', '1d8 slashing, versatile 1d10.', { rm: ['quarterstaff'], add: [['longsword', '1d8 slashing, versatile 1d10']] }], ['Spear', '1d6 piercing, thrown 20/60.', { rm: ['quarterstaff'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] }]
+    Cultivator: [{ id: 'gwpn', label: 'Starting weapon', opts: [['Quarterstaff', '1d6 bludgeoning, versatile 1d8.', {}], ['Longsword', '1d8 slashing, versatile 1d10.', { rm: ['quarterstaff'], add: [['longsword', '1d8 slashing, versatile 1d10']] }], ['Spear', '1d6 piercing, thrown 20/60.', { rm: ['quarterstaff'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] },
+      /* Claude Duet, 2026-12-18: the book's second pick (p_02c2_cultivator.md, Equipment) */
+      { id: 'gpack', label: 'Pack', opts: [["Traveler's pack and a Qi Gathering Pill", 'Bedroll, rope, rations, and a pill that helps you gather qi.', {}], ['Sect robe and 10 spirit stones', 'Your sect\u2019s robe and a pouch of 10 low-grade spirit stones.', { rm: ["explorer's pack", 'Qi Gathering Pill', 'A pouch of low-grade spirit stones (worth 5 gp)'], add: [['sect robe'], ['10 low-grade spirit stones']] }]] }],
+    /* Claude Duet, 2026-12-18: the Player's picks (t_02c2_player.md, Equipment) */
+    Player: [{ id: 'gw', label: 'Starting weapons', opts: [['Shortsword and shortbow', '1d6 piercing each; the bow shoots 80/320.', {}], ['Two simple weapons: spear and handaxe', '1d6 each, both can be thrown 20/60.', { rm: ['shortsword', 'shortbow'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8'], ['handaxe', '1d6 slashing, thrown 20/60']] }]] },
+      { id: 'garm', label: 'Starting armor', opts: [['Leather armor', 'AC 11 + Dex.', {}], ["Hunters' Guild jacket and E-rank license", 'Counts as leather armor (AC 11 + Dex), and the Guild knows your name.', { rm: ['leather armor'], add: [["Hunters' Guild jacket", 'AC 11 + Dex, counts as leather armor'], ['E-rank Hunter license']] }]] }],
+    /* Claude Duet, 2026-12-18: the Artificer's weapon pick (two simple weapons) */
+    Artificer: [{ id: 'gw', label: 'Starting weapons', opts: [['Light hammer and dagger', '1d4 each, both light and thrown.', {}], ['Handaxe and spear', '1d6 each, thrown 20/60.', { rm: ['light hammer', 'dagger'], add: [['handaxe', '1d6 slashing, thrown 20/60'], ['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] }]
   };
   /* The class kit with the gear picks applied: [[key, stats], ...]. */
   function kit(cls, rc, base) {
@@ -194,7 +201,15 @@
   const avg = e => { const m = String(e).match(/^(\d+)d(\d+)(?:\+(\d+))?/); return m ? m[1] * (+m[2] + 1) / 2 + (+m[3] || 0) : 0; };
   function sp1Dmg(c) { const L = ((c && c.rc) || {}).spells1; if (!Array.isArray(L)) return undefined; const n = L.filter(x => SP1DMG[x]).sort((a, b) => avg(SP1DMG[b]) - avg(SP1DMG[a]))[0]; return n ? [n, SP1DMG[n]] : null; }
   const o = (list, desc) => list.map(x => Array.isArray(x) ? { v: x[0], t: x[1] || '' } : { v: x, t: desc || '' });
-  const lang = (w, race) => ({ id: 'lang', grp: 'race', label: 'Extra language', help: race + 's speak one other language of your choice.', opts: o(LANG[w] || LANG.T) });
+  const SECTS = [
+    ['Heavenly Sword Sect', 'Sword masters of the highest peak. Key ability Constitution. 3rd: all swords, Sword Wave, Flying Sword. Later: Sword Intent, Ten Thousand Swords, Sword Saint.'],
+    ['Blood Moon Sect', 'Feared demonic arts. Key ability Constitution. 3rd: spend hit points as qi, Devouring Palm. Later: Demonic Aura, Heavenly Demon Form. Orthodox sects distrust you.'],
+    ['Hundred Herbs Sect', 'Healers, alchemists and poisoners. Key ability Constitution. 3rd: Pill Furnace, Healing Needles. Later: Master Alchemist, Poison Needles, Divine Physician.'],
+    ['Iron Bone Monastery', 'Body cultivators. Key ability Constitution. 3rd: more hit points, resist bludgeoning unarmored, Iron Body Rebuke. Later: Copper Skin, Golden Body.'],
+    ['Myriad Beast Valley', 'You bond a spirit beast. Key ability Wisdom. 3rd: a spirit beast companion that shares your qi. Later: Beast Tongue, Beast Fusion, the beast tide.'],
+    ['Pavilion of Heavenly Fortune', 'Fate readers and gamblers. Key ability Wisdom. 3rd: Insight, fate dice, Read the Threads. Later: Turn of Fortune, Cut the Thread.']
+  ];
+  const lang = (w, race) => ({ id: 'lang', grp: 'mine', label: 'Extra language', help: race + 's speak one other language of your choice.', opts: o(LANG[w] || LANG.T) });
 
   /* Race variants: "Each race has two variants. A variant replaces one trait of the base race." */
   const VARS = {
@@ -238,25 +253,25 @@
       else out.push({ id: 'nat', grp: 'race', label: 'Natural Weapons', help: 'Your claws, fangs or talons deal 1d6 plus your Strength modifier. Choose the damage type.', opts: o([['Slashing', 'Claws or talons.'], ['Piercing', 'Fangs or talons.']]) });
     }
     if (race === 'Synth' && variant !== 'Combat Chassis') {
-      out.push({ id: 'prog', grp: 'race', label: 'Original Programming: skill', help: 'Choose one skill. This was your original job.', opts: o(skills) });
-      out.push({ id: 'progt', grp: 'race', label: 'Original Programming: tool', help: 'Choose one tool you are proficient with.', opts: o(TOOLS) });
+      out.push({ id: 'prog', grp: 'mine', label: 'Original Programming: skill', help: 'Choose one skill. This was your original job.', opts: o(skills) });
+      out.push({ id: 'progt', grp: 'mine', label: 'Original Programming: tool', help: 'Choose one tool you are proficient with.', opts: o(TOOLS) });
     }
-    if (race === 'Vatborn') out.push({ id: 'vweap', grp: 'race', label: 'Engineered Body: martial weapon', help: 'You are proficient with one martial weapon of your choice.', opts: o(MARTIAL) });
+    if (race === 'Vatborn') out.push({ id: 'vweap', grp: 'mine', label: 'Engineered Body: martial weapon', help: 'You are proficient with one martial weapon of your choice.', opts: o(MARTIAL) });
     if (race === 'Swarmkin') out.push({ id: 'size', grp: 'race', label: 'Size', help: 'Medium or Small, your choice.', opts: o([['Medium', ''], ['Small', 'Heavy weapons give you disadvantage.']]) });
-    if (race === 'Surgeborn' && variant !== 'Unstable') out.push({ id: 'cantrip', grp: 'race', label: 'Leaking Magic: cantrip', help: 'You know one cantrip of your choice from the sorcerer list.', opts: o(SORC_CANTRIPS) });
+    if (race === 'Surgeborn' && variant !== 'Unstable') out.push({ id: 'cantrip', grp: 'mine', label: 'Leaking Magic: cantrip', help: 'You know one cantrip of your choice from the sorcerer list.', opts: o(SORC_CANTRIPS) });
     if (race === 'Beastblood') out.push({ id: 'blood', grp: 'race', label: 'Bloodline', help: 'Choose your bloodline. It sets your ability bonuses.', opts: o(BLOODLINE.map(b => [b[0], b[1]])) });
     if (race === 'Wyrmblood') out.push({ id: 'elem', grp: 'race', label: 'Draconic Element', help: 'Choose an element. You have resistance to that damage type.', opts: o(ELEMENTS) });
     if (SUBRACE[race]) {
       out.push({ id: 'subrace', grp: 'race', label: 'Subrace', help: 'Your subrace sets your +1 ability bonus.', opts: o(SUBRACE[race].map(s => [s[0], s[1]])) });
-      if (rc.subrace === 'High elf') out.push({ id: 'wcantrip', grp: 'race', label: 'High elf cantrip', help: 'You know one cantrip of your choice from the wizard list (Intelligence).', opts: o(WIZ_CANTRIPS) });
+      if (rc.subrace === 'High elf') out.push({ id: 'wcantrip', grp: 'mine', label: 'High elf cantrip', help: 'You know one cantrip of your choice from the wizard list (Intelligence).', opts: o(WIZ_CANTRIPS) });
     }
     if (race === 'Human' || LANG_RACES.includes(race) || /one other language of your choice/.test(opt.langText || '')) out.push(lang(w, race));
     const V = (VARS[w] || {})[race];
     if (V) {
       out.push({ id: 'variant', grp: 'race', def: 'None', label: 'Race variant (optional)', help: 'A variant replaces one trait of your race.', opts: [{ v: 'None', t: 'Keep every trait as written.' }, ...V.map(x => ({ v: x[0], t: 'Replaces ' + x[1] + '. ' + x[2] }))] });
-      if (variant === 'Combat Chassis') out.push({ id: 'cweap', grp: 'race', label: 'Combat Chassis: martial weapon', help: 'You are proficient with one martial weapon.', opts: o(MARTIAL) });
-      if (variant === 'Thin Blood') out.push({ id: 'thin', grp: 'race', n: 2, label: 'Thin Blood: two skills', help: 'You gain proficiency in two skills of your choice.', opts: o(skills) });
-      if (variant === 'Unstable') out.push({ id: 'cantrip', grp: 'race', label: 'Unstable: sorcerer cantrip', help: 'You know one sorcerer cantrip.', opts: o(SORC_CANTRIPS) });
+      if (variant === 'Combat Chassis') out.push({ id: 'cweap', grp: 'mine', label: 'Combat Chassis: martial weapon', help: 'You are proficient with one martial weapon.', opts: o(MARTIAL) });
+      if (variant === 'Thin Blood') out.push({ id: 'thin', grp: 'mine', n: 2, label: 'Thin Blood: two skills', help: 'You gain proficiency in two skills of your choice.', opts: o(skills) });
+      if (variant === 'Unstable') out.push({ id: 'cantrip', grp: 'mine', label: 'Unstable: sorcerer cantrip', help: 'You know one sorcerer cantrip.', opts: o(SORC_CANTRIPS) });
     }
     // class
     if (cls === 'Fighter') out.push({ id: 'style', grp: 'class', label: 'Fighting Style', help: 'Fighters adopt a style of fighting at 1st level.', opts: o(STYLES) });
@@ -265,6 +280,9 @@
       out.push({ id: 'foe', grp: 'class', label: 'Favored Enemy', help: 'Advantage on Survival checks to track them and on Intelligence checks to recall facts about them.', opts: o(ENEMIES) });
       out.push({ id: 'terrain', grp: 'class', label: 'Natural Explorer', help: 'Your favored terrain: travel and foraging there are easier for your group.', opts: o(TERRAIN) });
     }
+    /* Claude Duet, 2026-12-18 (Jonathan: a "My choices" page with "the Cultivator sect and anything of that sort"). A Cultivator picks a sect when made; its features
+       start at 3rd level (books/src/p_02c2_cultivator.md, a_p_01_sects.md), when the sect becomes the subclass. */
+    if (cls === 'Cultivator') out.push({ id: 'sect', grp: 'class', label: 'Sect', help: 'The sect that trains you. Its powers start at 3rd level, when you become a full disciple.', opts: o(SECTS) });
     if (cls === 'Cultivator') out.push({ id: 'manual', grp: 'class', label: 'Technique manual', help: 'You start with a Mortal-grade technique manual of your choice.', opts: o(MORTAL) });
     if (cls === 'Rogue') out.push({ id: 'exp', grp: 'skills', n: 2, label: 'Expertise', help: 'Choose two of your skills (or thieves\u2019 tools). Your proficiency bonus is doubled for them.', opts: o([...(opt.has || []), "Thieves' tools"]) });
     // background
@@ -272,7 +290,9 @@
     if (CANTRIP_N[cls]) { const cl = spList(w, cls, 1), need = /Cleric|Druid|Sorcerer|Warlock|Wizard/.test(cls) ? cl.map(x => x[0]).filter(x => ATK[x]) : null;
       out.push({ id: 'cantrips', grp: 'class', n: CANTRIP_N[cls], label: 'Cantrips', help: 'Spells you can cast at will.' + (need ? ' Pick at least one attack cantrip (it says Attack); in fights you use the strongest one.' : ''), opts: o(cl), pref: SP_PREF.cantrips[cls], need }); }
     if (SPELL1_N[cls]) out.push({ id: 'spells1', grp: 'class', n: SPELL1_N[cls], label: cls === 'Wizard' ? 'Spellbook: 1st-level spells' : '1st-level spells known', help: cls === 'Wizard' ? 'The spells written in your spellbook.' : 'The spells you know. You learn more as you level up.', opts: o(spList(w, cls, 0)), pref: SP_PREF.spells1[cls] });
-    for (const g of (GEAR[cls] || [])) out.push({ id: g.id, grp: 'class', label: g.label, help: 'Starting equipment: pick one.', def: g.opts[0][0], opts: o(g.opts.map(x => [x[0], x[1]])) });
+    for (const g of (GEAR[cls] || [])) out.push({ id: g.id, grp: 'gear', label: g.label, help: 'Starting equipment: pick one.', def: g.opts[0][0], opts: o(g.opts.map(x => [x[0], x[1]])) });
+    /* Claude Duet, 2026-12-18 (playtest): a background whose tools read "X or Y" (Outer Disciple) never asked which. */
+    if (opt.bgTools && / or /.test(opt.bgTools)) out.push({ id: 'bgtool', grp: 'bg', label: opt.bg + ': tool', help: 'Your background gives one of these tools.', def: opt.bgTools.split(/,? or |, /)[0].trim().replace(/^./, c => c.toUpperCase()), opts: o(opt.bgTools.split(/,? or |, /).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1))) });
     if (opt.bg === 'Pit Fighter') out.push({ id: 'game', grp: 'bg', label: 'Pit Fighter: gaming set', help: 'One type of gaming set.', opts: o(GAMING) });
     // keep only picks that still exist in the list
     return out;
@@ -286,16 +306,58 @@
     else rc[id] = v;
     return rc;
   }
-  function html(list, rc, grp, esc, attr) {
+  /* Claude Duet, 2026-12-18 (Jonathan said yes to "a short line under each pick saying what it changes in play"):
+     every option that has rules text shows it under its name, as a small card, so a player sees what a pick does before
+     tapping it. Options with no text (skills, tools, languages) stay as chips. */
+  function html(list, rc, grp, esc, attr, title, head) {
     attr = attr || 'hbch';
     const L = list.filter(d => d.grp === grp); if (!L.length) return '';
-    return '<div class="card hbch" style="margin-top:8px"><b>Your choices</b>' + L.map(d => {
+    return '<div class="card hbch" style="margin-top:8px"><b>' + esc(title || 'Your choices') + '</b>' + (head || '') + L.map(d => {
       const v = val(rc, d) || d.def || '', sel = x => d.n ? (Array.isArray(v) && v.includes(x)) : v === x;
-      const picked = d.n ? (Array.isArray(v) ? v : []) : (v ? [v] : []), info = picked.map(p => (d.opts.find(x => x.v === p) || {}).t).filter(Boolean);
+      const picked = d.n ? (Array.isArray(v) ? v : []) : (v ? [v] : []);
+      const cards = d.opts.length && d.opts.every(x => x.t), btn = x => 'data-' + attr + '="' + esc(d.id) + '" data-v="' + esc(x.v) + '" aria-pressed="' + sel(x.v) + '"';
+      const info = cards ? [] : picked.map(p => (d.opts.find(x => x.v === p) || {}).t).filter(Boolean);
       return '<div style="margin-top:10px"><div><b>' + esc(d.label) + '</b>' + (ok1(rc, d) ? ' \u2713' : '') + ' <span class="muted" style="font-size:13px">' + esc(d.help) + (d.n ? ' (' + (picked.length) + '/' + d.n + ')' : '') + '</span></div>' +
-        '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' + d.opts.map(x => '<button class="chip ' + (sel(x.v) ? 'on' : '') + '" data-' + attr + '="' + esc(d.id) + '" data-v="' + esc(x.v) + '" aria-pressed="' + sel(x.v) + '">' + esc(x.v) + '</button>').join('') + '</div>' +
+        (cards ? '<div class="hbopts">' + d.opts.map(x => '<button class="hbopt ' + (sel(x.v) ? 'on' : '') + '" ' + btn(x) + '><b>' + (sel(x.v) ? '\u2713 ' : '') + esc(x.v) + '</b><small>' + esc(x.t) + '</small></button>').join('') + '</div>'
+          : '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' + d.opts.map(x => '<button class="chip ' + (sel(x.v) ? 'on' : '') + '" ' + btn(x) + '>' + esc(x.v) + '</button>').join('') + '</div>') +
         (info.length ? '<div class="muted" style="font-size:13px;margin-top:4px">' + info.map(esc).join('<br>') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
+  }
+  /* Claude Duet, 2026-12-18 (Jonathan said yes to "one button per class that fills My choices with good picks"):
+     quick() fills every pick still open with a sound choice: the gear default, attack cantrips before utility ones,
+     the 1st-level spells most players take, a style and sect that suit the class. Picks already made stay. */
+  const QPREF = ['Defense', 'Archery', 'Iron Skin Art', 'Humanoids (two kinds)', 'Forest',
+    'Eldritch Blast', 'Fire Bolt', 'Sacred Flame', 'Toll the Dead', 'Vicious Mockery', 'Produce Flame', 'Qi Bolt', 'Static Touch', 'Ray of Frost', 'Shillelagh', 'Chill Touch',
+    'Guidance', 'Mage Hand', 'Light', 'Prestidigitation', 'Minor Illusion', 'Thaumaturgy', 'Spare the Dying', 'Druidcraft', 'Message', 'Mending',
+    'Shield', 'Magic Missile', 'Healing Word', 'Cure Wounds', 'Bless', 'Guiding Bolt', 'Hex', "Hunter's Mark", 'Sleep', 'Mage Armor', 'Faerie Fire', 'Thunderwave',
+    'Burning Hands', 'Dissonant Whispers', 'Armor of Agathys', 'Hellish Rebuke', 'Shield of Faith', 'Command', 'Entangle', 'Goodberry', 'Chromatic Orb', 'Absorb Elements',
+    'Detect Magic', 'Find Familiar', 'Feather Fall', 'Charm Person', 'Identify',
+    'Perception', 'Stealth', 'Athletics', 'Insight', 'Survival', 'Investigation', 'Persuasion', 'Arcana', 'Medicine',
+    "Thieves' tools", 'Herbalism kit', "Smith's tools", "Tinker's tools", 'Draconic', 'Elvish', 'Dwarvish', 'Celestial'];
+  function quick(list, rc, grps, ctx) {
+    rc = rc || {}; ctx = ctx || {};
+    const rank = v => { const i = QPREF.indexOf(v); return i < 0 ? 999 : i; }, pri = ctx.pri || [];
+    for (const d of list) {
+      if (grps && !grps.includes(d.grp)) continue;
+      if (ok1(rc, d)) continue;
+      if (d.def) { rc[d.id] = d.def; continue; }
+      if (d.id === 'variant') { rc.variant = 'None'; continue; }
+      let order = d.opts.map((x, i) => [x.v, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+      if (d.id === 'style' && pri[0] === 'dex') order = ['Archery', ...order];
+      if (d.id === 'sect') { const key = pri[0] === 'wis' ? 'Wisdom' : 'Constitution'; order = [...d.opts.filter(x => (x.t || '').includes('Key ability ' + key)).map(x => x.v), ...order]; }
+      order = [...new Set(order)].filter(x => d.opts.some(y => y.v === x));
+      /* skip what another pick already gives (a race cantrip, a language), unless nothing else is left */
+      const taken = new Set(Object.entries(rc).filter(([k]) => k !== d.id).flatMap(([, v]) => Array.isArray(v) ? v : [v]));
+      order = [...order.filter(x => !taken.has(x)), ...order.filter(x => taken.has(x))];
+      if (d.n) {
+        const pick = [];
+        if (d.need) { const a = order.find(x => d.need.includes(x)); if (a) pick.push(a); }
+        if (d.id === 'cantrips') { const atk = order.filter(x => ATK[x]), util = order.filter(x => !ATK[x]); order = [...atk.slice(0, Math.max(1, Math.min(2, d.n - 1))), ...util, ...atk]; }
+        for (const x of order) { if (pick.length >= d.n) break; if (!pick.includes(x)) pick.push(x); }
+        rc[d.id] = pick;
+      } else rc[d.id] = order[0];
+    }
+    return rc;
   }
   const pickR = a => a[Math.floor(Math.random() * a.length)];
   /* Fill any missing pick at random (companions, quick heroes, older saves). */
@@ -388,6 +450,7 @@
     if (rc.style) L.push([(c.cls === 'Player' ? "Hunter's Style: " : 'Fighting Style: ') + rc.style, (STYLES.find(s => s[0] === rc.style) || [])[1] || '']);
     if (rc.foe) L.push(['Favored Enemy: ' + rc.foe, 'Advantage on Survival checks to track them and Intelligence checks to recall facts about them.']);
     if (rc.terrain) L.push(['Natural Explorer: ' + rc.terrain, 'Travel and foraging in this terrain are easier for your group.']);
+    if (rc.sect) L.push(['Sect: ' + rc.sect, (SECTS.find(x => x[0] === rc.sect) || [])[1] || '']);
     if (rc.manual) L.push(['Technique: ' + rc.manual, (MORTAL.find(m => m[0] === rc.manual) || [])[1] || '']);
     if (Array.isArray(rc.exp)) L.push(['Expertise', rc.exp.join(' and ') + ': proficiency bonus doubled.']);
     if (rc.game) L.push(['Gaming set', rc.game + '.']);
@@ -407,6 +470,72 @@
   };
   const PACTS = [['Pact of the Chain', 'A familiar of a special form serves you.'], ['Pact of the Blade', 'You summon a pact weapon and are proficient with it.'], ['Pact of the Tome', 'A Book of Shadows gives you three cantrips from any class.']];
   const CANT_LV = [4, 10];
+  /* Claude Duet, 2026-12-18 (feats at Ability Score Increase levels). Feats come from the books only (books/src/00c_zoptions.md "Feats" and "Class Feats",
+     a_p_02_cultivation.md and a_t_02_system.md "Ascension Feats", d_05_backgrounds.md "Dive Feats"). Most are locked behind an achievement: the hero
+     must have it in c.ach. ab = the ability the feat raises by 1 (two or more: the player picks one), res = a damage resistance it gives.
+     w: 'T' or 'P' for one world only; m: the play mode it needs (ASC, DIVE); tier: lowest Ascension tier (realm or rank); cls: the class it needs. */
+  const AB6 = ['str', 'dex', 'con', 'int', 'wis', 'cha'], ABN6 = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+  const FEATS = [
+    { n: 'Fallout Medic', w: 'T', ach: 'Medic!', ab: ['wis'], t: 'A healer\u2019s kit also gives 1 hit point when you stabilize, and can end poison or one level of radiation exhaustion.' },
+    { n: 'Spirit Physician', w: 'P', ach: 'Physician!', ab: ['wis'], t: 'A healer\u2019s kit also gives 1 hit point when you stabilize, and can end poison or lower pill toxicity by 2.' },
+    { n: 'Godsworn', ach: 'Pact Maker', t: 'Gain one god\u2019s or demon\u2019s Alliance Boon and its Curse; advantage bargaining with its followers.' },
+    { n: 'Iron Stomach', ach: 'Cast-Iron Gut', ab: ['con'], t: 'Advantage on saves against poison and disease; you go twice as long without food.' },
+    { n: 'Ley-Line Sensitive', ach: 'Ley Tapper', ab: ['int', 'wis', 'cha'], t: 'You always know the nearest ley line, and can recover a low spell slot resting on one.' },
+    { n: 'Mutant', ach: 'Mutant and Proud', t: 'Gain one trait from the Gorger\u2019s Absorbed Traits table for good.' },
+    { n: 'Rad-Hardened', w: 'T', ach: 'Glow Up', ab: ['con'], res: 'necrotic', t: 'Resistance to necrotic damage, and no exhaustion from radiation.' },
+    { n: 'Relic Hunter', ach: 'Finders Keepers', ab: ['dex'], t: 'Advantage on saves against traps; an extra Relic Mark in the Tomb Walker\u2019s Rush.' },
+    { n: 'Scrap Mechanic', w: 'T', ach: 'Grease Monkey', t: 'Tinker\u2019s tools proficiency (or expertise), repairs on a short rest, and a gadget once per long rest.' },
+    { n: 'Formation Novice', w: 'P', ach: 'Array Breaker', t: 'Arcana proficiency (or expertise), advantage against formations, and a small trap formation once per long rest.' },
+    { n: 'Sin-Touched', ach: 'Tempted', t: 'Indulge one sin for a minute once per long rest, gaining 1 Corruption each time.' },
+    { n: 'Storm-Touched', ach: 'Storm Chaser', ab: ['con', 'cha'], res: 'lightning', t: 'Resistance to lightning, and a lightning jolt back at anyone who hits you in melee.' },
+    { n: 'Tomb Runner', ach: 'Walked Away From the Walker', t: '+2 to saves against the Tomb Walker\u2019s hazards, and ignore one Strike per Rush.' },
+    { n: 'Wrecker', w: 'T', ach: 'Wrecking Crew', ab: ['str', 'dex'], t: 'An extra 1d8 once a turn against constructs; advantage to sabotage machines.' },
+    { n: 'Beast Slayer', w: 'P', ach: 'Beast Hunter', ab: ['str', 'dex'], t: 'An extra 1d8 once a turn against beasts and monstrosities; a second core when you harvest.' },
+    { n: 'Implant Junkie', w: 'T', ach: 'More Machine Than Man', t: 'Two more implants than your limit; advantage against implant hacking and EMP.' },
+    { n: 'Crowd Favorite', w: 'T', ach: 'Viral', ab: ['cha'], t: 'Once per long rest, a dramatic act gives you and nearby allies temporary hit points; 10% off with merchants.' },
+    { n: 'Speedrunner', w: 'T', ach: 'Speedrun', t: '+10 feet speed, advantage on initiative, and +2d6 on your first hit against a foe that hasn\u2019t acted.' },
+    { n: 'Beast Tamer', w: 'P', ach: 'Beast Friend', t: 'Advantage handling beasts; your spirit beast gets more hit points; calm a hostile beast once a day.' },
+    { n: 'Sin Mastery', cls: 'Sinful One', ab: ['cha'], t: 'Indulge once per long rest with no Corruption; advantage on saves against your Compulsions.' },
+    { n: 'Unrepentant Weapon', cls: 'Sinful One', t: 'Your Sin Weapon can take another base weapon of its kind, and it can be thrown and comes back.' },
+    { n: 'Bottomless Gullet', cls: 'Gorger', ab: ['con'], t: 'Essence Max goes up by your proficiency bonus; Devour also heals you.' },
+    { n: 'Refined Palate', cls: 'Gorger', t: 'Hold one more absorbed trait, and pick it from anything you devoured in the last day.' },
+    { n: 'Ley-Bound Caster', caster: 1, ab: ['int', 'wis', 'cha'], t: 'Change a Cataclysm spell\u2019s damage to force; cast one of them (2nd level or lower) free once per long rest.' },
+    { n: 'Iron Meridians', w: 'P', m: 'ASC', ach: 'Burned Meridians', ab: ['con'], res: 'force', t: 'Resistance to force damage; roll twice on Qi Deviation and choose.' },
+    { n: 'Tribulation Survivor', w: 'P', m: 'ASC', ach: 'Struck by Heaven', ab: ['con'], res: 'lightning', t: 'Resistance to lightning; your Heavenly Tribulations deal 1 fewer die per wave.' },
+    { n: 'Dual Cultivator', w: 'P', m: 'ASC', ach: 'Bound Hearts', t: 'Share Qi Points with one partner within 30 feet; more Insight when you meditate together.' },
+    { n: 'Pill Glutton', w: 'P', m: 'ASC', ach: 'Walking Pharmacy', ab: ['con'], t: 'Maximum pill toxicity +3; healing and qi pills restore twice as much.' },
+    { n: 'Deep Foundation', w: 'P', m: 'ASC', tier: 2, t: 'Maximum Qi Points +2, and regain 1 Qi Point on a short rest.' },
+    { n: 'Manual Scholar', w: 'P', m: 'ASC', tier: 2, t: 'Learn one extra technique, and learn from manuals in half the time.' },
+    { n: 'Hidden Realm', w: 'P', m: 'ASC', tier: 1, t: 'Show any realm you like to those who sense qi; a foe who underestimates you has disadvantage on its first attack.' },
+    { n: 'Rift Diver', w: 'T', m: 'ASC', ach: 'Gate Crasher', ab: ['str', 'dex', 'con'], t: 'Sense Rifts within a mile; advantage against traps inside one, and an extra Mana Point on a short rest there.' },
+    { n: 'Mana Well', w: 'T', m: 'ASC', tier: 1, t: 'Maximum Mana Points +2, and regain 1 Mana Point on a short rest.' },
+    { n: 'Skill Hoarder', w: 'T', m: 'ASC', tier: 2, t: 'Learn one extra System skill, and learn from skill books in half the time.' },
+    { n: 'Hidden Stats', w: 'T', m: 'ASC', tier: 1, t: 'Appraisal shows whatever stats you choose; advantage on saves against divination.' },
+    { n: "Appraiser's Eye", w: 'T', m: 'ASC', tier: 2, t: 'Appraise as a bonus action, and learn one resistance, immunity or weakness too.' },
+    { n: 'Combo Starter', w: 'T', m: 'ASC', tier: 3, t: 'A 2-Mana skill gives the next ally\u2019s attack on that target advantage.' },
+    { n: 'Daily Grinder', w: 'T', m: 'ASC', ach: 'Grinder', ab: AB6, t: 'A finished daily quest also restores 2 Mana Points and grants inspiration.' },
+    { n: 'Camera Ready', m: 'DIVE', ab: ['cha'], t: 'Your first dramatic act each session earns 1 extra Hype; advantage on Performance for the audience.' },
+    { n: 'Clock Watcher', m: 'DIVE', t: 'You always know the floor\u2019s timer; in the final watch, +10 feet speed and Dash as a bonus action.' },
+    { n: 'Box Opener', m: 'DIVE', t: 'Roll twice on a loot box\u2019s table and choose (three times once per floor).' },
+    { n: 'Comeback Story', m: 'DIVE', t: 'Respawn at full hit points with 2 Hype; advantage against whatever last killed you.' },
+    { n: 'Staff Favorite', m: 'DIVE', t: '15% off at Dive Shops, and a free healing potion once per floor.' },
+    { n: 'Trap Dancer', m: 'DIVE', t: 'Advantage on saves against traps, no damage on a successful half save, and Hype for dodging one.' }
+  ];
+  const CASTERS = ['Bard', 'Cleric', 'Druid', 'Paladin', 'Ranger', 'Sorcerer', 'Warlock', 'Wizard', 'Artificer'];
+  const ASI_LV = { Fighter: [4, 6, 8, 12, 14, 16, 19], Rogue: [4, 8, 10, 12, 16, 19] };
+  const ASI_OLD = [4, 8, 12, 16, 19];   /* the levels the old automatic increase used (rc.asiOld of them were applied before picks) */
+  const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hasAch = (c, a) => (c.ach || []).some(x => norm(x).indexOf(norm(a)) >= 0);
+  function featOK(f, w, c, opt) {
+    if (f.w && f.w !== w) return false; if (f.m && f.m !== opt.mode) return false; if (f.tier && (+opt.tier || 0) < f.tier) return false;
+    if (f.cls && f.cls !== c.cls) return false; if (f.caster && !CASTERS.includes(c.cls)) return false; if (f.ach && !hasAch(c, f.ach)) return false; return true;
+  }
+  /* The ASI levels still to pick for this hero (levels the old automatic increase already covered are left out). */
+  function asiLevels(c) {
+    const rc = c.rc || {}, L = ASI_LV[c.cls] || ASI_OLD, old = ASI_OLD.slice(0, +rc.asiOld || 0);
+    return L.filter(l => l <= (+c.level || 1) && !old.includes(l));
+  }
+  const ASI2 = '+1 to two scores';
   const evoOrder = rc => [5, 11, 17].map(l => rc['evo' + l]).filter(Boolean);
   const evoStage = (rc, lv, path) => [5, 11, 17].filter(l => l < lv && rc['evo' + l] === path).length + 1;
   function lvDefs(w, c, opt) {
@@ -423,6 +552,15 @@
       out.push({ id: k, grp: 'lv', lv: l, label: (wh === 'foe' ? 'Another favored enemy' : 'Another favored terrain') + ' (level ' + l + ')', help: wh === 'foe' ? 'Advantage to track and recall facts about them.' : 'Travel and foraging there are easier.', opts: o((wh === 'foe' ? ENEMIES : TERRAIN).filter(x => !taken.includes(x))) });
     }
     if (CANTRIP_N[cls] && Array.isArray(rc.cantrips)) for (const l of CANT_LV) if (lv >= l) out.push({ id: 'cant' + l, grp: 'lv', lv: l, label: 'New cantrip (level ' + l + ')', help: 'You learn one more cantrip.', opts: o(spList(w, cls, 1).filter(x => !rc.cantrips.includes(x[0]) || rc['cant' + l] === x[0])) });
+    /* Claude Duet, 2026-12-18: Ability Score Increase or a feat at each ASI level. */
+    if (rc.asiOld != null) for (const l of asiLevels(c)) {
+      const k = 'asi' + l, st = c.stats || {}, taken = asiLevels(c).filter(x => x !== l).map(x => rc['asi' + x]);
+      const feats = FEATS.filter(f => featOK(f, w, c, opt) && (!taken.includes(f.n) || rc[k] === f.n));
+      out.push({ id: k, grp: 'lv', lv: l, label: 'Level ' + l + ': Ability Score Increase or a feat', help: '+2 to one score, +1 to two, or a feat you have unlocked. No score goes above 20.' + (feats.length ? '' : ' Feats unlock through achievements (and some through your class or game mode).'),
+        opts: [...AB6.filter(a => (st[a] || 10) < 20 || rc[k] === '+2 ' + ABN6[a]).map(a => ({ v: '+2 ' + ABN6[a], t: ABN6[a] + ' ' + (st[a] || 10) + ' \u2192 ' + Math.min(20, (st[a] || 10) + 2) + '.' })), { v: ASI2, t: 'Pick two abilities next.' }, ...feats.map(f => ({ v: f.n, t: 'Feat. ' + (f.ab ? (f.ab.length > 1 ? '+1 to ' + f.ab.map(a => ABN6[a]).join(' or ') + '. ' : '+1 ' + ABN6[f.ab[0]] + '. ') : '') + f.t }))] });
+      if (rc[k] === ASI2) out.push({ id: k + 'b', grp: 'lv', lv: l, n: 2, label: 'Level ' + l + ': +1 to two scores', help: 'Pick two different abilities.', opts: AB6.filter(a => (st[a] || 10) < 20 || (rc[k + 'b'] || []).includes(ABN6[a])).map(a => ({ v: ABN6[a], t: ABN6[a] + ' ' + (st[a] || 10) + ' \u2192 ' + Math.min(20, (st[a] || 10) + 1) + '.' })) });
+      const F = FEATS.find(f => f.n === rc[k]); if (F && F.ab && F.ab.length > 1) out.push({ id: k + 'f', grp: 'lv', lv: l, label: F.n + ': which ability +1', help: 'The feat raises one of these by 1.', opts: F.ab.map(a => ({ v: ABN6[a], t: ABN6[a] + ' ' + (st[a] || 10) + ' \u2192 ' + Math.min(20, (st[a] || 10) + 1) + '.' })) });
+    }
     if (c.race === 'Spawnling') for (const l of [5, 11, 17]) if (lv >= l) {
       out.push({ id: 'evo' + l, grp: 'lv', lv: l, label: 'Evolution (level ' + l + ')', help: 'Choose a path. Taking a path again gives its next stage.', opts: Object.keys(EVO).filter(p => evoStage(rc, l, p) <= 3).map(p => ({ v: p, t: 'Stage ' + evoStage(rc, l, p) + ': ' + EVO[p][evoStage(rc, l, p) - 1] })) });
       if (rc['evo' + l] === 'Mystic' && evoStage(rc, l, 'Mystic') === 1) out.push({ id: 'evoC', grp: 'lv', lv: l, n: 2, label: 'Mystic: two sorcerer cantrips', help: 'Charisma is your spellcasting ability for them.', opts: o(spList(w, 'Sorcerer', 1)) });
@@ -446,6 +584,20 @@
       if (p === 'Sly' && s === 1) for (const k of ['Stealth', 'Sleight of Hand']) { if ((c.skills || []).includes(k)) c.exp = [...new Set([...(c.exp || []), k])]; else c.skills = [...(c.skills || []), k]; }
       if (p === 'Feral' && s === 1 && !/bite \(1d8/i.test(c.inv || '')) c.inv = [c.inv, 'Natural weapon: bite (1d8 piercing)'].filter(Boolean).join('; ');
     });
+    /* Claude Duet, 2026-12-18: ASI or feat. Applied only once the follow-up pick (two scores, or the feat's ability) is made. */
+    if (rc.asiOld != null) for (const l of asiLevels(c)) {
+      const k = 'asi' + l, v = rc[k]; if (v == null || done.some(x => x.indexOf(k + ':') === 0)) continue;
+      const F = FEATS.find(f => f.n === v), byName = n => AB6.find(a => ABN6[a] === n);
+      let up = [];
+      if (v === ASI2) { const b = rc[k + 'b']; if (!Array.isArray(b) || b.length < 2) continue; up = b.map(byName).filter(Boolean).map(a => [a, 1]); }
+      else if (F) { if (F.ab && F.ab.length > 1) { const a = byName(rc[k + 'f']); if (!a) continue; up = [[a, 1]]; } else if (F.ab) up = [[F.ab[0], 1]];
+        c.feats = [...new Set([...(c.feats || []), F.n])]; if (F.res) c.resist = [...new Set([...(c.resist || []), F.res])]; }
+      else { const a = byName(String(v).replace(/^\+2 /, '')); if (a) up = [[a, 2]]; }
+      const st = c.stats = c.stats || {};
+      for (const [a, n] of up) { const before = st[a] || 10; st[a] = Math.min(20, before + n);
+        if (a === 'con' && c.maxhp != null) { const dm = Math.floor((st.con - 10) / 2) - Math.floor((before - 10) / 2), lvl = +c.level || 1; c.maxhp += dm * lvl; c.hp = Math.min(c.maxhp, (c.hp || 0) + dm * lvl); } }
+      c.asi = (c.asi || 0) + 1; done.push(k + ':' + JSON.stringify(v));
+    }
     for (const k of ['style', 'pact', 'foe6', 'terrain6', 'terrain10', 'foe14', 'evoB']) once(k, () => {});   /* nothing to add: marks them made */
     return c;
   }
@@ -453,12 +605,16 @@
   /* The level picks not yet put into play: what the level-up box shows (stays the same while the player picks). */
   const lvOpen = (w, c, opt) => { const done = ((c && c.rc) || {}).lvDone || []; return lvDefs(w, c, opt).filter(d => !done.some(x => x.indexOf(d.id + ':') === 0)); };
   const lvMissing = (w, c, opt) => missing(lvDefs(w, c, opt), (c && c.rc) || {}, 'lv');
-  function lvAuto(w, c, opt) { c.rc = c.rc || {}; for (let i = 0; i < 4 && lvMissing(w, c, opt).length; i++) auto(lvDefs(w, c, opt), c.rc); return lvApply(c); }
+  function lvAuto(w, c, opt) { c.rc = c.rc || {};
+    /* Claude Duet, 2026-12-18: companions take +2 in the first of their class's key abilities (opt.pri, e.g. ['str','con','dex']) that is below 20, as the old automatic increase did. */
+    for (const d of lvDefs(w, c, opt)) if (/^asi\d+$/.test(d.id) && c.rc[d.id] == null) { const st = c.stats || {}, pri = [...(opt && opt.pri || []), ...AB6], a = pri.find(x => (st[x] || 10) < 19) || pri.find(x => (st[x] || 10) < 20); c.rc[d.id] = a ? '+2 ' + ABN6[a] : ASI2; }
+    for (let i = 0; i < 4 && lvMissing(w, c, opt).length; i++) auto(lvDefs(w, c, opt), c.rc); return lvApply(c); }
   function lvLines(c) {
     const rc = (c && c.rc) || {}, L = [];
     if (rc.pact) L.push([rc.pact, (PACTS.find(p => p[0] === rc.pact) || [])[1] || '']);
     const ev = evoOrder(rc); if (ev.length) L.push(['Evolution', [5, 11, 17].filter(l => rc['evo' + l]).map(l => rc['evo' + l] + ' stage ' + evoStage(rc, l, rc['evo' + l])).join(', ') + '.']);
     if (Array.isArray(rc.cantripsR)) L.push(['Mystic cantrips', rc.cantripsR.join(', ') + ' (Charisma).']);
+    for (const f of (c.feats || [])) { const F = FEATS.find(x => x.n === f); if (F) L.push(['Feat: ' + F.n, F.t]); }
     if (rc.evoB) L.push(['Breath weapon', rc.evoB + ', 30-foot cone, 8d6, Dexterity save, once per short rest.']);
     for (const k of ['foe6', 'foe14']) if (rc[k]) L.push(['Favored Enemy: ' + rc[k], 'Advantage to track them and recall facts about them.']);
     for (const k of ['terrain6', 'terrain10']) if (rc[k]) L.push(['Natural Explorer: ' + rc[k], 'Travel and foraging here are easier for your group.']);
@@ -481,5 +637,5 @@
     const n = note(c); if (n && !/Choices: /.test(c.notes || '')) c.notes = (c.notes ? c.notes + ' | ' : '') + n;
     return c;
   }
-  window.gocChoices = { lvDefs, lvOpen, lvApply, lvMissing, lvAuto, kit, kitAC, atkCantrip, knows, sp1Dmg, ATK, SP, GEAR, defs, missing, toggle, html, auto, asi, apply, lines, speed, natAC, resist, packTactics, natWeapon, skillsOf, ok: (list, rc, grp) => !missing(list, rc, grp).length, TEMPLATES };
+  window.gocChoices = { quick, FEATS, SECTS, asiLevels, lvDefs, lvOpen, lvApply, lvMissing, lvAuto, kit, kitAC, atkCantrip, knows, sp1Dmg, ATK, SP, GEAR, defs, missing, toggle, html, auto, asi, apply, lines, speed, natAC, resist, packTactics, natWeapon, skillsOf, ok: (list, rc, grp) => !missing(list, rc, grp).length, TEMPLATES };
 })();
