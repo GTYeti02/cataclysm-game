@@ -4231,7 +4231,7 @@ function words(s, n) {
       st.phase = '';
       remember();
       return finishTable({
-        narration: 'You take the quiet hour you can get. Wounds knit partway. The next fight is still waiting when you stand up.',
+        narration: changes.length ? 'You take the quiet hour you can get. Wounds knit partway. The next fight is still waiting when you stand up.' : 'Nobody is hurt, so you catch your breath and check your gear. The next fight is still waiting when you stand up.', // Claude Duet, 2026-12-18 (playtest): it said wounds knit with everyone at full health
         scene: sceneName, summary: 'Rested at ' + sceneName + '.',
         options: ['Press on', 'Search the area', 'Ready weapons'],
         changes, chars, hero, dive, watches
