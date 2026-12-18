@@ -402,8 +402,8 @@
         ? `<button class="pfbg pffrc${r[0] === cf ? ' on' : ''}" data-pf="fr" data-v="${r[0]}" aria-pressed="${r[0] === cf}">${avSVG(P, 2, r[3])}<b>${esc(r[2])}</b>${r[0] === cf ? '<small>In use</small>' : ''}</button>`
         : `<div class="pfbg pffrc locked">${avSVG(P, 2, r[3])}<b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>
       <h3 class="pfgh">✒️ Name colours <span class="muted">${nn} of ${ncs.length}</span></h3><div class="pfcoll pfncs">${ncs.map(r => owned(r)
-        ? `<button class="pfbg pfncc${r[0] === cn ? ' on' : ''}" data-pf="nc" data-v="${r[0]}" aria-pressed="${r[0] === cn}"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span><b>${esc(r[2])}</b>${r[0] === cn ? '<small>In use</small>' : ''}</button>`
-        : `<div class="pfbg pfncc locked"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span><b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>`;
+        ? `<button class="pfbg pfncc${r[0] === cn ? ' on' : ''}" data-pf="nc" data-v="${r[0]}" aria-pressed="${r[0] === cn}"><span class="pfsw"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span></span><b>${esc(r[2])}</b>${r[0] === cn ? '<small>In use</small>' : ''}</button>`
+        : `<div class="pfbg pfncc locked"><span class="pfsw"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span></span><b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>`;
   }
   function heroesHTML() {
     const L = Object.values(P.runs).sort((a, b) => (b.last || 0) - (a.last || 0)).flatMap(r => (r.heroes || []).map(h => ({ h, r })));
@@ -517,7 +517,7 @@
 .pfn-victor{color:#f8fafc;text-shadow:0 0 8px rgba(248,250,252,.8)}
 .pfn-world{background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pfn-vet{background:linear-gradient(90deg,#e2e8f0,#64748b,#e2e8f0);-webkit-background-clip:text;background-clip:text;color:transparent}.pfn-mend{color:#4ade80}
-.pfncc>.pfn{display:block;font-size:1.05em;padding:10px 4px;background:#0b1020;border-radius:6px;text-align:center}
+.pfsw{display:block;font-size:1.05em;padding:10px 4px;background:#0b1020;border-radius:6px;text-align:center;color:#f8fafc}
 @keyframes pfglow{0%,100%{box-shadow:0 0 8px rgba(253,224,71,.5)}50%{box-shadow:0 0 22px rgba(253,224,71,.95)}}
 .pfcoll{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:620px){.pfcoll{grid-template-columns:repeat(4,1fr)}}
 .pfbg{display:flex;flex-direction:column;gap:4px;text-align:left;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;min-height:44px}
