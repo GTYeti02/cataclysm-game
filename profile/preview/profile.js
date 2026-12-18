@@ -258,12 +258,32 @@
     ['frCr', 'fr', 'Crimson', 'crimson', 'cr15'], ['frMy', 'fr', 'Mythic', 'mythic', 'cr20'],
     ['frGod', 'fr', 'Godslayer', 'godslayer', 'god1'], ['frStar', 'fr', 'Starless', 'starless', 'star1'],
     ['frNeon', 'fr', 'Spotlight', 'neon', 'fbT'], ['frJade', 'fr', 'Jade Lantern', 'jade', 'fbP'],
-    ['frDice', 'fr', 'Every Seat', 'dice', 'kAll']
+    ['frDice', 'fr', 'Every Seat', 'dice', 'kAll'],
+    ['frCirc', 'fr', 'Circuit', 'circuit', 'lvT'],
+    ['frBone', 'fr', 'Bone and Amber', 'bone', 'lvP'],
+    ['frRule', 'fr', 'Rulebook', 'rule', 'rule10'],
+    ['frEmber', 'fr', 'Ember', 'ember', 'dmg1k'],
+    ['frLaurel', 'fr', 'Laurel', 'laurel', 'hach10'],
+    /* name colours: how your player name looks on Home and your profile */
+    ['nc0', 'nc', 'Plain', 'plain', ''],
+    ['ncSteel', 'nc', 'Steel', 'steel', 'kHero'],
+    ['ncBanner', 'nc', 'Banner Red', 'banner', 'kParty'],
+    ['ncInk', 'nc', 'Storyteller Ink', 'ink', 'kDm'],
+    ['ncDeep', 'nc', 'Deep Blue', 'deep', 'mDIVE'],
+    ['ncAsc', 'nc', 'Ascendant Gold', 'asc', 'mASC'],
+    ['ncHoard', 'nc', 'Hoard Gold', 'hoard', 'loot100'],
+    ['ncForge', 'nc', 'Forge Orange', 'forge', 'craft50'],
+    ['ncVictor', 'nc', 'Victor', 'victor', 'win50'],
+    ['ncWorld', 'nc', 'Worldwalker', 'world', 'worlds3'],
+    ['ncVet', 'nc', 'Veteran Silver', 'vet', 'runs25'],
+    ['ncMend', 'nc', 'Mender Green', 'mend', 'heal500'],
   ];
   const REWBY = Object.fromEntries(REW.map(r => [r[0], r])), REWOF = Object.fromEntries(REW.filter(r => r[4]).map(r => [r[4], r]));
   const owned = r => !r[4] || !!(P && P.ach[r[4]]);
   const bgOf = p => { const r = REWBY[p.bg]; return r && r[1] === 'bg' && owned(r) ? r : REWBY.bg0; };
   const frOf = p => { const r = REWBY[p.fr]; return r && r[1] === 'fr' && owned(r) ? r : REWBY.fr0; };
+  const ncOf = p => { const r = REWBY[p.nc]; return r && r[1] === 'nc' && owned(r) ? r : REWBY.nc0; };
+  const ncCls = p => 'pfn pfn-' + ncOf(p)[3];
   const bgStyle = p => `style="background-image:linear-gradient(rgba(8,10,16,.45),rgba(8,10,16,.88)),url('art/${bgOf(p)[3]}.jpg')"`;
   function check(silent) {
     if (!P) return [];
@@ -371,15 +391,18 @@
   }
   function collHTML() {
     const lock = r => { const a = ACHBY[r[4]]; return a ? `Earn “${esc(a[2])}”: ${esc(a[3])}` : ''; };
-    const bgs = REW.filter(r => r[1] === 'bg'), frs = REW.filter(r => r[1] === 'fr');
-    const nb = bgs.filter(owned).length, nf = frs.filter(owned).length, cb = bgOf(P)[0], cf = frOf(P)[0];
+    const bgs = REW.filter(r => r[1] === 'bg'), frs = REW.filter(r => r[1] === 'fr'), ncs = REW.filter(r => r[1] === 'nc');
+    const nb = bgs.filter(owned).length, nf = frs.filter(owned).length, cb = bgOf(P)[0], cf = frOf(P)[0], nn = ncs.filter(owned).length, cn = ncOf(P)[0];
     return `<div class="card"><p class="muted pfsm" style="margin:0">Looks for your profile, earned with player achievements. They change how your profile looks, nothing else. Tap one you own to use it.</p></div>
       <h3 class="pfgh">🖼️ Backgrounds <span class="muted">${nb} of ${bgs.length}</span></h3><div class="pfcoll">${bgs.map(r => owned(r)
         ? `<button class="pfbg${r[0] === cb ? ' on' : ''}" data-pf="bg" data-v="${r[0]}" aria-pressed="${r[0] === cb}"><img src="art/${r[3]}.jpg" alt="" loading="lazy"><b>${esc(r[2])}</b>${r[0] === cb ? '<small>In use</small>' : ''}</button>`
         : `<div class="pfbg locked"><img src="art/${r[3]}.jpg" alt="" loading="lazy"><b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>
       <h3 class="pfgh">🔲 Avatar frames <span class="muted">${nf} of ${frs.length}</span></h3><div class="pfcoll pffrs">${frs.map(r => owned(r)
         ? `<button class="pfbg pffrc${r[0] === cf ? ' on' : ''}" data-pf="fr" data-v="${r[0]}" aria-pressed="${r[0] === cf}">${avSVG(P, 2, r[3])}<b>${esc(r[2])}</b>${r[0] === cf ? '<small>In use</small>' : ''}</button>`
-        : `<div class="pfbg pffrc locked">${avSVG(P, 2, r[3])}<b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>`;
+        : `<div class="pfbg pffrc locked">${avSVG(P, 2, r[3])}<b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>
+      <h3 class="pfgh">✒️ Name colours <span class="muted">${nn} of ${ncs.length}</span></h3><div class="pfcoll pfncs">${ncs.map(r => owned(r)
+        ? `<button class="pfbg pfncc${r[0] === cn ? ' on' : ''}" data-pf="nc" data-v="${r[0]}" aria-pressed="${r[0] === cn}"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span><b>${esc(r[2])}</b>${r[0] === cn ? '<small>In use</small>' : ''}</button>`
+        : `<div class="pfbg pfncc locked"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span><b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>`;
   }
   function heroesHTML() {
     const L = Object.values(P.runs).sort((a, b) => (b.last || 0) - (a.last || 0)).flatMap(r => (r.heroes || []).map(h => ({ h, r })));
@@ -401,7 +424,7 @@
   function where() { const S0 = H().S || {}; return S0.db ? 'Saved to your Claude account.' : 'Saved on this device.'; }
   function viewHTML() {
     const T = totals(P), have = ACH.filter(a => P.ach[a[0]]).length, t = P.title && ACHBY[P.title];
-    const head = `<div class="card pfhead" ${bgStyle(P)}>${avSVG(P, 4)}<div class="pfhi"><h2>${esc(P.name || 'Player')}</h2>${t ? `<div class="pftitle">${t[1]} ${esc(t[2])}</div>` : ''}<div class="muted pfsm">${num(T.runs)} run${T.runs === 1 ? '' : 's'} · ${have}/${ACH.length} achievements</div><button class="chip" data-pf="edit">${P.av ? '✏️ Edit avatar' : '✨ Make your avatar'}</button></div></div>`;
+    const head = `<div class="card pfhead" ${bgStyle(P)}>${avSVG(P, 4)}<div class="pfhi"><h2><span class="${ncCls(P)}">${esc(P.name || 'Player')}</span></h2>${t ? `<div class="pftitle">${t[1]} ${esc(t[2])}</div>` : ''}<div class="muted pfsm">${num(T.runs)} run${T.runs === 1 ? '' : 's'} · ${have}/${ACH.length} achievements</div><button class="chip" data-pf="edit">${P.av ? '✏️ Edit avatar' : '✨ Make your avatar'}</button></div></div>`;
     const tabs = [['stats', '📊 Stats'], ['ach', '🏆 Achievements'], ['coll', '🎨 Collection'], ['heroes', '🛡️ Heroes'], ['runs', '📜 Runs']];
     const body = UI.tab === 'ach' ? achHTML(T) : UI.tab === 'coll' ? collHTML() : UI.tab === 'heroes' ? heroesHTML() : UI.tab === 'runs' ? runsHTML() : statsHTML(T);
     return `<div class="view pfview"><div class="wrap">${UI.edit ? editHTML() : head}<div class="pftabs" role="tablist">${tabs.map(([k, n]) => `<button class="chip${UI.tab === k ? ' pri' : ''}" role="tab" aria-selected="${UI.tab === k}" data-pf="tab" data-v="${k}">${n}</button>`).join('')}</div>${body}<p class="muted pfsm" style="text-align:center">${esc(where())}</p></div></div>`;
@@ -419,7 +442,7 @@
   function cardHTML() {
     if (!P || PUID !== uid()) { load().then(p => { if (p && !(H().G && H().G()) && (H().S.menu || 'home') === 'home') { scanAll().then(() => H().render && H().render()); } }); return ''; }
     const have = ACH.filter(a => P.ach[a[0]]).length, t = P.title && ACHBY[P.title], n = Object.keys(P.runs).length;
-    return `<button class="mbtn pfcard" data-mm="profile" ${bgStyle(P)}>${avSVG(P, 3)}<span class="pfci"><span class="mt">${esc(P.name || 'My profile')}${t ? ` <span class="mcount">${t[1]} ${esc(t[2])}</span>` : ''}</span><span class="md">${P.av ? '' : 'Make your avatar. '}${n} run${n === 1 ? '' : 's'} · ${have} of ${ACH.length} player achievements</span><span class="mx">Your stats from every run, and achievements for you, not just your heroes</span></span></button>`;
+    return `<button class="mbtn pfcard" data-mm="profile" ${bgStyle(P)}>${avSVG(P, 3)}<span class="pfci"><span class="mt"><span class="${ncCls(P)}">${esc(P.name || 'My profile')}</span>${t ? ` <span class="mcount">${t[1]} ${esc(t[2])}</span>` : ''}</span><span class="md">${P.av ? '' : 'Make your avatar. '}${n} run${n === 1 ? '' : 's'} · ${have} of ${ACH.length} player achievements</span><span class="mx">Your stats from every run, and achievements for you, not just your heroes</span></span></button>`;
   }
 
   /* ---------- taps ---------- */
@@ -446,7 +469,7 @@
       P.name = UI.name || P.name || ''; UI.edit = false; UI.av = null; check(false); save(true);
       if (H().note) H().note('Your avatar is saved.'); return draw();
     }
-    if ((a === 'bg' || a === 'fr') && REWBY[v] && owned(REWBY[v])) { P[a] = v; save(); return draw(); }
+    if ((a === 'bg' || a === 'fr' || a === 'nc') && REWBY[v] && owned(REWBY[v])) { P[a] = v; save(); return draw(); }
     if (a === 'title' && v && P.ach[v]) { P.title = P.title === v ? '' : v; save(); return draw(); }
   });
 
@@ -482,6 +505,18 @@
 .pff-neon{background:linear-gradient(90deg,#f0abfc,#d946ef,#22d3ee);box-shadow:0 0 12px rgba(217,70,239,.6)}
 .pff-jade{background:linear-gradient(135deg,#065f46,#6ee7b7,#f97316,#065f46);box-shadow:0 0 10px rgba(16,185,129,.5)}
 .pff-dice{background:repeating-linear-gradient(45deg,#e5e7eb 0 5px,#111827 5px 10px)}
+.pff-circuit{background:repeating-linear-gradient(90deg,#0f172a 0 4px,#22d3ee 4px 6px),#0f172a;box-shadow:0 0 10px rgba(34,211,238,.5)}
+.pff-bone{background:linear-gradient(135deg,#f5f5dc,#d97706,#f5f5dc,#92400e)}
+.pff-rule{background:repeating-linear-gradient(0deg,#fef3c7 0 5px,#b45309 5px 6px);box-shadow:inset 0 0 0 1px #78350f}
+.pff-ember{background:radial-gradient(circle at 50% 100%,#fde047,#f97316 40%,#7f1d1d 80%);box-shadow:0 0 12px rgba(249,115,22,.6)}
+.pff-laurel{background:repeating-conic-gradient(#15803d 0 12deg,#facc15 12deg 18deg)}
+.pfn{font-weight:700}.pfn-steel{color:#94a3b8}.pfn-banner{color:#ef4444}.pfn-ink{color:#a78bfa}.pfn-deep{color:#38bdf8}.pfn-asc{color:#facc15;text-shadow:0 0 6px rgba(250,204,21,.6)}
+.pfn-hoard{background:linear-gradient(90deg,#fde047,#f59e0b,#fde047);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-forge{background:linear-gradient(90deg,#f97316,#fde047);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-victor{color:#f8fafc;text-shadow:0 0 8px rgba(248,250,252,.8)}
+.pfn-world{background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-vet{background:linear-gradient(90deg,#e2e8f0,#64748b,#e2e8f0);-webkit-background-clip:text;background-clip:text;color:transparent}.pfn-mend{color:#4ade80}
+.pfncc>.pfn{display:block;font-size:1.05em;padding:10px 4px;background:#0b1020;border-radius:6px;text-align:center}
 @keyframes pfglow{0%,100%{box-shadow:0 0 8px rgba(253,224,71,.5)}50%{box-shadow:0 0 22px rgba(253,224,71,.95)}}
 .pfcoll{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:620px){.pfcoll{grid-template-columns:repeat(4,1fr)}}
 .pfbg{display:flex;flex-direction:column;gap:4px;text-align:left;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;min-height:44px}
