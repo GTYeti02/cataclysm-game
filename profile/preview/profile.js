@@ -301,7 +301,7 @@
     let el = document.getElementById('pfToast');
     if (!el) { el = document.createElement('div'); el.id = 'pfToast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.innerHTML = `<span class="pfti">${a[1]}</span><span><small>Player achievement</small><b>${esc(a[2])}</b><em>${esc(a[3])}</em>${REWOF[a[0]] ? `<em>🎁 New ${KINDN[REWOF[a[0]][1]]}: ${esc(REWOF[a[0]][2])}</em>` : ''}</span>`;
-    el.className = 'pfshow'; el.onclick = () => { el.className = ''; H().S.menu = 'profile'; UI.tab = 'ach'; if (H().G && H().G()) return; H().render && H().render(); };
+    el.className = 'pfshow'; el.onclick = () => { el.className = ''; openSheet('ach'); };
     setTimeout(() => { el.className = ''; setTimeout(() => { showing = false; pump(); }, 350); }, 4200);
   }
 
@@ -439,7 +439,49 @@
     if (Date.now() - lastScan > 4000) { lastScan = Date.now(); scanAll().then(() => { if (H().S.menu === 'profile' && !(H().G && H().G())) draw(); }); }
     draw();
   }
-  function draw() { const m = document.getElementById('main'); if (!m || !P) return; const html = viewHTML(); if (H().viewSet) H().viewSet(m, 'profile', html); else m.innerHTML = html; }
+  function draw() {
+    topIcon();
+    const sb = document.getElementById('pfSheetBody');
+    if (sb && P) { const y = sb.scrollTop; sb.innerHTML = viewHTML(); sb.scrollTop = y; return; }
+    const m = document.getElementById('main'); if (!m || !P) return; const html = viewHTML(); if (H().viewSet) H().viewSet(m, 'profile', html); else m.innerHTML = html; }
+  /* Jonathan, 2026-12-18: "I want it above everything where you see the home menu thing. That when you press on it it opens it up. Make sure there's a back button and it's own UI as well. Make that icon visible in the top right of every mode as well." The avatar sits top right in the header bar on every screen; tapping it opens the profile as its own full screen over whatever is open, and Back returns to it. */
+  function topIcon() {
+    const b = document.getElementById('pfTopBtn'); if (!b) return;
+    const k = P ? JSON.stringify([P.av, P.fr, P.name]) : '';
+    if (b.dataset.k === k && b.innerHTML) return; b.dataset.k = k;
+    const px = P && avOf(P);
+    b.innerHTML = px && H().pxSVG ? `<span class="pffr pff-${esc(frOf(P)[3])}">${String(H().pxSVG(px, 1)).replace('<svg class="pxhero"', '<svg class="pxhero pfav"')}</span>` : '<span class="pftopi">👤</span>';
+  }
+  function openSheet(tab) {
+    if (tab) UI.tab = tab;
+    let sh = document.getElementById('pfSheet');
+    if (!sh) {
+      sh = document.createElement('div'); sh.id = 'pfSheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', 'My profile');
+      sh.innerHTML = '<div class="pfsbar"><button class="ghost" id="pfBack" aria-label="Back">← Back</button><div class="t">My profile</div></div><div id="pfSheetBody"><div class="wrap" style="text-align:center;padding-top:16vh"><h2>👤 Opening your profile…</h2></div></div>';
+      document.body.appendChild(sh);
+      sh.querySelector('#pfBack').onclick = closeSheet;
+    }
+    document.documentElement.classList.add('pfopen');
+    requestAnimationFrame(() => sh.classList.add('pfin'));
+    load().then(() => { draw(); return scanAll(); }).then(() => draw()).catch(() => {});
+  }
+  function closeSheet() {
+    const sh = document.getElementById('pfSheet'); if (!sh) return;
+    UI.edit = false; UI.av = null;
+    sh.classList.remove('pfin'); document.documentElement.classList.remove('pfopen');
+    sh.id = 'pfSheetGone'; const b = sh.querySelector('#pfSheetBody'); if (b) b.id = '';
+    setTimeout(() => sh.remove(), 220);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('pfSheet')) closeSheet(); });
+  function initTop() {
+    if (document.getElementById('pfTopBtn')) return;
+    const top = document.querySelector('.top'); if (!top) return;
+    const b = document.createElement('button'); b.id = 'pfTopBtn'; b.className = 'ghost pftop'; b.setAttribute('aria-label', 'My profile');
+    b.onclick = () => openSheet();
+    top.appendChild(b); topIcon();
+    load().then(() => topIcon()).catch(() => {});
+  }
+  try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initTop); else initTop(); } catch (e) {}
   function cardHTML() {
     if (!P || PUID !== uid()) { load().then(p => { if (p && !(H().G && H().G()) && (H().S.menu || 'home') === 'home') { scanAll().then(() => H().render && H().render()); } }); return ''; }
     const have = ACH.filter(a => P.ach[a[0]]).length, t = P.title && ACHBY[P.title], n = Object.keys(P.runs).length;
@@ -518,6 +560,11 @@
 .pfn-world{background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pfn-vet{background:linear-gradient(90deg,#e2e8f0,#64748b,#e2e8f0);-webkit-background-clip:text;background-clip:text;color:transparent}.pfn-mend{color:#4ade80}
 .pfsw{display:block;font-size:1.05em;padding:10px 4px;background:#0b1020;border-radius:6px;text-align:center;color:#f8fafc}
+.pftop{margin-left:auto;padding:2px 6px!important;min-height:36px;display:inline-flex;align-items:center}.pftop .pffr{padding:2px;border-radius:7px;display:inline-flex}.pftop .pfav{width:22px;height:33px}.pftopi{font-size:20px}
+#pfSheet,#pfSheetGone{position:fixed;inset:0;z-index:9000;background:var(--bg,#0b1020);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease}#pfSheet.pfin{transform:none}
+.pfsbar{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--panel)}.pfsbar .t{font-weight:700}
+#pfSheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 0 24px}html.pfopen,html.pfopen body{overflow:hidden}
+@media(prefers-reduced-motion:reduce){#pfSheet,#pfSheetGone{transition:none}}
 @keyframes pfglow{0%,100%{box-shadow:0 0 8px rgba(253,224,71,.5)}50%{box-shadow:0 0 22px rgba(253,224,71,.95)}}
 .pfcoll{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:620px){.pfcoll{grid-template-columns:repeat(4,1fr)}}
 .pfbg{display:flex;flex-direction:column;gap:4px;text-align:left;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;min-height:44px}
@@ -530,5 +577,5 @@
   /* for a later real account: the whole record, and a way to load one back */
   function exportData() { return P ? JSON.parse(JSON.stringify(Object.assign({ format: 'cataclysm-player', uid: uid() }, P))) : null; }
 
-  W.gocProfile = { touch, view, cardHTML, scanAll, load, totals: () => P && totals(P), ACH, REW, summarize, merge, exportData, ui: UI, get data() { return P; } };
+  W.gocProfile = { touch, view, cardHTML, scanAll, load, totals: () => P && totals(P), ACH, REW, summarize, merge, exportData, ui: UI, open: openSheet, close: closeSheet, get data() { return P; } };
 })();
