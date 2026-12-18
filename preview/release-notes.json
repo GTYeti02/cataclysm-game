@@ -349,6 +349,14 @@
    "text": "Battle effects and the world map are drawn with twice the detail too, and the fog on the map now fades softly at its edges."
   },
   {
+   "id": "2026-12-18-49",
+   "text": "The Table DM is clearer and less repetitive: a party with no healer is now told nobody can heal instead of that healing has run out, a party in a crossover with everyone down no longer keeps travelling as if heroes were standing, and in DM mode your companions give more varied replies and react to what the DM just described instead of always ending \"at the scene\". More shop goods, supplies and magic items can now be crafted, including rations, clean water, stim-packs, painkillers, grenades, flare guns, night-vision goggles, Primal pills, salves and manuals, and the Dive's map fragments, boss intel cards and extra lives."
+  },
+  {
+   "id": "2026-12-18-50",
+   "text": "Bards and Warlocks fight fairer. A Bard's Shatter now bursts over every nearby foe, and a Warlock can shield itself with Armor of Agathys, which hurts foes that strike it, and strike back with Hellish Rebuke when hit."
+  },
+  {
    "id": "2026-12-18-mk-01",
    "text": "Fixes: the markets open again. Visit a shop or a shopkeeper to see everything they sell with prices, then tap Buy. Sneaking and hiding work with the built-in game master too: sneak past trouble, sneak up for a free first round, or hide in a fight so the foes look for someone else."
   }

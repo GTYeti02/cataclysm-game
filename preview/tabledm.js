@@ -1920,6 +1920,26 @@ function words(s, n) {
     Player: ['checks a status only they can see', 'names the quest out loud so the System hears it'],
     Cultivator: ['cycles a breath of qi and does not rush', 'bows, just enough, to the place itself']
   };
+  // Grok (Builder), 2026-12-18: more lines per class so AI party replies in DM mode vary.
+  const QUIP_MORE = {
+    Fighter: ['sizes up the ground ahead', 'rolls a stiff shoulder and nods'],
+    Barbarian: ['cracks a knuckle and waits', 'plants both feet and looks around'],
+    Paladin: ['straightens and keeps a calm watch', 'rests a hand on a holy symbol'],
+    Rogue: ['counts the exits without seeming to', 'flips a coin once and catches it'],
+    Ranger: ['crouches to study the ground', 'listens for movement nearby'],
+    Monk: ['stands loose and balanced', 'lets out a slow breath'],
+    Cleric: ['murmurs a short prayer', 'checks the others with a glance'],
+    Druid: ['crouches and touches the ground', 'watches a bird wheel overhead'],
+    Bard: ['tunes a string under their breath', 'offers a grin to lighten the mood'],
+    Wizard: ['traces a small sign in the air', 'murmurs a note to remember later'],
+    Sorcerer: ['flexes fingers that tingle with power', 'squints at something only they sense'],
+    Warlock: ['tilts their head as if listening', 'touches the mark of their pact'],
+    Artificer: ['checks a gadget and frowns at it', 'sorts a pouch of small parts'],
+    'Sinful One': ['lets a little of the sin show, then hides it', 'tastes the air and smirks'],
+    Gorger: ['wipes their mouth and looks hungry', 'sniffs for something worth eating'],
+    Player: ['glances at a quest marker only they see', 'rolls a shoulder and checks their gear'],
+    Cultivator: ['steadies their breath and their qi', 'stands calm as still water']
+  };
   function actLine(c, scene, loot, story) {
     const q = QUIP[c.cls] || QUIP.Fighter;
     const bit = pick(q);
@@ -2028,7 +2048,7 @@ function words(s, n) {
     let human = '', humanWho = '';
     for (const l of section(prompt, 'RECENT LOG:', '').split('\n').map(l => l.trim()).reverse()) {
       const m = l.match(/^([^:]{1,40}): (.+)$/);
-      if (!m || /^(DM|NOTE|ROLL|ACHIEVEMENT)$/i.test(m[1]) || mine.has(m[1])) continue;
+      if (!m || /^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)\b/i.test(m[1].trim()) || mine.has(m[1])) continue; // Grok (Builder), 2026-12-18: DM mode logs the DM as Dungeon Master
       if (others.size && !others.has(m[1].trim())) continue; // only a real party member's words
       if (/\bd20\b|\d+d\d+|^(attack|save|check|initiative)\b/i.test(m[2])) continue; // a roll, not something said
       const said = m[2].replace(/[\s.!?"“”]+$/, '').trim();
@@ -2036,13 +2056,31 @@ function words(s, n) {
       human = said; humanWho = m[1];
       break;
     }
+    // Grok (Builder), 2026-12-18: in DM mode (no other player speaking) every reply ended "at the scene" and each class
+    // had only two lines, so replies repeated. Now each character avoids repeating its own last line, and with no scene
+    // named the reply reacts to the DM's latest narration instead of ending "at the scene".
+    const logLines = section(prompt, 'RECENT LOG:', '').split('\n').map(l => l.trim());
+    const lastOwn = {};
+    for (const l of logLines) { const m = l.match(/^([^:]{1,40}): (.+)$/); if (m && mine.has(m[1].trim())) lastOwn[m[1].trim()] = m[2].trim(); }
+    let dmLast = '';
+    for (let i = logLines.length - 1; i >= 0; i--) { const m = logLines[i].match(/^(?:DM|Dungeon Master(?: · [^:]+)?): (.+)$/i); if (m) { dmLast = m[1]; break; } }
+    const DM_REACT = [
+      [/\b(fight|attack|monsters?|enem(?:y|ies)|ambush|foes?|beasts?|blade|weapon)\b/i, [', watches for the next threat', ', keeps a hand near a weapon', ', checks the way out']],
+      [/\b(merchant|shop|trade|trader|wares|sells?|buys?)\b/i, [', looks over what is for sale', ', keeps an eye on the prices', ', wonders what a fair price would be']],
+      [/\b(door|gate|stairs?|tunnel|passage|path|road)\b/i, [', studies the way ahead', ', checks the way ahead for tracks', ', looks for another way through']],
+      [/\b(says?|asks?|speaks?|tells?|voice|whispers?|shouts?)\b/i, [', listens closely', ', weighs what was just said', ', waits to hear more']]
+    ];
+    const react = () => { const hit = DM_REACT.find(x => x[0].test(dmLast)); return pick(hit ? hit[1] : [', waits to see what happens next', ', takes stock of the moment', ', glances around before moving', ', readies for whatever comes next']); };
     const actions = chars.map(c => {
-      const bit = hero ? (QUIP[c.cls] ? pick(QUIP[c.cls]) : 'watches their lead') : pick(QUIP[c.cls] || QUIP.Fighter);
+      const pool = (hero ? (QUIP[c.cls] || ['watches their lead']) : (QUIP[c.cls] || QUIP.Fighter)).concat(QUIP_MORE[c.cls] || QUIP_MORE.Fighter);
+      const fresh = pool.filter(b => !(lastOwn[c.name] || '').includes(b));
+      const bit = pick(fresh.length ? fresh : pool);
       // Claude, 2026-12-12 (playtest): every companion line opened "X stays with <hero> and", every turn.
       const head = hero ? pick([c.name + ' stays with ' + hero + ' and ' + bit, c.name + ' ' + bit, 'At ' + hero + '\u2019s side, ' + c.name + ' ' + bit, c.name + ' keeps close to ' + hero + ' and ' + bit]) : c.name + ' ' + bit;
       // Claude (Primal playtest), 2026-12-12: companions used to quote the hero's whole action back ("backs Shen Yue as
       // they say, “I poison the well…”"). They now react to what the hero is doing, in their own words.
-      const tail = human ? ', then ' + backLine(human, humanWho) : ' at ' + scene.split(':')[0];
+      const place = scene.split(':')[0].trim();
+      const tail = human ? ', then ' + backLine(human, humanWho) : (place && place !== 'the scene' ? ' at ' + place : react());
       return { who: c.name, text: head + tail + '.' };
     });
     return { actions };
@@ -2332,7 +2370,9 @@ function words(s, n) {
     const places = placesOf(prompt);
     const scene0 = ((prompt.match(/\nSCENE: ([^\n]+)/) || [])[1] || '').replace(/^—$/, '');
     const here = snapPlace(places, scene0);
-    const chars = parseSheets(sheetBlock(prompt, 'PARTY "'));
+    // Grok (Builder), 2026-12-18: in a crossover the 4000-character block ran on into the next party's sheets, so a party
+    // with everyone at 0 hit points looked like it had heroes standing and kept meeting, resting and travelling.
+    const chars = parseSheets((() => { const b = sheetBlock(prompt, 'PARTY "'); const n = b.indexOf('\nPARTY "', 1); return n > 0 ? b.slice(0, n) : b; })());
     const partyName = (prompt.match(/PARTY "([^"]+)"/) || prompt.match(/the party "([^"]+)"/) || [])[1] || 'The party';
     const quest = (prompt.match(/THE GREAT QUEST every party has heard of: ([^\n]+)/) || [])[1] || '';
     const goal0 = (prompt.match(/\nGOAL: ([^\n]+)/) || [])[1] || '';
@@ -2783,7 +2823,7 @@ function words(s, n) {
       if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: (lv >= 9 ? 5 : 3) + 'd10', big: 1, conc: 'dex' } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10', conc: 'con' } : { name: 'Thunderwave', dice: '2d8' };
       // Grok, 2026-12-12 (class powers): the Artificer opens with Catapult (3d8, +1d8 a slot level: 2nd-level slots at 5th, 3rd at 9th).
       if (isK(c, /artificer/i)) return { name: 'Catapult', dice: (lv >= 9 ? 5 : lv >= 5 ? 4 : 3) + 'd8', big: lv >= 9 ? 1 : 0 };
-      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() && CH().sp1Dmg(c); if (p1 === null) return null; if (p1) return { name: p1[0], dice: p1[1] }; } return lv >= 5 ? { name: 'Shatter', dice: '4d8', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8' } : { name: 'Dissonant Whispers', dice: '3d6' }; }
+      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() && CH().sp1Dmg(c); if (p1 === null) return null; if (p1) return { name: p1[0], dice: p1[1] }; } return lv >= 5 ? { name: 'Shatter', dice: (lv >= 9 ? 6 : lv >= 7 ? 5 : 4) + 'd8', area: 'con', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8', area: 'con' } : { name: 'Dissonant Whispers', dice: '3d6' }; } // Grok (Builder), 2026-12-18: Shatter is a 10-foot-radius Constitution save, +1d8 a slot level above 2nd (5e 2014)
       return null;
     }
     // Healers keep one slot back for healing; wizards and sorcerers keep one back for Shield.
@@ -2837,7 +2877,11 @@ function words(s, n) {
             const t = dsH[down[0].name] || (dsH[down[0].name] = { s: 0, f: 0, stable: false, dead: false });
             if (r.total >= 10) { t.stable = true; healL.push(medic.name + ' gets to ' + down[0].name + ' and stops the bleeding (Medicine ' + r.total + '). ' + down[0].name + ' is stable.'); }
             else healL.push(medic.name + ' tries to stop ' + down[0].name + "'s bleeding but can't (Medicine " + r.total + ').');
-          } else healL.push(hurt.length ? 'Nobody in the party has healing left to give.' : 'Nobody needs healing right now.');
+          } else {
+            // Grok (Builder), 2026-12-18: a party with no healer at all was told nobody "has healing left", as if it had run out.
+            const anyHealer = chars.some(c => !c.dead && kind(c));
+            healL.push(!hurt.length ? 'Nobody needs healing right now.' : anyHealer ? 'Nobody in the party has healing left to give.' : 'Nobody in the party can heal.');
+          }
         }
       }
       return { lines: healL, changes: healC };
@@ -3882,12 +3926,19 @@ function words(s, n) {
           else {
             const dmg = await dice(tools, sp.dice, n + ' ' + sp.name), dc = spellDC(c), hitL = [];
             for (const m of living()) {
-              const sv = await dice(tools, '1d20' + sg(mod(m.dex || 10)), m.name + ' Dexterity save');
+              const sv = await dice(tools, '1d20' + sg(mod((sp.area === 'con' ? m.con : m.dex) || 10)), m.name + (sp.area === 'con' ? ' Constitution' : ' Dexterity') + ' save'); // Grok (Builder), 2026-12-18: Shatter saves with Constitution
               const dealt = sv.total >= dc ? Math.floor(dmg.total / 2) : dmg.total;
               m.hp -= dealt; hitL.push(m.name + ' ' + dealt + (sv.total >= dc ? ' (saved for half)' : '') + (m.hp <= 0 ? ', and it drops' : ''));
             }
             lines.push(n + ' casts ' + sp.name + ' (DC ' + dc + '): ' + hitL.join('; ') + '.');
           }
+        }
+        /* Grok (Builder), 2026-12-18: Armor of Agathys (Warlock, a pact slot, 1 hour): 5 temporary hit points a slot level, and a foe
+           that hits the Warlock with a melee attack takes 5 cold damage a slot level while any of them remain (5e 2014). */
+        if (isK(c, /warlock/i) && !fx[n + ':agathysSeen'] && useCount(c, 'agathys') > 0) { fx[n + ':agathysSeen'] = true; fx[n + ':agathys'] = useCount(c, 'agathys'); fx[n + ':agathysDmg'] = useCount(c, 'agathysDmg'); } // it lasts 1 hour, so what is left carries into the next fight
+        else if (isK(c, /warlock/i) && lv >= 2 && !fx[n + ':agathysSeen'] && !useCount(c, 'agathysCast') && slotsLeft(c) >= (fx[n + ':hex'] || useCount(c, 'hex') > 0 ? 1 : 2)) { const pl = lv >= 9 ? 5 : lv >= 7 ? 4 : lv >= 5 ? 3 : lv >= 3 ? 2 : 1; fx[n + ':agathysSeen'] = true; useOne(c, 'agathysCast'); const huA = st.healUse; huA[n + ':agathys'] = 5 * pl; huA[n + ':agathysDmg'] = 5 * pl; // once an hour, and it leaves a slot for Hex
+          spendSlot(c); fx[n + ':agathys'] = 5 * pl; fx[n + ':agathysDmg'] = 5 * pl;
+          lines.push(n + ' wraps in Armor of Agathys (' + 5 * pl + ' temporary hit points).');
         }
         if (fx[n + ':aura']) {
           const dc = spellDC(c), hitL = [];
@@ -4097,6 +4148,11 @@ function words(s, n) {
                 soak = Math.min(raw, fx[tgt.name + ':beast']); fx[tgt.name + ':beast'] -= soak; raw -= soak;
                 why += ' (' + (fx[tgt.name + ':beastName'] || 'the beast form') + ' takes ' + soak + (fx[tgt.name + ':beast'] <= 0 ? ' and ' + tgt.name + ' drops back to their own shape' : '') + ')';
               }
+              if (fx[tgt.name + ':agathys'] > 0 && raw > 0) { // Grok (Builder), 2026-12-18: Armor of Agathys soaks the blow, and a melee attacker takes its cold
+                const ag = Math.min(raw, fx[tgt.name + ':agathys']); fx[tgt.name + ':agathys'] -= ag; raw -= ag; (st.healUse || (st.healUse = {}))[tgt.name + ':agathys'] = fx[tgt.name + ':agathys'];
+                why += ', ' + ag + ' soaked by Armor of Agathys';
+                if (inReach && m.hp > 0) { m.hp -= fx[tgt.name + ':agathysDmg']; why += '; ' + m.name + ' takes ' + fx[tgt.name + ':agathysDmg'] + ' cold from the armor' + (m.hp <= 0 ? ' and drops' : ''); }
+              }
               const delta = -raw;
               if (raw > 0) {
                 tgt.hp += delta;
@@ -4105,7 +4161,8 @@ function words(s, n) {
               lines.push(m.name + ' strikes ' + tgt.name + ' for ' + (raw + soak) + why + '.');
               /* Grok, 2026-12-12 (class powers): Sinful One Hellish Rebuke (a reaction and a slot, once a fight): 2d10 fire back
                  at the attacker, +1d10 a slot level (2nd-level slots at 5th, 3rd at 9th), Dexterity save for half. */
-              if (isK(tgt, /sinful/i) && lvOf(tgt) >= 2 && tgt.hp > 0 && !rnd[tgt.name + ':react'] && !fx[tgt.name + ':rebuke'] && slotsLeft(tgt) >= 1 && m.hp > 0) {
+              /* Grok (Builder), 2026-12-18: Hellish Rebuke is a Warlock spell too (a reaction when hit, a pact slot): 2d10 fire, +1d10 a slot level above 1st, Dexterity save for half (5e 2014). */
+              if ((isK(tgt, /sinful/i) || (isK(tgt, /warlock/i) && lvOf(tgt) >= 2 && slotsLeft(tgt) >= (fx[tgt.name + ':hex'] || useCount(tgt, 'hex') > 0 ? 1 : 2))) && lvOf(tgt) >= 2 && tgt.hp > 0 && !rnd[tgt.name + ':react'] && !fx[tgt.name + ':rebuke'] && slotsLeft(tgt) >= 1 && m.hp > 0) {
                 rnd[tgt.name + ':react'] = true; fx[tgt.name + ':rebuke'] = true; spendSlot(tgt);
                 const hr = await dice(tools, (lvOf(tgt) >= 9 ? 4 : lvOf(tgt) >= 5 ? 3 : 2) + 'd10', tgt.name + ' Hellish Rebuke');
                 const hs = await dice(tools, '1d20' + sg(mod(m.dex || 10)), m.name + ' Dexterity save');
