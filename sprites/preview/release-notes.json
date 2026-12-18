@@ -317,6 +317,22 @@
    "text": "Hero creation: spellcasters now pick their cantrips and 1st-level spells, and every class picks its starting gear options. Level ups bring their own picks too: a Paladin's or Ranger's fighting style, new spells and cantrips, a Warlock's pact, Bard and Rogue expertise, a Ranger's new favored enemy or terrain, and a Spawnling's evolution."
   },
   {
+   "id": "2026-12-18-10",
+   "text": "Hero creation has a new My choices page after Class. The Class page now shows just the class and where its subclasses lead; your subclass (for classes that pick at 1st level), a Cultivator's sect, fighting style, spells, languages and starting gear all live on My choices. Every pick now says what it does in play, and Quick build fills any pick you skip with a sound choice. Tapping a pick no longer jumps you back to the top of the page."
+  },
+  {
+   "id": "2026-12-18-20",
+   "text": "Before you begin, the last page reviews your whole hero: tap any line to go back and change it. Your heroes are saved too, so you can start a new run with one from the first page of hero creation."
+  },
+  {
+   "id": "2026-12-18-30",
+   "text": "Ability Score Increases are now your pick at each ASI level (Fighters also at 6 and 14, Rogues at 10): +2 to one score, +1 to two, or a feat you have unlocked. A Cultivator who chose a sect at creation joins it at 3rd level, and every class's path choice now shows what each path gives."
+  },
+  {
+   "id": "2026-12-18-47",
+   "text": "New: your own player profile. Tap My profile on the Home menu to make an avatar, see your stats from every run in every mode, and earn player achievements that belong to you, not just your heroes. Many of them unlock profile backgrounds and avatar frames: explore to unlock places, and beat tougher monsters, floor bosses and even gods for rarer frames."
+  },
+  {
    "id": "2026-12-18-hd-01",
    "text": "Sharper pixel art: heroes, monsters, dice and item icons are drawn with twice the detail, with softer shading and clearer eyes."
   },
