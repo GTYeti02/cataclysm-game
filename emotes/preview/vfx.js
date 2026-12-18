@@ -49,18 +49,22 @@
   let X = null, cur = '', S = 1, G = null;
   const lerp = (a, b, t) => a + (b - a) * t, cl = (v, a, b) => v < a ? a : v > b ? b : v, sg = (t, a, b) => cl((t - a) / (b - a), 0, 1);
   const eo = t => 1 - (1 - t) * (1 - t), ei = t => t * t, rd = M.round;
+  /* Claude Duet, 2026-12-18 (Jonathan: "Make the pixel sprites even high quality too for everything"): the effects canvas is
+     drawn at twice its old size (the context is scaled by 2, so every effect keeps its layout), and dots, lines, rings and
+     sprites sit on the half-pixel grid, so arcs are rounder, trails finer and motion smoother. */
+  const rh = v => M.round(v * 2) / 2;
   function R(a, b) { let h = M.imul(a | 0, 374761393) ^ M.imul((b | 0) + 7, 668265263) ^ M.imul(S, 1442695041); h = M.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
   const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const keep = (x, y, f) => !(f > 0) || (BAY[((y & 3) << 2) | (x & 3)] + .5) / 16 > f; // ordered-dither fade
+  const keep = (x, y, f) => !(f > 0) || (BAY[((((y * 2) | 0) & 3) << 2) | (((x * 2) | 0) & 3)] + .5) / 16 > f; // ordered-dither fade
   function C(c) { if (c !== cur) { X.fillStyle = c; cur = c; } }
-  function px(x, y, c, w, h) { C(c); X.fillRect(rd(x), rd(y), w || 1, h || 1); }
-  function pf(x, y, c, f, w) { x = rd(x); y = rd(y); if (keep(x, y, f)) { C(c); X.fillRect(x, y, w || 1, w || 1); } }
-  function ln(x0, y0, x1, y1, c, w, f) { const n = M.max(1, rd(M.max(M.abs(x1 - x0), M.abs(y1 - y0)))); w = w || 1; const o = (w - 1) >> 1; for (let i = 0; i <= n; i++) pf(x0 + (x1 - x0) * i / n - o, y0 + (y1 - y0) * i / n - o, c, f, w); }
+  function px(x, y, c, w, h) { C(c); X.fillRect(rh(x), rh(y), w || 1, h || 1); }
+  function pf(x, y, c, f, w) { x = rh(x); y = rh(y); if (keep(x, y, f)) { C(c); X.fillRect(x, y, w || 1, w || 1); } }
+  function ln(x0, y0, x1, y1, c, w, f) { const n = M.max(1, rd(2 * M.max(M.abs(x1 - x0), M.abs(y1 - y0)))); w = w || 1; const o = (w - 1) >> 1; for (let i = 0; i <= n; i++) pf(x0 + (x1 - x0) * i / n - o, y0 + (y1 - y0) * i / n - o, c, f, w); }
   function disc(cx, cy, r, c, f) {
     cx = rd(cx); cy = rd(cy); r = rd(r); if (r <= 0) { pf(cx, cy, c, f); return; } C(c);
     for (let y = -r; y <= r; y++) { const w = M.floor(M.sqrt(r * r - y * y) + .4); if (!(f > 0)) X.fillRect(cx - w, cy + y, 2 * w + 1, 1); else { let s = null; for (let x = -w; x <= w + 1; x++) { const k = x <= w && keep(cx + x, cy + y, f); if (k && s === null) s = x; else if (!k && s !== null) { X.fillRect(cx + s, cy + y, x - s, 1); s = null; } } } }
   }
-  function ring(cx, cy, r, c, sy, f, a0, a1) { sy = sy || 1; a0 = a0 || 0; a1 = a1 == null ? TAU : a1; const n = M.max(6, M.ceil(r * M.abs(a1 - a0) * 1.3 * M.max(1, sy))); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pf(cx + M.cos(a) * r, cy + M.sin(a) * r * sy, c, f); } }
+  function ring(cx, cy, r, c, sy, f, a0, a1) { sy = sy || 1; a0 = a0 || 0; a1 = a1 == null ? TAU : a1; const n = M.max(6, M.ceil(r * M.abs(a1 - a0) * 2.6 * M.max(1, sy))); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pf(cx + M.cos(a) * r, cy + M.sin(a) * r * sy, c, f); } }
   function plus(x, y, s, c, c0) { ln(x - s, y, x + s, y, c); ln(x, y - s, x, y + s, c); if (c0) px(x, y, c0); }
   // bitmap: digits are palette tones, letters fixed colours; rot = quarter turns; fl = mirror; sc = pixel size
   function bmp(rows, cx, cy, rot, fl, sc, f) {
@@ -69,7 +73,7 @@
       const k = rows[j][i]; if (k === '.') continue;
       let x = i - (w - 1) / 2, y = j - (h - 1) / 2; if (fl) x = -x;
       for (let q = 0; q < (rot || 0); q++) { const t = x; x = -y; y = t; }
-      const c = k >= '0' && k <= '4' ? p[k] : CK[k]; const X0 = rd(cx + x * sc - (sc - 1) / 2), Y0 = rd(cy + y * sc - (sc - 1) / 2);
+      const c = k >= '0' && k <= '4' ? p[k] : CK[k]; const X0 = rh(cx + x * sc - (sc - 1) / 2), Y0 = rh(cy + y * sc - (sc - 1) / 2);
       if (!f || keep(X0, Y0, f)) px(X0, Y0, c, sc, sc);
     }
   }
@@ -611,8 +615,8 @@
         job = job || {}; const P = job.P || 3, geo = scale(job, P), sp = job.speed || 1;
         let ctx = null, st = canvas && RUN.get(canvas);
         if (!st && canvas && canvas.getContext) { ctx = canvas.getContext('2d'); if (ctx) { st = { ctx, jobs: [], raf: 0 }; RUN.set(canvas, st); } }
-        if (st && !st.jobs.length) { const w = canvas.clientWidth || (canvas.getBoundingClientRect && canvas.getBoundingClientRect().width) || canvas.width * P, h = canvas.clientHeight || (canvas.getBoundingClientRect && canvas.getBoundingClientRect().height) || canvas.height * P; canvas.width = M.max(40, rd(w / P)); canvas.height = M.max(20, rd(h / P)); st.ctx.imageSmoothingEnabled = false; }
-        geo.W = canvas ? canvas.width : 120; geo.H = canvas ? canvas.height : 46;
+        if (st && !st.jobs.length) { const w = canvas.clientWidth || (canvas.getBoundingClientRect && canvas.getBoundingClientRect().width) || (st.hd ? canvas.width / 2 : canvas.width) * P, h = canvas.clientHeight || (canvas.getBoundingClientRect && canvas.getBoundingClientRect().height) || (st.hd ? canvas.height / 2 : canvas.height) * P; canvas.width = 2 * M.max(40, rd(w / P)); canvas.height = 2 * M.max(20, rd(h / P)); st.ctx.imageSmoothingEnabled = false; st.ctx.setTransform(2, 0, 0, 2, 0, 0); st.hd = 1; }
+        geo.W = canvas ? canvas.width / 2 : 120; geo.H = canvas ? canvas.height / 2 : 46;
         const g = mkG(job.recipe || 'slash|steel', geo), ms = durOf(g, sp), hits = hitsOf(g), fired = hits.map(v => v == null);
         const imp = t => { hits.forEach((v, i) => { if (!fired[i] && t >= v) { fired[i] = true; try { job.onImpact && job.onImpact(i, g.hit[i]); } catch (e) {} } }); };
         const J = { g, ms, t0: 0, imp, fin, end: () => { imp(2); fin(); } };
