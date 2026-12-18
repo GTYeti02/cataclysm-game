@@ -51,7 +51,14 @@
   }
   function save(now) {
     clearTimeout(saveT);
-    const go = () => { if (!P) return; P.updated = Date.now(); try { ref().set(JSON.parse(JSON.stringify(P))).catch(() => {}); } catch (e) {} };
+    const go = () => {
+      if (!P) return; P.updated = Date.now();
+      /* on this device the store is localStorage, and a write through store() wakes every open screen to redraw;
+         the profile changes nothing on those screens, so it writes the same record quietly (Claude Duet, 2026-12-18) */
+      const S0 = H().S || {};
+      if (!S0.db) { try { const k = 'ct-store', o = JSON.parse(localStorage.getItem(k) || '{}'); o['data/users/' + uid() + '/profile'] = JSON.parse(JSON.stringify(P)); localStorage.setItem(k, JSON.stringify(o)); return; } catch (e) {} }
+      try { ref().set(JSON.parse(JSON.stringify(P))).catch(() => {}); } catch (e) {}
+    };
     if (now) go(); else saveT = setTimeout(go, 400);
   }
 
