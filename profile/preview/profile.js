@@ -359,7 +359,7 @@
       ${groups.map(gr => `<h3 class="pfgh">${esc(gr)}</h3><div class="pfach">${ACH.filter(a => a[4] === gr).map(a => {
       const at = P.ach[a[0]]; let pr = [0, 1]; try { pr = a[5](T); } catch (e) {}
       const pct = Math.max(0, Math.min(100, pr[0] / pr[1] * 100));
-      return `<button class="pfa${at ? ' got' : ''}${P.title === a[0] ? ' worn' : ''}" ${at ? `data-pf="title" data-v="${a[0]}"` : 'disabled'} aria-label="${esc(a[2] + (at ? ', earned' : ', not earned yet'))}"><span class="pfai">${at ? a[1] : '🔒'}</span><span class="pfat"><b>${esc(a[2])}</b><span>${esc(a[3])}</span>${REWOF[a[0]] ? `<small class="pfrw">🎁 Unlocks the ${esc(REWOF[a[0]][2])} ${REWOF[a[0]][1] === 'bg' ? 'background' : 'frame'}</small>` : ''}${at ? `<small>Earned ${esc(ago(at))}${P.title === a[0] ? ' · your title' : ''}</small>` : pr[1] > 1 ? `<span class="bar pfbar"><i style="width:${pct}%"></i></span><small>${num(pr[0])} / ${num(pr[1])}</small>` : ''}</span></button>`;
+      return `<button class="pfa${at ? ' got' : ''}${P.title === a[0] ? ' worn' : ''}" ${at ? `data-pf="title" data-v="${a[0]}"` : 'disabled'} aria-label="${esc(a[2] + (at ? ', earned' : ', not earned yet'))}"><span class="pfai">${at ? a[1] : '🔒'}</span><span class="pfat"><b>${esc(a[2])}</b><span>${esc(a[3])}</span>${REWOF[a[0]] ? `<small class="pfrw">🎁 Unlocks ${/^the /i.test(REWOF[a[0]][2]) ? '' : 'the '}${esc(REWOF[a[0]][2])} ${REWOF[a[0]][1] === 'bg' ? 'background' : 'frame'}</small>` : ''}${at ? `<small>Earned ${esc(ago(at))}${P.title === a[0] ? ' · your title' : ''}</small>` : pr[1] > 1 ? `<span class="bar pfbar"><i style="width:${pct}%"></i></span><small>${num(pr[0])} / ${num(pr[1])}</small>` : ''}</span></button>`;
     }).join('')}</div>`).join('')}`;
   }
   function collHTML() {
@@ -464,7 +464,7 @@
 #pfToast{position:fixed;left:50%;top:12px;transform:translate(-50%,-140%);transition:transform .3s ease;z-index:9999;display:flex;gap:10px;align-items:center;max-width:min(92vw,420px);padding:10px 14px;border-radius:14px;background:#1c1405;border:1px solid #a16207;color:#fef3c7;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer}
 #pfToast.pfshow{transform:translate(-50%,0)}#pfToast .pfti{font-size:28px}#pfToast span{display:flex;flex-direction:column}#pfToast small{font-size:11.5px;color:#fcd34d;text-transform:uppercase;letter-spacing:.04em}#pfToast em{font-style:normal;font-size:12.5px;opacity:.85}
 .pfhead,.pfcard{background-size:cover;background-position:center;color:#f8fafc}.pfhead .muted,.pfcard .md,.pfcard .mx{color:#cbd5e1}
-.pffoe{margin-top:10px;font-size:14px}.pfrw{color:#fcd34d!important}
+.pffoe{margin-top:10px;font-size:14px}.pfrw{color:#b45309!important;font-weight:600}
 .pffr{display:inline-flex;padding:4px;border-radius:14px;flex:0 0 auto;background:var(--line);line-height:0}.pffr>.pfav,.pffr>.pfnoav{background:#0b1018;border-radius:10px}
 .pff-bronze{background:linear-gradient(135deg,#7c4a1e,#e0a060,#7c4a1e)}.pff-silver{background:linear-gradient(135deg,#64748b,#f1f5f9,#64748b)}
 .pff-gold{background:linear-gradient(135deg,#a16207,#fde047,#a16207);box-shadow:0 0 10px rgba(250,204,21,.45)}
