@@ -757,7 +757,7 @@
           if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
           UI.msg = res.stop || res.line.split('\n')[0];
           // a mix that was close to a real recipe still earns the bench master's word, kept in the journal
-          if (h.near > 0) { const sig = mixSig(mix); k.near = k.near.filter(n => n.mix !== sig); k.near.push({ mix: sig, hint: h.t }); if (k.near.length > 12) k.near.shift(); await saveHero(c); UI.msg += ' The bench master: "' + h.t + '"'; }
+          if (h.near > 1) { const sig = mixSig(mix); k.near = k.near.filter(n => n.mix !== sig); k.near.push({ mix: sig, hint: h.t }); if (k.near.length > 12) k.near.shift(); await saveHero(c); UI.msg += ' The bench master: "' + h.t + '"'; }
         }
       }
     } finally { busy = false; }
