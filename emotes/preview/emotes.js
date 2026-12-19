@@ -16,7 +16,7 @@
 (function () {
   'use strict';
   const W = typeof window !== 'undefined' ? window : globalThis;
-  const M = Math, GW = 48, GH = 64, DUR = { evil: 1800, pray: 1900, hurt: 700, level: 1700, loot: 1500, craft: 1600 } // Jonathan: a little longer than a second, not overbearing;
+  const M = Math, GW = 48, GH = 64, TOP = 10, DUR = { evil: 1800, pray: 1900, hurt: 700, level: 1700, loot: 1500, craft: 1600 } // Jonathan: a little longer than a second, not overbearing;
   const RGB = h => { h = String(h || '#c68642').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h.slice(0, 6), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const MIX = (a, b, k) => { const x = RGB(a), y = RGB(b); return 'rgb(' + x.map((v, i) => M.round(v + (y[i] - v) * k)).join(',') + ')'; };
   const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - (1 - t) * (1 - t);
@@ -52,7 +52,7 @@
   // (X, Y): where the knuckles meet, on the 48 x 64 grid; flip mirrors the hand; up turns the fingers upward (prayer)
   function nice(x, h, X, Y, flip, up) {
     const c = pixHand(h, !!up); if (!c) return false;
-    x.save(); x.setTransform(2, 0, 0, 2, 0, 0); x.imageSmoothingEnabled = false;
+    x.save(); x.setTransform(2, 0, 0, 2, 0, TOP * 2); x.imageSmoothingEnabled = false;
     x.translate(M.round(X * 2) / 2, M.round(Y * 2) / 2); if (flip) x.scale(-1, 1); if (up) x.rotate(-M.PI / 2);
     x.drawImage(c, -c.width / 8 - (up ? 0 : 3), -c.height / 8, c.width / 4, c.height / 4); // the knuckles sit right of centre
     x.restore(); return true;
@@ -61,7 +61,7 @@
 
   function frame(x, kind, t, h) {
     h = h || {};
-    x.clearRect(0, 0, GW, GH);
+    x.clearRect(0, -TOP, GW, GH + TOP); // TOP: room above the head for the halo
     if (kind === 'evil') {
       const rub = M.sin(t * M.PI * 8) * 2.5, a = M.min(1, t * 4, (1 - t) * 4);
       const fl = .6 + .4 * M.sin(t * 40); // a dithered purple glow, round, that flickers
@@ -74,7 +74,7 @@
       x.globalAlpha = a;
       if (!(nice(x, h, 21, 38 + bob, false, true) && nice(x, h, 27, 38 + bob, true, true))) { hand(x, h, 18.5, 37 + bob, false, true); hand(x, h, 29.5, 37 + bob, true, true); }
       if (pop > 0) {
-        const rw = 9 + 3 * pop, cy = 8 - 4 * pop + bob;
+        const rw = 9 + 3 * pop, cy = 2 - 6 * pop + bob;
         x.globalAlpha = a * .35; box(x, '#fde68a', 24 - rw - 1, cy - 2, (rw + 1) * 2, 5);
         x.globalAlpha = a;
         box(x, '#b45309', 24 - rw, cy, rw * 2, 2); box(x, '#facc15', 24 - rw + 1, cy - .5, rw * 2 - 2, 2); box(x, '#fffbeb', 24 - rw + 3, cy - .5, rw * 2 - 8, .5);
@@ -106,11 +106,11 @@
     if (!el || !DUR[kind] || !W.document || o.speed === 'skip') return;
     try {
       const cv = W.document.createElement('canvas');
-      cv.width = GW * 2; cv.height = GH * 2; cv.className = 'goc-emote';
-      cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:pointer;image-rendering:pixelated;z-index:3';
+      cv.width = GW * 2; cv.height = (GH + TOP) * 2; cv.className = 'goc-emote';
+      cv.style.cssText = 'position:absolute;left:0;top:-' + (TOP / GH * 100) + '%;width:100%;height:' + ((GH + TOP) / GH * 100) + '%;cursor:pointer;image-rendering:pixelated;z-index:3';
       if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
       el.appendChild(cv);
-      const x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0);
+      const x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, TOP * 2);
       const t0 = performance.now(), d = DUR[kind] / (+o.speed > 0 ? +o.speed : 1); let done = 0;
       cv.addEventListener('click', ev => { ev.stopPropagation(); done = 1; cv.remove(); });
       if (kind === 'hurt' && el.animate) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }], { duration: 300 });
@@ -118,5 +118,5 @@
       requestAnimationFrame(step);
     } catch (e) {}
   }
-  W.gocEmote = { play, frame, kinds: Object.keys(DUR), GW, GH };
+  W.gocEmote = { play, frame, kinds: Object.keys(DUR), GW, GH, TOP };
 })();
