@@ -236,7 +236,7 @@
   function cleanAdv(a) {
     a = String(a || '').replace(/\s*·.*$/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
     if (!a || /^free play/i.test(a)) return '';
-    return a.replace(/^A /, 'a ');
+    return a.replace(/^(A|The) /, m => m.toLowerCase()); /* Claude Duet, 2026-12-19: "help with the Goblin Warrens" */
   }
 
   function render(start, ctx) {
