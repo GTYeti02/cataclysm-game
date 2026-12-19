@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Map test</title>
+<style>:root{--line:#2a4a52;--acc:#4cc9d8;--mute:#9aa7ad;--bf:system-ui,sans-serif;--hf:system-ui,sans-serif}body{background:#10202a;color:#e8eef0;font-family:system-ui,sans-serif;margin:12px}.muted{color:#9aa7ad}.chip{border:1px solid #4cc9d8;background:none;color:#4cc9d8;border-radius:14px;padding:4px 10px}nav a{color:#4cc9d8;margin-right:8px}</style></head><body>
+<nav>Test map (not the game): <a href="?w=P&m=CORE">Primal Classic</a><a href="?w=T&m=CORE">Machine Classic</a><a href="?w=T&m=ASC">Machine Ascension</a><a href="?w=P&m=ASC">Primal Ascension</a><a href="?w=T&m=DIVE">Dive</a></nav>
+<div id="w"></div>
+<script>window.gocHost={G:()=>window.G,gmode:g=>g.mode,book:async k=>(await fetch('data/'+k+'.json')).json(),fillW:()=>draw(),saveGame:async()=>{},post:async()=>{}};</script>
+<script src="tabledm.js"></script><script src="worldmap.js"></script>
+<script>
+const q=new URLSearchParams(location.search),world=q.get('w')||'P',mode=q.get('m')||'CORE';
+window.G={id:'t',world,mode,chars:[],dm:{type:'ai'},explore:null};
+function draw(){document.getElementById('w').innerHTML=gocWorldMap.html(G)}
+(async()=>{const geo=await gocWorldMap.load(G),a=geo.areas,N=gocWorldMap.note;
+ await N(G,{scene:a[0].name,narration:''},{scene:''});
+ await N(G,{scene:a[1].name,narration:'We heard of '+a[2].name+'.'},{scene:a[0].name});
+ await N(G,{scene:geo.hub.name,narration:''},{scene:a[1].name});
+ await N(G,{scene:'The drainage cut below Dimwater',narration:''},{scene:geo.hub.name});
+ await N(G,{scene:'The Root Hollow shrine',narration:''},{scene:'The drainage cut below Dimwater'});
+ draw();})();
+</script></body></html>
