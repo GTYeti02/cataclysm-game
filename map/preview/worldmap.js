@@ -794,7 +794,7 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
     let tx = r.x, ty = r.y;
     if (r.a && hw) { const t = Math.max(0, Math.min(1, ((hw.x - r.a[0]) * (r.b[0] - r.a[0]) + (hw.y - r.a[1]) * (r.b[1] - r.a[1])) / ((r.b[0] - r.a[0]) ** 2 + (r.b[1] - r.a[1]) ** 2))); tx = r.a[0] + t * (r.b[0] - r.a[0]); ty = r.a[1] + t * (r.b[1] - r.a[1]); }
     return `<div class="wm-title">${esc(r.name)} ${here ? '<span class="wm-tag you">You are here</span>' : ''}<span class="wm-tag ${seen ? '' : 'heard'}">${seen ? 'Explored' : 'Known from stories'}</span></div>`
-      + `<p>${txt ? esc(txt) : L ? '' : '<span class="muted">Reading the books…</span>'}</p>${here ? '' : `<p class="muted">${way(tx, ty).trim()}</p>`}`;
+      + `<p>${txt ? esc(txt) : !L ? '<span class="muted">Reading the books…</span>' : here && geo.townRegion ? esc(geo.hub.name) + ' stands at ' + esc(geo.townRegion.replace(/^The /, 'the ')) + '.' : ''}</p>${here ? '' : `<p class="muted">${way(tx, ty).trim()}</p>`}`;
   }
   function redrawInfo() {
     const h = H(), g = h.G && h.G();
