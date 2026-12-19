@@ -186,8 +186,11 @@
     const rg = WD.regions.find(r => r.r && nn(region).includes(bare(r.name)));
     return rg ? { x: rg.x, y: rg.y + rg.r * 0.8, t: null } : null;
   }
-  function homeRegion(WD, hw) {
+  // the region the town is in: the one its book line names ("The edge of the Rootwood"), else the nearest
+  const homeOf = geo => homeRegion(WORLD[geo.world] || WORLD.T, geo.hw, geo.townRegion);
+  function homeRegion(WD, hw, txt) {
     if (!hw) return null;
+    if (txt) { const s = ' ' + nn(txt) + ' ', named = WD.regions.find(r => s.includes(' ' + bare(r.name) + ' ')); if (named) return named; }
     let best = null, bd = 9;
     for (const r of WD.regions) {
       const d = r.a ? segDist(hw.x, hw.y, r.a[0], r.a[1], r.b[0], r.b[1]) / (r.w * 3) : Math.hypot(hw.x - r.x, hw.y - r.y) / r.r;
@@ -520,7 +523,7 @@
   // which regions the party knows first-hand: the hub's own, and any whose name the story's places or exits carry
   function litRegions(geo, e) {
     const WD = WORLD[geo.world] || WORLD.T, out = new Set();
-    const home = homeRegion(WD, geo.hw);
+    const home = homeOf(geo);
     if (home) out.add(WD.regions.indexOf(home));
     const names = e.trail.map(t => t.name).concat(geo.exits.filter(x => e.seen[x.id]).map(x => x.name + ' ' + x.text)).map(s => ' ' + nn(s) + ' ');
     WD.regions.forEach((r, k) => { const b = bare(r.name); if (names.some(s => s.includes(' ' + b + ' '))) out.add(k); });
@@ -713,7 +716,7 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
     const gid = gidOf(g), WD = WORLD[geo.world] || WORLD.T, vw = rectOf(geo, v), hw = geo.hw;
     const P = (x, y) => [(x - vw.x) / vw.w * 100, (y - vw.y) / vw.w * 100];
     const inside = (x, y, m) => x >= vw.x + vw.w * m && x <= vw.x + vw.w * (1 - m) && y >= vw.y + vw.w * m && y <= vw.y + vw.w * (1 - m);
-    const lit = litRegions(geo, e), home = homeRegion(WD, hw);
+    const lit = litRegions(geo, e), home = homeOf(geo);
     const sel = SEL[gid] && (/^[rs]:/.test(SEL[gid]) || SEL[gid] === 'town') ? SEL[gid] : home ? 'r:' + slug(home.name) : '';
     const marks = [], pc = (x, y) => { const [a, b] = P(x, y); return `left:${a.toFixed(2)}%;top:${b.toFixed(2)}%`; };
     // region names, placed where the region shows in this view
@@ -723,7 +726,8 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
       if (r.a) { const t = Math.max(0.1, Math.min(0.9, ((cx - r.a[0]) * (r.b[0] - r.a[0]) + (cy - r.a[1]) * (r.b[1] - r.a[1])) / ((r.b[0] - r.a[0]) ** 2 + (r.b[1] - r.a[1]) ** 2))); lx = r.a[0] + t * (r.b[0] - r.a[0]); ly = r.a[1] + t * (r.b[1] - r.a[1]) + (v === 'area' ? r.w * 0.2 : 0); }
       else if (!inside(lx, ly, 0.08)) { const qx = Math.max(vw.x + vw.w * 0.14, Math.min(vw.x + vw.w * 0.86, lx)), qy = Math.max(vw.y + vw.w * 0.1, Math.min(vw.y + vw.w * 0.9, ly)); if (Math.hypot(qx - r.x, qy - r.y) > r.r * 0.85) return; lx = qx; ly = qy; }
       if (!inside(lx, ly, 0.04)) return;
-      lx = Math.max(vw.x + vw.w * 0.17, Math.min(vw.x + vw.w * 0.83, lx)); ly = Math.max(vw.y + vw.w * 0.05, Math.min(vw.y + vw.w * 0.95, ly)); // keep the whole name on the map
+      lx = Math.max(vw.x + vw.w * 0.14, Math.min(vw.x + vw.w * 0.86, lx)); ly = Math.max(vw.y + vw.w * 0.05, Math.min(vw.y + vw.w * 0.95, ly)); // keep the whole name on the map
+      if (lx > vw.x + vw.w * 0.74 && ly < vw.y + vw.w * 0.17) ly = vw.y + vw.w * 0.19; // and out from under the compass
       const id = 'r:' + slug(r.name);
       marks.push(`<button class="wm-rg ${lit.has(k) ? 'seen' : 'lore'} ${sel === id ? 'sel' : ''}" data-wmsel="${id}" style="${pc(lx, ly)}" aria-label="${esc(r.name + (lit.has(k) ? ', explored' : ', known from stories'))}">${esc(short(r.name))}</button>`);
     });
@@ -785,7 +789,7 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
     }
     const r = WD.regions.find(r => 'r:' + slug(r.name) === id);
     if (!r) return '';
-    const k = WD.regions.indexOf(r), seen = litRegions(geo, e).has(k), here = homeRegion(WD, hw) === r;
+    const k = WD.regions.indexOf(r), seen = litRegions(geo, e).has(k), here = homeOf(geo) === r;
     const L = lore(geo.world), txt = L && L[bare(r.name)];
     let tx = r.x, ty = r.y;
     if (r.a && hw) { const t = Math.max(0, Math.min(1, ((hw.x - r.a[0]) * (r.b[0] - r.a[0]) + (hw.y - r.a[1]) * (r.b[1] - r.a[1])) / ((r.b[0] - r.a[0]) ** 2 + (r.b[1] - r.a[1]) ** 2))); tx = r.a[0] + t * (r.b[0] - r.a[0]); ty = r.a[1] + t * (r.b[1] - r.a[1]); }
@@ -799,7 +803,7 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
     if (!geo) return;
     document.querySelectorAll('.wm .wm-info').forEach(inf => {
       const v = viewOf(g, geo), e = rec(g), s = SEL[gidOf(g)];
-      if (v !== 'near') inf.innerHTML = worldInfo(g, geo, e, s && (/^[rs]:/.test(s) || s === 'town') ? s : (homeRegion(WORLD[geo.world] || WORLD.T, geo.hw) ? 'r:' + slug(homeRegion(WORLD[geo.world] || WORLD.T, geo.hw).name) : ''));
+      if (v !== 'near') inf.innerHTML = worldInfo(g, geo, e, s && (/^[rs]:/.test(s) || s === 'town') ? s : (homeOf(geo) ? 'r:' + slug(homeOf(geo).name) : ''));
     });
   }
   const KINDWORD = { leaf: 'Materials to gather', kit: 'A sealed kit', chest: 'A hidden cache' }; // what is in a spot stays secret until it is searched
@@ -1007,8 +1011,8 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
 .wm-zbtn{position:absolute;right:6px;bottom:6px;z-index:4;display:flex;flex-direction:column;gap:6px}.wm-zbtn button{width:40px;height:40px;border-radius:8px;border:1px solid #d9c89a;background:rgba(11,15,18,.72);color:#f4e7bf;font:700 22px/1 var(--bf);cursor:pointer;padding:0}.wm-zbtn button:disabled{opacity:.35;cursor:default}
 .wm-zoom{display:flex;gap:4px;max-width:560px;width:100%;margin:0 auto}.wm-zoom button{flex:1;min-height:36px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--mute);font:600 12.5px/1.15 var(--bf);cursor:pointer}.wm-zoom button.on{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .wm-path{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}.wm-path path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}.wm-path-sh{stroke:#1a120a;stroke-opacity:.75;stroke-width:5.5}.wm-path-ln{stroke:#f2c46a;stroke-width:2.6;stroke-dasharray:8 5}
-.wm-rg{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:6px 4px;z-index:1;cursor:pointer;font:700 11px/1.1 var(--hf);letter-spacing:.06em;text-transform:uppercase;color:#f4e7bf;text-shadow:0 1px 0 #000,0 0 4px #000,1px 0 0 #000,-1px 0 0 #000;max-width:120px;text-align:center}.wm-rg.lore{color:#c9ced4;font-style:italic}.wm-rg.sel{color:#ffe9a8;text-decoration:underline}
-.wm-in.trsel .wm-pin.exit span{display:none}.wm-pin.quiet span{display:none}.wm-pin.quiet.sel span{display:block}.wm-pin.hub span{color:#ffe9a8}
+.wm-rg{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:6px 4px;z-index:1;cursor:pointer;font:700 11px/1.1 var(--hf);letter-spacing:.06em;text-transform:uppercase;color:#f4e7bf;text-shadow:0 1px 0 #000,0 0 4px #000,1px 0 0 #000,-1px 0 0 #000;width:max-content;max-width:92px;text-align:center}.wm-rg.lore{color:#c9ced4;font-style:italic}.wm-rg.sel{color:#ffe9a8;text-decoration:underline}
+.wm-in.trsel .wm-pin.exit span{display:none}.wm-pin.trail,.wm-pin.trail.el,.wm-pin.trail.er{transform:translate(-50%,0);padding-top:3px;align-items:center}.wm-pin.trail span{text-align:center}.wm-pin.quiet span{display:none}.wm-pin.quiet.sel span{display:block}.wm-pin.hub span{color:#ffe9a8}
 .wm-foot{position:absolute;border:2px dashed #f2d27a;background:rgba(242,210,122,.08);border-radius:3px;z-index:1;cursor:zoom-in;padding:0;min-width:28px;min-height:28px}
 .wm-cv{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .wm-pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:0;padding:2px;min-width:30px;min-height:30px;background:none;border:0;color:#fff;cursor:pointer;z-index:2}

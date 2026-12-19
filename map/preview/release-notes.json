@@ -359,6 +359,10 @@
   {
    "id": "2026-12-18-mk-01",
    "text": "Fixes: the markets open again. Visit a shop or a shopkeeper to see everything they sell with prices, then tap Buy. Sneaking and hiding work with the built-in game master too: sneak past trouble, sneak up for a free first round, or hide in a fight so the foes look for someone else."
+  },
+  {
+   "id": "2026-12-19-map-01",
+   "text": "The map has a compass, and north is up: gates and places the books say lie east or toward the Rootwood now sit that way, and the storyteller uses the same directions. The way your party walked is drawn as a straight gold line instead of dots. Zoom from up close out to the land around your town and to the whole world with its regions: use the buttons, + and −, or pinch with two fingers. The header now counts the nearby areas and the story places past the gate, and the gate you left by shows as explored."
   }
  ]
 }
