@@ -680,8 +680,9 @@
       if (e.seen[a.id]) mk(a, e.cleared[a.id] ? 'flag' : 'skull', e.cleared[a.id] ? '#8fe08a' : '#f0e6d2', a.name + (e.cleared[a.id] ? ', boss defeated' : ', explored'), 'seen');
       else if (e.heard[a.id] || e.maps[a.id]) mk(a, 'pin', '#b9c0c8', a.name + ', heard of', 'heard');
     }
-    for (const x of geo.exits) if (e.seen[x.id] || e.heard[x.id] || x.main) mk(x, 'exit', e.seen[x.id] ? '#f2d27a' : '#b9c0c8', x.name, e.seen[x.id] ? 'seen' : 'heard');
+    for (const x of geo.exits) if (e.seen[x.id] || e.heard[x.id] || x.main) mk(x, 'exit', e.seen[x.id] ? '#f2d27a' : '#b9c0c8', x.name, (e.seen[x.id] ? 'seen' : 'heard') + ' exit');
     for (const t of trail) mk(t, null, '', t.name + ', explored', 'seen trail'); // no dot: the walked line shows where it is
+    const trSel = trail.some(t => t.id === sel); // a story place's name hides the gate's, which sits close by
     // hidden map spots around their area
     for (const id of Object.keys(e.maps)) {
       const a = geo.areas.find(x => x.id === id), d = MAPS[id];
@@ -704,7 +705,7 @@
     const ladder = geo.mode === 'DIVE' ? diveLadder(g, e) : '';
     const o = herePos || geo.hub;
     return `<div class="wm" data-wmg="${esc(gid)}"><div class="wm-head"><b>${geo.mode === 'DIVE' ? 'Floor 1: ' : ''}${esc(geo.hub.name)} and around</b><span class="muted">${seenN} of ${geo.areas.length} nearby areas explored${storyN ? ' · ' + storyN + ' story place' + (storyN > 1 ? 's' : '') + ' past the gate' : ''}${heardN ? ' · ' + heardN + ' heard of' : ''}${mapsN ? ' · ' + mapsN + ' hidden map' + (mapsN > 1 ? 's' : '') : ''}</span></div>
-${zoomBar(geo, 'near')}<div class="wm-box"><div class="wm-in" style="transform-origin:${(o.x * 100).toFixed(1)}% ${(o.y * 100).toFixed(1)}%"><canvas class="wm-cv" width="${N}" height="${N}" data-wmcv="${esc(keyOf(g))}" data-wmv="near"></canvas>${path}${marks.join('')}</div>${COMPASS}${zoomBtns(geo, 'near')}</div>
+${zoomBar(geo, 'near')}<div class="wm-box"><div class="wm-in ${trSel ? 'trsel' : ''}" style="transform-origin:${(o.x * 100).toFixed(1)}% ${(o.y * 100).toFixed(1)}%"><canvas class="wm-cv" width="${N}" height="${N}" data-wmcv="${esc(keyOf(g))}" data-wmv="near"></canvas>${path}${marks.join('')}</div>${COMPASS}${zoomBtns(geo, 'near')}</div>
 <p class="muted wm-key">Grey is fog: places you haven't explored. A grey pin is a place you've only heard of. The gold line is the way you walked. Tap a place for more, or pinch to zoom.</p>
 ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
   }
@@ -991,6 +992,8 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
     const geo = GEO[keyOf(g)], box = t.closest('.wm');
     if (!geo || !box) return;
     box.querySelectorAll('[data-wmsel].sel').forEach(x => x.classList.remove('sel'));
+    const inn = box.querySelector('.wm-in');
+    if (inn) inn.classList.toggle('trsel', t.classList.contains('trail'));
     box.querySelectorAll(`.wm-pin[data-wmsel="${CSS && CSS.escape ? CSS.escape(t.dataset.wmsel) : t.dataset.wmsel}"],.wm-rg[data-wmsel="${CSS && CSS.escape ? CSS.escape(t.dataset.wmsel) : t.dataset.wmsel}"]`).forEach(x => x.classList.add('sel'));
     const inf = box.querySelector('.wm-info');
     if (inf) inf.innerHTML = viewOf(g, geo) === 'near' ? info(g, geo, rec(g), SEL[gid]) : worldInfo(g, geo, rec(g), SEL[gid]);
@@ -1000,12 +1003,12 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
 .wm-box{position:relative;width:100%;max-width:560px;aspect-ratio:1/1;margin:0 auto;border:2px solid var(--line);border-radius:6px;overflow:hidden;background:#3a3e44;touch-action:pan-y}
 .wm-in{position:absolute;inset:0;transition:transform .12s ease-out}.wm-in.wm-zi{animation:wmzi .38s ease-out}.wm-in.wm-zo{animation:wmzo .38s ease-out}
 @keyframes wmzi{from{transform:scale(.45);opacity:.35}}@keyframes wmzo{from{transform:scale(2.2);opacity:.35}}
-.wm-compass{position:absolute;top:6px;right:6px;width:50px;height:50px;z-index:4;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}.wm-compass svg{width:100%;height:100%;display:block}
+.wm-compass{position:absolute;top:6px;right:6px;width:58px;height:58px;z-index:4;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}.wm-compass svg{width:100%;height:100%;display:block}
 .wm-zbtn{position:absolute;right:6px;bottom:6px;z-index:4;display:flex;flex-direction:column;gap:6px}.wm-zbtn button{width:40px;height:40px;border-radius:8px;border:1px solid #d9c89a;background:rgba(11,15,18,.72);color:#f4e7bf;font:700 22px/1 var(--bf);cursor:pointer;padding:0}.wm-zbtn button:disabled{opacity:.35;cursor:default}
 .wm-zoom{display:flex;gap:4px;max-width:560px;width:100%;margin:0 auto}.wm-zoom button{flex:1;min-height:36px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--mute);font:600 12.5px/1.15 var(--bf);cursor:pointer}.wm-zoom button.on{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .wm-path{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}.wm-path path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}.wm-path-sh{stroke:#1a120a;stroke-opacity:.75;stroke-width:5.5}.wm-path-ln{stroke:#f2c46a;stroke-width:2.6;stroke-dasharray:8 5}
 .wm-rg{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:6px 4px;z-index:1;cursor:pointer;font:700 11px/1.1 var(--hf);letter-spacing:.06em;text-transform:uppercase;color:#f4e7bf;text-shadow:0 1px 0 #000,0 0 4px #000,1px 0 0 #000,-1px 0 0 #000;max-width:120px;text-align:center}.wm-rg.lore{color:#c9ced4;font-style:italic}.wm-rg.sel{color:#ffe9a8;text-decoration:underline}
-.wm-pin.quiet span{display:none}.wm-pin.quiet.sel span{display:block}.wm-pin.hub span{color:#ffe9a8}
+.wm-in.trsel .wm-pin.exit span{display:none}.wm-pin.quiet span{display:none}.wm-pin.quiet.sel span{display:block}.wm-pin.hub span{color:#ffe9a8}
 .wm-foot{position:absolute;border:2px dashed #f2d27a;background:rgba(242,210,122,.08);border-radius:3px;z-index:1;cursor:zoom-in;padding:0;min-width:28px;min-height:28px}
 .wm-cv{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .wm-pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:0;padding:2px;min-width:30px;min-height:30px;background:none;border:0;color:#fff;cursor:pointer;z-index:2}
