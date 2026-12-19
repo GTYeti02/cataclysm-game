@@ -359,6 +359,10 @@
   {
    "id": "2026-12-18-mk-01",
    "text": "Fixes: the markets open again. Visit a shop or a shopkeeper to see everything they sell with prices, then tap Buy. Sneaking and hiding work with the built-in game master too: sneak past trouble, sneak up for a free first round, or hide in a fight so the foes look for someone else."
+  },
+  {
+   "id": "2026-12-19-he-01",
+   "text": "Your heroes now react to what happens: they rub their hands together when they do something evil, pray with a halo when they do good or the God blesses them, flinch when hurt, glow when they level up, catch a coin when they find loot and hammer out what they craft. Each lasts under two seconds, follows the dice speed (none on Skip), and a tap ends it."
   }
  ]
 }

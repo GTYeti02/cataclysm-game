@@ -500,5 +500,7 @@
     });
   } catch (e) {}
 
-  window.gocDice = { roll, settingOf, speed, setSpeed, trays: Object.keys(TRAY), trayName: s => (TRAY[s] || TRAY.felt).n };
+  // Claude Duet, 2026-12-18: the hero's hand as pixels for app/emotes.js ({w, h, ox, oy, data} on the half-pixel grid)
+  const handPix = (open, H, ax) => { H = Object.assign({}, H || {}); H.sleeve = H.sleeve || '#6b4f3a'; H.trim = H.trim || shade(H.sleeve, 0.75); H.skin = H.skin || '#c68642'; H.key = JSON.stringify(H); return handPixels(open ? OPEN : FIST, ax || 0, H); };
+  window.gocDice = { roll, settingOf, speed, setSpeed, handPix, trays: Object.keys(TRAY), trayName: s => (TRAY[s] || TRAY.felt).n };
 })();

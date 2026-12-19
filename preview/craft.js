@@ -519,11 +519,13 @@
         const n = Math.max(1, Math.min(+UI.qty || 1, makeable(c, r)));
         if (n > 1 && W.gocQoL && W.gocQoL.craftRun) { pop(''); busy = false; return W.gocQoL.craftRun(c, r.name, n); }
         const res = await makeOnce(c, r, where);
+        if (res.made && W.heroEmote) W.heroEmote(c, 'craft'); // Claude Duet, 2026-12-19: the hero hammers it out (hero animations)
         UI.msg = res.stop || res.line.split('\n')[0];
       } else if (r && r.kind === 'workshop') {
         UI.msg = 'Only an artificer knows how to put that together.';
       } else if (r) {
         const res = await makeOnce(c, r, where, { experiment: true });
+        if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
         UI.msg = res.stop || res.line.split('\n')[0];
       } else {
         const k = skill(c), sig = mixSig(mix), h = hint(c, mix, list, P, gridOf(k.lv));
