@@ -37,7 +37,7 @@
   const blank = () => ({ v: 1, name: '', av: null, title: '', created: Date.now(), updated: 0, runs: {}, ach: {}, tut: false, scanned: false });
   function norm(o) {
     const b = blank(); o = o && typeof o === 'object' ? o : {};
-    return Object.assign(b, o, { runs: o.runs && typeof o.runs === 'object' ? o.runs : {}, ach: o.ach && typeof o.ach === 'object' ? o.ach : {} });
+    return Object.assign(b, o, { runs: o.runs && typeof o.runs === 'object' ? o.runs : {}, ach: o.ach && typeof o.ach === 'object' ? o.ach : {}, cx: o.cx && typeof o.cx === 'object' ? o.cx : {} });
   }
   function load() {
     if (P && PUID === uid()) return Promise.resolve(P);
@@ -45,10 +45,15 @@
     loading = (async () => {
       const u = uid();
       try { const s = await ref().get(); P = s && s.exists ? norm(s.data()) : blank(); } catch (e) { P = blank(); }
-      PUID = u; loading = null; return P;
+      PUID = u; loading = null; tagSync(); return P;
     })();
     return loading;
   }
+  /* Gamer tags (Claude Duet, 2026-12-19): on the phone version the tester's gamer tag (standalone-src/gate.js) is the player name.
+     The gate keeps it in this device's storage; the profile follows it, and changing the name here changes the tag. */
+  const tagOf = () => { const T = W.gocTester; return T && T.tag ? T.tag : ''; };
+  function tagSync() { const t = tagOf(); if (P && t && P.name !== t) { P.name = t; save(); } }
+  W.addEventListener('goc-tester', () => { if (P) tagSync(); });
   function save(now) {
     clearTimeout(saveT);
     const go = () => {
@@ -98,6 +103,27 @@
     return r;
   }
 
+  /* the Codex (Jonathan, 2026-12-18: "Also want a “codex” of all the monsters you've slain and recipes made"):
+     each run keeps mon { key: { n name, k kills, f first, l last, cr, g god, b floor boss } } from its 'win' events,
+     rec { recipe: times made } and kn [recipes known] from its heroes' crafting journals. Runs are summed in codexAll(). */
+  const foeBase = nm => String(nm || '').trim().replace(/\s+\d+$/, '');
+  const minT = (a, b) => (a && b) ? Math.min(a, b) : (a || b || 0);
+  function codexRun(wins, team, w, idx) {
+    const mon = {};
+    for (const e of wins) for (const nm0 of String(e.v || '').split(', ')) {
+      const nm = foeBase(nm0), f = foeLook(idx, nm), key = nn(f ? f.name : nm); if (!key) continue;
+      const m = mon[key] || (mon[key] = { n: (f && f.name) || nm, k: 0, f: e.ts || 0, l: e.ts || 0, w, cr: f ? f.cr : 0, g: !!(f && f.god), b: !!(f && f.floor) });
+      m.k++; if (e.ts) { m.f = Math.min(m.f || e.ts, e.ts); m.l = Math.max(m.l || 0, e.ts); }
+    }
+    const rec = {}, kn = new Set();
+    for (const c of team || []) {
+      const k = c.craft || {};
+      for (const [n, x] of Object.entries(k.made || {})) rec[n] = (rec[n] || 0) + (+x || 0);
+      for (const n of (Array.isArray(k.known) ? k.known : [])) kn.add(String(n));
+    }
+    return { mon, rec, kn: [...kn].slice(0, 400) };
+  }
+
   /* ---------- one run, summed up from the saved game ---------- */
   const modeOf = g => { const gm = H().gmode; return gm ? gm(g) : (g && g.mode) || 'CORE'; };
   const kindOf = g => g.type === 'god' ? 'god' : g.hero ? 'hero' : g.dm && g.dm.type === 'ai' ? 'party' : 'dm';
@@ -128,7 +154,7 @@
       lv: (heroes.length ? heroes : team).reduce((x, c) => Math.max(x, +c.level || 0), 0),
       heroes: heroes.map(c => ({ n: String(c.name || '').slice(0, 40), race: c.race || '', cls: c.cls || '', sub: c.sub || '', lv: +c.level || 1, dead: isDead(c), ach: (c.ach || []).slice(0, 30).map(a => String(a).slice(0, 60)), px: c.px || null }))
     };
-    if (!god) Object.assign(r, foeStats(by('win'), idx));
+    if (!god) Object.assign(r, foeStats(by('win'), idx), codexRun(by('win'), team, r.w, idx));
     if (god) Object.assign(r, {
       turns: +g.turnNo || 0, parties: (g.parties || []).length, fallen: (g.parties || []).filter(p => p.status === 'fallen').length,
       majors: by('major').length, rulings: by('ruling').length, powers: by('power').length, tpk: by('tpk').length,
@@ -146,8 +172,45 @@
     const hs = new Map((old.heroes || []).map(h => [h.n, h]));
     for (const h of nu.heroes || []) { const o = hs.get(h.n); hs.set(h.n, o ? Object.assign({}, h, { lv: Math.max(o.lv || 1, h.lv || 1), dead: h.dead, ach: h.ach.length >= (o.ach || []).length ? h.ach : o.ach }) : h); }
     r.heroes = [...hs.values()].slice(0, 8);
+    if (old.mon || nu.mon) {
+      const m = Object.assign({}, old.mon || {});
+      for (const [k, v] of Object.entries(nu.mon || {})) { const o = m[k]; m[k] = o ? Object.assign({}, v, { k: Math.max(o.k || 0, v.k || 0), f: minT(o.f, v.f), l: Math.max(o.l || 0, v.l || 0), cr: Math.max(o.cr || 0, v.cr || 0) }) : v; }
+      r.mon = m;
+    }
+    if (old.rec || nu.rec) { const m = Object.assign({}, old.rec || {}); for (const [k, v] of Object.entries(nu.rec || {})) m[k] = Math.max(+m[k] || 0, +v || 0); r.rec = m; }
+    if (old.kn || nu.kn) r.kn = [...new Set([...(old.kn || []), ...(nu.kn || [])])].slice(0, 400);
     return r;
   }
+
+  /* every run's codex summed, plus recipes other code reported through recordRecipe() (P.cx) */
+  function codexAll(p) {
+    const mon = {}, rec = {};
+    for (const r of Object.values(p.runs || {})) {
+      for (const [k, v] of Object.entries(r.mon || {})) { const o = mon[k]; mon[k] = o ? Object.assign({}, o, { k: o.k + (v.k || 0), f: minT(o.f, v.f), l: Math.max(o.l || 0, v.l || 0), cr: Math.max(o.cr || 0, v.cr || 0), runs: o.runs + 1, w: o.w === v.w ? o.w : 'TP' }) : Object.assign({}, v, { runs: 1 }); }
+      for (const [n, x] of Object.entries(r.rec || {})) { const o = rec[n] || (rec[n] = { n, made: 0, how: 'made' }); o.made += +x || 0; }
+      for (const n of r.kn || []) if (!rec[n]) rec[n] = { n, made: 0, how: 'learned' };
+    }
+    for (const [n, v] of Object.entries(p.cx || {})) { const o = rec[n] || (rec[n] = { n, made: 0, how: v.how || 'learned' }); if (!o.made && v.how) o.how = v.how; o.made = Math.max(o.made, +v.made || 0); o.at = v.at; o.from = v.from; }
+    return { mon, rec };
+  }
+  /* The hook for crafting, salvage and Combine (they can call it, or send the event, so load order doesn't matter):
+       gocProfile.recordRecipe(name, { how: 'made' | 'learned' | 'salvage' | 'combine', from: 'what it came from', made: 1 })
+       window.dispatchEvent(new CustomEvent('goc:recipe', { detail: { name, how, from } }))
+     It adds the recipe to the player's Codex (P.cx), across every run. Recipes made at the bench are also picked up
+     from each hero's crafting journal (c.craft.made, c.craft.known) when the game saves, so the bench needs no call. */
+  function recordRecipe(name, o) {
+    name = String(name || '').trim().slice(0, 80); if (!name) return;
+    o = o || {};
+    load().then(() => {
+      P.cx = P.cx && typeof P.cx === 'object' ? P.cx : {};
+      const e = P.cx[name] || (P.cx[name] = { how: 'learned', at: Date.now(), made: 0 });
+      const how = ['made', 'learned', 'salvage', 'combine'].includes(o.how) ? o.how : e.how;
+      if (o.how === 'made' || o.how === 'combine') e.made = (+e.made || 0) + (+o.made || 1);
+      e.how = how; if (o.from) e.from = String(o.from).slice(0, 80); e.last = Date.now();
+      check(false); save(); if (document.getElementById('pfSheetBody')) draw();
+    }).catch(() => {});
+  }
+  try { W.addEventListener('goc:recipe', e => { const d = (e && e.detail) || {}; recordRecipe(d.name, d); }); } catch (e) {}
 
   /* ---------- totals over every run ---------- */
   function totals(p) {
@@ -167,6 +230,7 @@
       if ((+r.cr || 0) > T.cr) { T.cr = +r.cr; T.foe = r.foe || ''; }
       const km = r.w + '|' + r.m; T.lvWM[km] = Math.max(T.lvWM[km] || 0, +r.lv || 0);
     }
+    { const cx = codexAll(p); T.kinds_slain = Object.keys(cx.mon).length; T.recipes = Object.keys(cx.rec).length; }
     T.combos = Object.keys(T.wm).length; T.kinds = Object.keys(T.kind).length;
     T.tut = !!p.tut; T.avatar = !!p.av;
     return T;
@@ -236,7 +300,11 @@
     ['worlds3', '🌐', 'Many Heavens', 'Watch over 3 worlds.', 'God mode', T => [Math.min(T.worlds, 3), 3]],
     ['godEnd', '🌅', 'The Last Page', 'See a God mode campaign to its end.', 'God mode', T => [Math.min(T.godDone, 1), 1]],
     ['runs5', '🔁', 'Regular', 'Play 5 runs.', 'Dedication', T => [Math.min(T.runs, 5), 5]],
-    ['runs25', '🔥', 'Devoted', 'Play 25 runs.', 'Dedication', T => [Math.min(T.runs, 25), 25]]
+    ['runs25', '🔥', 'Devoted', 'Play 25 runs.', 'Dedication', T => [Math.min(T.runs, 25), 25]],
+    ['cx10', '📖', 'Field Notes', 'Slay 10 different kinds of monster.', 'Codex', T => [Math.min(T.kinds_slain, 10), 10]],
+    ['cx50', '📚', 'Bestiary', 'Slay 50 different kinds of monster.', 'Codex', T => [Math.min(T.kinds_slain, 50), 50]],
+    ['rec10', '📜', 'Recipe Card', 'Make or learn 10 recipes.', 'Codex', T => [Math.min(T.recipes, 10), 10]],
+    ['rec50', '🗒️', 'Cookbook of the Cataclysm', 'Make or learn 50 recipes.', 'Codex', T => [Math.min(T.recipes, 50), 50]]
   ];
   const ACHBY = Object.fromEntries(ACH.map(a => [a[0], a]));
   /* collectibles (Jonathan, 2026-12-18: "some achievements unlock different backgrounds based on what you've explored or
@@ -358,7 +426,7 @@
     const av = UI.av, px = (() => { try { return H().pxCur({ name: UI.name || 'Player', race: av.race, cls: av.cls, px: av, inv: '' }); } catch (e) { return av; } })();
     const rc = w => races(w).map(r => `<button class="chip${r === av.race ? ' pri' : ''}" data-pf="race" data-v="${esc(r)}">${esc(r)}</button>`).join('');
     return `<div class="card pfedit"><h3 style="margin-top:0">Your player avatar</h3>
-      <label for="pfName">Player name</label><input id="pfName" maxlength="24" value="${esc(UI.name)}" placeholder="What should the game call you?" autocomplete="nickname">
+      <label for="pfName">${W.gocTester ? 'Gamer tag' : 'Player name'}</label><input id="pfName" maxlength="24" value="${esc(UI.name)}" placeholder="What should the game call you?" autocomplete="nickname">
       <details class="pfdet" ${UI.open === 'race' ? 'open' : ''} data-pfdet="race"><summary>Race: <b>${esc(av.race)}</b></summary><p class="muted pfsm">Machine Age</p><div class="pfchips">${rc('T')}</div><p class="muted pfsm">Primal Age</p><div class="pfchips">${rc('P')}</div></details>
       <details class="pfdet" ${UI.open === 'cls' ? 'open' : ''} data-pfdet="cls"><summary>Outfit: <b>${esc(av.cls)}</b></summary><div class="pfchips">${classes().map(c => `<button class="chip${c === av.cls ? ' pri' : ''}" data-pf="cls" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div></details>
       ${H().pxPickHTML ? H().pxPickHTML(px, 'pfa') : ''}
@@ -405,6 +473,46 @@
         ? `<button class="pfbg pfncc${r[0] === cn ? ' on' : ''}" data-pf="nc" data-v="${r[0]}" aria-pressed="${r[0] === cn}"><span class="pfsw"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span></span><b>${esc(r[2])}</b>${r[0] === cn ? '<small>In use</small>' : ''}</button>`
         : `<div class="pfbg pfncc locked"><span class="pfsw"><span class="pfn pfn-${r[3]}">${esc(P.name || 'Player')}</span></span><b>🔒 ${esc(r[2])}</b><small>${lock(r)}</small></div>`).join('')}</div>`;
   }
+  /* ---------- the Codex tab ---------- */
+  const crTxt = c => !c ? '' : c < 1 ? (c === .5 ? '1/2' : c === .25 ? '1/4' : '1/8') : String(c);
+  const day = t => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  function foeImg(name, cls) {
+    try { const f = W.gocSprites && W.gocSprites.foe(name); if (f && f.idle) return `<img class="${cls || 'pfcxi'}" src="${f.idle[0]}" alt="" loading="lazy">`; } catch (e) {}
+    try { if (typeof W.pxMonsterSVG === 'function') { const m = W.pxMonsterSVG(name); if (m) return `<span class="${cls || 'pfcxi'}">${m}</span>`; } } catch (e) {}
+    return `<span class="${cls || 'pfcxi'} pfcxq">👾</span>`;
+  }
+  let allFoes = null;
+  function loadAllFoes() {
+    if (allFoes) return; allFoes = { T: [], P: [], busy: true };
+    Promise.all(['T', 'P'].map(w => foeIndex(w).then(m => { allFoes[w] = [...m.entries()]; }))).then(() => { allFoes.busy = false; if (UI.tab === 'codex') draw(); }).catch(() => { allFoes.busy = false; });
+  }
+  function codexHTML() {
+    const cx = codexAll(P), v = UI.cxv || 'mon';
+    const sw = `<div class="pfcxsw" role="tablist"><button class="chip${v === 'mon' ? ' pri' : ''}" role="tab" aria-selected="${v === 'mon'}" data-pf="cxv" data-v="mon">💀 Monsters</button><button class="chip${v === 'rec' ? ' pri' : ''}" role="tab" aria-selected="${v === 'rec'}" data-pf="cxv" data-v="rec">🛠️ Recipes</button></div>`;
+    if (v === 'rec') {
+      const L = Object.values(cx.rec).sort((a, b) => (b.made - a.made) || a.n.localeCompare(b.n));
+      const made = L.filter(r => r.made), learned = L.filter(r => !r.made);
+      const HOW = { learned: '📜 learned', salvage: '🔧 learned by taking one apart', combine: '🧪 your own combination', made: '🛠️ made' };
+      const row = r => `<div class="pfcxr"><span class="pfcxri">${r.how === 'combine' ? '🧪' : r.how === 'salvage' ? '🔧' : r.made ? '🛠️' : '📜'}</span><div><b>${esc(r.n)}</b>${r.made ? ` <span class="tag">×${num(r.made)}</span>` : ''}<div class="muted pfsm">${HOW[r.how] || ''}${r.from ? ' · from ' + esc(r.from) : ''}</div></div></div>`;
+      return `${sw}<div class="card"><div class="pfgrid">${big(made.length, 'Recipes made')}${big(L.length, 'Recipes known')}</div><p class="muted pfsm" style="margin-bottom:0">Every recipe you have crafted or learned, in every run. Recipes you work out by taking things apart or combining them land here too.</p></div>
+        ${made.length ? `<h3 class="pfgh">🛠️ Made <span class="muted">${made.length}</span></h3><div class="card pfcxl">${made.map(row).join('')}</div>` : ''}
+        ${learned.length ? `<h3 class="pfgh">📜 Learned, not made yet <span class="muted">${learned.length}</span></h3><div class="card pfcxl">${learned.map(row).join('')}</div>` : ''}
+        ${L.length ? '' : '<div class="card"><p class="muted" style="margin:0">No recipes yet. Craft something at a bench, or learn a recipe, and it goes in your Codex.</p></div>'}`;
+    }
+    loadAllFoes();
+    const M = Object.values(cx.mon).sort((a, b) => (b.k - a.k) || a.n.localeCompare(b.n));
+    const total = M.reduce((x, m) => x + m.k, 0), hard = M.reduce((x, m) => (m.cr || 0) > ((x && x.cr) || 0) ? m : x, null);
+    const seen = new Set(Object.keys(cx.mon)), bookN = allFoes && !allFoes.busy ? allFoes.T.length + allFoes.P.length : 0;
+    const locked = allFoes && !allFoes.busy ? [...allFoes.T, ...allFoes.P].filter(([k]) => !seen.has(k)).sort((a, b) => (a[1].cr || 0) - (b[1].cr || 0)) : [];
+    const card = m => `<div class="pfcxm${m === hard ? ' hard' : ''}">${foeImg(m.n)}<div class="pfcxt"><b>${esc(m.n)}</b> <span class="tag">×${num(m.k)}</span>${m.g ? ' <span class="tag">⚡ god</span>' : ''}${m.b ? ' <span class="tag">👑 floor boss</span>' : ''}${m === hard ? ' <span class="tag pfcxh">💀 hardest</span>' : ''}
+      <div class="muted pfsm">${m.cr ? 'Challenge ' + crTxt(m.cr) + ' · ' : ''}${m.w === 'TP' ? 'both ages' : WN[m.w] || ''}</div>
+      <div class="muted pfsm">${m.f ? 'First slain ' + esc(day(m.f)) : ''}${m.l && m.l !== m.f ? ' · last ' + esc(ago(m.l)) : ''}</div></div></div>`;
+    const lk = locked.slice(0, 24).map(([, f]) => `<div class="pfcxm locked">${foeImg(f.name, 'pfcxi pfcxs')}<div class="pfcxt"><b>🔒 ???</b><div class="muted pfsm">${f.god ? 'A god. ' : f.floor ? 'A floor boss. ' : ''}${f.cr ? 'Challenge ' + crTxt(f.cr) : 'Not slain yet'}</div></div></div>`).join('');
+    return `${sw}<div class="card"><div class="pfgrid">${big(M.length, 'Kinds slain')}${big(total, 'Monsters slain')}</div>${hard ? `<div class="pffoe">💀 Hardest: <b>${esc(hard.n)}</b>${hard.cr ? ' (challenge ' + crTxt(hard.cr) + ')' : ''}</div>` : ''}${bookN ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, M.length / bookN * 100)}%;background:#facc15"></i></div><p class="muted pfsm" style="margin-bottom:0">${num(Math.min(M.length, bookN))} of ${num(bookN)} monsters from the books</p>` : ''}</div>
+      ${M.length ? `<div class="pfcxg">${M.map(card).join('')}</div>` : '<div class="card"><p class="muted" style="margin:0">Win a fight and the monsters you beat are written here, with how many you have slain.</p></div>'}
+      ${locked.length ? `<h3 class="pfgh">🔒 Not slain yet <span class="muted">${num(locked.length)}</span></h3><div class="pfcxg pfcxlk">${lk}</div>${locked.length > 24 ? `<p class="muted pfsm">And ${num(locked.length - 24)} more out there.</p>` : ''}` : ''}
+      <p class="muted pfsm">Monsters are counted from fights won since the profile update. Gods and floor bosses are marked.</p>`;
+  }
   function heroesHTML() {
     const L = Object.values(P.runs).sort((a, b) => (b.last || 0) - (a.last || 0)).flatMap(r => (r.heroes || []).map(h => ({ h, r })));
     if (!L.length) return '<div class="card"><p class="muted" style="margin:0">Heroes you play show here with their own achievements. Start a Single Player or Party run.</p></div>';
@@ -425,9 +533,9 @@
   function where() { const S0 = H().S || {}; return S0.db ? 'Saved to your Claude account.' : 'Saved on this device.'; }
   function viewHTML() {
     const T = totals(P), have = ACH.filter(a => P.ach[a[0]]).length, t = P.title && ACHBY[P.title];
-    const head = `<div class="card pfhead" ${bgStyle(P)}>${avSVG(P, 4)}<div class="pfhi"><h2><span class="${ncCls(P)}">${esc(P.name || 'Player')}</span></h2>${t ? `<div class="pftitle">${t[1]} ${esc(t[2])}</div>` : ''}<div class="muted pfsm">${num(T.runs)} run${T.runs === 1 ? '' : 's'} · ${have}/${ACH.length} achievements</div><button class="chip" data-pf="edit">${P.av ? '✏️ Edit avatar' : '✨ Make your avatar'}</button></div></div>`;
-    const tabs = [['stats', '📊 Stats'], ['ach', '🏆 Achievements'], ['coll', '🎨 Collection'], ['heroes', '🛡️ Heroes'], ['runs', '📜 Runs']];
-    const body = UI.tab === 'ach' ? achHTML(T) : UI.tab === 'coll' ? collHTML() : UI.tab === 'heroes' ? heroesHTML() : UI.tab === 'runs' ? runsHTML() : statsHTML(T);
+    const head = `<div class="card pfhead" ${bgStyle(P)}>${avSVG(P, 4)}<div class="pfhi"><h2><span class="${ncCls(P)}">${esc(P.name || 'Player')}</span></h2>${t ? `<div class="pftitle">${t[1]} ${esc(t[2])}</div>` : ''}<div class="muted pfsm">${num(T.runs)} run${T.runs === 1 ? '' : 's'} · ${have}/${ACH.length} achievements</div><button class="chip" data-pf="edit">${P.av ? (W.gocTester ? '✏️ Edit avatar and tag' : '✏️ Edit avatar') : '✨ Make your avatar'}</button></div></div>`;
+    const tabs = [['stats', '📊 Stats'], ['ach', '🏆 Achievements'], ['coll', '🎨 Collection'], ['codex', '📖 Codex'], ['heroes', '🛡️ Heroes'], ['runs', '📜 Runs']];
+    const body = UI.tab === 'ach' ? achHTML(T) : UI.tab === 'coll' ? collHTML() : UI.tab === 'codex' ? codexHTML() : UI.tab === 'heroes' ? heroesHTML() : UI.tab === 'runs' ? runsHTML() : statsHTML(T);
     return `<div class="view pfview"><div class="wrap">${UI.edit ? editHTML() : head}<div class="pftabs" role="tablist">${tabs.map(([k, n]) => `<button class="chip${UI.tab === k ? ' pri' : ''}" role="tab" aria-selected="${UI.tab === k}" data-pf="tab" data-v="${k}">${n}</button>`).join('')}</div>${body}<p class="muted pfsm" style="text-align:center">${esc(where())}</p></div></div>`;
   }
   let lastScan = 0;
@@ -502,6 +610,7 @@
       return draw();
     }
     if (a === 'tab') { UI.tab = v; return draw(); }
+    if (a === 'cxv') { UI.cxv = v; return draw(); }
     if (a === 'edit') { editStart(); return draw(); }
     if (a === 'race' && UI.av) { let d = {}; try { d = H().pxDefaults({ name: UI.name || 'Player', race: v }); } catch (e2) {} UI.av = Object.assign({}, d, { race: v, cls: UI.av.cls, au: UI.av.au, sx: UI.av.sx }); UI.open = 'race'; return draw(); }
     if (a === 'cls' && UI.av) { UI.av.cls = v; UI.open = 'cls'; return draw(); }
@@ -509,7 +618,8 @@
     if (a === 'avsave' && UI.av) {
       const keep = ['race', 'cls', 'skin', 'hair', 'hs', 'eye', 'rv', 'mk', 'bd', 'sx', 'au'];
       P.av = Object.fromEntries(keep.filter(k => UI.av[k] !== undefined).map(k => [k, UI.av[k]]));
-      P.name = UI.name || P.name || ''; UI.edit = false; UI.av = null; check(false); save(true);
+      if (UI.name && W.gocTester && W.gocTagOk && !W.gocTagOk(UI.name)) { if (H().note) H().note('A gamer tag is 2 to 24 letters or numbers (spaces and . _ - \' are fine too).'); return draw(); }
+      P.name = UI.name || P.name || ''; if (UI.name && W.gocSetTag) W.gocSetTag(UI.name); UI.edit = false; UI.av = null; check(false); save(true);
       if (H().note) H().note('Your avatar is saved.'); return draw();
     }
     if ((a === 'bg' || a === 'fr' || a === 'nc') && REWBY[v] && owned(REWBY[v])) { P[a] = v; save(); return draw(); }
@@ -565,6 +675,10 @@
 .pfsbar{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--panel)}.pfsbar .t{font-weight:700}
 #pfSheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 0 24px}html.pfopen,html.pfopen body{overflow:hidden}
 @media(prefers-reduced-motion:reduce){#pfSheet,#pfSheetGone{transition:none}}
+.pfcxsw{display:flex;gap:6px;margin:0 0 10px}.pfcxg{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:620px){.pfcxg{grid-template-columns:1fr 1fr}}
+.pfcxm{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}.pfcxm.hard{border-color:#a16207;box-shadow:0 0 0 1px #a16207 inset}.pfcxm.locked{opacity:.7}
+.pfcxi{width:56px;height:56px;flex:0 0 auto;image-rendering:pixelated;object-fit:contain;display:grid;place-items:center;font-size:30px;background:rgba(0,0,0,.18);border-radius:10px}.pfcxi svg{width:100%;height:100%}.pfcxs{filter:brightness(0) opacity(.55)}
+.pfcxt{min-width:0;flex:1}.pfcxlk{grid-template-columns:1fr 1fr!important}@media(min-width:620px){.pfcxlk{grid-template-columns:repeat(4,1fr)!important}}.pfcxlk .pfcxm{flex-direction:column;text-align:center;gap:4px;padding:8px 6px}.pfcxlk .pfcxi{width:44px;height:44px}.pfcxh{background:#a16207;color:#fff}.pfcxl{padding:4px 10px}.pfcxr{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.pfcxr:last-child{border-bottom:0}.pfcxri{font-size:20px;width:26px;text-align:center}
 @keyframes pfglow{0%,100%{box-shadow:0 0 8px rgba(253,224,71,.5)}50%{box-shadow:0 0 22px rgba(253,224,71,.95)}}
 .pfcoll{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:620px){.pfcoll{grid-template-columns:repeat(4,1fr)}}
 .pfbg{display:flex;flex-direction:column;gap:4px;text-align:left;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;min-height:44px}
@@ -577,5 +691,5 @@
   /* for a later real account: the whole record, and a way to load one back */
   function exportData() { return P ? JSON.parse(JSON.stringify(Object.assign({ format: 'cataclysm-player', uid: uid() }, P))) : null; }
 
-  W.gocProfile = { touch, view, cardHTML, scanAll, load, totals: () => P && totals(P), ACH, REW, summarize, merge, exportData, ui: UI, open: openSheet, close: closeSheet, get data() { return P; } };
+  W.gocProfile = { touch, view, cardHTML, scanAll, load, totals: () => P && totals(P), ACH, REW, summarize, merge, exportData, recordRecipe, codex: () => P && codexAll(P), ui: UI, open: openSheet, close: closeSheet, get data() { return P; } };
 })();

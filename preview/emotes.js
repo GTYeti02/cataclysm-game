@@ -9,6 +9,9 @@
      level - a gold ring rises with sparkles
      loot  - a coin and a glint pop up
      craft - a fist hammers twice on a little anvil and sparks fly
+     salvage - two hands grip an item, pull, it cracks in two and crumbles into falling bits (Claude Duet, 2026-12-19,
+               Jonathan: "Make an animation for that from the hero and make the screen shake and the item disintegrate").
+               hand.icol is the item's colour (craft.js passes the icon's main colour).
    `hand` is the hero's hand look from pxHandOf (skin, sleeve, trim), so the hands match the hero.
    gocEmote.frame(ctx, kind, t, hand) draws one frame (t from 0 to 1) on a 48 x 64 grid; tests use it without a page.
    Hooked up in index.html heroEmote (2026-12-19): hero deeds, god's powers on a party, World mode alignment drifts, level up,
@@ -16,7 +19,7 @@
 (function () {
   'use strict';
   const W = typeof window !== 'undefined' ? window : globalThis;
-  const M = Math, GW = 48, GH = 64, TOP = 10, DUR = { evil: 1800, pray: 1900, hurt: 700, level: 1700, loot: 1500, craft: 1600 } // Jonathan: a little longer than a second, not overbearing;
+  const M = Math, GW = 48, GH = 64, TOP = 10, DUR = { evil: 1800, pray: 1900, hurt: 700, level: 1700, loot: 1500, craft: 1600, salvage: 1800 } // Jonathan: a little longer than a second, not overbearing;
   const RGB = h => { h = String(h || '#c68642').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h.slice(0, 6), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const MIX = (a, b, k) => { const x = RGB(a), y = RGB(b); return 'rgb(' + x.map((v, i) => M.round(v + (y[i] - v) * k)).join(',') + ')'; };
   const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - (1 - t) * (1 - t);
@@ -97,6 +100,32 @@
       box(x, '#0b0b12', 27.5, Y - .5, 6, 8.5); box(x, '#64748b', 28, Y, 5, 8); box(x, '#cbd5e1', 28, Y, 1, 8); box(x, '#334155', 32, Y, 1, 8); // hammer head
       if (!nice(x, h, 21, Y + 1, false)) hand(x, h, 15, Y, false);
       if (hit) for (let i = 0; i < 6; i++) { const ang = -M.PI * (.1 + .8 * i / 5), r = 2 + 6 * ((t * 7 + i * .37) % 1); box(x, i % 2 ? '#fb923c' : '#fde047', 30.5 + M.cos(ang) * r, 47 + M.sin(ang) * r, 1, 1); }
+    } else if (kind === 'salvage') {
+      // 0 to .35: the hands grip and strain (a small shake); .35: it cracks; then the halves pull apart and crumble into bits
+      const a = M.min(1, t * 5, (1 - t) * 4), col = h.icol || '#94a3b8', dk = MIX(col, '#0b0b12', .45), lt = MIX(col, '#fffbeb', .35);
+      const strain = t < .35 ? M.sin(t * 90) * .6 * (t / .35) : 0, gap = t < .35 ? 0 : ease((t - .35) / .3) * 7, crumble = t < .45 ? 0 : (t - .45) / .55;
+      x.globalAlpha = a;
+      const cy = 36, half = (side) => { // one half of the item, losing pixels from the broken edge as it crumbles
+        const X0 = side < 0 ? 24 - 8 - gap + strain : 24 + gap + strain;
+        for (let yy = 0; yy < 10; yy++) for (let xx = 0; xx < 8; xx++) {
+          const edge = side < 0 ? 7 - xx : xx, r = ((xx * 7 + yy * 13 + (side < 0 ? 3 : 11)) % 17) / 17;   // a fixed pattern per pixel
+          if (edge / 8 + r * .5 < crumble * 1.6) continue;
+          const c = yy === 0 || (side < 0 ? xx === 0 : xx === 7) ? '#0b0b12' : yy < 3 ? lt : yy > 7 ? dk : col;
+          box(x, c, X0 + xx, cy - 5 + yy, 1, 1);
+        }
+        if (t < .35 + .05 && t > .3) box(x, '#fffbeb', 23.5, cy - 5, 1, 10);   // the crack flashes
+      };
+      half(-1); half(1);
+      // the bits fall and fade
+      if (crumble > 0) for (let i = 0; i < 18; i++) {
+        const k = (crumble * 1.4 - (i % 6) * .08); if (k <= 0 || k > 1) continue;
+        const side = i % 2 ? 1 : -1, X = 24 + side * (gap + (i * 5 % 7) * .5), Y = cy - 4 + (i * 3 % 9) + k * k * 22, dx = side * k * (2 + i % 4);
+        x.globalAlpha = a * (1 - k); box(x, i % 3 ? col : dk, X + dx, Y, i % 4 ? 1 : 1.5, i % 4 ? 1 : 1.5);
+      }
+      x.globalAlpha = a;
+      // the hands, at the outer ends of the two halves
+      if (!(nice(x, h, 13 - gap + strain, cy - 3, false) && nice(x, h, 35 + gap + strain, cy - 3, true))) { hand(x, h, 10 - gap + strain, cy - 4, false); hand(x, h, 38 + gap + strain, cy - 4, true); }
+      if (t > .33 && t < .5) for (let i = 0; i < 4; i++) sparkle(x, '#fde68a', 24 + M.cos(i * 1.6) * 5, cy + M.sin(i * 1.6) * 5, 1 - (t - .33) / .17);
     } else if (kind === 'loot') {
       const y = 40 - 18 * ease(t * 1.4), a = M.min(1, (1 - t) * 3);
       x.globalAlpha = a; box(x, '#0b0b12', 20.5, y - .5, 7, 7); box(x, '#eab308', 21, y, 6, 6); box(x, '#fde047', 22, y + .5, 3, 1.5); box(x, '#a16207', 23.5, y + 2, 1, 2.5);

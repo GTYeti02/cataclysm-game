@@ -310,6 +310,8 @@
     const p = h ? h.invParse(item) : { name: String(item).replace(/\s*\(.*$/, ''), q: 1 };
     if (h && h.COINRE.test(item)) return { ok: false, why: 'Coins can\'t be broken down.' };
     try { if (h) { const eq = Object.values(h.eqState(c) || {}).filter(Boolean).map(v => h.invParse(v).key); if (eq.includes(p.key) && (p.q || 1) <= eq.filter(k => k === p.key).length) return { ok: false, why: 'Take ' + p.name + ' off first.' }; } } catch (e) {}
+    /* Claude Duet, 2026-12-19 (Jonathan: everything is craftable except what gods drop): a god's relic says so */
+    if (/divine relic|\bgod'?s?\s+(relic|drop)|godslay|dropped by (?:a |the )?god|slain god/i.test(item)) return { ok: false, god: true, why: p.name + ' was left by a god. It can\'t be taken apart, and no recipe makes it.' };
     if (QUEST.test(p.name) && !/^(sealed )?(blueprint|recipe scroll)/i.test(p.name) || /\bgod\b|godly|divine relic|god relic/i.test(item)) return { ok: false, why: p.name + ' can\'t be broken down: it matters to the story, or a god left it behind.' };
     if (/^(sealed )?(blueprint|recipe scroll|schematic)/i.test(p.name)) return { ok: false, why: 'Study a blueprint at the table instead of breaking it.' };
     const lv = skill(c).lv, frac = salvFrac(lv);
@@ -327,12 +329,12 @@
     }
     if (!yields.length) return { ok: false, why: p.name + ' has nothing in it worth taking apart.' };
     if (QUAL.test(p.name) && yields.length) yields[0] = { qty: yields[0].qty + 1, name: yields[0].name };   // fine work gives back a little more
-    return { ok: true, yields, magic: MAGIC.test(item), from, name: p.name, frac };
+    return { ok: true, yields, magic: MAGIC.test(item), from, name: p.name, frac, recipe: r || null };
   }
   async function salvagePlanFor(c, item, g) {
     const h = host(); g = g || (h && h.G());
     let recipes = [];
-    try { if (W.gocBench && W.gocBench._t) recipes = await W.gocBench._t.allRecipes(g); } catch (e) {}
+    try { if (W.gocBench && W.gocBench._t) { recipes = await W.gocBench._t.allRecipes(g); if (W.gocBench._t.combosOf) recipes = recipes.concat(W.gocBench._t.combosOf(c)); } } catch (e) {}
     const D = await data(g.world, h ? h.gmode(g) : 'CORE');
     return salvagePlan(c, item, recipes, D);
   }
@@ -348,10 +350,13 @@
     c.inv = h.invNorm(L.join('; '));
     for (const y of plan.yields) c.inv = h.invAdd(c.inv, y.qty + ' ' + y.name);
     const units = plan.yields.reduce((s, y) => s + y.qty, 0), xp = 3 + 2 * units, lv0 = skill(c).lv, up = addXP(c, xp);
+    // Claude Duet, 2026-12-19: taking it apart teaches its recipe (craft.js learnFrom; magic items and hidden recipes)
+    let lr = { line: '', learned: false };
+    try { if (plan.recipe && W.gocBench && W.gocBench.learnFrom) lr = await W.gocBench.learnFrom(c, plan.recipe); } catch (e) {}
     await saveHero(c);
-    const line = c.name + ' takes ' + (/^[aeiou]/i.test(p.name) ? 'an ' : 'a ') + p.name + ' apart at the bench (Scavenging ' + lv0 + ') and keeps ' + plan.yields.map(y => y.qty + ' ' + y.name).join(', ') + '. +' + xp + ' scavenging XP.' + (up ? '\n' + upLine(c.name, up) : '');
+    const line = c.name + ' takes ' + (/^[aeiou]/i.test(p.name) ? 'an ' : 'a ') + p.name + ' apart at the bench (Scavenging ' + lv0 + ') and keeps ' + plan.yields.map(y => y.qty + ' ' + y.name).join(', ') + '. +' + xp + ' scavenging XP.' + (lr.learned ? '\n' + lr.line : '') + (up ? '\n' + upLine(c.name, up) : '');
     try { await h.post('sys', '🧰 Salvage', line); } catch (e) {}
-    return Object.assign({ line, up }, plan);
+    return Object.assign({ line, up, learned: lr.learned, learnLine: lr.line }, plan);
   }
 
   /* ---------- the hero sheet line ---------- */

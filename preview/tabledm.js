@@ -1181,6 +1181,10 @@ function words(s, n) {
     }
     const town = {
       id: kvOf(x, 'Id'), name: sec.s, mode: kvOf(x, 'Mode'), levels: kvOf(x, 'Levels'), region: kvOf(x, 'Region'),
+      /* Claude Duet, 2026-12-19 (starting areas): climate (cold, hot, wet, temperate, indoor) for packing, what the place
+         draws ("classes; peoples; backgrounds") for the weighted roll, and its opening adventures. */
+      climate: kvOf(x, 'Climate') || 'temperate', draws: kvOf(x, 'Draws').split(';').map(p => p.split(',').map(s => s.trim()).filter(Boolean)),
+      opening: kvOf(x, 'Opening').split(';').map(s => s.trim()).filter(Boolean),
       intro: read, desc: (read.split(/(?<=[.!?])\s+/)[0] || read).trim(),
       safe: boldOf(x, 'Safe zone'), merchants: boldOf(x, 'Merchants').replace(/\.$/, ''), trouble: boldOf(x, 'Trouble'),
       safeZone: true,
@@ -1276,18 +1280,21 @@ function words(s, n) {
   async function geo(world, mode) {
     world = normWorld(world); mode = normMode(mode);
     const ck = 'geo:' + world + mode;
-    if (cache[ck]) return cache[ck];
+    if (cache[ck]) return pickTown(cache[ck]);
     const gb = await geoBooks(world, mode);
     const own = gb.books[GM[world][mode]] || [];
-    const town = (own.map(s => /^Starter Town/.test(s.c || '') && s.s !== s.c ? parseStarterTownSec(s) : null).filter(Boolean))[0] || null;
+    /* Claude Duet, 2026-12-19 (Jonathan: "Make multiple starting areas that is randomized"): every Starter Town section is a
+       starting area. towns[0] is the book's hub; the page rolls one per game and names it in a START AREA line. */
+    const towns = own.map(s => /^Starter Town/.test(s.c || '') && s.s !== s.c ? parseStarterTownSec(s) : null).filter(Boolean);
+    const town = towns[0] || null;
     const areas = parseAreas(own);
     let travel = parseTravelBook(own);
     if (!travel.table.length) travel = parseTravelBook(gb.books[GM[world].CORE] || []);
     let qbooks = own.concat(gb.books[GM[world].CORE] || []);
     try { qbooks = qbooks.concat(await loadBook(PLAYER_BOOK[world][mode])); } catch (e) {}
     const hooks = parseQuestHooks(qbooks);
-    if (town) {
-      town.board = town.board.map(b => {
+    for (const tw of towns) {
+      tw.board = tw.board.map(b => {
         const q = hooks.quests.find(x => x.title === b.title) || null;
         return Object.assign({}, b, q ? { level: q.level, giver: q.giver, hook: q.hook, chapter: q.chapter } : {});
       });
@@ -1298,17 +1305,35 @@ function words(s, n) {
       sub.rumors.forEach(r => modeRumors.push(r.text));
     }
     try { parseQuestHooks(await loadBook(PLAYER_BOOK[world][mode])).rumors.forEach(r => modeRumors.push(r.text)); } catch (e) {}
-    const g = { world, mode, town, areas, travel, rumors: modeRumors, quests: hooks.quests };
+    const g = { world, mode, town, towns, areas, travel, rumors: modeRumors, quests: hooks.quests };
     cache[ck] = g;
+    return pickTown(g);
+  }
+  /* Claude Duet, 2026-12-19 (starting areas): the game's starting area is the town for shops, rumors, the quest board and
+     travel. useTown(world, mode, id) is set from the page's START AREA line at the top of each turn; unknown ids keep the hub. */
+  const CUR_TOWN = {};
+  function townFind(towns, key) {
+    const k = normName(key);
+    return k ? (towns || []).find(t => t.id === key || normName(t.id) === k || normName(t.name) === k) || null : null;
+  }
+  function pickTown(g) {
+    if (g.towns && g.towns.length) g.town = townFind(g.towns, CUR_TOWN[g.world + g.mode]) || g.towns[0];
     return g;
   }
+  function useTown(world, mode, id) { CUR_TOWN[normWorld(world) + normMode(mode)] = id || ''; }
+  function startAreaOf(prompt) { return ((String(prompt || '').match(/^START AREA: ([a-z0-9-]+)/m) || [])[1] || ''); }
   function areaOf(g, id) {
     const n = normName(id);
     return (g.areas || []).find(a => a.id === id) || (g.areas || []).find(a => normName(a.name) === n) || null;
   }
-  async function starterTown(world, mode) {
+  async function starterTown(world, mode, pick) {
     const g = await geo(world, mode);
-    return g.town ? Object.assign({ world: g.world, bookMode: g.mode }, g.town) : null;
+    const t = (pick && townFind(g.towns, pick)) || g.town; /* Claude Duet, 2026-12-19: pick = a starting area's id */
+    return t ? Object.assign({ world: g.world, bookMode: g.mode }, t) : null;
+  }
+  async function startTowns(world, mode) {
+    const g = await geo(world, mode);
+    return (g.towns || []).map(t => Object.assign({ world: g.world, bookMode: g.mode }, t));
   }
   function areaSummary(a, mons, level) {
     const lookup = nm => findNamed(mons, nm);
@@ -2360,6 +2385,7 @@ function words(s, n) {
 
   async function godDM(prompt, tools) {
     const world = worldOf(prompt);
+    try { useTown(world, modeOf(prompt), startAreaOf(prompt)); } catch (e) {} /* Claude Duet, 2026-12-19: starting areas */
     const mode = modeOf(prompt);
     const style = styleOf(prompt);
     const danger = dangerOf(prompt);
@@ -2720,6 +2746,7 @@ function words(s, n) {
 
   async function tableDM(prompt, tools) {
     const world = worldOf(prompt);
+    try { useTown(world, modeOf(prompt), startAreaOf(prompt)); } catch (e) {} /* Claude Duet, 2026-12-19: starting areas */
     const mode = modeOf(prompt);
     const opening = /Open the campaign with this adventure:/.test(prompt);
     const advName = opening ? ((prompt.match(/Open the campaign with this adventure: ([^.]+)/) || [])[1] || 'the road') : '';
@@ -3080,6 +3107,7 @@ function words(s, n) {
       /* The books name the opening hub for each world and mode (Mossgate, Guild Row, the Lobby, the Gate Hall...). Use it
          instead of whatever settlement the page picked, so Dungeon Dive opens in its hub and not in a generic village. */
       try {
+        if (!startAreaOf(prompt)) useTown(world, mode, townM[1].trim()); /* Claude Duet, 2026-12-19: a starting area named by the page */
         const gt = await geo(world, mode);
         if (gt && gt.town && gt.town.name) st.town = { name: gt.town.name, desc: gt.town.desc || st.town.desc, merch: gt.town.merchants || st.town.merch, trouble: gt.town.trouble || st.town.trouble, hub: true };
       } catch (e) {}
@@ -4693,11 +4721,11 @@ function words(s, n) {
     return c.p === 'local' || !!(c.key && String(c.key).length > 8);
   };
   /* Public API for the page (Claude renders it; Grok owns the data and rules).
-     starterTown(world, mode) -> town; localMap(world, mode, party?) -> areas; areaFight(world, mode, areaId, party, {boss});
+     starterTown(world, mode, areaId?) -> town; startTowns(world, mode) -> every starting area; useTown(world, mode, areaId); localMap(world, mode, party?) -> areas; areaFight(world, mode, areaId, party, {boss});
      travelLeg(world, mode, from, to, party) -> {rolls, encounter|null}; bossMapDrop(world, mode, areaId) -> hidden map;
      harvestSpot(spot, total) -> {ok, rows}; shopQuote(world, mode, text, 'buy'|'sell', qty); townRumor(world, mode).
      mode is CORE (Classic), ASC (Ascension) or DIVE (Dungeon Dive). */
-  window.gocTown = { starterTown, localMap, areaFight, travelLeg, bossMapDrop, harvestSpot, shopQuote, townRumor, normMode };
+  window.gocTown = { starterTown, startTowns, useTown, localMap, areaFight, travelLeg, bossMapDrop, harvestSpot, shopQuote, townRumor, normMode };
   window.gocTown.diveFloors = (world) => DIVE_FLOORS.map(f => f ? (normWorld(world) === 'P' ? f[1] : f[0]) : null); // Claude Duet, 2026-12-17 (world map): floor names for the Dive ladder
   /* Claude Duet, 2026-12-16 (leftover playtest bugs): the inventory's "Open it" on a loot box, cache or chest with no listed
      contents. rollHoard(world, cr) is the same hoard roll the Table DM uses; magicItem(world, 'weapon'|'wondrous', rarity) picks

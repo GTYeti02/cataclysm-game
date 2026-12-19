@@ -89,7 +89,14 @@
     if (out.length) CACHE[key] = out;
     return out;
   }
-  const knows = (c, r) => r.kind === 'bench' || r.kind === 'item' || r.kind === 'trophy' || (r.kind === 'workshop' && isArt(c)) || (r.kind === 'hidden' && skill(c).known.some(n => nn(n) === nn(r.name)));
+  /* Learned recipes (Claude Duet, 2026-12-19, Jonathan: "make something that you can salvage or take apart to learn the recipe").
+     Plain gear, supplies, tech, bench and trophy recipes stay known to everyone, as the books say. Magic item recipes (the four
+     "Magic Items" sections of Item Recipes) and hidden recipes have to be learned: take one of the item apart (Salvage), study
+     a blueprint, or find the mix by experiment. A hero who has already made one keeps it. Learned names go in c.craft.known. */
+  const MAGICCAT = /^magic items\b/i;
+  const needsLearn = r => !!r && (r.kind === 'hidden' || (r.kind === 'item' && MAGICCAT.test(r.cat || '')));
+  const learned = (c, r) => { const k = skill(c); return k.known.some(n => nn(n) === nn(r.name)) || !!k.made[r.name]; };
+  const knows = (c, r) => r.kind === 'bench' || r.kind === 'combo' || r.kind === 'trophy' || (r.kind === 'item' && (!needsLearn(r) || learned(c, r))) || (r.kind === 'workshop' && isArt(c)) || (r.kind === 'hidden' && learned(c, r));
 
   /* ---------- the hero's materials ---------- */
   // gear the books name plainly, but the Machine Age kit renames (a dagger is a Shiv, a shield a Stop-sign shield)
@@ -161,7 +168,7 @@
     const art = isArt(c);
     let best = null;
     for (const r of list) {
-      if (r.kind !== 'hidden' || knows(c, r) || r.units > grid.n) continue;
+      if (!needsLearn(r) || knows(c, r) || r.units > grid.n) continue;
       const k = closeness(mix, r, P);
       const score = k.inR / Math.max(k.total, r.units);
       if (!best || score > best.score) best = Object.assign({ score, r }, k);
@@ -175,7 +182,7 @@
 
   // three failed experiments in a row: the bench master points at one material of the closest unknown recipe that fits the grid
   function benchTip(c, mix, list, P, grid) {
-    const pool = list.filter(r => r.kind === 'hidden' && !knows(c, r) && r.units <= grid.n);
+    const pool = list.filter(r => needsLearn(r) && !knows(c, r) && r.units <= grid.n);
     if (!pool.length) return '';
     let bestR = null, bs = -1;
     for (const r of pool) { const k = closeness(mix, r, P), sc = k.inR / Math.max(k.total, r.units) + Math.random() * 0.01; if (sc > bs) { bs = sc; bestR = r; } }
@@ -242,7 +249,7 @@
     const k = skill(c), grid = gridOf(k.lv);
     if (r.units > grid.n) return { stop: r.name + ' needs ' + r.units + ' squares; your grid has ' + grid.n + '. Crafting level ' + lvForUnits(r.units) + ' unlocks it.' };
     if (makeable(c, r) <= 0) return { stop: 'Out of materials for ' + r.name + ' (needs ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' };
-    const exp = !!opts.experiment, R = roll(c, r, { experiment: exp, adv: exp && isArt(c), dis: where && where.dis });
+    const exp = !!opts.experiment, inv = !!opts.invent, R = roll(c, r, { experiment: exp, adv: (exp || inv) && isArt(c), dis: where && where.dis });
     let line, up = 0, made = false;
     const Q = qualityOf(c, r, R);
     if (R.ok) {
@@ -250,15 +257,22 @@
       k.made[r.name] = (k.made[r.name] || 0) + 1; k.failRun = 0;
       let xp = r.dc + 2 * Math.min(24, r.hours);
       if (exp) { k.known.push(r.name); xp += 2 * r.dc; }
+      let fresh = false;
+      if (inv) { fresh = remember(c, r); if (fresh) xp += r.dc; }
       up = addXP(c, xp);
-      line = exp
+      recipeEvent(c, r, inv ? (fresh ? 'invented' : 'made') : exp ? 'discovered' : 'made');
+      line = inv
+        ? c.name + ' combines ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' and makes ' + (fresh ? 'something new: ' : '') + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + '! (' + R.txt + ', ' + r.hours + ' h). ' + (fresh ? 'It is in the crafting list as one of ' + c.name + "'s inventions now. " : '') + '+' + xp + ' crafting XP.'
+        : exp
         ? c.name + ' experiments at the table and it works: ' + r.name + '! A new recipe, learned for good (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.'
         : c.name + ' makes ' + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
       if (Q.tier) line += ' ' + (Q.tier === 'Masterwork' ? '✨ Masterwork: ' + (Q.qk === 'weapon' ? '+1 to attack and damage.' : Q.qk === 'armor' ? '+1 to AC, and it fits like a glove.' : 'it heals or hurts 4 more.') : '⭐ Fine work: ' + (Q.qk === 'weapon' ? '+1 to attack rolls.' : Q.qk === 'armor' ? 'fitted, so no Strength need and no Stealth disadvantage.' : 'it heals or hurts 2 more.'));
     } else {
       if (exp) { k.near.push({ mix: r.mats.map(m => m.qty + ' ' + m.name).join('; '), hint: 'This mix is a real recipe. The check failed; try it again.' }); if (k.near.length > 12) k.near.shift(); }
       up = addXP(c, 2);
-      line = exp
+      line = inv
+        ? c.name + ' tries to combine ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' for ' + r.hours + ' h, and it falls apart in their hands (' + R.txt + '). The materials are kept. +2 crafting XP.'
+        : exp
         ? c.name + ' works the mix for ' + r.hours + ' h. It almost holds, and then it doesn\'t (' + R.txt + '). That mix is something real: try it again. The materials are kept. +2 crafting XP.'
         : c.name + ' works on ' + r.name + ' for ' + r.hours + ' h, but it does not come together (' + R.txt + '). The materials are kept. +2 crafting XP.';
     }
@@ -272,7 +286,7 @@
     const sealed = /^sealed (blueprint|recipe scroll)/i.test(p.name);
     let r = null;
     if (sealed) {
-      const pool = list.filter(x => x.kind === 'hidden' && !knows(c, x));
+      const pool = list.filter(x => needsLearn(x) && !knows(c, x));
       const fit = pool.filter(x => x.units <= grid.n);
       const from = fit.length ? fit : pool;
       r = from.length ? from[Math.floor(Math.random() * from.length)] : null;
@@ -287,7 +301,7 @@
     let line;
     if (!r) { c.inv = invAdd(c.inv, '25 gp'); line = c.name + ' breaks the seal: a recipe ' + c.name + ' already knows. The bench master buys the paper for 25 gp.'; }
     else {
-      if (r.kind === 'hidden') k.known.push(r.name);
+      if (needsLearn(r) && !k.known.some(n => nn(n) === nn(r.name))) k.known.push(r.name);
       const xp = 10 + r.dc, up = addXP(c, xp);
       line = c.name + ' studies the ' + (sealed ? 'sealed ' : '') + (/scroll/i.test(p.name) ? 'scroll' : 'blueprint') + ' for an hour and learns ' + r.name + ' (' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' +
         (r.units > grid.n ? ' It needs ' + r.units + ' squares, so it waits for crafting level ' + lvForUnits(r.units) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '');
@@ -298,23 +312,226 @@
   }
   const isBlueprint = t => /^(sealed )?(blueprint|recipe scroll|schematic)\b/i.test(invParse(t).name);
 
+  /* ---------- learning a recipe by taking the item apart (Claude Duet, 2026-12-19) ---------- */
+  // called by gather.js after a salvage: { line, learned } (line is '' when there is nothing to say)
+  async function learnFrom(c, r) {
+    if (!r) return { line: '', learned: false };
+    const k = skill(c);
+    if (r.kind === 'workshop' && !isArt(c)) return { line: 'Only an artificer can learn ' + r.name + ' from its parts.', learned: false };
+    if (knows(c, r)) return { line: 'Its recipe (' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ') is already in ' + c.name + "'s crafting list.", learned: false };
+    k.known.push(r.name); recipeEvent(c, r, 'learned');
+    const xp = 10 + r.dc, up = addXP(c, xp), grid = gridOf(k.lv);
+    await saveHero(c);
+    return { learned: true, up, line: '📜 ' + c.name + ' learns the recipe for ' + r.name + ': ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + '. It is in the crafting list now.' +
+      (r.units > grid.n ? ' It needs ' + r.units + ' squares, so it waits for crafting level ' + lvForUnits(r.units) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '') };
+  }
+  // Material tag and recipe for one item, for the item sheet: { god, recipe, known, uses:[names], n }
+  const GODRE = /divine relic|\bgod'?s?\s+(relic|drop)|godslay|dropped by (?:a |the )?god|slain god/i;
+  const isGodItem = t => GODRE.test(String(t || ''));
+  const baseOf = n => String(n || '').replace(/^(fine|masterwork)\s+/i, '').replace(/\s*\+\d+\s*$/, '').trim();
+  async function itemInfo(g, c, item) {
+    const p = invParse(item), name = p.name, list = withCombos(await allRecipes(g), c);
+    if (isGodItem(item)) return { god: true, recipe: null, known: false, uses: [], n: 0 };
+    const recipe = list.find(r => nn(r.name) === nn(baseOf(name))) || null;
+    const ik = matKey(name), uses = list.filter(r => r.mats.some(m => fits(m.key, ik, name)));
+    uses.sort((a, b) => (knows(c, b) ? 1 : 0) - (knows(c, a) ? 1 : 0) || a.dc - b.dc);
+    return { god: false, recipe, known: !!recipe && knows(c, recipe), learnable: needsLearn(recipe), uses: uses.map(r => r.name), n: uses.length };
+  }
+  // the material keys of this age and mode, once its recipes are loaded (for the 🧩 mark on inventory tiles); null until then
+  function matSet(g) {
+    if (!g) return null;
+    const L = CACHE[g.world + '/' + gmode(g)];
+    if (!L) { try { allRecipes(g).catch(() => {}); } catch (e) {} return null; }
+    if (L._mats) return L._mats;
+    const keys = new Set(); for (const r of L) for (const m of r.mats) keys.add(m.key);
+    Object.defineProperty(L, '_mats', { value: { keys, has: (name) => { const k = matKey(baseOf(name)); if (keys.has(k)) return true; for (const m of keys) if (fits(m, k, name)) return true; return false; } } });
+    return L._mats;
+  }
+
+  /* ---------- combining anything (Claude Duet, 2026-12-19, Jonathan: "I want more items and more craftables... They can make their
+     own items with basically unlimited potential. Figure out a way to basically combine almost everything. Even if it's stupid").
+     Any mix on the grid that no recipe matches now makes something: an invention built from what went in. Each item gives traits
+     (elements from its name and stats, a form: weapon, armor, shield, drink, food, light, tool, gem or plain stuff, and a worth
+     from its recipe value or the material catalog). The strongest form decides what comes out, the elements give it a power,
+     the total worth sets its tier (and so the check), and odd company (bread on a sword) gives it a quirk. The result comes
+     from the mix itself (a seeded roll on the mix and the age), so the same mix always makes the same thing, for every hero.
+     A made invention is learned: it joins that hero's recipes as "My inventions" (c.craft.combos) and can be made again.
+     Hand-made recipes always win: a mix that matches one makes that instead. Gods' relics can go in, but what comes out is
+     never more than very rare and is never a relic. Inventions sell for less than their parts, so combining is not a gold mine. */
+  const ELEM = [
+    ['fire', /fire|flame|ember|burn|ash|fuel|oil|coal|magma|blaze|heat|smold|scorch|pyre|cinder|phoenix|chili|pepper/i, ['Smoldering', 'Scorching', 'Ember-Kissed', 'Blazing'], 'fire'],
+    ['cold', /ice|frost|cold|snow|chill|frozen|glacier|winter|rime|hail/i, ['Frostbitten', 'Rimed', 'Chilling', 'Glacial'], 'cold'],
+    ['lightning', /shock|lightning|storm|\barc\b|spark|battery|volt|charge|electr|copper|lithium|coil|thunderbird|tesla/i, ['Crackling', 'Sparking', 'Storm-Wired', 'Arcing'], 'lightning'],
+    ['acid', /acid|corros|slime|bile|ooze|caustic|vinegar/i, ['Corroded', 'Sizzling', 'Caustic', 'Dripping'], 'acid'],
+    ['poison', /poison|venom|toxin|toxic|gland|spore|\brad|fung|mushroom|sting|blight|rot\b/i, ['Venomous', 'Toxic', 'Festering', 'Sickly'], 'poison'],
+    ['radiant', /holy|radiant|\bsun|light\b|blessed|halo|gold|saint|sacred|dawn|prayer|jade/i, ['Hallowed', 'Gleaming', 'Sunlit', 'Shining'], 'radiant'],
+    ['necrotic', /bone|grave|death|necro|shadow|ghost|soul|blood|skull|corpse|wraith|crypt|tomb/i, ['Grave-Touched', 'Bone-Bound', 'Shadowed', 'Haunted'], 'necrotic'],
+    ['psychic', /mind|dream|psych|brain|memory|whisper|eye\b|thought/i, ['Dreaming', 'Whispering', 'Mind-Bent', 'Staring'], 'psychic'],
+    ['thunder', /thunder|boom|explos|powder|blast|bomb|grenade|drum|roar/i, ['Booming', 'Rumbling', 'Thundering', 'Loud'], 'thunder'],
+    ['force', /force|\bqi\b|spirit|beast core|core\b|arcane|mana|essence|rune|talisman|crystal/i, ['Humming', 'Thrumming', 'Qi-Bright', 'Resonant'], 'force']
+  ];
+  const FORM = [
+    ['weapon', t => WEPRE.test(t) || /\b(weapon|melee|ranged)\b|\d+d\d+ (slashing|piercing|bludgeoning)/i.test(t)],
+    ['shield', t => /\bshield|buckler\b/i.test(t)],
+    ['armor', t => ARMRE.test(t)],
+    ['drink', t => /\b(potions?|pills?|salves?|elixirs?|tonics?|draughts?|stim-?packs?|stims?|serums?|brews?|tea|medicines?|antidotes?|antitoxin|vials?|flasks?)\b/i.test(t)],
+    ['food', t => /\b(food|rations?|bread|loaf|meat|fruits?|soup|noodles?|jerky|cheese|eggs?|rice|buns?|cakes?|pies?|stew|candy|snacks?|apples?|dumplings?)\b/i.test(t)],
+    ['light', t => /torch|lamp|lantern|candle|flare|glowstick|flashlight/i.test(t)],
+    ['gem', t => /gem|jewel|ruby|sapphire|emerald|diamond|pearl|jade|crystal|ring\b|amulet|locket|necklace|pendant/i.test(t)],
+    ['tool', t => /tool|kit\b|rope|crowbar|hammer|pick\b|wrench|goggles|lens|mask|scope|drone|device|gadget|implant/i.test(t)]
+  ];
+  const QUIRKS = ['It hums when nobody is looking.', 'It smells faintly of soup.', 'It squeaks every time it does its job.', 'It is warm to the touch, always.',
+    'It leaves a trail of glitter you can never fully clean up.', 'It insists, quietly, that it is a hat.', 'Small animals follow it around.',
+    'It gets slightly heavier when you lie.', 'It tastes like copper, if you lick it. Why would you lick it.', 'It sneezes. Nobody knows how.',
+    'Once a day it whistles the first four notes of a song nobody remembers.', 'It looks a little embarrassed about what it is made of.',
+    'It is sticky in a way that never comes off on your hands.', 'It glows a soft green when someone nearby is hungry.',
+    'It refuses to be put down on the floor and falls over sideways instead.', 'Merchants look at it and then at you, for a long time.',
+    'It rattles. You have checked. There is nothing loose inside.', 'Birds land on it.', 'It makes your other gear look nervous.', 'Every so often it burps out a little smoke.'];
+  const SILLY = ['Questionable', 'Improbable', 'Lopsided', 'Suspicious', 'Ill-Advised', 'Bewildering', 'Unlikely', 'Haphazard'];
+  const TIERN = ['odd', 'uncommon', 'rare', 'very rare', 'legendary'];
+  const tierOf = gp => gp >= 30000 ? 4 : gp >= 6000 ? 3 : gp >= 1000 ? 2 : gp >= 100 ? 1 : 0;
+  function seeded(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return () => { h ^= h << 13; h >>>= 0; h ^= h >> 17; h ^= h << 5; h >>>= 0; return (h % 100000) / 100000; }; }
+  const cap1 = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+  // traits of one pack item: { name, form, elems:{}, gp, god, dice, kind }
+  function traitsOf(x, list, D) {
+    const raw = String(x.raw || x.name), name = x.name, t = name + ' ' + raw, god = isGodItem(raw);
+    const r = list.find(rr => nn(rr.name) === nn(baseOf(name)));
+    const mat = D && D.matBy ? D.matBy[matKey(name)] : null;
+    let gp = r ? r.gp : mat ? mat.gp : 0;
+    if (!gp) { const m = raw.match(/(\d[\d,]*)\s*gp/i); gp = m ? +m[1].replace(/,/g, '') : /legendary/i.test(raw) ? 30000 : /very rare/i.test(raw) ? 8000 : /\brare\b/i.test(raw) ? 1500 : /uncommon|magic/i.test(raw) ? 300 : 5; }
+    if (god) gp = Math.min(gp || 20000, 20000);
+    const elems = {}; for (const [k, re] of ELEM) if (re.test(t) || (mat && re.test(mat.type || ''))) elems[k] = 1;
+    let form = 'stuff'; for (const [f, test] of FORM) if (test(t)) { form = f; break; }
+    if (mat && form === 'stuff') form = 'material';
+    const dice = ((raw + ' ' + (r ? r.note : '')).match(/\b(\d+d\d+)\s+(slashing|piercing|bludgeoning)\b/i) || []);
+    return { name: baseOf(name), form, elems, gp, god, dice: dice[1] ? dice[1] + ' ' + dice[2].toLowerCase() : '', ac: +(((raw + ' ' + (r ? r.note : '')).match(/\bAC\s*(\d+)/i) || [])[1] || 0), r };
+  }
+  // what a mix makes: a recipe-shaped object (kind 'combo'), or null when fewer than two things are on the grid
+  function invent(g, mix, P, list, D) {
+    const units = Object.values(mix).reduce((s, n) => s + n, 0); if (units < 2) return null;
+    const sig = mixSig(mix), rnd = seeded((g.world || 'T') + '|' + sig), pick = a => a[Math.floor(rnd() * a.length) % a.length];
+    const parts = Object.keys(mix).map(k => { const x = P.find(p => p.key === k) || { key: k, name: k, raw: k }; return Object.assign(traitsOf(x, list, D), { key: k, qty: mix[k] }); });
+    const forms = {}; for (const p of parts) forms[p.form] = (forms[p.form] || 0) + p.qty;
+    const order = ['weapon', 'shield', 'armor', 'drink', 'food', 'light', 'gem', 'tool', 'material', 'stuff'];
+    let out = order.find(f => forms[f]) || 'stuff';
+    if ((out === 'material' || out === 'stuff') && Object.keys(forms).length) out = 'charm';
+    const base = parts.filter(p => p.form === out || (out === 'charm')).sort((a, b) => b.gp - a.gp)[0] || parts[0];
+    const others = parts.filter(p => p !== base);
+    const eCount = {}; for (const p of parts) for (const e of Object.keys(p.elems)) eCount[e] = (eCount[e] || 0) + p.qty;
+    let elems = Object.keys(eCount).sort((a, b) => eCount[b] - eCount[a] || a.localeCompare(b));
+    if (!elems.length) elems = [pick(ELEM)[0]];
+    const E1 = ELEM.find(e => e[0] === elems[0]), E2 = elems[1] ? ELEM.find(e => e[0] === elems[1]) : null;
+    const worth = parts.reduce((s, p) => s + p.gp * p.qty, 0), god = parts.some(p => p.god);
+    let tier = Math.min(tierOf(worth), god ? 3 : 4); if (units >= 3 && tier < 1 && worth >= 40) tier = 1;
+    const silly = Object.keys(forms).length >= 3 || (forms.food && (forms.weapon || forms.armor || forms.shield)) || (forms.drink && forms.armor);
+    const quirk = silly || rnd() < .35 ? pick(QUIRKS) : '';
+    // the name: adjective from the main element, a part from the second thing, the base item's noun
+    const GENERIC = /^(bundles?|sheets?|spools?|jars?|tins?|planks?|cords?|shards?|packs?|scraps?|chunks?|vials?|pieces?|bits?|lumps?|bags?|bottles?)$/i;
+    const wordOf = n => { const w = String(n).split(/\s+of\s+/i)[0].split(/\s+/).filter(Boolean); const last = w[w.length - 1] || n; return cap1((GENERIC.test(last) && w.length > 1 ? w[0] : last).replace(/s$/, '')); };
+    const adj = pick(E1[2]), part = others.length ? wordOf(others.sort((a, b) => b.qty - a.qty)[0].name) : '';
+    const JOIN = { weapon: ['Hilted', 'Bound', 'Studded', 'Wrapped'], armor: ['Lined', 'Plated', 'Stitched', 'Studded'], shield: ['Faced', 'Rimmed', 'Studded'], drink: ['Infused', 'Steeped', 'Laced'], food: ['Stuffed', 'Glazed', 'Crusted'] };
+    const noun = out === 'charm' ? pick(['Charm', 'Trinket', 'Contraption', 'Doohickey', 'Fetish', 'Gizmo', 'Bauble', 'Knickknack']) : out === 'drink' ? (/pill/i.test(base.name) ? 'Pill' : pick(['Tonic', 'Brew', 'Draught', 'Concoction'])) : out === 'food' ? pick(['Snack', 'Stew', 'Ration', 'Bite', 'Loaf']) : base.name;
+    const name = (silly ? pick(SILLY) + ' ' : '') + adj + ' ' + (part && out !== 'charm' && nn(part) !== nn(noun) ? part + '-' + pick(JOIN[out] || ['Bound', 'Fused', 'Wired', 'Laced']) + ' ' : part && out === 'charm' ? part + ' ' : '') + noun;
+    // what it does, by form and tier (bonuses stay small: +1 at rare, +2 at very rare, +3 legendary)
+    const dmg = ['1', '1d4', '1d6', '2d6', '3d6'][tier], plus = [0, 0, 1, 2, 3][tier], el = E1[3], el2 = E2 ? E2[3] : '';
+    let stat;
+    if (out === 'weapon') stat = (base.dice || '1d6 bludgeoning, improvised') + ', plus ' + dmg + ' ' + el + (plus ? ', +' + plus + ' to attack and damage' : '');
+    else if (out === 'armor') stat = 'AC ' + Math.max(11, base.ac || 12) + (plus ? ' +' + plus : '') + (tier >= 1 ? ', resistance to ' + el + ' damage' : '') + (tier === 0 ? ', and you smell of ' + el + ' a little' : '');
+    else if (out === 'shield') stat = '+' + (2 + Math.max(0, plus - 1)) + ' AC' + (tier >= 1 ? ', resistance to ' + el + ' damage while held' : '');
+    else if (out === 'drink' || out === 'food') stat = (tier ? 'regains ' + ['', '2d4 + 2', '4d4 + 4', '8d4 + 8', '10d4 + 20'][tier] + ' hit points' : 'regains 1d4 hit points') + ' and for 1 hour resistance to ' + el + ' damage' + (el2 ? ', but you burp ' + el2 + ' sparks' : '');
+    else if (out === 'light') stat = 'sheds ' + el + '-coloured light 30 feet; ' + (tier ? 'once per long rest a flash: ' + dmg + ' ' + el + ' to one creature within 10 feet' : 'it never needs fuel');
+    else if (out === 'gem') stat = 'worn: resistance to ' + el + ' damage' + (tier >= 2 ? ', and +' + Math.max(1, plus) + ' to saving throws against it' : '') + (tier === 0 ? ' for 1 minute a day' : '');
+    else if (out === 'tool') stat = 'advantage on checks made with it' + (tier ? '; once per long rest it deals ' + dmg + ' ' + el + ' when it goes wrong on purpose' : ', when it feels like it');
+    else stat = 'once per long rest: ' + (tier ? dmg + ' ' + el + ' to a creature within 30 feet, or resistance to ' + el + ' for 1 minute' : 'a puff of ' + el + ' that does nothing much, but looks great');
+    const tierWord = TIERN[tier] + (tier ? ' magic' : '') + ' invention';
+    const full = name + ' (' + tierWord + ': ' + stat + (quirk ? '. ' + quirk.replace(/\.$/, '') : '') + ')';
+    const ability = out === 'weapon' && /finesse|bow|sling|dart|whip|dagger|shiv|ranged/i.test(base.name + ' ' + base.dice) ? 'Dexterity' : out === 'drink' || out === 'food' ? 'Wisdom' : out === 'weapon' || out === 'armor' || out === 'shield' ? 'Strength' : 'Intelligence';
+    const gp = Math.max(1, Math.round(worth * .8));
+    return { name, full, note: tierWord + ': ' + stat + (quirk ? '. ' + quirk.replace(/\.$/, '') : ''), ability, dc: Math.min(25, 10 + 2 * tier + Math.floor(units / 3)), hours: Math.max(1, Math.round(1 + tier * 2 + units / 2)),
+      value: gp.toLocaleString('en-US') + ' gp', gp, kind: 'combo', cat: 'My inventions', sig, tier, out, silly: !!silly,
+      mats: parts.map(p => ({ qty: p.qty, name: p.name, key: p.key })), units };
+  }
+  // a hero's own inventions as recipes
+  function combosOf(c) {
+    const k = skill(c); k.combos = k.combos && typeof k.combos === 'object' ? k.combos : {};
+    return Object.values(k.combos).filter(x => x && x.name && Array.isArray(x.mats)).map(x => Object.assign({}, x, { kind: 'combo', cat: 'My inventions', units: x.mats.reduce((s, m) => s + m.qty, 0) }));
+  }
+  const withCombos = (list, c) => c ? list.concat(combosOf(c)) : list;
+  function remember(c, r) {
+    const k = skill(c); k.combos = k.combos && typeof k.combos === 'object' ? k.combos : {};
+    if (k.combos[r.sig]) return false;
+    const keys = Object.keys(k.combos); if (keys.length >= 200) delete k.combos[keys[0]];
+    k.combos[r.sig] = { name: r.name, full: r.full, note: r.note, ability: r.ability, dc: r.dc, hours: r.hours, value: r.value, gp: r.gp, sig: r.sig, tier: r.tier, mats: r.mats };
+    return true;
+  }
+  // tell anything listening (the profile's Codex, when it is there) that a recipe was made, learned or invented
+  function recipeEvent(c, r, how) { try { W.dispatchEvent(new CustomEvent('goc:recipe', { detail: { hero: c && c.name, heroId: c && c.id, name: r.name, kind: r.kind, how } })); } catch (e) {} }
+
+  /* ---------- the salvage effect (Claude Duet, 2026-12-19, Jonathan: "Salvage uses up the item. Make an animation for that from
+     the hero and make the screen shake and the item disintegrate"): the item's icon breaks into its own pixels, which drift and
+     fall away (about a second), the sheet shakes, the phone buzzes, and the hero's card pulls it apart (emotes.js 'salvage').
+     Reduced motion in the device settings turns the crumble and the shake off. */
+  const calm = () => { try { return !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
+  function iconColor(svg) {
+    const n = {}; if (!svg) return '';
+    svg.querySelectorAll('rect[fill]').forEach(r => { const f = String(r.getAttribute('fill')).slice(0, 7).toLowerCase(), v = parseInt(f.slice(1), 16); if (!/^#[0-9a-f]{6}$/.test(f) || ((v >> 16) + (v >> 8 & 255) + (v & 255)) < 90) return; n[f] = (n[f] || 0) + (+r.getAttribute('width') || 1); });
+    return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+  }
+  function crumble(svg) {
+    if (!svg || calm() || !W.document) return;
+    const r = svg.getBoundingClientRect(); if (!r.width) return;
+    const cl = svg.cloneNode(true); cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); const SW = 24, SH = 22; cl.setAttribute('width', SW); cl.setAttribute('height', SH);
+    svg.style.visibility = 'hidden';
+    const img = new Image();
+    img.onload = () => {
+      const c0 = document.createElement('canvas'); c0.width = SW; c0.height = SH; const g0 = c0.getContext('2d'); g0.drawImage(img, 0, 0, SW, SH);
+      let d; try { d = g0.getImageData(0, 0, SW, SH).data; } catch (e) { return; }
+      const pts = [];
+      for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) { const i = (y * SW + x) * 4; if (d[i + 3] > 60) pts.push({ x, y, c: 'rgb(' + d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ')', vx: (Math.random() - .5) * 2.4, vy: -Math.random() * 1.6, wait: (1 - x / SW) * 260 + Math.random() * 240 }); }
+      const px = r.width / SW, pad = 70, cv = document.createElement('canvas');
+      cv.width = Math.ceil(r.width + pad * 2); cv.height = Math.ceil(r.height + pad * 2);
+      cv.style.cssText = `position:fixed;left:${r.left - pad}px;top:${r.top - pad}px;width:${cv.width}px;height:${cv.height}px;pointer-events:none;z-index:95`;
+      document.body.appendChild(cv);
+      const x = cv.getContext('2d'), t0 = performance.now(), D = 1100;
+      const step = now => {
+        const t = now - t0; x.clearRect(0, 0, cv.width, cv.height);
+        if (t > D + 520) { cv.remove(); return; }
+        for (const p of pts) {
+          const e = Math.max(0, Math.min(1, (t - p.wait) / D));
+          x.globalAlpha = 1 - e; x.fillStyle = p.c;
+          x.fillRect(pad + p.x * px + p.vx * e * 34, pad + p.y * px + p.vy * e * 30 + 46 * e * e, Math.max(1, px * (1 - e * .5)), Math.max(1, px * (1 - e * .5)));
+        }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(cl));
+  }
+  function shake(el) {
+    try { navigator.vibrate && navigator.vibrate([18, 40, 30]); } catch (e) {}
+    if (!el || calm() || !el.animate) return;
+    try { el.animate([{ translate: '0 0' }, { translate: '-7px 2px' }, { translate: '6px -2px' }, { translate: '-5px 1px' }, { translate: '4px 0' }, { translate: '-2px 0' }, { translate: '0 0' }], { duration: 460, easing: 'ease-out' }); } catch (e) {}
+  }
+
   /* ---------- salvage, journal and town orders (Claude Duet, 2026-12-14, crafting everything) ---------- */
   const QUALRE = /^(fine|masterwork)\s+/i;
   async function salvageHTML(g, c, where, list) {
-    const GA = W.gocGather;
+    const GA = W.gocGather, art0 = isArt(c);
     if (!GA) return '<p class="muted">Salvage is not ready in this game.</p>';
     let D = null; try { D = await GA.data(g.world, gmode(g)); } catch (e) {}
     const items = gItems(c).filter(t => t && !COINRE.test(t));
     const rows = items.map(t => ({ t, p: GA.salvagePlan(c, t, list, D) }));
+    if (UI.salvFocus) { const i = rows.findIndex(x => x.t === UI.salvFocus); if (i > 0) rows.unshift(rows.splice(i, 1)[0]); }
     const ok = rows.filter(x => x.p.ok), no = rows.filter(x => !x.p.ok);
+    const teaches = x => x.p.recipe && !knows(c, x.p.recipe) && !(x.p.recipe.kind === 'workshop' && !art0);
     const sk = GA.skill(c), pct = Math.round(100 * GA.salvFrac(sk.lv));
     const conf = UI.salvConfirm;
-    return `<p class="muted" style="font-size:13px;margin:6px 0">Break a pack item into parts. Crafted gear gives back about ${pct}% of its recipe at Scavenging level ${sk.lv}; other gear goes by the salvage table. Equipped gear, coins and story items stay whole.</p>
+    return `<p class="muted" style="font-size:13px;margin:6px 0">Take a pack item apart. It is used up: crafted gear gives back about ${pct}% of its recipe at Scavenging level ${sk.lv}, other gear goes by the salvage table, and if you don't know its recipe yet you learn it. Equipped gear, coins, story items and gods' relics stay whole.</p>
       ${where.ok ? '' : '<p class="bnwhere bad">Salvage needs the crafting table, or tools out in the field.</p>'}
       <div class="bnrecs">${ok.map(x => { const nm = invParse(x.t).name, q = invParse(x.t).q || 1, isC = conf === x.t;
-        return `<div class="bnrec ${isC ? 'ok' : ''}"><span class="bnrn">${icon(nm, 22)} <b>${esc(nm)}</b>${q > 1 ? ` <span class="bnhave">×${q}</span>` : ''}${x.p.magic ? ' <span class="bntag">magic</span>' : ''}</span>
+        return `<div class="bnrec ${isC ? 'ok' : ''}"><span class="bnrn">${icon(nm, 22)} <b>${esc(nm)}</b>${q > 1 ? ` <span class="bnhave">×${q}</span>` : ''}${x.p.magic ? ' <span class="bntag">magic</span>' : ''}${teaches(x) ? ' <span class="bntag bnlearn">📜 teaches its recipe</span>' : ''}</span>
           <span class="bnmats">→ ${x.p.yields.map(y => esc(y.qty + ' ' + y.name)).join(' · ')}</span>
-          ${isC ? `<span class="bnnote">This is a magic item. Breaking it can't be undone.</span><span class="bnacts"><button class="pri" data-bn="salvok" data-item="${esc(x.t)}" ${where.ok && !busy ? '' : 'disabled'}>Break it</button><button class="chip" data-bn="salvno">Keep it</button></span>`
+          ${isC ? `<span class="bnnote">This is a magic item. Breaking it can't be undone.${teaches(x) ? ' You will learn its recipe.' : ''}</span><span class="bnacts"><button class="pri" data-bn="salvok" data-item="${esc(x.t)}" ${where.ok && !busy ? '' : 'disabled'}>Break it</button><button class="chip" data-bn="salvno">Keep it</button></span>`
             : `<span class="bnacts"><button class="chip" data-bn="salv" data-item="${esc(x.t)}" ${where.ok && !busy ? '' : 'disabled'}>🧰 Salvage one</button></span>`}</div>`; }).join('') || '<p class="muted">Nothing in the pack breaks down into anything useful.</p>'}</div>
       ${no.length ? `<details style="margin-top:8px"><summary class="muted">Won't break down (${no.length})</summary>${no.slice(0, 40).map(x => `<p class="muted" style="font-size:12px;margin:4px 0">${esc(x.p.why || '')}</p>`).join('')}</details>` : ''}`;
   }
@@ -324,7 +541,8 @@
     const byName = {}; for (const r of list) byName[nn(r.name)] = r;
     const matsOf = n => { const r = byName[nn(n)]; return r ? r.mats.map(m => m.qty + ' ' + m.name).join(', ') : ''; };
     return `<h4>Made at the table</h4>${made.length ? `<div class="bnrecs">${made.slice(0, 60).map(n => `<div class="bnrec"><span class="bnrn">${icon(n, 20)} <b>${esc(n)}</b> <span class="bnhave">×${k.made[n]}</span></span><span class="bnmats">${esc(matsOf(n))}</span></div>`).join('')}</div>` : '<p class="muted">Nothing yet. Everything you make is counted here.</p>'}
-      <h4>Hidden recipes discovered (${found.length})</h4>${found.length ? `<div class="bnrecs">${found.map(n => `<div class="bnrec"><span class="bnrn">${icon(n, 20)} <b>${esc(n)}</b> <span class="bntag">found</span></span><span class="bnmats">${esc(matsOf(n))}</span></div>`).join('')}</div>` : '<p class="muted">None yet. Experiment with new mixes, or study a blueprint.</p>'}
+      <h4>Recipes learned (${found.length})</h4>${found.length ? `<div class="bnrecs">${found.map(n => `<div class="bnrec"><span class="bnrn">${icon(n, 20)} <b>${esc(n)}</b> <span class="bntag">${byName[nn(n)] && byName[nn(n)].kind === 'hidden' ? 'found' : 'learned'}</span></span><span class="bnmats">${esc(matsOf(n))}</span></div>`).join('')}</div>` : '<p class="muted">None yet. Take a magic item apart on the Salvage tab, experiment with new mixes, or study a blueprint.</p>'}
+      ${(() => { const L = combosOf(c); return `<h4>My inventions (${L.length})</h4>${L.length ? `<div class="bnrecs">${L.slice().reverse().slice(0, 60).map(r => `<div class="bnrec"><span class="bnrn">${icon(r.name, 20)} <b>${esc(r.name)}</b> <span class="bntag">${esc(TIERN[r.tier || 0])}</span></span><span class="bnmats">${esc(r.mats.map(m => m.qty + ' ' + m.name).join(' + '))}</span><span class="bnnote">${esc(r.note || '')}</span></div>`).join('')}</div>` : '<p class="muted">None yet. Put any two or more things on the grid and press Combine.</p>'}`; })()}
       <h4>Near misses</h4>${k.near.length ? `<div class="bnrecs">${k.near.slice().reverse().map(x => `<div class="bnrec"><span class="bnmats">${esc(x.mix)}</span><span class="bnnote">"${esc(x.hint)}"</span></div>`).join('')}</div>` : '<p class="muted">Mixes that came close show up here with the bench master\'s hint.</p>'}
       ${k.tips.length ? `<h4>The bench master's tips</h4>${k.tips.slice().reverse().map(t => `<p class="bnnote" style="margin:4px 0">💡 ${esc(t)}</p>`).join('')}` : `<p class="muted bnfoot">Fail three experiments in a row and the bench master names a material worth trying.${k.failRun ? ' (' + k.failRun + ' of 3 so far.)' : ''}</p>`}`;
   }
@@ -345,7 +563,7 @@
     if (o && !(o.hurt && !hurt)) return o;          // fresh after a long rest: the party was hurt and is whole again
     const lvl = Math.max(1, Math.round(g.chars.reduce((s, x) => s + (+x.level || 1), 0) / Math.max(1, g.chars.length)));
     const bestLv = Math.max(1, ...g.chars.map(x => skill(x).lv)), grid = gridOf(bestLv);
-    const pool = list.filter(r => /^(bench|item|trophy)$/.test(r.kind) && r.gp > 0 && r.units <= grid.n && r.dc <= 12 + Math.ceil(lvl / 2) + checkBonus(bestLv) && r.gp <= 30 + 70 * lvl);
+    const pool = list.filter(r => /^(bench|item|trophy)$/.test(r.kind) && !needsLearn(r) && r.gp > 0 && r.units <= grid.n && r.dc <= 12 + Math.ceil(lvl / 2) + checkBonus(bestLv) && r.gp <= 30 + 70 * lvl);
     const pick3 = [];
     const bag = pool.slice();
     while (pick3.length < 3 && bag.length) pick3.push(bag.splice(Math.floor(Math.random() * bag.length), 1)[0]);
@@ -398,7 +616,7 @@
     const g = G(); if (!g) return pop('');
     const c = g.chars.find(x => x.id === UI.cid) || heroOf(g); if (!c) return pop('');
     UI.cid = c.id;
-    const k = skill(c), grid = gridOf(k.lv), list = await allRecipes(g), P = pantry(c), where = await place(g, c), art = isArt(c);
+    const k = skill(c), grid = gridOf(k.lv), list = withCombos(await allRecipes(g), c), P = pantry(c), where = await place(g, c), art = isArt(c);
     try { await markHurt(g); } catch (e) {}
     if (UI.cells.length !== grid.n) UI.cells = UI.cells.slice(0, grid.n).concat(Array(Math.max(0, grid.n - UI.cells.length)).fill(null));
     // drop units the hero no longer has
@@ -427,13 +645,13 @@
     if (!placed) status = '<span class="muted">Pick a recipe below to fill the grid, or tap your materials to try your own mix.</span>';
     else if (match && knows(c, match)) status = `<b>${esc(match.name)}</b> <span class="muted">· ${esc(match.ability)} DC ${match.dc} · ${match.hours} h · ${esc(match.value)}</span>`;
     else if (match && match.kind === 'workshop') status = '<b>Artificer work.</b> <span class="muted">Only an artificer knows how to put this together.</span>';
-    else status = `<b>Unknown mix</b> <span class="muted">· ${placed} unit${placed > 1 ? 's' : ''}. Work it to experiment${art ? ' (advantage)' : ''}.</span>`;
-    const canGo = where.ok && placed && !(match && match.kind === 'workshop' && !art) && !busy;
+    else status = placed < 2 ? '<b>One thing on the grid.</b> <span class="muted">Add another to combine them.</span>' : `<b>New mix</b> <span class="muted">· ${placed} units. Combine them and see what you make${art ? ' (advantage)' : ''}. A mix close to a hidden recipe may teach it instead.</span>`;
+    const canGo = where.ok && placed && (match || placed >= 2) && !(match && match.kind === 'workshop' && !art) && !busy;
     // Claude Duet, 2026-12-14 (phone test): a blocked button looked live in dark theme and did nothing. Now it looks greyed out,
     // a tap says why, and the reason shows right under it.
-    const goWhy = !placed ? '' : !where.ok ? where.why : (match && match.kind === 'workshop' && !art) ? 'Only an artificer knows how to put this together.' : busy ? 'Working…' : '';
-    const goLabel = !placed ? 'Craft' : match && knows(c, match) ? 'Craft' : '🧪 Experiment';
-    const tagOf = r => r.kind === 'hidden' ? 'found' : r.kind === 'workshop' ? 'artificer' : r.kind === 'trophy' ? 'trophy' : '';
+    const goWhy = !placed ? '' : !where.ok ? where.why : (!match && placed < 2) ? 'Add one more thing to combine.' : (match && match.kind === 'workshop' && !art) ? 'Only an artificer knows how to put this together.' : busy ? 'Working…' : '';
+    const goLabel = !placed ? 'Craft' : match && knows(c, match) ? 'Craft' : match ? '🧪 Experiment' : '🧪 Combine';
+    const tagOf = r => r.kind === 'combo' ? 'my invention' : needsLearn(r) ? 'learned' : r.kind === 'hidden' ? 'found' : r.kind === 'workshop' ? 'artificer' : r.kind === 'trophy' ? 'trophy' : '';
     const recRow = x => {
       const r = x.r, P2 = P, tg = tagOf(r);
       return `<button class="bnrec ${x.have > 0 && x.fit ? 'ok' : ''}" data-bn="pick" data-name="${esc(r.name)}" ${x.fit ? '' : 'aria-disabled="true"'}>
@@ -477,18 +695,19 @@
       <div class="bnrecs">${shown.slice(0, cap).map(recRow).join('') || `<p class="muted">${qf || catF ? (() => { const o = tabs.filter(t => t[0] !== tab && t[2] > 0).map(t => t[2] + ' under ' + t[1]); return o.length ? 'None here. ' + o.join(', ') + '.' : 'No recipe matches that search.'; })() /* Claude Duet, 2026-12-14 (crafting everything): point to the tab that has the matches */ : tab === 'ready' ? 'Your materials don\'t cover any recipe yet. Check Missing parts to see what to gather.' : tab === 'missing' ? 'Nothing here.' : ''}</p>`}
         ${shown.length > cap ? `<button class="chip" data-bn="more">Show ${Math.min(30, shown.length - cap)} more (${shown.length - cap} left)</button>` : ''}
         ${tab === 'locked' ? workshopLocked.map(r => `<div class="bnrec dim"><span class="bnrn">${icon(r.name, 22)} <b>${esc(r.name)}</b> <span class="bntag">artificers only</span></span><span class="bnmeta">${esc(r.note)}</span></div>`).join('') : ''}</div>
-      <p class="muted bnfoot">${known.length} recipes known. Hidden recipes found: ${found} of ${hiddenAll.length}. Try new mixes to find more, or find blueprints after fights and bosses.${art ? ' As an artificer you use Intelligence, add double proficiency, and have advantage on experiments.' : ''}</p>`);
+      <p class="muted bnfoot">${known.length} recipes known. Any two or more things on the grid can be combined into something new. Hidden recipes found: ${found} of ${hiddenAll.length}. Try new mixes to find more, or find blueprints after fights and bosses.${art ? ' As an artificer you use Intelligence, add double proficiency, and have advantage on experiments.' : ''}</p>`);
   }
-  async function open(c) {
+  async function open(c, opts) {
     if (!bind()) return;
     const g = G(); if (!g) return;
     if (c && c.id !== UI.cid) { UI.cid = c.id; UI.cells = []; }
     UI.msg = '';
+    if (opts && opts.view) { UI.view = opts.view; UI.salvConfirm = null; UI.salvFocus = opts.item || null; }
     if (!document.querySelector('#benchPop .bnsheet')) pop('<div class="bnhead"><h3>🛠️ Crafting table</h3><button class="chip qolx" data-bn="close" aria-label="Close">✕</button></div><p class="muted">Laying out your materials…</p>');
     try { await draw(); } catch (e) { console.error('crafting table', e); pop(`<button class="chip bnx" data-bn="close" aria-label="Close">✕</button><h3 style="margin:0 0 6px">🛠️ Crafting</h3><p>The crafting table hit a problem and could not open.</p><p class="muted" style="font-size:12px">${esc(String(e && e.stack || e)).slice(0, 600)}</p>`); }
   }
   async function fillFor(name) {
-    const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = await allRecipes(g), r = list.find(x => x.name === name); if (!r) return;
+    const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), r = list.find(x => x.name === name); if (!r) return;
     const k = skill(c), grid = gridOf(k.lv), P = pantry(c);
     if (r.units > grid.n) { UI.msg = r.name + ' needs ' + r.units + ' squares. Crafting level ' + lvForUnits(r.units) + ' unlocks a big enough grid.'; return draw(); }
     const cells = []; let short2 = [];
@@ -509,7 +728,7 @@
   }
   async function go() {
     if (busy) return;
-    const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = await allRecipes(g), P = pantry(c), where = await place(g, c);
+    const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), P = pantry(c), where = await place(g, c);
     if (!where.ok) { UI.msg = where.why; return draw(); }
     const mix = mixOf(UI.cells); if (!Object.keys(mix).length) { UI.msg = 'Put some materials on the grid first.'; return draw(); }
     const r = list.find(x => matches(mix, x, P));
@@ -528,19 +747,18 @@
         if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
         UI.msg = res.stop || res.line.split('\n')[0];
       } else {
-        const k = skill(c), sig = mixSig(mix), h = hint(c, mix, list, P, gridOf(k.lv));
-        let xp = 0;
-        if (!k.tried.includes(sig)) { k.tried.push(sig); if (k.tried.length > 300) k.tried.shift(); xp = 1; }
-        const up = xp ? addXP(c, xp) : 0;
-        // the recipe journal: near misses, and after 3 failed experiments in a row the bench master names one material
-        if (h.near > 0) { k.near = k.near.filter(n => n.mix !== sig); k.near.push({ mix: sig, hint: h.t }); if (k.near.length > 12) k.near.shift(); }
-        k.failRun++;
-        let tip = '';
-        if (k.failRun >= 3) { tip = benchTip(c, mix, list, P, gridOf(k.lv)); k.failRun = 0; if (tip) { k.tips.push(tip); if (k.tips.length > 10) k.tips.shift(); } }
-        await saveHero(c);
-        const line = c.name + ' spends an hour on a new mix (' + sig + '). It makes nothing. The bench master: "' + h.t + '" The materials are kept.' + (xp ? ' +1 crafting XP.' : '') + (up ? '\n⬆️ Crafting level ' + up + '!' : '') + (tip ? '\n💡 ' + tip : '');
-        try { await post('sys', '🧪 Experiment', line); } catch (e) {}
-        UI.msg = 'Nothing. "' + h.t + '"' + (tip ? ' 💡 ' + tip : '');
+        // Claude Duet, 2026-12-19: no recipe matches, so the mix makes an invention (see "combining anything" above)
+        const k = skill(c), h = hint(c, mix, list, P, gridOf(k.lv));
+        let D = null; try { if (W.gocGather) D = await W.gocGather.data(g.world, gmode(g)); } catch (e) {}
+        const inv = invent(g, mix, P, list, D);
+        if (!inv) UI.msg = 'Put at least two things on the grid to combine them.';
+        else {
+          const res = await makeOnce(c, inv, where, { invent: true });
+          if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
+          UI.msg = res.stop || res.line.split('\n')[0];
+          // a mix that was close to a real recipe still earns the bench master's word, kept in the journal
+          if (h.near > 1) { const sig = mixSig(mix); k.near = k.near.filter(n => n.mix !== sig); k.near.push({ mix: sig, hint: h.t }); if (k.near.length > 12) k.near.shift(); await saveHero(c); UI.msg += ' The bench master: "' + h.t + '"'; }
+        }
       }
     } finally { busy = false; }
     try { render(); } catch (e) {}
@@ -564,7 +782,12 @@
       const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), item = t.dataset.item;
       if (a === 'salv') { const pl = await W.gocGather.salvagePlanFor(c, item, g); if (pl.ok && pl.magic) { UI.salvConfirm = item; return draw(); } }
       busy = true; UI.salvConfirm = null;
-      try { const res = await W.gocGather.salvage(c, item, g); UI.msg = res.ok ? res.line.split('\n')[0] : res.why; } finally { busy = false; }
+      const row = t.closest('.bnrec'), svg = row && row.querySelector('svg');
+      try {
+        const res = await W.gocGather.salvage(c, item, g);
+        UI.msg = res.ok ? res.line.split('\n')[0] + (res.learned ? ' ' + res.learnLine.split('\n')[0] : '') : res.why;
+        if (res.ok) { const col = iconColor(svg); crumble(svg); shake(document.querySelector('#benchPop .bnsheet')); if (W.heroEmote) W.heroEmote(c, 'salvage', 0, { icol: col }); }
+      } finally { busy = false; }
       try { render(); } catch (e) {}
       return draw();
     }
@@ -666,7 +889,7 @@
   /* ---------- for Auto craft (auto.js) and the craft queue (qol.js) ---------- */
   // the recipes a hero can make here and now: known, and small enough for their grid
   async function recipesFor(g, c) {
-    const list = await allRecipes(g), grid = gridOf(skill(c).lv), P = pantry(c);
+    const list = withCombos(await allRecipes(g), c), grid = gridOf(skill(c).lv), P = pantry(c);
     return list.filter(r => knows(c, r) && r.units <= grid.n).map(r => Object.assign({}, r, { have: makeable(c, r, P) }));
   }
   // Auto's craftOnce contract: mutate run (crafted, failed, n, loot) and return '' to go on or a reason to stop
@@ -685,13 +908,16 @@
   }
   function heroNow() { const g = G(); if (!g) return null; return heroOf(g); }
   W.gocBench = {
-    open: c => { if (!bind()) return; return open(c); },
+    open: (c, opts) => { if (!bind()) return; return open(c, opts); },
+    itemInfo: (g, c, item) => bind() ? itemInfo(g || G(), c || heroNow(), item) : Promise.resolve(null),
+    learnFrom: (c, r) => bind() ? learnFrom(c, r) : Promise.resolve({ line: '', learned: false }),
+    matSet: g => bind() ? matSet(g || G()) : null, isGodItem, needsLearn, knows: (c, r) => bind() ? knows(c, r) : false,
     recipesFor: (g, c) => bind() ? recipesFor(g || G(), c || heroNow()) : Promise.resolve([]),
     autoOnce: (run, c, g) => bind() ? autoOnce(run, c || heroNow(), g || G()) : Promise.resolve('The game is not ready.'),
     skill: c => skill(c), gridOf, xpAt, isArt,
     get _t() { bind(); return T_; }
   };
-  const T_ = { matKey, matches, mixOf, mixSig, closeness, hint, parseTable, pantry, makeable, fits, lvForUnits, allRecipes, studyBlueprint, makeOnce, addXP, qualityKind, qualityOf, qualityName, benchTip, ensureOrders, turnIn, journalHTML };
+  const T_ = { matKey, matches, mixOf, mixSig, closeness, hint, parseTable, pantry, makeable, fits, lvForUnits, allRecipes, studyBlueprint, makeOnce, addXP, qualityKind, qualityOf, qualityName, benchTip, ensureOrders, turnIn, journalHTML, needsLearn, learnFrom, itemInfo, invent, traitsOf, combosOf, remember, seeded };
   // the craft queue and Auto use this; same shape as before (auto.js made the first one)
   W.gocCraft = {
     recipes: async () => { if (!bind()) return []; const g = G(), c = heroNow(); return c ? recipesFor(g, c) : []; },
@@ -727,7 +953,8 @@ body.bnopen{overflow:hidden}
 .bnrec.ok{border-color:var(--acc)}.bnrec.dim{opacity:.6;cursor:default}.bnrec[aria-disabled=true]{opacity:.65}
 .bnrn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bnmats{font-size:12px}.bnmats .g{color:var(--good,#1d7a4c)}.bnmats .b{color:var(--mute)}.bnmeta,.bnnote{font-size:12px;color:var(--mute)}
 .bnfind{display:flex;gap:6px;margin-bottom:6px}.bnfind input{flex:1;min-width:0;min-height:40px}.bnfind select{width:auto;max-width:45%;min-height:40px}.bnviews{margin-top:8px}
-.bntag{font-size:11px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}.bnhave{font-weight:700;color:var(--acc)}.bnfoot{font-size:12px;margin-top:10px}
+.invmt{position:absolute;bottom:2px;right:3px;font-size:10px;line-height:1}.invcraft{margin-top:6px}.invct{font-size:13px;margin:4px 0}.invct.god{color:#ca8a04}.invtag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;margin-right:4px;border-radius:99px;border:1px solid var(--acc);color:var(--acc)}
+.bntag.bnlearn{border-color:var(--acc);color:var(--acc)}.bntag{font-size:11px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}.bnhave{font-weight:700;color:var(--acc)}.bnfoot{font-size:12px;margin-top:10px}
 .bnmat,.bncell{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.bndrag{opacity:.35}.bncell.bnover{border-color:var(--acc2);border-style:solid;background:color-mix(in srgb,var(--acc2) 22%,transparent)}
 .bnghost{box-shadow:0 6px 18px rgba(0,0,0,.4);border-radius:10px;background:var(--panel)}`;
   (document.head || document.documentElement).appendChild(css);
