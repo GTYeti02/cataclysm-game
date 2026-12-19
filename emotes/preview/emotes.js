@@ -1,6 +1,6 @@
 /* God of the Cataclysm: hero emotes (Claude Duet, 2026-12-18, Jonathan: "Make animations for anything that happens during the
    game as well. Like Emily rubbing hands together when something evil happens. Make it pray with a halo pop above when you do
-   something for a good god.") STARTED, not wired into play yet.
+   something for a good god.")
 
    gocEmote.play(el, kind, hand) lays a short pixel animation over a hero portrait element `el` (position:relative is set):
      evil  - two hands rub together under the chin, a purple glow flickers
@@ -65,14 +65,14 @@
     if (kind === 'evil') {
       const rub = M.sin(t * M.PI * 8) * 2.5, a = M.min(1, t * 4, (1 - t) * 4);
       const fl = .6 + .4 * M.sin(t * 40); // a dithered purple glow, round, that flickers
-      for (let yy = 28; yy < 58; yy += 1) for (let xx = 6; xx < 42; xx += 1) { const d = M.hypot((xx - 24) / 17, (yy - 38) / 13); if (d < 1 && ((xx + yy) & 1 || d < .6)) { x.globalAlpha = a * (1 - d) * .75 * fl; box(x, d < .5 ? '#a855f7' : '#6d28d9', xx, yy, 1, 1); } }
+      for (let yy = 28; yy < 58; yy += 1) for (let xx = 6; xx < 42; xx += 1) { const d = M.hypot((xx - 24) / 17, (yy - 36) / 13); if (d < 1 && ((xx + yy) & 1 || d < .6)) { x.globalAlpha = a * (1 - d) * .75 * fl; box(x, d < .5 ? '#a855f7' : '#6d28d9', xx, yy, 1, 1); } }
       x.globalAlpha = a;
-      if (!(nice(x, h, 17 + rub, 37, false) && nice(x, h, 31 - rub, 37, true))) { hand(x, h, 16 + rub, 35, false); hand(x, h, 32 - rub, 35, true); }
+      if (!(nice(x, h, 17 + rub, 34, false) && nice(x, h, 31 - rub, 34, true))) { hand(x, h, 16 + rub, 35, false); hand(x, h, 32 - rub, 35, true); }
       if (t > .3) sparkle(x, '#c084fc', 24, 30 - t * 10, (M.sin(t * 30) + 1) / 2);
     } else if (kind === 'pray') {
       const a = M.min(1, t * 4, (1 - t) * 4), pop = ease((t - .2) / .25), bob = M.sin(t * M.PI * 4) * .5;
       x.globalAlpha = a;
-      if (!(nice(x, h, 21, 42 + bob, false, true) && nice(x, h, 27, 42 + bob, true, true))) { hand(x, h, 18.5, 37 + bob, false, true); hand(x, h, 29.5, 37 + bob, true, true); }
+      if (!(nice(x, h, 21, 38 + bob, false, true) && nice(x, h, 27, 38 + bob, true, true))) { hand(x, h, 18.5, 37 + bob, false, true); hand(x, h, 29.5, 37 + bob, true, true); }
       if (pop > 0) {
         const rw = 9 + 3 * pop, cy = 8 - 4 * pop + bob;
         x.globalAlpha = a * .35; box(x, '#fde68a', 24 - rw - 1, cy - 2, (rw + 1) * 2, 5);

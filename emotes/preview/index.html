@@ -405,7 +405,7 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="fx.js?v=9c78177f"></script>
 <script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f1dbf497"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=cba00e4e"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
 <script src="scene.js?v=8c881855"></script>
-<script src="dice.js?v=e3a5ec3e"></script><script src="emotes.js?v=ab960011"></script>
+<script src="dice.js?v=e3a5ec3e"></script><script src="emotes.js?v=f29cd1db"></script>
 <script src="auto.js?v=f78b8052"></script>
 <script src="craft.js?v=7b82a67c"></script>
 <script src="gather.js?v=5bda4116"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
@@ -761,7 +761,7 @@ const DEEDAL={steal:[-1,-1],threat:[-1,0],con:[0,-1],slaver:[-3,0],pact:[-1,0],v
    at the dice speed, none on Skip; a tap ends it. Called from: hero deeds (evil rubs hands, good prays), lvUp, loot and hits in applyChanges/the DM turn,
    crafting at the table (craft.js), the God's powers on a party and World mode alignment drifts. Not from World mode's own turn-by-turn loot or hits (too many). */
 const HEQ=[];let heBusy=0;
-function heroEmote(c,kind,test){try{if(!c||!kind||!window.gocEmote)return;if(!test){const g=G();if(!g||!((g.chars||[]).includes(c)||(g.parties||[]).some(p=>(p.chars||[]).includes(c))))return}const sp=window.gocDice&&gocDice.speed?gocDice.speed():'1';if(sp==='skip')return;
+function heroEmote(c,kind,test){try{if(!c||!kind||!window.gocEmote)return;if(!test){const g=G();if(!g||!((g.chars||[]).includes(c)||(g.parties||[]).some(p=>(p.chars||[]).includes(c))))return}let sp=window.gocDice&&gocDice.speed?gocDice.speed():'1';if(test){const q=+(location.search.match(/emoteslow=(\d+)/)||[])[1];if(q)sp=String(1/q)}if(sp==='skip')return;
  /* one at a time: a busy turn (loot, a hit and a level up together) plays two more after the first and drops the rest, so it never drags on */
  if(heBusy){if(HEQ.length<2&&!HEQ.some(q=>q[0]===c&&q[1]===kind))HEQ.push([c,kind,test]);return}
  document.querySelectorAll('.hemo').forEach(e=>e.remove());let pic='';try{const u=pxURL(pxOf(c));pic=u?`<img src="${u}" alt="">`:pxSVG(pxOf(c),2)}catch(e){}if(!pic)return;
