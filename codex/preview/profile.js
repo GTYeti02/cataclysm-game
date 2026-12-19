@@ -498,14 +498,14 @@
     const M = Object.values(cx.mon).sort((a, b) => (b.k - a.k) || a.n.localeCompare(b.n));
     const total = M.reduce((x, m) => x + m.k, 0), hard = M.reduce((x, m) => (m.cr || 0) > ((x && x.cr) || 0) ? m : x, null);
     const seen = new Set(Object.keys(cx.mon)), bookN = allFoes && !allFoes.busy ? allFoes.T.length + allFoes.P.length : 0;
-    const locked = allFoes && !allFoes.busy ? [...allFoes.T, ...allFoes.P].filter(([k]) => !seen.has(k)) : [];
+    const locked = allFoes && !allFoes.busy ? [...allFoes.T, ...allFoes.P].filter(([k]) => !seen.has(k)).sort((a, b) => (a[1].cr || 0) - (b[1].cr || 0)) : [];
     const card = m => `<div class="pfcxm${m === hard ? ' hard' : ''}">${foeImg(m.n)}<div class="pfcxt"><b>${esc(m.n)}</b> <span class="tag">×${num(m.k)}</span>${m.g ? ' <span class="tag">⚡ god</span>' : ''}${m.b ? ' <span class="tag">👑 floor boss</span>' : ''}${m === hard ? ' <span class="tag pfcxh">💀 hardest</span>' : ''}
       <div class="muted pfsm">${m.cr ? 'Challenge ' + crTxt(m.cr) + ' · ' : ''}${m.w === 'TP' ? 'both ages' : WN[m.w] || ''}</div>
       <div class="muted pfsm">${m.f ? 'First slain ' + esc(day(m.f)) : ''}${m.l && m.l !== m.f ? ' · last ' + esc(ago(m.l)) : ''}</div></div></div>`;
     const lk = locked.slice(0, 24).map(([, f]) => `<div class="pfcxm locked">${foeImg(f.name, 'pfcxi pfcxs')}<div class="pfcxt"><b>🔒 ???</b><div class="muted pfsm">${f.god ? 'A god. ' : f.floor ? 'A floor boss. ' : ''}${f.cr ? 'Challenge ' + crTxt(f.cr) : 'Not slain yet'}</div></div></div>`).join('');
     return `${sw}<div class="card"><div class="pfgrid">${big(M.length, 'Kinds slain')}${big(total, 'Monsters slain')}</div>${hard ? `<div class="pffoe">💀 Hardest: <b>${esc(hard.n)}</b>${hard.cr ? ' (challenge ' + crTxt(hard.cr) + ')' : ''}</div>` : ''}${bookN ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, M.length / bookN * 100)}%;background:#facc15"></i></div><p class="muted pfsm" style="margin-bottom:0">${num(Math.min(M.length, bookN))} of ${num(bookN)} monsters from the books</p>` : ''}</div>
       ${M.length ? `<div class="pfcxg">${M.map(card).join('')}</div>` : '<div class="card"><p class="muted" style="margin:0">Win a fight and the monsters you beat are written here, with how many you have slain.</p></div>'}
-      ${locked.length ? `<h3 class="pfgh">🔒 Not slain yet <span class="muted">${num(locked.length)}</span></h3><div class="pfcxg">${lk}</div>${locked.length > 24 ? `<p class="muted pfsm">And ${num(locked.length - 24)} more out there.</p>` : ''}` : ''}
+      ${locked.length ? `<h3 class="pfgh">🔒 Not slain yet <span class="muted">${num(locked.length)}</span></h3><div class="pfcxg pfcxlk">${lk}</div>${locked.length > 24 ? `<p class="muted pfsm">And ${num(locked.length - 24)} more out there.</p>` : ''}` : ''}
       <p class="muted pfsm">Monsters are counted from fights won since the profile update. Gods and floor bosses are marked.</p>`;
   }
   function heroesHTML() {
@@ -672,7 +672,7 @@
 .pfcxsw{display:flex;gap:6px;margin:0 0 10px}.pfcxg{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:620px){.pfcxg{grid-template-columns:1fr 1fr}}
 .pfcxm{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}.pfcxm.hard{border-color:#a16207;box-shadow:0 0 0 1px #a16207 inset}.pfcxm.locked{opacity:.7}
 .pfcxi{width:56px;height:56px;flex:0 0 auto;image-rendering:pixelated;object-fit:contain;display:grid;place-items:center;font-size:30px;background:rgba(0,0,0,.18);border-radius:10px}.pfcxi svg{width:100%;height:100%}.pfcxs{filter:brightness(0) opacity(.55)}
-.pfcxt{min-width:0;flex:1}.pfcxh{background:#a16207;color:#fff}.pfcxl{padding:4px 10px}.pfcxr{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.pfcxr:last-child{border-bottom:0}.pfcxri{font-size:20px;width:26px;text-align:center}
+.pfcxt{min-width:0;flex:1}.pfcxlk{grid-template-columns:1fr 1fr!important}@media(min-width:620px){.pfcxlk{grid-template-columns:repeat(4,1fr)!important}}.pfcxlk .pfcxm{flex-direction:column;text-align:center;gap:4px;padding:8px 6px}.pfcxlk .pfcxi{width:44px;height:44px}.pfcxh{background:#a16207;color:#fff}.pfcxl{padding:4px 10px}.pfcxr{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.pfcxr:last-child{border-bottom:0}.pfcxri{font-size:20px;width:26px;text-align:center}
 @keyframes pfglow{0%,100%{box-shadow:0 0 8px rgba(253,224,71,.5)}50%{box-shadow:0 0 22px rgba(253,224,71,.95)}}
 .pfcoll{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media(min-width:620px){.pfcoll{grid-template-columns:repeat(4,1fr)}}
 .pfbg{display:flex;flex-direction:column;gap:4px;text-align:left;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;min-height:44px}
