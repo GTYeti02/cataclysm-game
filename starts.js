@@ -30,7 +30,14 @@
     'outer-court': { job: 'a low mission past the Outer Gate' },
     'lobby': { job: 'Floor 1, the Mall at Midnight' },
     'gate-hall': { job: 'Floor 1, the Paddies of the Blood Moon' },
-    'any': { job: 'work out on the road' }
+    'any': { job: 'work out on the road' },
+    /* Claude Duet, 2026-12-19: the new starting areas */
+    'frostline-depot': { job: 'the trouble in the freezer vaults' }, 'glasspan': { job: 'the people the jingle names' },
+    'frostfang-hold': { job: 'the vanished snow-hares on the high slopes' }, 'reedwater-stilts': { job: 'the sweet water in the marsh' },
+    'coldstore-commons': { job: 'a clear past the North Gate' }, 'underpass-market': { job: 'the sealed Gate under the vent' },
+    'cloud-sea-pavilion': { job: 'a low mission on the snowfields' }, 'lotus-lake-hermitage': { job: 'the black lotus on the far shore' },
+    'loading-dock': { job: 'Floor 1, the Mall at Midnight' }, 'green-room': { job: 'Floor 1, the Mall at Midnight' },
+    'snow-gate-shrine': { job: 'Floor 1, the Paddies of the Blood Moon' }, 'rain-pavilion': { job: 'Floor 1, the Paddies of the Blood Moon' }
   };
   const STARTS = {
     'mossgate': [
@@ -107,6 +114,79 @@
       { id: 'gh-sweeper', title: 'The Sweeper\'s question',
         text: `{Who} {appears|appear} at the foot of the Sweeper's Stair, where a monk in gray is sweeping a floor that is already clean. He has swept every floor of the Tower and knows a stair the Crane never mentions. He asks quietly what {party} thinks the Tower is for. The Gate Hall is safe until the incense burns. {trouble} The Patron Slates show {adv}.` }
     ],
+    /* Claude Duet, 2026-12-19 (starting areas): two opening scenes for each new starting town in books/src. */
+    'frostline-depot': [
+      { id: 'fd-lamps', title: 'Into the lamp ring',
+        text: `Snow blows sideways across the pass until {who} {reaches|reach} the container wall of {town}. Warden-Captain Iselde Marr checks {party's} hands for frost-rot, nods once and points at the heat lamps. Quartermaster Hesk is already holding out a bowl of soup and a price list for winter wraps. Nobody fights inside the wall. {trouble} On the Shift Board, in red chalk, the depot asks for help with {adv}.` },
+      { id: 'fd-crane', title: 'Lifted off the pass',
+        text: `{Who} {wakes|wake} wrapped in blankets on the floor of the crane cab, with Tomas "Two Gloves" Brekk humming at the levers. He spotted {party} in a drift on the pass and lifted everyone in with the hook. "Lucky I was looking," he says. Below, Sister Ama Ollo is waiting with hot tea and questions. {town} is safe behind its wall. {trouble} Brekk nods at the Shift Board: {adv}.` }
+    ],
+    'glasspan': [
+      { id: 'gp-shade', title: 'Out of the noon sun',
+        text: `{Who} {staggers|stagger} into the shade of the billboards at {town} at high noon, boots hot from the glass. Dela Saint-Crow sells {party} water by the cup and shade by the hour, and the Hat Kid sells one hat. A jingle plays from a speaker nobody owns. The market keeps a truce under the Neon Prophet's sign. {trouble} The Billboard Board has a slip pinned with a bottle cap: {adv}.` },
+      { id: 'gp-named', title: 'The jingle says a name',
+        text: `{Who} {arrives|arrive} in {town} just as the jingle from the dead speakers stops, and a recorded voice says a name. Across the market, a trader puts down her scale and walks out onto the open glass. Sheriff Coyle Banner runs after her shouting. Doc Vashti looks at {party} and says, "You. You have legs. Help him." Inside the ring of signs nobody may start a fight. The Billboard Board lists {adv}.` }
+    ],
+    'frostfang-hold': [
+      { id: 'ff-hound', title: 'Sniffed by Brannoch',
+        text: `The trail climbs out of the pines and into snow, and {who} {reaches|reach} the antler gate of {town} at dusk. Brannoch, a grey hound as big as a pony, sniffs {party}, decides everyone is a guest, and lies back down. Kesra of the Drum beats the hour, and nothing crosses the antler line while she does. {trouble} On the Antler Board, a strip of red cloth marks {adv}.` },
+      { id: 'ff-hearth', title: 'Thawing at the Long Hearth',
+        text: `{Who} {wakes|wake} on a bench at the Long Hearth with frost still melting out of their furs. Huntmaster Orrin Tal's hunters found {party} on the high trail and carried everyone in. Old Mother Rusk is measuring {party} for wraps without asking. {town} is safe while the drum sounds. {trouble} The Huntmaster wants help with {adv}.` }
+    ],
+    'reedwater-stilts': [
+      { id: 'rw-ladder', title: 'Up the ladder in the rain',
+        text: `Rain hisses on the reeds as {who} {climbs|climb} the last ladder into {town}, forty huts on poles above the marsh. A woman in a reed raincoat hands {party} a cup of hot ginger tea before asking names. The frogs under the floors are silent, and the villagers keep glancing down. Nothing hostile climbs the poles. {trouble} On the Lantern Pole, a lit lantern holds a slip about {adv}.` },
+      { id: 'rw-ferry', title: 'Poled across by the twins',
+        text: `Pell and Pip, the ferry twins, pole {who} across the last deep channel to {town} for a copper and a story. On the way they point out a footprint in the mud bigger than their boat. Herbalist Wen Shu waits on the landing with a jar of sweet marsh water and a worried face. The village is a safe haven. {trouble} The Lantern Pole has a slip for {adv}.` }
+    ],
+    'coldstore-commons': [
+      { id: 'cc-bay', title: 'Gloves on, weapons sheathed',
+        text: `{Who} {walks|walk} into {town} on the north side of Last Light, where an ice Gate broke six years ago and the cold never left. Bay Boss Petra Lund assigns {party} a tent and a heater coil and points at the sign: GLOVES ON, WEAPONS SHEATHED. The Hunter Code holds here. {trouble} On the Bay Screen, in blue letters, the Scoreboard offers {adv}.` },
+      { id: 'cc-watch', title: 'A watch in Warehouse Six',
+        text: `{Who} {arrives|arrive} at {town} at shift change, and Hunter Sigrid Holm, a C-Rank Synth who never leaves, asks {party} to stand one watch with her outside Warehouse Six. Frost has crept another bay closer to the tents. Nils "Clipboard" Varga rates the new arrivals on his clipboard. The Commons is Guild ground and safe. The Bay Screen lists {adv}.` }
+    ],
+    'underpass-market': [
+      { id: 'um-market', title: 'Buy something',
+        text: `The highway overhead blocks the sky, and the reactor vent under the road keeps {town} warm at midnight. A bored Guild Hunter glances at {party's} empty license slot and says, "Welcome to the Underpass. Buy something." Madam Okafor waves a skill card from her stall. The Hunter Code holds between the pillars. {trouble} The Clear Wall has a Guild sticker on {adv}.` },
+      { id: 'um-stream', title: 'A stream that won\'t end',
+        text: `{Who} {wakes|wake} in a capsule in {town} to the sound of a crowd gathered around a phone. A streamer went live inside the sealed Gate under the vent grate, and the stream is still running. Pix pushes through and grabs {party's} arm. "You. New. Nobody's watching you yet. Perfect." Nobody may fight in the market. The Clear Wall lists {adv}.` }
+    ],
+    'cloud-sea-pavilion': [
+      { id: 'cs-forms', title: 'Frost in the air',
+        text: `{Who} {climbs|climb} out of the clouds onto a ledge of snow, and {town} floats ahead like a boat on white water. Disciples practice sword forms on the terrace, each cut leaving frost hanging in the air. Steward Bai Ning writes {party's} name in her ledger and assigns a guest mat. Killing is forbidden on these terraces. {trouble} The Snow Mission Board has {adv} carved in frost.` },
+      { id: 'cs-spring', title: 'Thawed in the warm spring',
+        text: `{Who} {wakes|wake} in the warm spring of the infirmary at {town}, half frozen from the climb. Physician Gu Lan checks {party's} pulse and pours a bitter tea. "You were nearly cloud," she says. Little Sister Mei watches from the door and says the humming sword below is counting. The pavilion is safe under the Laws of the Peaks. The Snow Mission Board lists {adv}.` }
+    ],
+    'lotus-lake-hermitage': [
+      { id: 'll-plank', title: 'Mind the third plank',
+        text: `Mist lies on the lake so thick that {town} seems to stand on cloud. An old woman fishing from the walkway says, without looking up, "Guests? Mind the third plank." {Who} {does|do}, mostly. The air smells of ginseng and a pill furnace roars somewhere. The Hundred Herbs' formation keeps beasts off the walkways. {trouble} A slip floats under a lotus leaf on the Lotus Board: {adv}.` },
+      { id: 'll-furnace', title: 'The furnace that blew',
+        text: `{Who} {arrives|arrive} at {town} the morning a pill furnace explodes. Alchemist Shen Yuqi stumbles out of the smoke, eyebrows gone, and asks {party} to hold a jar very still. Around the blast, the lotus is blooming black. Hermit Elder Qiao watches with her arms folded. The hermitage is a safe haven. The Lotus Board offers {adv}.` }
+    ],
+    'loading-dock': [
+      { id: 'ld-late', title: 'Late arrivals',
+        text: `The freight lift drops the last few feet with a bang, and {who} {steps|step} onto a loading dock as cold as a meat locker. A sign reads LATE ARRIVALS: PLEASE WAIT TO BE PROCESSED. A forklift drives over by itself and plays a laugh track. Dockmaster Grubb checks {party} off on the clipboard bolted to his arm. No timer runs until the bay doors open. {trouble} The Shipping Manifest lists {adv}.` },
+      { id: 'ld-crate', title: 'A crate with your name',
+        text: `{Who} {wakes|wake} on a pallet in the Loading Dock, wrapped in packing film, beside a crate that is ticking. The label names a contestant who has not arrived yet. Nurse Tilly unwraps {party} and says late arrivals always score high. The Host's face crackles on a dock monitor, very excited about a bonus challenge. Nothing can attack anyone here. The Shipping Manifest lists {adv}.` }
+    ],
+    'green-room': [
+      { id: 'gn-couch', title: 'Two minutes, champs',
+        text: `{Who} {comes|come} to on a velvet couch under a ring of makeup lights. Mirrors already have {party's} names written on them in lipstick, and a wall screen plays the arrival on loop with dramatic music. Stage Manager Quinn taps her watch. "Two minutes, champs. Or two hours. The timer doesn't start until you walk out there." {trouble} The Cue Cards list {adv}.` },
+      { id: 'gn-card', title: 'A changed card',
+        text: `{Who} {arrives|arrive} in the Green Room just as Wardrobe Mistress Velvet finds a contestant card that was rewritten overnight. The name on it is {party's}. Doc Sparkle goes pale under her glitter. The Writer swears it is not his handwriting. Nothing can hurt anyone backstage before the stage door opens. {trouble} On the Cue Cards board: {adv}.` }
+    ],
+    'snow-gate-shrine': [
+      { id: 'sg-snow', title: 'Late through the Snow Gate',
+        text: `The pillar of light sets {who} down in snow up to the knees at the Snow Gate Shrine. Prayer flags snap in the wind, and a bronze drum hangs from a frozen beam. Brother Hale keeps sweeping. "Late. Good. Fewer people to push." Through the iron gate the paddies steam red under a red moon. No incense burns until the gate opens. {trouble} A prayer flag on the line names {adv}.` },
+      { id: 'sg-drum', title: 'The drum beats once',
+        text: `{Who} {arrives|arrive} at the Snow Gate Shrine just as the bronze drum beats once by itself. Healer Su-Yin drops her bowl. Gao the Wrestler, a huge Wyrmblood challenger, says that is the sound that called his name, and asks {party} to come with him when he answers it. The shrine is safe until the incense is lit. The prayer flags list {adv}.` }
+    ],
+    'rain-pavilion': [
+      { id: 'rp-tag', title: 'Please wait to be called',
+        text: `Rain drums on green tile as {who} {appears|appear} in the Rain Pavilion of Waiting. Clerk Ah-Fen hands {party} a numbered wooden tag without looking up. "Please wait to be called. The rain will not stop. It never does." Across the flooded paddies the moon is red. No incense burns until someone rings the far bell. {trouble} The Tag Board lists {adv}.` },
+      { id: 'rp-lantern', title: 'A lantern that will not go out',
+        text: `{Who} {wakes|wake} on a straw mat in the Rain Pavilion of Waiting. Sister Lan is lighting a lantern for {party}, beside three that will not go out though their challengers are gone. Old Turtle at the rail says he hooked a numbered tag last night, and it was warm. Nothing can strike anyone here until the far bell rings. The Tag Board lists {adv}.` }
+    ],
     'any': [
       { id: 'any-road', title: 'Off the road',
         text: `{Who} {reaches|reach} {town} at the end of a long road. {desc} It is a safe place to rest and resupply. The talk in town: {trouble} Word is also going around about {adv}.` },
@@ -156,7 +236,7 @@
   function cleanAdv(a) {
     a = String(a || '').replace(/\s*·.*$/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
     if (!a || /^free play/i.test(a)) return '';
-    return a.replace(/^A /, 'a ');
+    return a.replace(/^(A|The) /, m => m.toLowerCase()); /* Claude Duet, 2026-12-19: "help with the Goblin Warrens" */
   }
 
   function render(start, ctx) {
@@ -185,6 +265,119 @@
   }
   /* The line the page puts in the DM prompt; app/tabledm.js reads the text after the bar. */
   function promptLine(start, text) { return 'STORY START: ' + start.id + ' (' + start.title + ') | ' + text; }
-  const api = { pick, render, list, hubId, promptLine, hash, all: STARTS, force: '', seed: '' };
+  /* ---------- Starting areas (Claude Duet, 2026-12-19) ----------
+     Jonathan: "at the start of the game don't give options like what it normally does for where to start. Make multiple
+     starting areas that is randomized that way it's never the same game being played." Then "Add both": lean the roll toward
+     places that fit the heroes, and keep a short start code that replays the exact opening.
+     Every Starter Town section in the books is a starting area (window.gocTown.startTowns, from app/tabledm.js), with
+     KV Climate (cold, hot, wet, temperate, indoor) and KV Draws ("classes; peoples; backgrounds").
+     roll(world, mode, heroes, {code, level}) -> { area: {id, name, climate, region, hub}, start: {id, title}, adv, code, fromCode, codeNote }
+       - area: weighted random. Each area weighs 2, plus up to 4 for fit (class 2, people 4/3, background 2/3, averaged over the
+         party; the main hero counts double). The area used last on this device weighs half, so repeats are rarer.
+       - start: one of that area's opening scenes (STARTS above), skipping the one used last there on this device.
+       - adv: the opening adventure, from the area's KV Opening (or the mode's list for the hubs), only ones the party's level fits.
+     The code is 6 letters, like MC2K0Q: world (M or P), mode (C, A or D), area, scene and adventure (0-9, A-Z), and a check
+     letter. roll() with that code returns the same opening. ?startcode=MC2K0Q (or localStorage goc-start-code) forces one. */
+  const ADV_BASE = {
+    T: ['Lights Out in Dimwater (level 1)', 'The Goblin Warrens (levels 1–3)', 'The Red Gate (levels 5–7)', 'A Rift Break in town', 'Free play: surprise us'],
+    P: ['The Outer Disciple\'s Trial (level 1)', 'The Spirit Herb Valley (levels 1–3)', 'The Walker Wakes (levels 5–7)', 'The Tournament of a Hundred Peaks', 'Free play: surprise us']
+  };
+  function normMode(m) { m = String(m || 'CORE'); return /dive/i.test(m) ? 'DIVE' : /asc/i.test(m) ? 'ASC' : 'CORE'; }
+  function normWorld(w) { return /^p/i.test(String(w || 'T')) ? 'P' : 'T'; }
+  /* The adventures a new game can open with, in the same words as the old Begin menu (the page and the DM prompt use them). */
+  function advList(world, mode) {
+    world = normWorld(world); mode = normMode(mode);
+    const lead = mode === 'ASC' ? [world === 'T' ? 'The Tutorial That Never Ended (level 1)' : 'The Pagoda of Nine Regrets (level 3)']
+      : mode === 'DIVE' ? [world === 'T' ? 'Floor 1: The Mall at Midnight' : 'Floor 1: The Paddies of the Blood Moon'] : [];
+    return lead.concat(ADV_BASE[world]);
+  }
+  function advNeed(a) { const m = /levels? (\d+)/.exec(a || ''); return m ? +m[1] : 1; }
+  const B36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const MCH = { CORE: 'C', ASC: 'A', DIVE: 'D' };
+  function encode(world, mode, t, s, a) {
+    const body = (normWorld(world) === 'P' ? 'P' : 'M') + MCH[normMode(mode)] + B36[t % 36] + B36[s % 36] + B36[a % 36];
+    return body + B36[hash('goc:' + body) % 36];
+  }
+  function decode(code) {
+    const c = String(code || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (c.length !== 6 || !/^[MP][CAD]/.test(c)) return null;
+    if (B36[hash('goc:' + c.slice(0, 5)) % 36] !== c[5]) return null;
+    const ix = ch => B36.indexOf(ch);
+    return { world: c[0] === 'P' ? 'P' : 'T', mode: { C: 'CORE', A: 'ASC', D: 'DIVE' }[c[1]], t: ix(c[2]), s: ix(c[3]), a: ix(c[4]), code: c };
+  }
+  const low = s => String(s || '').toLowerCase().trim();
+  /* How well a starting area fits the heroes: 0 to 6. */
+  function fitScore(area, heroes) {
+    const d = (area && area.draws) || [], cls = (d[0] || []).map(low), race = (d[1] || []).map(low), bg = (d[2] || []).map(low);
+    let tot = 0, wt = 0;
+    for (const h of heroes || []) {
+      if (!h) continue;
+      const w = h.hero ? 2 : 1, r = low(h.race);
+      const m = (cls.includes(low(h.cls)) ? 3 : 0) + (race.some(x => x && (r === x || r.startsWith(x + ' ') || r.includes(x))) ? 2 : 0) + (bg.includes(low(h.bg)) ? 1 : 0);
+      tot += m * w; wt += w;
+    }
+    return wt ? tot / wt : 0;
+  }
+  function store(k, v) { try { if (v === undefined) return W.localStorage.getItem(k) || ''; W.localStorage.setItem(k, v); } catch (e) {} return ''; }
+  async function roll(world, mode, heroes, opts) {
+    opts = opts || {};
+    world = normWorld(world); mode = normMode(mode);
+    const T = W.gocTown;
+    let areas = [];
+    try { areas = T && T.startTowns ? await T.startTowns(world, mode) : []; } catch (e) { areas = []; }
+    if (!areas.length) { try { const h = T && T.starterTown ? await T.starterTown(world, mode) : null; if (h) areas = [h]; } catch (e) {} }
+    if (!areas.length) return null;
+    const advs = advList(world, mode);
+    const top = Math.max(1, +opts.level || 0, ...(heroes || []).map(h => +(h && h.level) || 1));
+    const code = opts.code || urlOrStore('startcode', 'goc-start-code');
+    const d = code ? decode(code) : null;
+    let codeNote = '';
+    if (code && !d) codeNote = 'That start code does not look right, so this start was rolled.';
+    else if (d && (d.world !== world || d.mode !== mode)) codeNote = 'That start code is for a ' + (d.world === 'P' ? 'Primal Age' : 'Machine Age') + ' ' + ({ CORE: 'Classic', ASC: 'Ascension', DIVE: 'Dungeon Dive' })[d.mode] + ' game, so this start was rolled.';
+    const use = d && !codeNote && d.t < areas.length ? d : null;
+    if (d && !codeNote && !use) codeNote = 'That start code names a starting area this version does not have, so this start was rolled.';
+    const rnd = opts.rand || Math.random;
+    let ti;
+    const lastA = store('goc-area-last:' + world + mode);
+    const weights = areas.map(a => (2 + fitScore(a, heroes) * 2 / 3) * (a.id === lastA && areas.length > 1 ? 0.5 : 1));
+    if (use) ti = use.t;
+    else {
+      let r = rnd() * weights.reduce((x, y) => x + y, 0);
+      ti = 0;
+      for (let i = 0; i < areas.length; i++) { r -= weights[i]; if (r < 0) { ti = i; break; } }
+    }
+    const area = areas[ti];
+    const P = list(world, area);
+    let si = 0;
+    if (use && use.s < P.length) si = use.s;
+    else if (P.length) {
+      const lastS = store('goc-start-last:' + world + ':' + hubId(area));
+      si = Math.floor(rnd() * P.length);
+      if (P.length > 1 && P[si].id === lastS) si = (si + 1) % P.length;
+    }
+    let ai = 0;
+    if (use && use.a < advs.length) ai = use.a;
+    else {
+      const named = (area.opening || []).map(o => advs.findIndex(a => low(a).startsWith(low(o)))).filter(i => i >= 0);
+      const pool = (named.length ? named : advs.map((a, i) => i).filter(i => !/^free play|^the red gate|^the walker wakes/i.test(advs[i])))
+        .filter(i => advNeed(advs[i]) <= top);
+      const fits = pool.length ? pool : advs.map((a, i) => i).filter(i => advNeed(advs[i]) <= top && !/^free play/i.test(advs[i]));
+      ai = fits.length ? fits[Math.floor(rnd() * fits.length)] : advs.length - 1;
+    }
+    if (!use && opts.remember !== false) {
+      store('goc-area-last:' + world + mode, area.id);
+      if (P[si]) store('goc-start-last:' + world + ':' + hubId(area), P[si].id);
+    }
+    return {
+      area: { id: area.id, name: area.name, climate: area.climate || 'temperate', region: area.region || '', hub: ti === 0 },
+      start: P[si] ? { id: P[si].id, title: P[si].title } : null,
+      adv: advs[ai], code: encode(world, mode, ti, si, ai), fromCode: !!use, codeNote,
+      weights: areas.map((a, i) => ({ id: a.id, w: Math.round(weights[i] * 10) / 10 }))
+    };
+  }
+  /* The story start for a rolled opening (the same object pick() returns). */
+  function startOf(world, area, id) { return list(world, area).find(s => s.id === id) || null; }
+
+  const api = { pick, render, list, hubId, promptLine, hash, all: STARTS, force: '', seed: '', roll, advList, encode, decode, fitScore, startOf };
   W.gocStarts = api;
 })();

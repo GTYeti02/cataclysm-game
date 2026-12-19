@@ -165,13 +165,59 @@
       { id: 'gwpn', label: 'Starting weapon', opts: [['Battleaxe', '1d8 slashing, versatile 1d10.', {}], ['Two handaxes', '1d6 slashing, thrown 20/60.', { rm: ['battleaxe'], add: [['handaxe', '×2, 1d6, thrown 20/60']] }]] }],
     Cultivator: [{ id: 'gwpn', label: 'Starting weapon', opts: [['Quarterstaff', '1d6 bludgeoning, versatile 1d8.', {}], ['Longsword', '1d8 slashing, versatile 1d10.', { rm: ['quarterstaff'], add: [['longsword', '1d8 slashing, versatile 1d10']] }], ['Spear', '1d6 piercing, thrown 20/60.', { rm: ['quarterstaff'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] },
       /* Claude Duet, 2026-12-18: the book's second pick (p_02c2_cultivator.md, Equipment) */
-      { id: 'gpack', label: 'Pack', opts: [["Traveler's pack and a Qi Gathering Pill", 'Bedroll, rope, rations, and a pill that helps you gather qi.', {}], ['Sect robe and 10 spirit stones', 'Your sect\u2019s robe and a pouch of 10 low-grade spirit stones.', { rm: ["explorer's pack", 'Qi Gathering Pill', 'A pouch of low-grade spirit stones (worth 5 gp)'], add: [['sect robe'], ['10 low-grade spirit stones']] }]] }],
+      { id: 'gpack', label: 'Pack', opts: [["Traveler's pack and a Qi Gathering Pill", 'Bedroll, rope, rations, and a pill that helps you gather qi.', {}], ['Sect robe and 10 spirit stones', 'Your sect\u2019s robe and a pouch of 10 low-grade spirit stones.', { rm: ["explorer's pack", 'Qi Gathering Pill', 'low-grade spirit stone ×5'], add: [['sect robe (common clothes)'], ['low-grade spirit stone ×10']] }]] }],
     /* Claude Duet, 2026-12-18: the Player's picks (t_02c2_player.md, Equipment) */
     Player: [{ id: 'gw', label: 'Starting weapons', opts: [['Shortsword and shortbow', '1d6 piercing each; the bow shoots 80/320.', {}], ['Two simple weapons: spear and handaxe', '1d6 each, both can be thrown 20/60.', { rm: ['shortsword', 'shortbow'], add: [['spear', '1d6 piercing, thrown 20/60, versatile 1d8'], ['handaxe', '1d6 slashing, thrown 20/60']] }]] },
       { id: 'garm', label: 'Starting armor', opts: [['Leather armor', 'AC 11 + Dex.', {}], ["Hunters' Guild jacket and E-rank license", 'Counts as leather armor (AC 11 + Dex), and the Guild knows your name.', { rm: ['leather armor'], add: [["Hunters' Guild jacket", 'AC 11 + Dex, counts as leather armor'], ['E-rank Hunter license']] }]] }],
     /* Claude Duet, 2026-12-18: the Artificer's weapon pick (two simple weapons) */
     Artificer: [{ id: 'gw', label: 'Starting weapons', opts: [['Light hammer and dagger', '1d4 each, both light and thrown.', {}], ['Handaxe and spear', '1d6 each, thrown 20/60.', { rm: ['light hammer', 'dagger'], add: [['handaxe', '1d6 slashing, thrown 20/60'], ['spear', '1d6 piercing, thrown 20/60, versatile 1d8']] }]] }]
   };
+  /* Starting packs that fit each age (Claude Duet, 2026-12-19, Jonathan: "make starting equipment more catered to the feel
+     of the game. Not standard starting equipment for dnd"). A D&D pack in a class kit opens into these items instead.
+     Each item keeps the book item it is made from in brackets, so the crafting table's recipe for it is found
+     (Waterskin, Tinderbox, Backpack ...): starting gear is gear you can make more of. Rations are food, not crafted. */
+  const WPACK = {
+    T: {
+      base: ['Scav duffel (backpack)', 'Spark lighter (tinderbox)', 'Canteen (waterskin)', 'Jerky strips (rations) ×5'],
+      "explorer's pack": ['Bedroll', 'Rope, hempen (50 feet)', 'Road flare (torch) ×3', 'Dented mess tin (mess kit)'],
+      "dungeoneer's pack": ['Crowbar', 'Rope, hempen (50 feet)', 'Road flare (torch) ×3', 'Pitons ×5'],
+      "priest's pack": ['Blanket', 'Candle ×5', 'Patched vestments (common clothes)', 'Prayer cards (paper) ×5'],
+      "burglar's pack": ['Crowbar', 'Ball bearings', 'Hooded lantern', 'Oil (flask) ×2', 'Rope, hempen (50 feet)'],
+      "scholar's pack": ['Notebook (paper) ×10', 'Ink', 'Candle ×5', 'Magnifying glass'],
+      "entertainer's pack": ['Bedroll', 'Stage clothes (fine clothes)', 'Candle ×5', 'Disguise kit'],
+      "diplomat's pack": ['Clean suit (fine clothes)', 'Notebook (paper) ×5', 'Ink', 'Lamp']
+    },
+    P: {
+      base: ['Travel bundle (backpack)', 'Flint and steel (tinderbox)', 'Gourd canteen (waterskin)', 'Rice cakes (rations) ×5'],
+      "explorer's pack": ['Reed mat (bedroll)', 'Rope, hempen (50 feet)', 'Pine torch (torch) ×3', 'Clay bowl and chopsticks (mess kit)'],
+      "dungeoneer's pack": ['Iron pry bar (crowbar)', 'Rope, hempen (50 feet)', 'Pine torch (torch) ×3', 'Pitons ×5'],
+      "priest's pack": ['Blanket', 'Incense stick (candle) ×5', 'Plain robe (common clothes)', 'Blank talisman paper (paper) ×5'],
+      "burglar's pack": ['Iron pry bar (crowbar)', 'Ball bearings', 'Paper lantern (hooded lantern)', 'Oil (flask) ×2', 'Rope, hempen (50 feet)'],
+      "scholar's pack": ['Bamboo slips (paper) ×10', 'Ink', 'Incense stick (candle) ×5', 'Calligrapher\u2019s brush (calligrapher\u2019s supplies)'],
+      "entertainer's pack": ['Reed mat (bedroll)', 'Silk costume (fine clothes)', 'Incense stick (candle) ×5', 'Disguise kit'],
+      "diplomat's pack": ['Silk robe (fine clothes)', 'Bamboo slips (paper) ×5', 'Ink', 'Lamp']
+    }
+  };
+  /* Where the hero starts changes what is packed. tag: cold, hot, wet, toxic, dark (anything else: nothing extra).
+     The random start sets it (window.gocStartTag, see NOTES.md); with no tag the kit is the plain one. */
+  const CLIMATE = {
+    T: { cold: ['Fur wraps (blanket)', 'Thermal layers (traveler\u2019s clothes)'], hot: ['Canteen (waterskin)', 'Sun hood (common clothes)'], wet: ['Tarp (tent)', 'Rubber boots (common clothes)'], toxic: ['Gas mask', 'Anti-radiation pill'], dark: ['Working flashlight', 'Road flare (torch) ×2'] },
+    P: { cold: ['Padded coat (blanket)', 'Fur-lined robe (traveler\u2019s clothes)'], hot: ['Gourd canteen (waterskin)', 'Bamboo hat (common clothes)'], wet: ['Oiled-paper umbrella (tent)', 'Straw cape (common clothes)'], toxic: ['Purification tablet ×2', 'Antitoxin'], dark: ['Paper lantern (hooded lantern)', 'Pine torch (torch) ×2'] }
+  };
+  const CLIMN = { cold: 'a cold start', hot: 'a hot, dry start', wet: 'a wet start', toxic: 'a poisoned or irradiated start', dark: 'a start underground' };
+  function climateTag(t) { t = String(t || '').toLowerCase(); return /cold|snow|ice|frozen|frost|winter|tundra|mountain/.test(t) ? 'cold' : /hot|desert|sand|dune|ash|burn|dry/.test(t) ? 'hot' : /wet|swamp|marsh|bog|rain|river|coast|sea|lake|flood|tide/.test(t) ? 'wet' : /toxic|rad|poison|spore|plague|blight|chem/.test(t) ? 'toxic' : /dark|cave|under|tunnel|sewer|mine|deep|crypt/.test(t) ? 'dark' : ''; }
+  /* The world kit: the class kit's packs opened into world items, then the start-area extras. List of strings. */
+  function worldKit(w, list, tag) {
+    const W = WPACK[w] || WPACK.T, out = [];
+    let packed = false;
+    for (const t of list) {
+      const k = String(t).toLowerCase().replace(/\s*\(.*$/, '').trim();
+      if (W[k]) { if (!packed) out.push(...W.base); packed = true; out.push(...W[k]); } else out.push(t);
+    }
+    const ct = climateTag(tag), C = (CLIMATE[w] || CLIMATE.T)[ct];
+    if (C) out.push(...C);
+    return out;
+  }
   /* The class kit with the gear picks applied: [[key, stats], ...]. */
   function kit(cls, rc, base) {
     let K = (base || []).map(x => x.slice());
@@ -637,5 +683,5 @@
     const n = note(c); if (n && !/Choices: /.test(c.notes || '')) c.notes = (c.notes ? c.notes + ' | ' : '') + n;
     return c;
   }
-  window.gocChoices = { quick, FEATS, SECTS, asiLevels, lvDefs, lvOpen, lvApply, lvMissing, lvAuto, kit, kitAC, atkCantrip, knows, sp1Dmg, ATK, SP, GEAR, defs, missing, toggle, html, auto, asi, apply, lines, speed, natAC, resist, packTactics, natWeapon, skillsOf, ok: (list, rc, grp) => !missing(list, rc, grp).length, TEMPLATES };
+  window.gocChoices = { worldKit, climateTag, CLIMN, WPACK, CLIMATE, quick, FEATS, SECTS, asiLevels, lvDefs, lvOpen, lvApply, lvMissing, lvAuto, kit, kitAC, atkCantrip, knows, sp1Dmg, ATK, SP, GEAR, defs, missing, toggle, html, auto, asi, apply, lines, speed, natAC, resist, packTactics, natWeapon, skillsOf, ok: (list, rc, grp) => !missing(list, rc, grp).length, TEMPLATES };
 })();
