@@ -151,14 +151,14 @@
         { name: 'The Rootwood', x: 0.29, y: 0.5, r: 0.13, kind: 'forest' },
         { name: 'The Drowned Coast', x: 0.075, y: 0.6, r: 0.08, kind: 'coast' },
         { name: 'The Hollow Cities', x: 0.68, y: 0.42, r: 0.1, kind: 'ruin' },
-        { name: 'The Sky-Wound', x: 0.9, y: 0.3, r: 0.075, kind: 'wound' },
+        { name: 'The Sky-Wound', x: 0.86, y: 0.3, r: 0.07, kind: 'wound' },
         { name: 'The Ember Flats', x: 0.8, y: 0.68, r: 0.09, kind: 'ember' },
         { name: 'The Glass Desert', x: 0.58, y: 0.84, r: 0.12, kind: 'desert' },
         { name: 'The Scar of the Dead', x: 0.5, y: 0.66, a: [0.1, 0.84], b: [0.92, 0.5], w: 0.032, kind: 'scar' }],
       towns: [
         { name: 'Mossgate', x: 0.4, y: 0.575 }, { name: 'The Outer Court of the Thousand Peaks', x: 0.5, y: 0.335 },
         { name: 'Bonefire', x: 0.465, y: 0.66 }, { name: "Lantern's Edge", x: 0.6, y: 0.47 }, { name: 'Saltwind', x: 0.12, y: 0.54 },
-        { name: 'Last Watch', x: 0.83, y: 0.33 }, { name: 'The Anvil Town', x: 0.21, y: 0.41 }] },
+        { name: 'Last Watch', x: 0.8, y: 0.35 }, { name: 'The Anvil Town', x: 0.21, y: 0.41 }] },
     T: { name: 'The Machine Age',
       regions: [
         { name: 'Axiom', x: 0.5, y: 0.2, r: 0.1, kind: 'axiom' },
@@ -167,7 +167,7 @@
         { name: 'The Rootwood', x: 0.28, y: 0.48, r: 0.11, kind: 'forest' },
         { name: 'The Drowned Coast', x: 0.075, y: 0.57, r: 0.08, kind: 'coast' },
         { name: 'The Rift Fields', x: 0.73, y: 0.47, r: 0.12, kind: 'rift' },
-        { name: 'The Sky-Wound', x: 0.92, y: 0.36, r: 0.065, kind: 'wound' },
+        { name: 'The Sky-Wound', x: 0.885, y: 0.36, r: 0.06, kind: 'wound' },
         { name: 'The Neon Wastes', x: 0.34, y: 0.67, r: 0.1, kind: 'neon' },
         { name: 'The Fallout Basin', x: 0.56, y: 0.64, r: 0.085, kind: 'basin' },
         { name: 'The Glass Desert', x: 0.6, y: 0.86, r: 0.11, kind: 'desert' },
@@ -175,7 +175,7 @@
       towns: [
         { name: 'Mossgate', x: 0.39, y: 0.565 }, { name: 'Last Light', x: 0.61, y: 0.47 }, { name: 'Bonefire', x: 0.465, y: 0.715 },
         { name: 'Neon Row', x: 0.31, y: 0.7 }, { name: 'Rustmarket', x: 0.73, y: 0.28 }, { name: 'Signal Hill', x: 0.3, y: 0.31 },
-        { name: 'Saltwind', x: 0.12, y: 0.51 }, { name: "Doc's Hollow", x: 0.53, y: 0.6 }, { name: 'Last Watch', x: 0.86, y: 0.4 },
+        { name: 'Saltwind', x: 0.12, y: 0.51 }, { name: "Doc's Hollow", x: 0.53, y: 0.6 }, { name: 'Last Watch', x: 0.84, y: 0.41 },
         { name: 'The Anvil Town', x: 0.2, y: 0.4 }] }
   };
   const LOC = 0.07; // how much of the world one local map covers (about a day's walk across)
@@ -461,51 +461,55 @@
     return hd;
   }
   /* the whole world, Claude Duet 2026-12-19: coast, regions, the Scar, drawn once per world at 384 x 384 */
-  const WN = 384, WTEX = {};
+  const WN = 512, WTEX = {}, WV = 384; // world texture size, and the canvas size for the two far views
   const WCOL = {
     peak: [[118, 112, 104], [92, 88, 82], [206, 210, 214]], steppe: [[124, 132, 74], [140, 146, 84], [196, 206, 120]], forest: [[44, 78, 50], [32, 60, 40], [22, 42, 28]],
     coast: [[34, 58, 70], [26, 46, 56], [70, 96, 104]], ruin: [[100, 96, 100], [78, 76, 82], [140, 132, 120]], wound: [[96, 32, 40], [64, 22, 30], [236, 70, 82]],
     ember: [[54, 38, 36], [40, 30, 30], [226, 116, 52]], desert: [[196, 178, 128], [178, 160, 112], [226, 236, 238]], scar: [[62, 56, 52], [46, 42, 40], [24, 20, 20]],
-    axiom: [[40, 42, 52], [56, 60, 74], [150, 200, 230]], heap: [[104, 88, 70], [130, 110, 82], [168, 150, 110]], rift: [[78, 60, 108], [98, 78, 132], [196, 150, 240]],
+    axiom: [[40, 42, 52], [56, 60, 74], [150, 200, 230]], heap: [[104, 88, 70], [130, 110, 82], [168, 150, 110]], rift: [[66, 64, 96], [80, 78, 114], [120, 220, 232]],
     neon: [[68, 52, 92], [86, 66, 112], [226, 96, 220]], basin: [[76, 100, 60], [92, 118, 66], [150, 230, 90]]
   };
+  const ih = n => { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0; };
+  function vn(x, y, sc, seed) { // smooth value noise, 0..1
+    const X = x * sc, Y = y * sc, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = ih(x0 * 374761 + y0 * 668265 + seed) % 1000, b = ih((x0 + 1) * 374761 + y0 * 668265 + seed) % 1000, c = ih(x0 * 374761 + (y0 + 1) * 668265 + seed) % 1000, d = ih((x0 + 1) * 374761 + (y0 + 1) * 668265 + seed) % 1000;
+    return ((a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy) / 1000;
+  }
   function worldTex(world) {
     if (WTEX[world]) return WTEX[world];
-    const WD = WORLD[world] || WORLD.T, P = PAL[world] || PAL.T, R = rng(hash(world + 'world'));
-    const ph = [R() * 6.3, R() * 6.3, R() * 6.3, R() * 6.3];
+    const WD = WORLD[world] || WORLD.T, P = PAL[world] || PAL.T, sd = hash(world + 'world') % 100000;
     const px = new Uint8ClampedArray(WN * WN * 3), own = new Int16Array(WN * WN);
     const rs = WD.regions;
     for (let Y = 0; Y < WN; Y++) for (let X = 0; X < WN; X++) {
-      const x = (X + 0.5) / WN, y = (Y + 0.5) / WN, i = Y * WN + X, h = hash(X * 7919 + Y * 131 + 5);
-      const dx = (x - 0.5) / 0.47, dy = (y - 0.52) / 0.45, th = Math.atan2(dy, dx);
-      const rr = 1 + 0.07 * Math.sin(3 * th + ph[0]) + 0.05 * Math.sin(5 * th + ph[1]) + 0.025 * Math.sin(11 * th + ph[2]) + 0.012 * Math.sin(23 * th + ph[3]);
-      const dd = Math.hypot(dx, dy) / rr;
+      const x = (X + 0.5) / WN, y = (Y + 0.5) / WN, i = Y * WN + X, h = ih(X * 7919 + Y * 104729 + sd);
+      const dx = (x - 0.5) / 0.455, dy = (y - 0.52) / 0.43;
+      const dd = Math.hypot(dx, dy) - (vn(x, y, 7, sd) - 0.5) * 0.28 - (vn(x, y, 19, sd + 7) - 0.5) * 0.1;
       let c, o = -1;
-      if (dd > 1) { // the sea, with a lighter shelf by the shore
-        c = dd < 1.04 ? [52, 82, 98] : (h % 13 === 0 ? [44, 70, 90] : (h & 1) ? [30, 50, 68] : [34, 56, 74]);
+      if (dd > 1) { // the sea, with a lighter shelf by the shore and a few waves
+        c = dd < 1.03 ? [58, 92, 108] : dd < 1.07 ? [40, 70, 90] : (h % 29 === 0 ? [60, 92, 116] : [28, 50, 70]);
         o = -2;
       } else {
-        const wob = ((hash((X >> 2) * 31 + (Y >> 2) * 977) % 100) / 100 - 0.5) * 0.18;
+        const wob = (vn(x, y, 22, sd + 3) - 0.5) * 0.5 + (vn(x, y, 55, sd + 5) - 0.5) * 0.18;
         let best = 9;
-        rs.forEach((r, k) => {
-          const d = r.a ? segDist(x, y, r.a[0], r.a[1], r.b[0], r.b[1]) / r.w : Math.hypot(x - r.x, (y - r.y) * 1.08) / r.r;
-          if (d + wob < 1 && d < best) { best = d; o = k; }
-        });
+        for (let k = 0; k < rs.length; k++) {
+          const r = rs[k], d = r.a ? segDist(x, y, r.a[0], r.a[1], r.b[0], r.b[1]) / r.w : Math.hypot(x - r.x, (y - r.y) * 1.08) / r.r;
+          if (d < best && d + wob * (r.a ? 0.7 : 1) < 1) { best = d; o = k; }
+        }
         if (o >= 0) {
           const r = rs[o], cols = WCOL[r.kind] || WCOL.ruin;
-          c = cols[h % 2];
-          const f = h % 11;
-          if (r.kind === 'peak' && f === 0 && best < 0.7) c = cols[2];
-          else if (r.kind === 'peak' && ((X + Y * 2) % 9 === 0)) c = [70, 66, 62];
-          else if (r.kind === 'forest' && f < 2) c = cols[2];
-          else if (r.kind === 'desert' && f === 0) c = cols[2];
-          else if ((r.kind === 'axiom' || r.kind === 'ruin') && (X % 5 === 0 || Y % 5 === 0)) c = r.kind === 'axiom' && f === 0 ? cols[2] : [52, 52, 58];
-          else if ((r.kind === 'neon' || r.kind === 'rift' || r.kind === 'basin' || r.kind === 'ember') && f === 0) c = cols[2];
-          else if (r.kind === 'scar' && best < 0.35) c = cols[2];
-          else if (r.kind === 'wound' && Math.abs(x - r.x + (y - r.y) * 0.3) < 0.006) c = cols[2];
-          else if (r.kind === 'coast' && (Y % 3 === 0) && f < 3) c = cols[2];
-          else if (r.kind === 'steppe' && (Y % 2 === 0)) c = cols[1];
-        } else c = h % 17 === 0 ? P.speck : P.ground[h % 3];
+          const n2 = vn(x, y, 90, sd + 11);
+          c = n2 > 0.5 ? cols[0] : cols[1];
+          const f = h % 13;
+          if (r.kind === 'peak') { const ridge = vn(x, y, 60, sd + 13); c = ridge > 0.7 ? (best < 0.6 ? cols[2] : [150, 144, 134]) : ridge < 0.3 ? [72, 68, 64] : c; }
+          else if (r.kind === 'forest' && vn(x, y, 140, sd + 17) > 0.62) c = cols[2];
+          else if (r.kind === 'desert' && (f === 0 || vn(x, y, 40, sd + 19) > 0.72)) c = f === 0 ? cols[2] : [212, 196, 146];
+          else if ((r.kind === 'axiom' || r.kind === 'ruin') && (X % 6 === 0 || Y % 6 === 0)) c = r.kind === 'axiom' && f < 2 ? cols[2] : [50, 50, 56];
+          else if ((r.kind === 'neon' || r.kind === 'rift' || r.kind === 'basin' || r.kind === 'ember') && (f === 0 || vn(x, y, 70, sd + 23) > 0.78)) c = cols[2];
+          else if (r.kind === 'scar' && best < 0.3 + (vn(x, y, 80, sd + 29) - 0.5) * 0.3) c = cols[2];
+          else if (r.kind === 'wound' && Math.abs((x - r.x) * 1.2 + (y - r.y) * 0.35 + (vn(x, y, 60, sd + 31) - 0.5) * 0.02) < 0.007) c = cols[2];
+          else if (r.kind === 'coast' && vn(x, y, 50, sd + 37) > 0.6) c = cols[2];
+          else if (r.kind === 'steppe' && (Y % 3 === 0) && f < 6) c = cols[2];
+        } else { const n3 = vn(x, y, 30, sd + 41); c = h % 23 === 0 ? P.speck : P.ground[n3 < 0.35 ? 2 : n3 < 0.65 ? 0 : 1]; }
       }
       const t = (h % 7) - 3;
       px[i * 3] = c[0] + t; px[i * 3 + 1] = c[1] + t; px[i * 3 + 2] = c[2] + t;
@@ -527,18 +531,19 @@
     const ctx = cv.getContext && cv.getContext('2d');
     if (!ctx) return;
     const e = rec(g), T = worldTex(geo.world), lit = litRegions(geo, e);
-    const img = ctx.createImageData(N, N), out = img.data;
+    const M = cv.width || WV, img = ctx.createImageData(M, M), out = img.data;
     const hw = geo.hw;
-    for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) {
-      const wx = vw.x + (X + 0.5) / N * vw.w, wy = vw.y + (Y + 0.5) / N * vw.w;
+    for (let Y = 0; Y < M; Y++) for (let X = 0; X < M; X++) {
+      const wx = vw.x + (X + 0.5) / M * vw.w, wy = vw.y + (Y + 0.5) / M * vw.w;
       const tx = Math.min(WN - 1, Math.max(0, Math.floor(wx * WN))), ty = Math.min(WN - 1, Math.max(0, Math.floor(wy * WN)));
-      const ti = ty * WN + tx, b = ti * 3, o = (Y * N + X) * 4;
+      const ti = ty * WN + tx, b = ti * 3, o = (Y * M + X) * 4;
       let r0 = T.px[b], g0 = T.px[b + 1], b0 = T.px[b + 2];
       let k = lit.has(T.own[ti]) ? 1 : 0;
       if (hw) { const d = Math.hypot(wx - hw.x, wy - hw.y) / (LOC * 0.75); if (d < 1) k = 1; else if (d < 1.35 && (1.35 - d) / 0.35 > BAYER[(Y & 3) * 4 + (X & 3)]) k = 1; }
-      if (!k) { // known only from stories: a grey, faded land with its shapes still showing
-        const gy = 0.3 * r0 + 0.59 * g0 + 0.11 * b0, m = T.own[ti] === -2 ? 0.45 : 0.55;
-        r0 = gy * m + 58 * (1 - m); g0 = gy * m + 62 * (1 - m); b0 = (gy + 8) * m + 70 * (1 - m);
+      if (!k) { // known only from stories: faded and darker, the shapes and a little colour still showing
+        const gy = 0.3 * r0 + 0.59 * g0 + 0.11 * b0;
+        if (T.own[ti] === -2) { r0 = r0 * 0.75 + 6; g0 = g0 * 0.75 + 8; b0 = b0 * 0.8 + 10; }
+        else { r0 = (gy * 0.55 + r0 * 0.45) * 0.78 + 10; g0 = (gy * 0.55 + g0 * 0.45) * 0.78 + 11; b0 = (gy * 0.55 + b0 * 0.45) * 0.78 + 16; }
       }
       out[o] = r0; out[o + 1] = g0; out[o + 2] = b0; out[o + 3] = 255;
     }
@@ -717,6 +722,7 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
       if (r.a) { const t = Math.max(0.1, Math.min(0.9, ((cx - r.a[0]) * (r.b[0] - r.a[0]) + (cy - r.a[1]) * (r.b[1] - r.a[1])) / ((r.b[0] - r.a[0]) ** 2 + (r.b[1] - r.a[1]) ** 2))); lx = r.a[0] + t * (r.b[0] - r.a[0]); ly = r.a[1] + t * (r.b[1] - r.a[1]) + (v === 'area' ? r.w * 0.2 : 0); }
       else if (!inside(lx, ly, 0.08)) { const qx = Math.max(vw.x + vw.w * 0.14, Math.min(vw.x + vw.w * 0.86, lx)), qy = Math.max(vw.y + vw.w * 0.1, Math.min(vw.y + vw.w * 0.9, ly)); if (Math.hypot(qx - r.x, qy - r.y) > r.r * 0.85) return; lx = qx; ly = qy; }
       if (!inside(lx, ly, 0.04)) return;
+      lx = Math.max(vw.x + vw.w * 0.17, Math.min(vw.x + vw.w * 0.83, lx)); ly = Math.max(vw.y + vw.w * 0.05, Math.min(vw.y + vw.w * 0.95, ly)); // keep the whole name on the map
       const id = 'r:' + slug(r.name);
       marks.push(`<button class="wm-rg ${lit.has(k) ? 'seen' : 'lore'} ${sel === id ? 'sel' : ''}" data-wmsel="${id}" style="${pc(lx, ly)}" aria-label="${esc(r.name + (lit.has(k) ? ', explored' : ', known from stories'))}">${esc(short(r.name))}</button>`);
     });
@@ -746,7 +752,7 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
       : `<b>${esc(WD.name)}</b><span class="muted">${lit.size} of ${WD.regions.length} regions explored</span>`;
     const key = (v === 'area' ? 'The box is the map up close: tap it to zoom in. ' : '') + 'Grey land is known only from stories; go there to see it. ' + (hw ? '' : 'The Nine Floors lie below; the books don\'t place their way in on this map. ') + 'Tap a region or town for more.';
     return `<div class="wm" data-wmg="${esc(gid)}"><div class="wm-head">${head}</div>
-${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin:${origin}"><canvas class="wm-cv" width="${N}" height="${N}" data-wmcv="${esc(keyOf(g))}" data-wmv="${v}"></canvas>${foot}${path}${marks.join('')}${you}</div>${COMPASS}${zoomBtns(geo, v)}</div>
+${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin:${origin}"><canvas class="wm-cv" width="${WV}" height="${WV}" data-wmcv="${esc(keyOf(g))}" data-wmv="${v}"></canvas>${foot}${path}${marks.join('')}${you}</div>${COMPASS}${zoomBtns(geo, v)}</div>
 <p class="muted wm-key">${key}</p>
 <div class="wm-info">${worldInfo(g, geo, e, sel)}</div></div>`;
   }
@@ -1015,5 +1021,5 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
 .wm-ladder{display:flex;flex-direction:column;gap:2px}.wm-floor{display:flex;gap:6px;align-items:center;font-size:13px;padding:2px 4px;border-radius:4px}.wm-floor b{min-width:56px}.wm-floor.fog{color:var(--mute);font-style:italic}.wm-floor.here{background:color-mix(in srgb,var(--acc) 16%,transparent)}.wm-floor small{color:var(--mute)}`;
   try { const st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st); } catch (e) {}
 
-  W.gocWorldMap = { html, note, line, load: loadGeo, paintAll, useChart, rec, _t: { layout, placeOfScene, mentions, kindOf, GEO, MAPS, trailPos, info, fresh } };
+  W.gocWorldMap = { html, note, line, load: loadGeo, paintAll, useChart, rec, _t: { layout, placeOfScene, mentions, kindOf, GEO, MAPS, trailPos, info, fresh, worldTex, WORLD, dirOf } };
 })();
