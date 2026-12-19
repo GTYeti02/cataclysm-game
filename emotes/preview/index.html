@@ -405,7 +405,7 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="fx.js?v=9c78177f"></script>
 <script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f1dbf497"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=cba00e4e"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
 <script src="scene.js?v=8c881855"></script>
-<script src="dice.js?v=e3a5ec3e"></script><script src="emotes.js?v=152d3bdd"></script>
+<script src="dice.js?v=e3a5ec3e"></script><script src="emotes.js?v=955cdde0"></script>
 <script src="auto.js?v=f78b8052"></script>
 <script src="craft.js?v=7b82a67c"></script>
 <script src="gather.js?v=5bda4116"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
@@ -769,7 +769,7 @@ function heroEmote(c,kind,test){try{if(!c||!kind||!window.gocEmote)return;if(!te
  const d=document.createElement('div');d.className='hemo';d.setAttribute('aria-hidden','true');d.innerHTML=`<div class="hemopic">${pic}</div>`;document.body.appendChild(d);
  let hand;try{hand=pxHandOf(pxOf(c))}catch(e){}const box=d.querySelector('.hemopic');gocEmote.play(box,kind,hand,{speed:+sp||1});
  const ms=(({evil:1800,pray:1900,hurt:700,level:1700,loot:1500,craft:1600})[kind]||1500)/(+sp||1);d.addEventListener('click',()=>{d.remove();done()});setTimeout(()=>{d.classList.add('out');setTimeout(()=>{d.remove();done()},250)},ms)}catch(e){heBusy=0}}
-if(/[?&]emotetest\b/.test(location.search))addEventListener('load',()=>{const b=document.createElement('button');b.textContent='Test emotes';b.style.cssText='position:fixed;right:12px;bottom:70px;z-index:70;padding:10px 14px;border-radius:12px;background:#a855f7;color:#fff;font-weight:700;border:0';let i=0;const K=['evil','pray','hurt','level','loot','craft'];b.onclick=()=>{let c=null;try{const g=G();c=g&&g.chars&&g.chars[0]}catch(e){}heroEmote(c||{name:'Test hero',race:'Human',cls:'Fighter',klass:'Fighter'},K[i++%K.length],1)};document.body.appendChild(b)});
+if(/[?&]emotetest\b/.test(location.search))addEventListener('load',()=>{const b=document.createElement('button');b.textContent='Test emotes';b.style.cssText='position:fixed;right:12px;bottom:70px;z-index:70;padding:10px 14px;border-radius:12px;background:#a855f7;color:#fff;font-weight:700;border:0';const K=['evil','pray','hurt','level','loot','craft'];let i=Math.max(0,K.indexOf((location.search.match(/emotetest=(\w+)/)||[])[1]));b.onclick=()=>{let c=null;try{const g=G();c=g&&g.chars&&g.chars[0]}catch(e){}heroEmote(c||{name:'Test hero',race:'Human',cls:'Fighter',klass:'Fighter'},K[i++%K.length],1)};document.body.appendChild(b)});
 function heroDeed(c,kind){const d=DEEDAL[kind];if(!d)return'';const g=G();const al=heroAlign(c,g);c.align=al;c.ad=c.ad||{ge:0,lc:0};c.ad.ge+=d[0];c.ad.lc+=d[1];
  let ge=alGE(al),lc=alLC(al),ch=false;if(Math.abs(c.ad.ge)>=3){ge=Math.max(-1,Math.min(1,ge+Math.sign(c.ad.ge)));c.ad.ge=0;ch=true}if(Math.abs(c.ad.lc)>=3){lc=Math.max(-1,Math.min(1,lc+Math.sign(c.ad.lc)));c.ad.lc=0;ch=true}
  if(ch){const na=alName(lc,ge);if(na!==al){c.align=na;return c.name+' drifts from '+al+' to '+na+'.'}}return''}

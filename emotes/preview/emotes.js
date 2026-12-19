@@ -87,11 +87,16 @@
       x.globalAlpha = a; box(x, '#facc15', 8, y, 32, 1.5); box(x, '#fffbeb', 14, y, 20, .5);
       for (let i = 0; i < 5; i++) sparkle(x, '#fde68a', 6 + i * 9, y - 3 - (i % 2) * 4, (M.sin(t * 18 + i) + 1) / 2);
     } else if (kind === 'craft') {
-      const a = M.min(1, t * 5, (1 - t) * 4), ph = (t * 2) % 1, lift = ph < .7 ? ease(ph / .7) * 7 : 7 * (1 - (ph - .7) / .3), hit = ph > .9 || ph < .08;
+      // side view: the hero's fist holds a hammer whose head strikes a little anvil, twice, with sparks
+      const a = M.min(1, t * 5, (1 - t) * 4), ph = (t * 2) % 1, lift = ph < .7 ? ease(ph / .7) * 7 : 7 * (1 - (ph - .7) / .3), hit = ph > .88 || ph < .1;
       x.globalAlpha = a;
-      box(x, '#0b0b12', 13.5, 46.5, 21, 5); box(x, '#64748b', 14, 47, 20, 2); box(x, '#94a3b8', 15, 47, 18, .5); box(x, '#334155', 18, 49, 12, 2.5); // a little anvil
-      if (!nice(x, h, 25, 40 - lift, false)) hand(x, h, 22, 39 - lift, false);
-      if (hit) for (let i = 0; i < 5; i++) { const ang = -M.PI * (.15 + .7 * i / 4), r = 3 + 5 * ((t * 7 + i * .3) % 1); box(x, i % 2 ? '#fb923c' : '#fde047', 24 + M.cos(ang) * r, 46 + M.sin(ang) * r, 1, 1); }
+      box(x, '#0b0b12', 17.5, 46.5, 22, 3.5); box(x, '#64748b', 18, 47, 21, 2.5); box(x, '#94a3b8', 19, 47, 19, .5); box(x, '#0b0b12', 14.5, 47, 4, 2); box(x, '#64748b', 15, 47.5, 3.5, 1); // anvil face and horn
+      box(x, '#0b0b12', 24.5, 49.5, 9, 3); box(x, '#475569', 25, 49.5, 8, 2.5); box(x, '#0b0b12', 21.5, 52, 15, 3); box(x, '#334155', 22, 52, 14, 2.5); // waist and foot
+      const Y = 39 - lift;
+      box(x, '#0b0b12', 20, Y + 2.5, 10, 2.5); box(x, '#92400e', 20, Y + 3, 9.5, 1.5); box(x, '#b45309', 20, Y + 3, 9.5, .5); // handle
+      box(x, '#0b0b12', 27.5, Y - .5, 6, 8.5); box(x, '#64748b', 28, Y, 5, 8); box(x, '#cbd5e1', 28, Y, 1, 8); box(x, '#334155', 32, Y, 1, 8); // hammer head
+      if (!nice(x, h, 21, Y + 1, false)) hand(x, h, 15, Y, false);
+      if (hit) for (let i = 0; i < 6; i++) { const ang = -M.PI * (.1 + .8 * i / 5), r = 2 + 6 * ((t * 7 + i * .37) % 1); box(x, i % 2 ? '#fb923c' : '#fde047', 30.5 + M.cos(ang) * r, 47 + M.sin(ang) * r, 1, 1); }
     } else if (kind === 'loot') {
       const y = 40 - 18 * ease(t * 1.4), a = M.min(1, (1 - t) * 3);
       x.globalAlpha = a; box(x, '#0b0b12', 20.5, y - .5, 7, 7); box(x, '#eab308', 21, y, 6, 6); box(x, '#fde047', 22, y + .5, 3, 1.5); box(x, '#a16207', 23.5, y + 2, 1, 2.5);
