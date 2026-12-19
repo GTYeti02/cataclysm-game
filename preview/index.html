@@ -408,7 +408,7 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="dice.js?v=e3a5ec3e"></script><script src="emotes.js?v=4e9de21f"></script>
 <script src="auto.js?v=f78b8052"></script>
 <script src="craft.js?v=0cf834f4"></script>
-<script src="gather.js?v=289276f3"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
+<script src="gather.js?v=9cb4b8df"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
 <script src="worldmap.js?v=cb2a3dcb"></script><!-- Claude Duet, 2026-12-17: world map with fog of war -->
 <script src="profile.js?v=1cead47e"></script><!-- Claude Duet, 2026-12-18: player profile, avatar and player achievements -->
 <script>
@@ -2573,7 +2573,7 @@ async function exportLog(){const g=G();if(!g){note('Open a game first, then expo
  const txt=JSON.stringify(data,null,1),fn=`cataclysm-log-${(T.slug||'player')}-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;
  try{const f=new File([txt],fn,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'God of the Cataclysm game log',text:`Game log from ${T.name?testerWho():'a tester'}: ${g.title}`});return}}catch(e){if(e&&e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);note('Game log saved as '+fn+'. Send that file to Jonathan.')}
-function giveStarter(c,w,bg){const B=BGS[w][bg]?bg:bgBest(w,c.race,c.cls,c.stats);const D=BGS[w][B];c.bg=B;c.skills=[...new Set([...(c.skills||[]),...D.sk.filter(x=>SK[x])])];choicesFill(c,w);c.inv=invNorm(packUnpack([...kitOf(c.cls,w,c.rc,c.startTag),...D.eq,D.gp+' gp']).join('; '));c.notes=`Background: ${B}${D.tl?' (tools: '+((c.rc&&c.rc.bgtool)||D.tl.split(/,? or /)[0].replace(/^./,x=>x.toUpperCase()))+')':''}. ${D.ft}`+(D.lk?` Look: ${D.lk}.`:'')+(c.notes?' | '+c.notes:'');choicesFill(c,w);return c}
+function giveStarter(c,w,bg){/* Claude Duet, 2026-12-19 (playtest): Party mode heroes get the rolled start area's extras too (only Single Player set the tag) */if(!c.startTag&&typeof window.gocStartTag==='function'){try{const t=window.gocStartTag();if(t)c.startTag=t}catch(e){}}const B=BGS[w][bg]?bg:bgBest(w,c.race,c.cls,c.stats);const D=BGS[w][B];c.bg=B;c.skills=[...new Set([...(c.skills||[]),...D.sk.filter(x=>SK[x])])];choicesFill(c,w);c.inv=invNorm(packUnpack([...kitOf(c.cls,w,c.rc,c.startTag),...D.eq,D.gp+' gp']).join('; '));c.notes=`Background: ${B}${D.tl?' (tools: '+((c.rc&&c.rc.bgtool)||D.tl.split(/,? or /)[0].replace(/^./,x=>x.toUpperCase()))+')':''}. ${D.ft}`+(D.lk?` Look: ${D.lk}.`:'')+(c.notes?' | '+c.notes:'');choicesFill(c,w);return c}
 /* Claude Duet, 2026-12-16 (hero choices): fill any pick a hero or companion lacks at random, then put the picks into play. */
 /* Claude Duet, 2026-12-17 (hero choices, part 3): picks that come with a level up (a Paladin's or Ranger's fighting style, a new spell or cantrip,
    a Warlock's pact, Bard and Rogue expertise, a Ranger's new favored enemy or terrain, a Spawnling's evolution). The hero makes them in a box

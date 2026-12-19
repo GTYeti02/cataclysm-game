@@ -328,7 +328,8 @@
       if (row) { yields = row.yields.map(y => ({ qty: Math.max(1, Math.floor(y.qty * frac / 0.5)), name: y.name })); from = 'table'; }
     }
     if (!yields.length) return { ok: false, why: p.name + ' has nothing in it worth taking apart.' };
-    if (QUAL.test(p.name) && yields.length) yields[0] = { qty: yields[0].qty + 1, name: yields[0].name };   // fine work gives back a little more
+    /* Claude Duet, 2026-12-19 (playtest): fine work gives back a little more, but never more than the recipe used (1 jerky + 1 flare made a fine bite that broke into 2 jerky) */
+    if (QUAL.test(p.name) && yields.length) { const cap = r ? ((r.mats.find(m => nn(m.name) === nn(yields[0].name)) || {}).qty || 0) : Infinity; if (yields[0].qty + 1 <= cap) yields[0] = { qty: yields[0].qty + 1, name: yields[0].name }; }
     return { ok: true, yields, magic: MAGIC.test(item), from, name: p.name, frac, recipe: r || null };
   }
   async function salvagePlanFor(c, item, g) {
