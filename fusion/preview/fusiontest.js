@@ -9,4 +9,4 @@ const act={master(){const c=hero();gocFusion.ensure(c);c.fu.k.forEach(id=>c.fu.u
 const p=document.createElement('div');p.style.cssText='position:fixed;left:4px;top:70px;z-index:99999;background:#222;color:#fff;font:11px sans-serif;padding:4px;border-radius:6px;opacity:.85';
 p.innerHTML='TEST '+Object.keys(act).map(k=>`<button data-ft="${k}" style="font-size:11px;margin:1px">${k}</button>`).join('')+'<div id="ftOut"></div>';
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-ft]');if(!b)return;const r=act[b.dataset.ft]();try{await H().eqSave(hero())}catch(x){}document.getElementById('ftOut').textContent=r;});
-addEventListener('load',()=>document.body.appendChild(p));})();
+setInterval(()=>{if(!p.isConnected)document.documentElement.appendChild(p)},800);})();
