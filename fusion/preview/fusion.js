@@ -231,10 +231,11 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     for (const [x, y] of KIN) { if (A.tags.includes(x) && B.tags.includes(y)) return [x, y]; if (A.tags.includes(y) && B.tags.includes(x)) return [y, x]; }
     return [];
   }
-  function fuseTech(A, B, world) {
+  function fuseTech(A, B, world, attempt) {
+    if (String(A.id) > String(B.id)) [A, B] = [B, A]; // the same pair always gives the same result, whichever is picked first
     const key = pairKey(A.id, B.id), leg = LEG[key], shared = synergy(A, B);
     if (!leg && !shared.length) return null;
-    const r = rng(seeded(key + '|' + (world || '')));
+    const r = rng(seeded(key + '|' + (world || '') + (attempt ? '|' + attempt : '')));
     const pick = a => a[Math.floor(r() * a.length)];
     // what it does: the stronger shape of the two (an area beats a drain beats a hit beats a guard or a heal)
     let kind = KIND[A.kind] >= KIND[B.kind] ? A.kind : B.kind;
@@ -248,7 +249,26 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     const tags = [...new Set([...shared, ...A.tags.filter(t => !shared.includes(t)).slice(0, 1), ...B.tags.filter(t => !shared.includes(t)).slice(0, 1)])].slice(0, 4);
     const lead = shared[0] || pick(A.tags), second = (shared[1] || pick(B.tags.filter(t => t !== lead).concat(lead)));
     const n = leg ? leg.n : (pick(WORD[lead] || ['Fused']) + ' ' + (second !== lead && WORD[second] && r() < .45 ? pick(WORD[second]) + ' ' : '') + pick(NOUN[kind] || NOUN.hit));
-    return { id: 'x:' + key, n, w: leg ? leg.w : (A.w === B.w ? A.w : A.w === 'B' ? B.w : A.w), tags, kind, dice, type, rider, tier, from: [A.id, B.id], legend: !!leg };
+    const nm = !attempt && !leg && A.tier === 1 && B.tier === 1 && !A.spell ? uniqueName(world, key) : '';
+    return { id: 'x:' + key, n: nm || n, w: leg ? leg.w : (A.w === B.w ? A.w : A.w === 'B' ? B.w : A.w), tags, kind, dice, type, rider, tier, from: [A.id, B.id], legend: !!leg };
+  }
+
+  /* Every pair of techniques in an age gets its own name: a name two pairs would share is drawn again for the later pair. */
+  const NAMES = {}, FORM = ['Second Form', 'Third Form', 'Fourth Form', 'Hidden Form', 'Reversed Form', 'Final Form'];
+  function uniqueName(world, key) {
+    const w = world === 'P' ? 'P' : 'T';
+    if (!NAMES[w]) {
+      const T = {}, taken = new Set(LEGEND.map(x => x[2])), L = ALL.filter(t => fitsWorld(t, w)).sort((a, b) => a.id < b.id ? -1 : 1);
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+        const k = pairKey(L[i].id, L[j].id); if (LEG[k]) continue;
+        let r = fuseTech(L[i], L[j], w, 1); if (!r) continue;
+        for (let a = 2; taken.has(r.n) && a < 40; a++) r = fuseTech(L[i], L[j], w, a);
+        let nm = r.n; for (let f = 0; taken.has(nm); f++) nm = r.n + ', ' + FORM[f % FORM.length] + (f >= FORM.length ? ' ' + (Math.floor(f / FORM.length) + 1) : '');
+        taken.add(nm); T[k] = nm;
+      }
+      NAMES[w] = T;
+    }
+    return NAMES[w][key] || '';
   }
 
   /* ---------- spells (School of Fusion) ---------- */
