@@ -337,6 +337,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     if (!F.k.length) { const a = learnOne(c, w, r, 'class'); const b = learnOne(c, w, r, a ? a.tags[0] : null); [a, b].forEach(t => t && out.push(t)); F.lv = lvOf(c); }
     while ((F.lv || 1) < lvOf(c)) { F.lv = (F.lv || 1) + 1; const t = learnOne(c, w, r, F.lv % 2 ? 'class' : null); if (t) out.push(t); }
     F.eq = F.eq.filter(id => get(c, id) && !/^x:s:/.test(id));
+    for (const t of out) if (!F.eq.includes(t.id) && used(c) + 1 <= slots(c)) F.eq.push(t.id); // a new technique fills a free slot
     if (!F.eq.length || c.ctrl === 'ai') autoSlot(c);
     if (c.ctrl === 'ai') autoFuse(c, w);
     return out;
@@ -378,7 +379,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
       if (miss.length) return { ok: false, why: 'Use ' + miss.map(t => t.n + ' (' + (c.fu.u[t.id] || 0) + '/' + MASTER + ')').join(' and ') + ' a few more times first.', res };
     }
     if (res.tier >= 3 && !atShrine(g) && !hasCatalyst(c)) return { ok: false, why: 'A fusion this deep needs a shrine, or a ' + (w === 'P' ? 'Harmony pill' : 'Fusion catalyst') + ' (craftable).', res, needShrine: true };
-    if (g && W.gocAuto && W.gocAuto.inFight && W.gocAuto.inFight(g)) return { ok: false, why: 'Not in the middle of a fight.', res };
+    if (g && (g.init || []).length) return { ok: false, why: 'Not in the middle of a fight. Fuse once this one is over.', res };
     return { ok: true, res, usesCatalyst: res.tier >= 3 && !atShrine(g) };
   }
   function fuse(c, a, b) {
@@ -583,7 +584,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
       await animate(A.n, B.n, k.res.n);
       const r = fuse(c, UI.a, UI.b); UI.fusing = null;
       UI.msg = r.ok ? `${r.res.legend ? '🌟 A known pairing! ' : ''}Fused <b>${esc(A.n)}</b> and <b>${esc(B.n)}</b> into <b>${esc(r.res.n)}</b>.${c.fu.eq.includes(r.res.id) ? ' It is slotted.' : ' Make room to slot it (2 slots).'}` : esc(r.why || '');
-      UI.a = UI.b = ''; await save(c); return draw();
+      UI.a = UI.b = ''; await save(c); draw(); const sh = document.querySelector('#fuPop .fuSheet'); if (sh) sh.scrollTop = 0; return;
     }
   });
 
@@ -604,7 +605,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
   .fuCard.fuX{border-color:#c9a2ff;box-shadow:0 0 0 1px rgba(201,162,255,.25) inset}.fuCard.fuL{border-color:#f4c76a}.fuTop{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.fuU{margin-left:auto;font-size:12px}
   .fuE{font-size:13px;margin:3px 0}.fuTags{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.fuTag{font-size:11px;padding:1px 7px;border-radius:9px;background:rgba(90,150,210,.16);border:1px solid rgba(90,150,210,.35)}
   .fuFrom{font-size:11.5px}.fuCard .chip{margin-top:6px}.fuPick{display:flex;gap:6px;align-items:center}.fuPick select{flex:1;min-width:0}.fuPlus{font-weight:700}.fuPrev{margin:6px 0}.fuNew{border-color:#c9a2ff}
-  .fuStage{position:relative;height:74px;margin:8px 0;overflow:hidden}.fuMini{position:absolute;top:22px;padding:6px 10px;border-radius:9px;border:1px solid #9fd3ff;background:#13232b;font-size:13px;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
+  .fuStage{position:relative;height:74px;margin:8px 0;overflow:hidden}.fuMini{position:absolute;top:22px;padding:6px 10px;border-radius:9px;border:1px solid #9fd3ff;background:#13232b;color:#eaf6ff;font-size:13px;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
   .fuLeft{left:0;animation:fuL 1.1s ease-in forwards}.fuRight{right:0;animation:fuR 1.1s ease-in forwards}.fuOut{left:50%;transform:translateX(-50%) scale(.4);opacity:0;border-color:#c9a2ff;max-width:90%;animation:fuO .7s 1s ease-out forwards}
   .fuFlash{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#e9d8ff;opacity:0;animation:fuF .5s .85s ease-out}
   @keyframes fuL{to{left:calc(50% - 60px);opacity:.2}}@keyframes fuR{to{right:calc(50% - 60px);opacity:.2}}@keyframes fuF{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(14)}}@keyframes fuO{to{opacity:1;transform:translateX(-50%) scale(1)}}
