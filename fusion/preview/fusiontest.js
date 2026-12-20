@@ -9,4 +9,4 @@ const act={master(){const c=hero();gocFusion.ensure(c);c.fu.k.forEach(id=>c.fu.u
 const p=document.createElement('div');p.style.cssText='position:fixed;left:4px;top:70px;z-index:99999;background:#222;color:#fff;font:11px sans-serif;padding:4px;border-radius:6px;opacity:.85';
 p.innerHTML='TEST '+Object.keys(act).map(k=>`<button data-ft="${k}" style="font-size:11px;margin:1px">${k}</button>`).join('')+'<div id="ftOut"></div>';
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-ft]');if(!b)return;const r=act[b.dataset.ft]();try{await H().eqSave(hero())}catch(x){}document.getElementById('ftOut').textContent=r;});
-setInterval(()=>{if(!p.isConnected)document.body.appendChild(p)},800);})();
+document.addEventListener('keydown',async e=>{if(!e.altKey)return;const k={'1':'master','2':'learn','3':'cat','4':'shrine','5':'wiz'}[e.key];if(!k)return;const r=act[k]();try{await H().eqSave(hero())}catch(x){}const o=document.getElementById('ftOut');if(o)o.textContent=r;document.title='TEST '+r;});setInterval(()=>{if(!p.isConnected)document.body.appendChild(p)},800);})();
