@@ -394,6 +394,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
 
   /* ---------- words ---------- */
   const RIDER = { slow: 'slows it', stun: 'can stun it', blind: 'blinds it', push: 'knocks it back', mark: 'marks it for the party', fear: 'frightens it', adv: 'gives your next attack advantage' };
+  const RIDER_F = Object.assign({}, RIDER, { adv: 'opens it up for the next blow' });
   function effText(t, c) {
     const dn = scaled(t.dice, c), r = t.rider.map(x => RIDER[x]).filter(Boolean);
     const base = t.kind === 'hit' ? dn + ' ' + t.type + ' to one foe' : t.kind === 'aoe' ? dn + ' ' + t.type + ' to every foe (save for half)' : t.kind === 'drain' ? dn + ' ' + t.type + ' to one foe, and you heal half' : t.kind === 'heal' ? 'heals the most hurt ally ' + dn : 'shields you: regain ' + dn;
@@ -430,7 +431,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
       if (t.spell && t.lvl > 0 && ctx.spendSlot) ctx.spendSlot(c);
       F.u[t.id] = (F.u[t.id] || 0) + 1;
       const s = c.stats || {}, md = ctx.mod, best = Math.max(md(s.str), md(s.dex), md(s.int), md(s.wis), md(s.cha));
-      const dn = scaled(t.dice, c), label = n + ' ' + t.n, rid = t.rider.map(x => RIDER[x]).filter(Boolean);
+      const dn = scaled(t.dice, c), label = n + ' ' + t.n, rid = t.rider.map(x => RIDER_F[x]).filter(Boolean);
       const heal = async (who, d) => { const max = who.max || who.maxhp || who.hp; const r = await ctx.dice(ctx.tools, d + ctx.sg(Math.max(0, best)), label); const now = Math.min(max, who.hp + Math.max(1, r.total)); const got = now - who.hp; if (got > 0) { ctx.changes.push({ who: who.name, hp: got }); who.hp = now; } return got; };
       const tag = (t.tier > 1 ? '✨ ' : '') + (t.spell ? 'weaves ' : 'uses ');
       if (t.kind === 'heal') { const got = await heal(hurt || c, dn); ctx.lines.push(n + ' ' + tag + t.n + ': ' + (hurt || c).name + ' regains ' + got + ' hit points.'); }
@@ -487,7 +488,8 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     const sel = (id, v, L) => `<select id="${id}"><option value="">Choose…</option>${L.map(t => `<option value="${esc(t.id)}" ${v === t.id ? 'selected' : ''}>${esc(t.n)}${t.tier > 1 ? ' ✨' : (F.u[t.id] || 0) >= MASTER ? ' ★' : ' (' + (F.u[t.id] || 0) + '/' + MASTER + ')'}</option>`).join('')}</select>`;
     const isSpell = /^s:|^x:s:/.test(UI.a || '') || /^s:|^x:s:/.test(UI.b || '');
     const k = UI.a && UI.b ? check(c, UI.a, UI.b, g) : null;
-    const prev = k && k.res ? card(c, k.res, '') : '';
+    const known0 = k && k.res && (k.ok || discovered(W.gocProfile && W.gocProfile.data)[k.res.n] || k.res.spell);
+    const prev = k && k.res ? (known0 ? card(c, k.res, '') : `<div class="fuCard fuX"><div class="fuTop"><b>✨ ???</b> <span class="tag">tier ${k.res.tier}</span></div><div class="fuE muted">Something ${k.res.kind === 'aoe' ? 'that hits every foe' : k.res.kind === 'drain' ? 'that hurts and heals' : k.res.kind === 'heal' ? 'that heals' : k.res.kind === 'ward' ? 'that guards' : 'that strikes hard'}. Master both to find out.</div><div class="fuTags">${k.res.tags.map(chip).join('')}</div></div>`) : '';
     const tr = trainOffer(c, g);
     const spells = fusionWizard(c) ? spellsOf(c) : [];
     const spellAll = [...fs, ...spells];
@@ -579,7 +581,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
   const css = document.createElement('style');
   css.textContent = `.fuSm{font-size:12.5px}.fuH{margin:12px 0 4px}.fuCard{border:1px solid var(--line,#2c3a40);border-radius:10px;padding:8px 10px;margin:6px 0;background:rgba(255,255,255,.02)}
   .fuCard.fuX{border-color:#c9a2ff;box-shadow:0 0 0 1px rgba(201,162,255,.25) inset}.fuCard.fuL{border-color:#f4c76a}.fuTop{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.fuU{margin-left:auto;font-size:12px}
-  .fuE{font-size:13px;margin:3px 0}.fuTags{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.fuTag{font-size:11px;padding:1px 7px;border-radius:9px;background:rgba(127,200,255,.12);color:#9fd3ff}
+  .fuE{font-size:13px;margin:3px 0}.fuTags{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.fuTag{font-size:11px;padding:1px 7px;border-radius:9px;background:rgba(90,150,210,.16);border:1px solid rgba(90,150,210,.35)}
   .fuFrom{font-size:11.5px}.fuCard .chip{margin-top:6px}.fuPick{display:flex;gap:6px;align-items:center}.fuPick select{flex:1;min-width:0}.fuPlus{font-weight:700}.fuPrev{margin:6px 0}.fuNew{border-color:#c9a2ff}
   .fuStage{position:relative;height:74px;margin:8px 0;overflow:hidden}.fuMini{position:absolute;top:22px;padding:6px 10px;border-radius:9px;border:1px solid #9fd3ff;background:#13232b;font-size:13px;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
   .fuLeft{left:0;animation:fuL 1.1s ease-in forwards}.fuRight{right:0;animation:fuR 1.1s ease-in forwards}.fuOut{left:50%;transform:translateX(-50%) scale(.4);opacity:0;border-color:#c9a2ff;max-width:90%;animation:fuO .7s 1s ease-out forwards}
