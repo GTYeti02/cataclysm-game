@@ -85,7 +85,8 @@ function words(s, n) {
     if (/^[aeiou]/i.test(w) && !A_SOUND.test(w)) return 'an';
     return 'a';
   }
-  function withArticle(word) { return an(word) + ' ' + String(word || '').trim(); }
+  /* Claude Duet, 2026-12-19 (playtest): "asks 10 gp for a cold-weather wraps". A plural item name takes "some". */
+  function withArticle(word) { const t = String(word || '').trim(), last = t.replace(/\s*\(.*$/, '').split(/\s+/).pop() || ''; if (/^[a-z-]*[^su]s$/i.test(last) && !/(ness|ics)$/i.test(last)) return 'some ' + t; return an(word) + ' ' + t; }
   /* Safety net for generated text: fix "a" before a vowel-sound word. Skips all-caps words. */
   function fixArticles(text) {
     return String(text == null ? '' : text).replace(/\b([Aa]) (?=([A-Za-z][A-Za-z'’-]*))/g, (m, art, _w, off, whole) => {
@@ -582,7 +583,7 @@ function words(s, n) {
     const alone = !!(solo || count <= 1);
     const list = (mons || []).filter(m => m && m.hp > 0);
     if (!list.length) return [];
-    const cands = [];
+    let cands = [];
     for (const m of list) {
       const eff = m.eff != null ? m.eff : effCR(m);
       const xp = xpOf(eff);
@@ -610,6 +611,28 @@ function words(s, n) {
       one.eff = weak.eff != null ? weak.eff : effCR(weak);
       if (alone) one.hp = Math.max(1, Math.min(one.hp, soloHpCap(level)));
       return [one];
+    }
+    /* Grok (Builder), 2026-12-19 (level-3 difficulty spike): for a group at 3rd level the medium budget (150 XP each) is
+       exactly two CR 1/2 monsters, so every fight was a pair, and many of those pairs hit very hard (two Scrapjackals with
+       two bites each deal about 30 damage a round, against about 10 at 1st-2nd level and about 14 at 4th). 3rd-level heroes
+       have no Extra Attack yet, and full casters only just gain 2nd-level spells, so nearly every class lost at 3rd level.
+       The XP stays medium (5e 2014 encounter building); among the pairs that fit, keep those whose damage a round is no more
+       than about 7 per hero, so a 3rd-level fight hits about as hard as the fights just below and above it. */
+    if (!alone && (level | 0) === 3) {
+      const dcap = Math.max(7, Math.round((count || 1) * 7));
+      const fair = cands.filter(c => onHit(c.m) * c.n <= dcap);
+      if (fair.length) cands = fair;
+    }
+    /* Grok (Builder), 2026-12-19 (level 1-2 caster survival): only the first fight of a level 1-2 campaign was kept gentle;
+       every later fight at 1st-2nd level could be a multi-attack CR 1/2 foe (one Scrapjackal bites twice for about 15 damage a
+       round, two at 2nd level for about 30) while a level 1-2 wizard or sorcerer has 8-14 hit points. Group fights at
+       1st-2nd level now skip packs that deal more than about 5 damage a round per hero at 1st level or 7 at 2nd (a little
+       above the first fight's cap, so later fights stay a real threat). The XP budget is
+       unchanged, so the fight stays a 5e 2014 medium encounter by XP; only the hardest-hitting packs are passed over. */
+    if (!alone && (level | 0) <= 2) {
+      const dcap = Math.max(7, Math.round((count || 1) * ((level | 0) <= 1 ? 5 : 7)));
+      const fair = cands.filter(c => onHit(c.m) * c.n <= dcap);
+      if (fair.length) cands = fair;
     }
     cands.sort((a, b) => a.score - b.score);
     const best = cands[0].score;
@@ -729,13 +752,16 @@ function words(s, n) {
     /* Claude, 2026-12-12 (playtest): GM-facing lines reached players ("Let them choose where to go; each location gives a
        clue.", "If the characters return the core, the power comes back on", "(use Collective Convert statistics, with 22
        hit points)"). Drop instructions and spoilers, and speak to the party as "you". */
-    const forPlayers = s => !/\b(let them|let the (?:players|characters|party)|threshold|(?:easy|medium|hard|deadly) encounter|\d+(?:st|nd|rd|th)-level characters|the players|if the (?:characters|party|players)|when the (?:characters|party|players)|unless the (?:characters|party)|should the (?:characters|party)|the GM|the DM|game master|statistics|hit points\)|for their own reasons|each location gives|a clue|award|experience points|XP\b|run this|this encounter|this adventure|this scene)\b/i.test(s);
+    /* Claude Duet, 2026-12-19 (playtest): "Choose or roll." (a note to the GM about a table) reached players. */
+    const forPlayers = s => !/^\s*(?:choose|pick|roll)(?: one)?(?: or (?:choose|pick|roll))?(?: (?:one|below|a result))?[.!:]?\s*$|\b(?:choose or roll|roll or choose|roll on (?:the|this) table)\b/i.test(s) && !/\b(let them|let the (?:players|characters|party)|threshold|(?:easy|medium|hard|deadly) encounter|\d+(?:st|nd|rd|th)-level characters|the players|if the (?:characters|party|players)|when the (?:characters|party|players)|unless the (?:characters|party)|should the (?:characters|party)|the GM|the DM|game master|statistics|hit points\)|for their own reasons|each location gives|a clue|award|experience points|XP\b|run this|this encounter|this adventure|this scene)\b/i.test(s);
     const toYou = s => s.replace(/\([^)]*\bstatistics\b[^)]*\)\s*/gi, '').replace(/\bthe characters'/gi, 'your').replace(/\bthe characters\b/gi, 'you').replace(/(^|[.!?]["”’)]?\s+)(you|your)\b/g, (m, a, w) => a + w[0].toUpperCase() + w.slice(1)) /* Claude Duet, 2026-12-14: "Saltwind. your crew takes the job" */.replace(/\byou (is|was|has)\b/g, (m, v) => 'you ' + ({ is: 'are', was: 'were', has: 'have' })[v]);
     const pool = sents.length ? sents : clean.split(/(?<=[.!?])\s+/);
     const shown = pool.filter(forPlayers).map(toYou);
     const take = (shown.length ? shown : pool.map(toYou).filter(s => !/\b(let them|if the|statistics)\b/i.test(s))).slice(0, n || 2).join(' ');
     // Claude, 2026-12-12 (playtest): taking only the first sentence of a quoted speech left it open ("Gate's open. Scrapjackal closes in.").
     let said1 = words(take, (n || 2) * 28);
+    /* Claude Duet, 2026-12-19 (playtest): a cut sentence ran into the next line ("It's… Glitch Rat 1 and Glitch Rat 2 close in"). End on the last whole sentence. */
+    if (/…$/.test(said1)) { const cut = said1.slice(0, -1).match(/^.*[.!?]["”’)]?(?=\s)/); if (cut && cut[0].length >= 20) said1 = cut[0]; else { const c2 = said1.slice(0, -1).replace(/\s*\([^)]*$/, ''); if (c2.length >= 20 && c2.length < said1.length - 1) said1 = c2.replace(/[,;:\s]+$/, '') + '.'; } }
     if ((said1.match(/"/g) || []).length % 2) said1 += '"';
     if ((said1.match(/“/g) || []).length > (said1.match(/”/g) || []).length) said1 += '”';
     return said1;
@@ -1564,7 +1590,12 @@ function words(s, n) {
     // Claude, 2026-12-12 (playtest): the page keeps 120 characters of a loot line, so a 150-character description was cut
     // mid-sentence ("It deals double.") and lost its closing bracket. Fit the description to what the page keeps.
     const room = 118 - (row.name + ' (' + tag + ': )').length;
-    const stat = row.stat && room >= 20 ? shortDesc(row.stat, room) : '';
+    /* Claude Duet, 2026-12-19 (playtest): "Earth Wyrm Fang (uncommon weapon: This dagger is a polished tooth from an Earth
+       Wyrm.)" kept the flavour sentence and lost what it does (extra 1d4 acid). Put the sentences that say what it does first. */
+    const rules = x => /\d+d\d+|[+-]\d|\bdamage\b|\bAC\b|advantage|resistan|bonus|regain|heal|saving throw|\bcharges?\b|once per|per day/i.test(x);
+    const sents = String(row.stat || '').split(/(?<=[.!?])\s+/).filter(Boolean);
+    const statTxt = sents.some(rules) ? [...sents.filter(rules), ...sents.filter(x => !rules(x))].join(' ') : row.stat;
+    const stat = row.stat && room >= 20 ? shortDesc(statTxt, room) : '';
     return row.name + ' (' + tag + (stat ? ': ' + stat : '') + ')';
   }
   async function rollHoard(world, cr, tools) {
@@ -1915,6 +1946,7 @@ function words(s, n) {
         saves: ((m[8].match(/saves\s+([a-z/]+)/i) || [])[1] || '').toLowerCase().split('/').filter(Boolean),
         skills: ((m[8].match(/skills\s+([^;]*)/i) || [])[1] || '').toLowerCase(), // Claude Duet, 2026-12-13: for Medicine proficiency
         human: /played by a human/i.test(m[8]),
+        gear: ((m[8].match(/;\s*gear:\s*(.*?)(?=;\s*EQUIPPED:|$)/) || [])[1] || ''), // Claude Duet, 2026-12-19: for "Sell something"
         dead: /;\s*conditions:[^;]*\bdead\b/i.test(m[8]), // Claude Duet, 2026-12-13 (merged-main playtest): a hero who died stays dead
         wield: ((m[8].match(/EQUIPPED: wielding (.+?)(?=, (?:off hand|wearing|head|neck|cloak|hands|wrists|belt|feet|left ring|right ring) |;|$)/) || [])[1] || '') // Claude Duet, 2026-12-14 (crafting everything): Fine / Masterwork / +N weapons
       });
@@ -2805,7 +2837,7 @@ function words(s, n) {
     function slotMax(c) {
       const lv = lvOf(c);
       if (isK(c, /warlock/i)) return lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 2 ? 2 : 1; // Pact Magic
-      if (isK(c, /wizard|sorcerer|cleric|druid|bard/i)) return lv >= 5 ? lv + 4 : lv + 1;
+      if (isK(c, /wizard|sorcerer|cleric|druid|bard/i)) return lv >= 5 ? lv + 4 : lv >= 3 ? lv + 3 : lv + 1; // Grok (Builder), 2026-12-19: full casters gain two 2nd-level slots at 3rd level and a third at 4th (5e 2014: 6 slots at 3rd, 7 at 4th)
       // Grok, 2026-12-12 (class powers): half casters, total slots by level (PHB Paladin table; the Artificer rounds up, so it has 2 at 1st).
       const HALF = [0, 0, 2, 3, 3, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15];
       if (isK(c, /artificer/i)) return lv === 1 ? 2 : HALF[Math.min(20, lv)];
@@ -2842,7 +2874,7 @@ function words(s, n) {
         if (lv >= 5 && living >= 2) return { name: 'Fireball', dice: (lv >= 9 ? 10 : lv >= 7 ? 9 : 8) + 'd6', area: 'dex', big: 1 };
         // Grok, 2026-12-12 (class powers): Scorching Ray is three rays at 2nd level, one more for each slot level above (PHB).
         if (lv >= 3) return { name: 'Scorching Ray', dice: '2d6', rays: lv >= 9 ? 6 : lv >= 7 ? 5 : lv >= 5 ? 4 : 3, big: lv >= 5 ? 1 : 0 };
-        const p1 = CH() && CH().sp1Dmg(c); if (p1 === null) return null; if (p1) return { name: p1[0], dice: p1[1] }; // Claude Duet, 2026-12-17: the 1st-level spell they picked
+        const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1] }; // Claude Duet, 2026-12-17: the 1st-level spell they picked
         return { name: 'Chromatic Orb', dice: '3d8' };
       }
       if (isK(c, /cleric/i)) return lv >= 5 ? { name: 'Spirit Guardians', dice: Math.min(9, 3 + Math.floor((lv - 5) / 2)) + 'd8', area: 'aura', big: 1 } : { name: 'Guiding Bolt', dice: (lv >= 3 ? 5 : 4) + 'd6' };
@@ -2850,7 +2882,7 @@ function words(s, n) {
       if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: (lv >= 9 ? 5 : 3) + 'd10', big: 1, conc: 'dex' } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10', conc: 'con' } : { name: 'Thunderwave', dice: '2d8' };
       // Grok, 2026-12-12 (class powers): the Artificer opens with Catapult (3d8, +1d8 a slot level: 2nd-level slots at 5th, 3rd at 9th).
       if (isK(c, /artificer/i)) return { name: 'Catapult', dice: (lv >= 9 ? 5 : lv >= 5 ? 4 : 3) + 'd8', big: lv >= 9 ? 1 : 0 };
-      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() && CH().sp1Dmg(c); if (p1 === null) return null; if (p1) return { name: p1[0], dice: p1[1] }; } return lv >= 5 ? { name: 'Shatter', dice: (lv >= 9 ? 6 : lv >= 7 ? 5 : 4) + 'd8', area: 'con', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8', area: 'con' } : { name: 'Dissonant Whispers', dice: '3d6' }; } // Grok (Builder), 2026-12-18: Shatter is a 10-foot-radius Constitution save, +1d8 a slot level above 2nd (5e 2014)
+      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1] }; } return lv >= 5 ? { name: 'Shatter', dice: (lv >= 9 ? 6 : lv >= 7 ? 5 : 4) + 'd8', area: 'con', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8', area: 'con' } : { name: 'Dissonant Whispers', dice: '3d6' }; } // Grok (Builder), 2026-12-18: Shatter is a 10-foot-radius Constitution save, +1d8 a slot level above 2nd (5e 2014)
       return null;
     }
     // Healers keep one slot back for healing; wizards and sorcerers keep one back for Shield.
@@ -2907,7 +2939,8 @@ function words(s, n) {
           } else {
             // Grok (Builder), 2026-12-18: a party with no healer at all was told nobody "has healing left", as if it had run out.
             const anyHealer = chars.some(c => !c.dead && kind(c));
-            healL.push(!hurt.length ? 'Nobody needs healing right now.' : anyHealer ? 'Nobody in the party has healing left to give.' : 'Nobody in the party can heal.');
+            const upHealer = chars.some(c => !c.dead && c.hp > 0 && kind(c)); // Claude Duet, 2026-12-19 (playtest): a Bard hero knocked out was told the party had no healing left
+            healL.push(!hurt.length ? 'Nobody needs healing right now.' : !anyHealer ? 'Nobody in the party can heal.' : !upHealer ? 'Everyone who can heal is down.' : 'Nobody in the party has healing left to give.');
           }
         }
       }
@@ -3159,6 +3192,14 @@ function words(s, n) {
       const backTo = st.check.back || '', wasAt = st.check.place;
       st.phase = backTo; st.check = null; remember();
       if (/\b(think better|back off|never mind|forget it|walk away|let it go)\b/.test(said)) return finishTable({ narration: 'You let it go. Nobody noticed a thing.', scene: wasAt || sceneName, summary: 'Thought better of it.', options: backTo === 'town' ? ['Visit the shops', 'Look at the local map', 'Head out: ' + advChip(st.adv)] : ['Press on', 'Search the area', 'Look around'], chars, hero, dive, watches });
+    }
+    /* Claude Duet, 2026-12-19 (playtest): "Back away" from a check the DM asked for (a search, a sneak) went on as if
+       nothing was pending, and out on the road it opened a fight every time. Backing away now drops the check. */
+    if (st.phase === 'check' && st.check && !st.check.deed && !st.check.room && !rolls.length && /\b(back away|back off|never mind|forget it|walk away|let it go|leave it|(?:try )?(?:a )?different approach|another (?:approach|way))\b/.test(said)) {
+      st.phase = ''; st.check = null; remember();
+      /* Claude Duet, 2026-12-19 (playtest): "Try a different approach" also went straight into a fight. It drops the check and offers other ways in. */
+      if (/different approach|another (?:approach|way)/.test(said)) return finishTable({ narration: 'You step back and look for another way to go about it.', scene: sceneName, summary: 'Looked for another way at ' + sceneName + '.', options: ['Sneak around it', 'Ask around', 'Press on'], chars, hero, dive, watches });
+      return finishTable({ narration: 'You leave it alone for now and keep your distance.', scene: sceneName, summary: 'Backed away at ' + sceneName + '.', options: ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
     }
     /* Claude, 2026-12-12 (playtest): questions about the party ("What level am I?", "I check my status window", "Who is
        in my party?", "I check my inventory") got "<town> goes about its day". The DM now answers from the sheets. */
@@ -3412,6 +3453,15 @@ function words(s, n) {
         const q = await shopQuote(world, mode, said, act, qty);
         if (q) st.quote = Object.assign({}, q, { who: deedWho.name });
         if (q) return say({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + fmtGp(q.totalGp) + ' for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + fmtGp(q.unitGp) + ' each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.'), scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
+        /* Claude Duet, 2026-12-19 (playtest): "Sell something" listed what the shops sell, with buy chips. Now it names what
+           the party carries that a shop here will buy, and at what price, with a sell chip for each. */
+        if (act === 'sell' && !/\b(gear|wares|stock)\b/.test(said)) {
+          const have = [...new Set(chars.flatMap(c => String(c.gear || '').split(/;\s*/)).map(x => x.replace(/\s*[×x]\s*\d+\s*$/, '').replace(/\s*\(.*$/, '').split(',')[0].trim()).filter(x => x && x.length < 40 && !/\b\d+\s*(gp|sp|cp)\b|\bcoins?\b/i.test(x)))].slice(0, 24);
+          const offers = [];
+          for (const it of have) { const qq = await shopQuote(world, mode, 'sell ' + it.toLowerCase(), 'sell', 1); if (qq && qq.totalGp > 0 && !offers.some(o => o[1].item === qq.item)) offers.push([it, qq]); if (offers.length >= 3) break; }
+          if (offers.length) return say({ narration: offers.map(([it, qq]) => qq.keeper + ' at ' + qq.shop + ' will pay ' + fmtGp(qq.totalGp) + ' for ' + withArticle(it.toLowerCase())).join('. ') + '. Shops pay half the listed price. Name anything else you want to sell.', scene: st.town.name, summary: 'Looked for things to sell in ' + st.town.name + '.', options: offers.map(([it]) => 'Sell ' + withArticle(it.toLowerCase())) });
+          return say({ narration: 'Nothing in your packs is something the shops in ' + st.town.name + ' buy. Name an item to sell, like "sell a dagger".', scene: st.town.name, summary: 'Looked for things to sell in ' + st.town.name + '.', options: ['Visit the shops', 'Look at the local map', 'Head out: ' + advChip(st.adv)] });
+        }
         const sh = tn.shops[0];
         // Claude (Primal playtest), 2026-12-12: asking for something no shop stocks just listed wares; say so first.
         const wantIt = (said.match(/\b(?:buy|purchase)\s+(?:some |a |an |the |\d+ )?([a-z][a-z' -]{2,30})/) || [])[1];
@@ -3786,14 +3836,14 @@ function words(s, n) {
     }
 
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r))) {
-      const gone = (st.combat.pack || []).map(m => m.name).join(', ') || 'The foe';
+      const gn = (st.combat.pack || []).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
       const fgeo = st.combat.geo;
       st.combat = null;
       st.phase = '';
       if (fgeo && st.geo) { st.geo.dest = null; st.phase = st.geo.at === 'town' ? 'town' : 'area'; }
       remember();
       return finishTable({
-        narration: 'You break off. ' + gone + ' do not follow far.',
+        narration: 'You break off. ' + gone + ((st.combat.pack || []).length > 1 ? ' do not follow far.' : ' does not follow far.'), // Claude Duet, 2026-12-19: one foe "does"
         scene: sceneName, summary: 'Fled a fight at ' + sceneName + '.',
         options: ['Catch your breath', 'Look for another way', 'Circle back'],
         endCombat: true, chars, hero, dive, watches
@@ -3822,7 +3872,8 @@ function words(s, n) {
       const ds = foe.ds || (foe.ds = {});
       if (foe.savedLines) { lines.push(...foe.savedLines); changes.push(...foe.savedChanges); delete foe.savedLines; delete foe.savedChanges; }
       else await rollDeathSaves(ds, chars.filter(downNow), lines, changes);
-      { const h = await healTurn(); lines.push(...h.lines); changes.push(...h.changes); } // Claude, 2026-12-12 (playtest): "Help the wounded" in a round with rolls
+      let healTried = false; // Claude Duet, 2026-12-19 (playtest): one try to help the downed per round, not the player's and then a companion's
+      { const h = await healTurn(); healTried = h.lines.length > 0; lines.push(...h.lines); changes.push(...h.changes); } // Claude, 2026-12-12 (playtest): "Help the wounded" in a round with rolls
       const parsed = attachRolls(rolls.map(parseRollLine).filter(Boolean), chars, foe.asked || st.asked || []);
       for (const row of parsed) {
         const who = chars.find(x => x.name === row.who);
@@ -3878,7 +3929,7 @@ function words(s, n) {
          a healing spell or Lay on Hands if they have one, otherwise a Medicine check to stabilise. */
       {
         const heroOf = c => c.human || (!chars.some(x => x.human) && c === chars[0]);
-        const downHero = chars.find(c => heroOf(c) && c.hp <= 0 && !(ds[c.name] && (ds[c.name].dead || ds[c.name].stable)));
+        const downHero = healTried ? null : chars.find(c => heroOf(c) && c.hp <= 0 && !(ds[c.name] && (ds[c.name].dead || ds[c.name].stable)));
         /* Claude Duet, 2026-12-13: send the companion best placed to help, not the first one listed. In a 102-game replay
            most hero deaths were a Fighter failing Medicine three rounds running while a Ranger with Cure Wounds attacked.
            Healers (with healing left) first, then the best Medicine bonus. */

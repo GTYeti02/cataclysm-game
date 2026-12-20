@@ -403,6 +403,22 @@
   {
    "id": "2026-12-19-fix-01",
    "text": "Fixes: heroes in Party mode now get gear for where they start (warm clothes for a cold start), and a well-made invention no longer breaks down into more than went into it."
+  },
+  {
+   "id": "2026-12-19-11",
+   "text": "Level 3 fights are fairer: groups of level 3 heroes no longer face pairs of hard-hitting monsters every fight, and wizards, sorcerers, clerics, druids and bards now get their full spell slots at levels 3 and 4."
+  },
+  {
+   "id": "2026-12-19-12",
+   "text": "Bosses and elite monsters now hit as hard as their challenge rating says, god lair saving throws use the standard difficulty for each god, and Heavenly Tribulation lightning is less likely to knock out a cultivator at full health."
+  },
+  {
+   "id": "2026-12-19-13",
+   "text": "Level 1 and 2 heroes no longer run into the hardest-hitting monsters in fights after the first, so wizards, sorcerers and other spellcasters have a fairer chance to survive."
+  },
+  {
+   "id": "2026-12-20-10",
+   "text": "Table fixes: Back away and Try a different approach no longer start a fight, Sell something lists what shops will buy from you, a downed hero gets one rescue a round, magic loot says what it does, and story text no longer cuts off mid-sentence or shows notes meant for the game master."
   }
  ]
 }
