@@ -244,10 +244,11 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     const da = dieOf(A.dice), db = dieOf(B.dice), tier = Math.max(A.tier || 1, B.tier || 1) + 1;
     const dice = Math.min(8, da.n + db.n + (tier >= 3 ? 1 : 0)) + 'd' + Math.max(da.f, db.f);
     const dmgT = (KIND[A.kind] >= KIND[B.kind] ? A.type : B.type) || A.type || B.type || '';
-    const type = (kind === 'heal' || kind === 'ward') ? '' : (shared.includes('fire') ? 'fire' : shared.includes('frost') ? 'cold' : shared.includes('storm') ? 'lightning' : dmgT || 'force');
+    const TT = { fire: 'fire', frost: 'cold', storm: 'lightning', acid: 'acid', venom: 'poison', shadow: 'necrotic', light: 'radiant', sound: 'thunder', mind: 'psychic', force: 'force' }, st0 = shared.find(t => TT[t]);
+    const type = (kind === 'heal' || kind === 'ward') ? '' : (st0 ? TT[st0] : dmgT || 'force');
     const rider = [...new Set([...A.rider, ...B.rider])].slice(0, 2);
     const tags = [...new Set([...shared, ...A.tags.filter(t => !shared.includes(t)).slice(0, 1), ...B.tags.filter(t => !shared.includes(t)).slice(0, 1)])].slice(0, 4);
-    const lead = shared[0] || pick(A.tags), second = (shared[1] || pick(B.tags.filter(t => t !== lead).concat(lead)));
+    const lead = st0 || shared[0] || pick(A.tags), second = (shared[1] || pick(B.tags.filter(t => t !== lead).concat(lead)));
     const n = leg ? leg.n : (pick(WORD[lead] || ['Fused']) + ' ' + (second !== lead && WORD[second] && r() < .45 ? pick(WORD[second]) + ' ' : '') + pick(NOUN[kind] || NOUN.hit));
     const nm = !attempt && !leg && A.tier === 1 && B.tier === 1 && !A.spell ? uniqueName(world, key) : '';
     return { id: 'x:' + key, n: nm || n, w: leg ? leg.w : (A.w === B.w ? A.w : A.w === 'B' ? B.w : A.w), tags, kind, dice, type, rider, tier, from: [A.id, B.id], legend: !!leg };
@@ -296,7 +297,8 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     const r = rng(seeded('spell|' + f.id));
     const NS = { hit: ['Bolt', 'Ray', 'Lance', 'Spear'], aoe: ['Storm', 'Nova', 'Maelstrom', 'Cataclysm'], drain: ['Siphon', 'Hunger'], heal: ['Benediction', 'Renewal'], ward: ['Aegis', 'Ward', 'Bulwark'] };
     const elem = (f.type && (WORD[T2TAG[f.type] || f.type] || [])[0]) || 'Arcane', el2 = A.type && B.type && A.type !== B.type ? (WORD[T2TAG[B.type] || B.type] || [''])[0] : '';
-    f.n = (el2 && el2 !== elem ? elem + el2.toLowerCase() : elem) + ' ' + NS[f.kind][Math.floor(r() * NS[f.kind].length)];
+    const ty = [A.type, B.type].filter(Boolean).sort().join('+'), MIX = { 'cold+fire': 'Frostfire', 'fire+lightning': 'Plasma', 'cold+lightning': 'Glacial Storm', 'acid+poison': 'Venomous', 'necrotic+radiant': 'Twilight', 'fire+force': 'Searing', 'force+lightning': 'Arc', 'cold+force': 'Shatterfrost', 'fire+thunder': 'Thunderflame', 'lightning+thunder': 'Tempest' };
+    f.n = (MIX[ty] || (el2 && el2 !== elem ? elem + ' ' + el2 : elem)) + ' ' + NS[f.kind][Math.floor(r() * NS[f.kind].length)];
     f.id = 'x:s:' + pairKey(A.id, B.id); f.spell = true; f.legend = false;
     f.lvl = Math.max(A.lvl || 0, B.lvl || 0) + 1;
     return f;
@@ -334,7 +336,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     F.k = Array.isArray(F.k) ? F.k : []; F.u = F.u && typeof F.u === 'object' ? F.u : {}; F.eq = Array.isArray(F.eq) ? F.eq : [];
     F.fz = F.fz && typeof F.fz === 'object' ? F.fz : {}; F.fs = F.fs && typeof F.fs === 'object' ? F.fs : {}; F.tr = Array.isArray(F.tr) ? F.tr : [];
     const out = [], r = rng(seeded((c.name || '') + '|' + (c.id || '') + '|' + (F.k.length)));
-    if (!F.k.length) { const a = learnOne(c, w, r, 'class'); const b = learnOne(c, w, r, a ? a.tags[0] : null); [a, b].forEach(t => t && out.push(t)); F.lv = lvOf(c); }
+    if (!F.k.length) { const a = learnOne(c, w, r, 'class'); const b = learnOne(c, w, r, a ? a.tags[0] : null); [a, b].forEach(t => t && out.push(t)); F.lv = 1; }
     while ((F.lv || 1) < lvOf(c)) { F.lv = (F.lv || 1) + 1; const t = learnOne(c, w, r, F.lv % 2 ? 'class' : null); if (t) out.push(t); }
     F.eq = F.eq.filter(id => get(c, id) && !/^x:s:/.test(id));
     for (const t of out) if (!F.eq.includes(t.id) && used(c) + 1 <= slots(c)) F.eq.push(t.id); // a new technique fills a free slot
@@ -506,7 +508,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     const F = c.fu, cap = slots(c), eq = new Set(F.eq);
     const known = F.k.map(id => TECH[id]).filter(Boolean), fz = Object.values(F.fz), fs = Object.values(F.fs);
     const all = [...fz, ...known];
-    const sel = (id, v, L) => `<select id="${id}"><option value="">Choose…</option>${L.map(t => `<option value="${esc(t.id)}" ${v === t.id ? 'selected' : ''}>${esc(t.n)}${t.tier > 1 ? ' ✨' : (F.u[t.id] || 0) >= MASTER ? ' ★' : ' (' + (F.u[t.id] || 0) + '/' + MASTER + ')'}</option>`).join('')}</select>`;
+    const sel = (id, v, L) => `<select id="${id}"><option value="">Choose…</option>${L.map(t => `<option value="${esc(t.id)}" ${v === t.id ? 'selected' : ''}>${esc(t.n)}${t.tier > 1 ? ' ✨' : t.spell ? '' : (F.u[t.id] || 0) >= MASTER ? ' ★' : ' (' + (F.u[t.id] || 0) + '/' + MASTER + ')'}</option>`).join('')}</select>`;
     const isSpell = /^s:|^x:s:/.test(UI.a || '') || /^s:|^x:s:/.test(UI.b || '');
     const k = UI.a && UI.b ? check(c, UI.a, UI.b, g) : null;
     const known0 = k && k.res && (k.ok || discovered(W.gocProfile && W.gocProfile.data)[k.res.n] || k.res.spell);
@@ -583,7 +585,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
       UI.fusing = true; b.disabled = true;
       await animate(A.n, B.n, k.res.n);
       const r = fuse(c, UI.a, UI.b); UI.fusing = null;
-      UI.msg = r.ok ? `${r.res.legend ? '🌟 A known pairing! ' : ''}Fused <b>${esc(A.n)}</b> and <b>${esc(B.n)}</b> into <b>${esc(r.res.n)}</b>.${c.fu.eq.includes(r.res.id) ? ' It is slotted.' : ' Make room to slot it (2 slots).'}` : esc(r.why || '');
+      UI.msg = !r.ok ? esc(r.why || '') : r.res.spell ? `Wove <b>${esc(A.n)}</b> and <b>${esc(B.n)}</b> into <b>${esc(r.res.n)}</b>. It is ready in every fight and uses a spell slot.` : `${r.res.legend ? '🌟 A known pairing! ' : ''}Fused <b>${esc(A.n)}</b> and <b>${esc(B.n)}</b> into <b>${esc(r.res.n)}</b>.${c.fu.eq.includes(r.res.id) ? ' It is slotted.' : ' Make room to slot it (2 slots).'}`;
       UI.a = UI.b = ''; await save(c); draw(); const sh = document.querySelector('#fuPop .fuSheet'); if (sh) sh.scrollTop = 0; return;
     }
   });
