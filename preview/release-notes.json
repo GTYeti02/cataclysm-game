@@ -419,6 +419,14 @@
   {
    "id": "2026-12-20-10",
    "text": "Table fixes: Back away and Try a different approach no longer start a fight, Sell something lists what shops will buy from you, a downed hero gets one rescue a round, magic loot says what it does, and story text no longer cuts off mid-sentence or shows notes meant for the game master."
+  },
+  {
+   "id": "2026-12-20-fu-01",
+   "text": "New: Techniques and skill fusion. Every hero now learns techniques, 141 new skills across both ages, from their class, by levelling up, by training once in each town, and sometimes by insight in a fight. Slot them from ✨ Techniques and each is used once a fight. Use one three times to master it, then fuse two mastered techniques that share a tag into a new, stronger one. The same pair always makes the same technique, and some pairings are famous. A fusion of fusions needs a shrine or a craftable Fusion catalyst or Harmony pill."
+  },
+  {
+   "id": "2026-12-20-fu-02",
+   "text": "School of Fusion wizards can now weave two spells they know into one woven spell, by the same rules, and every fusion you find goes into a new Fusions tab in your Codex."
   }
  ]
 }

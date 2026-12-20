@@ -400,7 +400,7 @@ button.gsl:hover{border-color:var(--acc)}
 </div>
 <div id="modal"></div>
 <script src="choices.js?v=a1d1f47d"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
-<script src="tabledm.js?v=e47fd6b1"></script>
+<script src="tabledm.js?v=9313b209"></script>
 <script src="starts.js?v=f4a9ea57"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
 <script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f1dbf497"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=cba00e4e"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
@@ -408,9 +408,10 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="dice.js?v=e3a5ec3e"></script><script src="emotes.js?v=4e9de21f"></script>
 <script src="auto.js?v=f78b8052"></script>
 <script src="craft.js?v=0cf834f4"></script>
+<script src="fusion.js?v=ae88ff3a"></script><!-- Claude Duet, 2026-12-20: skill fusion and techniques -->
 <script src="gather.js?v=9cb4b8df"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
 <script src="worldmap.js?v=cb2a3dcb"></script><!-- Claude Duet, 2026-12-17: world map with fog of war -->
-<script src="profile.js?v=1cead47e"></script><!-- Claude Duet, 2026-12-18: player profile, avatar and player achievements -->
+<script src="profile.js?v=fd10560a"></script><!-- Claude Duet, 2026-12-18: player profile, avatar and player achievements -->
 <script>
 {
 /* Claude Duet, 2026-12-13: this script keeps its names inside this block, so app/auto.js borrows them through these getters. */
@@ -519,7 +520,7 @@ async function askJSON(prompt,tools){let r;try{r=await S.sample([{role:'user',co
   try{return JSONLY(r.text)}catch(e){const r2=await S.sample([{role:'user',content:prompt},{role:'assistant',content:r.text},{role:'user',content:'Reply again with ONLY the JSON object, nothing else.'}],{cache:false,modelTier:'default'});return JSONLY(r2.text)}}
 const JSONLY=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('no json');return JSON.parse(t.slice(a,b+1))};
 const SUBREN={'Way of the Kombatant':'Way of the Blood Arena'},subN=n=>SUBREN[n]||n;
-const sheet=c=>`${c.name} (${(c.px&&c.px.sx)==='f'?'female ':(c.px&&c.px.sx)==='m'?'male ':''}${c.race} ${c.cls}${c.sub?' — '+subN(c.sub):''}, level ${c.level}, ${c.tier}) HP ${c.hp}/${c.maxhp}, AC ${c.ac}; ${AB.map(a=>a.toUpperCase()+' '+c.stats[a]).join(' ')}; saves ${c.saves.join('/')}; skills ${c.skills.join(', ')}; ${c.res.map(r=>r.n+' '+r.c+'/'+r.m).join(', ')}${c.conds.length?'; conditions: '+c.conds.join(', '):''}${c.inv?'; gear: '+c.inv:''}${(()=>{const q=eqState(c),L=[q.main&&'wielding '+q.main,q.off&&'off hand '+q.off,q.armor&&'wearing '+q.armor,...['head','neck','cloak','hands','wrists','waist','feet','ring1','ring2'].filter(k=>q[k]).map(k=>EQN[k].toLowerCase()+' '+q[k])].filter(Boolean);return L.length?'; EQUIPPED: '+L.join(', '):''})()}${c.notes?'; notes: '+c.notes:''}${(c.ach||[]).length?'; achievements: '+c.ach.join(', '):''}; played by ${c.ctrl==='ai'?'AI':'a human'}`;
+const sheet=c=>`${c.name} (${(c.px&&c.px.sx)==='f'?'female ':(c.px&&c.px.sx)==='m'?'male ':''}${c.race} ${c.cls}${c.sub?' — '+subN(c.sub):''}, level ${c.level}, ${c.tier}) HP ${c.hp}/${c.maxhp}, AC ${c.ac}; ${AB.map(a=>a.toUpperCase()+' '+c.stats[a]).join(' ')}; saves ${c.saves.join('/')}; skills ${c.skills.join(', ')}; ${c.res.map(r=>r.n+' '+r.c+'/'+r.m).join(', ')}${c.conds.length?'; conditions: '+c.conds.join(', '):''}${c.inv?'; gear: '+c.inv:''}${(()=>{const q=eqState(c),L=[q.main&&'wielding '+q.main,q.off&&'off hand '+q.off,q.armor&&'wearing '+q.armor,...['head','neck','cloak','hands','wrists','waist','feet','ring1','ring2'].filter(k=>q[k]).map(k=>EQN[k].toLowerCase()+' '+q[k])].filter(Boolean);return L.length?'; EQUIPPED: '+L.join(', '):''})()}${c.notes?'; notes: '+c.notes:''}${(c.ach||[]).length?'; achievements: '+c.ach.join(', '):''}${window.gocFusion?gocFusion.sheetLine(c):''}; played by ${c.ctrl==='ai'?'AI':'a human'}`;
 const recent=(n=30)=>S.log.filter(e=>e.k!=='ooc').slice(-n).map(e=>(e.k==='dm'?'DM':e.k==='roll'?('ROLL'+(e.who&&!/^(DM|DM rolls|Initiative)$/.test(e.who)?': '+e.who:'')):e.k==='ach'?'ACHIEVEMENT':e.k==='sys'?'NOTE':e.who||'?')+': '+String(e.text||'').replace(/\s*\n+\s*/g,' · ')).join('\n');/* Claude Duet, 2026-12-13 (merged-main playtest): one log entry, one line. A two-line note (the Auto summary "Farm a boss: … · 1 fight won") read as the player's action, so "Visit the healer" got "There is nothing here to fight". */
 function bookTools(keys,label){return[
   {name:'search_'+label,description:'Search the '+(label==='books'?"world's Player's Guide and Game Master's Guide":"world's Player's Guide (the only book you may use)")+'. Returns section ids, titles and snippets.',inputSchema:{type:'object',properties:{query:{type:'string'}},required:['query']},
@@ -3540,6 +3541,6 @@ window.__ct={pxSVG,W,CL,PXSKIN,PXHAIR,G,S,aiDM,aiParty,saveGame,favorResolve,fac
 window.__qolIn={wepScore,gKind,gArmor,gShield,eqTwoH,eqWorn,EQS,EQN,EQATT,COINRE,INVMAG,esc};/* Claude (QoL), 2026-12-13: the few constants app/qol.js needs from inside this block */
 }
 </script>
-<script src="qol.js?v=e0669694"></script>
+<script src="qol.js?v=580047b1"></script>
 </body>
 </html>

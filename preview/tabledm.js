@@ -3957,6 +3957,9 @@ function words(s, n) {
         if (c.hp <= 0 || !attackRolls.some(r => r.who === c.name)) continue;
         const n = c.name, lv = lvOf(c), s = c.stats || {};
         const living = () => pack.filter(m => m.hp > 0);
+        /* Claude Duet, 2026-12-20 (skill fusion, app/fusion.js): a slotted technique or woven spell, once a fight, one a turn.
+           It only adds lines, hit point changes and foe damage; it never removes an attack. */
+        if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd }); if (!living().length) break; }
         if (isK(c, /barbarian/i) && !fx[n + ':rage'] && useCount(c, 'rage') < rageMax(c)) {
           fx[n + ':rage'] = true; useOne(c, 'rage');
           lines.push(n + ' flies into a Rage: weapon blows do half damage to them this fight.');

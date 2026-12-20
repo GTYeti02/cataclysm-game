@@ -488,7 +488,8 @@
   }
   function codexHTML() {
     const cx = codexAll(P), v = UI.cxv || 'mon';
-    const sw = `<div class="pfcxsw" role="tablist"><button class="chip${v === 'mon' ? ' pri' : ''}" role="tab" aria-selected="${v === 'mon'}" data-pf="cxv" data-v="mon">💀 Monsters</button><button class="chip${v === 'rec' ? ' pri' : ''}" role="tab" aria-selected="${v === 'rec'}" data-pf="cxv" data-v="rec">🛠️ Recipes</button></div>`;
+    const sw = `<div class="pfcxsw" role="tablist"><button class="chip${v === 'mon' ? ' pri' : ''}" role="tab" aria-selected="${v === 'mon'}" data-pf="cxv" data-v="mon">💀 Monsters</button><button class="chip${v === 'rec' ? ' pri' : ''}" role="tab" aria-selected="${v === 'rec'}" data-pf="cxv" data-v="rec">🛠️ Recipes</button>${W.gocFusion ? `<button class="chip${v === 'fus' ? ' pri' : ''}" role="tab" aria-selected="${v === 'fus'}" data-pf="cxv" data-v="fus">✨ Fusions</button>` : ''}</div>`;
+    if (v === 'fus' && W.gocFusion) return sw + W.gocFusion.codexHTML(P); // Claude Duet, 2026-12-20: skill fusion
     if (v === 'rec') {
       const L = Object.values(cx.rec).sort((a, b) => (b.made - a.made) || a.n.localeCompare(b.n));
       const made = L.filter(r => r.made), learned = L.filter(r => !r.made);
