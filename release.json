@@ -1,34 +1,38 @@
 {
- "version": "20261219193917",
- "date": "2026-12-19T19:39:17Z",
+ "version": "20261220022707",
+ "date": "2026-12-20T02:27:07Z",
  "notes": [
   {
-   "id": "2026-12-19-he-01",
-   "text": "Your heroes now react to what happens: they rub their hands together when they do something evil, pray with a halo when they do good or the God blesses them, flinch when hurt, glow when they level up, catch a coin when they find loot and hammer out what they craft. Each lasts under two seconds, follows the dice speed (none on Skip), and a tap ends it."
+   "id": "2026-12-19-craft-01",
+   "text": "Combine almost anything: put two or more items on the crafting grid with no recipe and tap Combine to invent something new, sometimes with a silly quirk. The same mix always makes the same thing, and your hero remembers it under My inventions."
   },
   {
-   "id": "2026-12-19-sa-01",
-   "text": "New games start in a random place. Every world and mode now has three starting areas, such as a frozen rail depot, a market on fused glass or a hermitage on a misty lake, and the game picks one for you, leaning toward places that suit your heroes. The menu of adventures is gone: each place opens with its own scene and job."
+   "id": "2026-12-19-craft-02",
+   "text": "Take things apart: on the Salvage tab, break an item down for some of its materials and learn its recipe. Items now say Material when a recipe uses them, there are about 100 more recipes, and enchanted copies keep their own pile. Gods' relics can't be taken apart or made."
   },
   {
-   "id": "2026-12-19-sa-02",
-   "text": "Start codes: every new game shows a short code next to Begin and in your games list. Type it in \"Have a start code?\" when you make a game to replay the same starting area and opening, handy for sharing a bug."
+   "id": "2026-12-19-codex-01",
+   "text": "New on your profile: the Codex. It lists every kind of monster you have slain and every recipe you have made, learned or invented, across all your runs, with four new achievements to earn."
   },
   {
-   "id": "2026-12-19-sa-03",
-   "text": "More places to explore: two new areas on every local map, each with its own monsters, boss and hidden map."
+   "id": "2026-12-19-fix-01",
+   "text": "Fixes: heroes in Party mode now get gear for where they start (warm clothes for a cold start), and a well-made invention no longer breaks down into more than went into it."
   },
   {
-   "id": "2026-12-19-10",
-   "text": "Starting gear fits your world now: packs open into Machine Age or Primal Age items, and where you start can add cold, heat, rain, poison or dark gear. On the Begin page, pick what you hold and wear, set out your pack, or tap Pack for me. Tap an item to see how to craft more."
+   "id": "2026-12-19-11",
+   "text": "Level 3 fights are fairer: groups of level 3 heroes no longer face pairs of hard-hitting monsters every fight, and wizards, sorcerers, clerics, druids and bards now get their full spell slots at levels 3 and 4."
   },
   {
-   "id": "2026-12-19-map-01",
-   "text": "The map has a compass, and north is up: gates and places the books say lie east or toward the Rootwood now sit that way, and the storyteller uses the same directions. The way your party walked is drawn as a straight gold line instead of dots. Zoom from up close out to the land around your town and to the whole world with its regions: use the buttons, + and \u2212, or pinch with two fingers. The header now counts the nearby areas and the story places past the gate, and the gate you left by shows as explored."
+   "id": "2026-12-19-12",
+   "text": "Bosses and elite monsters now hit as hard as their challenge rating says, god lair saving throws use the standard difficulty for each god, and Heavenly Tribulation lightning is less likely to knock out a cultivator at full health."
   },
   {
-   "id": "2026-12-19-tag-01",
-   "text": "The first time you open the game, you pick a gamer tag. That's the name the game shows for you, on your profile and on any feedback you send. You can change it later on your profile (Edit avatar and tag)."
+   "id": "2026-12-19-13",
+   "text": "Level 1 and 2 heroes no longer run into the hardest-hitting monsters in fights after the first, so wizards, sorcerers and other spellcasters have a fairer chance to survive."
+  },
+  {
+   "id": "2026-12-20-10",
+   "text": "Table fixes: Back away and Try a different approach no longer start a fight, Sell something lists what shops will buy from you, a downed hero gets one rescue a round, magic loot says what it does, and story text no longer cuts off mid-sentence or shows notes meant for the game master."
   }
  ],
  "ids": [
@@ -128,6 +132,14 @@
   "2026-12-19-sa-03",
   "2026-12-19-10",
   "2026-12-19-map-01",
-  "2026-12-19-tag-01"
+  "2026-12-19-tag-01",
+  "2026-12-19-craft-01",
+  "2026-12-19-craft-02",
+  "2026-12-19-codex-01",
+  "2026-12-19-fix-01",
+  "2026-12-19-11",
+  "2026-12-19-12",
+  "2026-12-19-13",
+  "2026-12-20-10"
  ]
 }

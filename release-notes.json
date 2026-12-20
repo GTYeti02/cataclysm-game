@@ -387,6 +387,38 @@
   {
    "id": "2026-12-19-tag-01",
    "text": "The first time you open the game, you pick a gamer tag. That's the name the game shows for you, on your profile and on any feedback you send. You can change it later on your profile (Edit avatar and tag)."
+  },
+  {
+   "id": "2026-12-19-craft-01",
+   "text": "Combine almost anything: put two or more items on the crafting grid with no recipe and tap Combine to invent something new, sometimes with a silly quirk. The same mix always makes the same thing, and your hero remembers it under My inventions."
+  },
+  {
+   "id": "2026-12-19-craft-02",
+   "text": "Take things apart: on the Salvage tab, break an item down for some of its materials and learn its recipe. Items now say Material when a recipe uses them, there are about 100 more recipes, and enchanted copies keep their own pile. Gods' relics can't be taken apart or made."
+  },
+  {
+   "id": "2026-12-19-codex-01",
+   "text": "New on your profile: the Codex. It lists every kind of monster you have slain and every recipe you have made, learned or invented, across all your runs, with four new achievements to earn."
+  },
+  {
+   "id": "2026-12-19-fix-01",
+   "text": "Fixes: heroes in Party mode now get gear for where they start (warm clothes for a cold start), and a well-made invention no longer breaks down into more than went into it."
+  },
+  {
+   "id": "2026-12-19-11",
+   "text": "Level 3 fights are fairer: groups of level 3 heroes no longer face pairs of hard-hitting monsters every fight, and wizards, sorcerers, clerics, druids and bards now get their full spell slots at levels 3 and 4."
+  },
+  {
+   "id": "2026-12-19-12",
+   "text": "Bosses and elite monsters now hit as hard as their challenge rating says, god lair saving throws use the standard difficulty for each god, and Heavenly Tribulation lightning is less likely to knock out a cultivator at full health."
+  },
+  {
+   "id": "2026-12-19-13",
+   "text": "Level 1 and 2 heroes no longer run into the hardest-hitting monsters in fights after the first, so wizards, sorcerers and other spellcasters have a fairer chance to survive."
+  },
+  {
+   "id": "2026-12-20-10",
+   "text": "Table fixes: Back away and Try a different approach no longer start a fight, Sell something lists what shops will buy from you, a downed hero gets one rescue a round, magic loot says what it does, and story text no longer cuts off mid-sentence or shows notes meant for the game master."
   }
  ]
 }
