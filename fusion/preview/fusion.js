@@ -568,6 +568,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
   });
 
   /* ---------- Codex tab (profile.js calls this) ---------- */
+  const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
   function codexHTML(P) {
     const D = discovered(P), L = Object.values(D).sort((a, b) => (b.tier - a.tier) || a.n.localeCompare(b.n));
     const seen = new Set(L.map(e => e.n)), locked = LEGEND.filter(([, , n], i, A) => !seen.has(n) && A.findIndex(x => x[2] === n) === i);
@@ -575,7 +576,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     return `<div class="card"><div class="pfgrid"><div class="pfbig"><b>${L.length}</b><span>Fusions found</span></div><div class="pfbig"><b>${L.filter(e => e.legend).length} / ${new Set(LEGEND.map(x => x[2])).size}</b><span>Known pairings</span></div></div>
       <p class="muted pfsm" style="margin-bottom:0">Every technique and spell your heroes have fused, in every run. The same two always make the same fusion, so a find here is a recipe for your next hero.</p></div>
       ${L.length ? `<div class="card pfcxl">${L.map(row).join('')}</div>` : '<div class="card"><p class="muted" style="margin:0">No fusions yet. Master two techniques that share a tag, then fuse them from ✨ Techniques.</p></div>'}
-      ${locked.length ? `<h3 class="pfgh">🔒 Known pairings not found yet <span class="muted">${locked.length}</span></h3><div class="card pfcxl">${locked.map(([a, b, n, w]) => `<div class="pfcxr locked"><span class="pfcxri">🔒</span><div><b>??? ${'·'.repeat(Math.min(6, n.split(' ').length + 2))}</b><div class="muted pfsm">${w === 'T' ? 'Machine Age' : w === 'P' ? 'Primal Age' : 'Both ages'} · a ${TECH[a] ? TECH[a].tags[0] : ''} technique with a ${TECH[b] ? TECH[b].tags[0] : ''} one</div></div></div>`).join('')}</div>` : ''}`;
+      ${locked.length ? `<h3 class="pfgh">🔒 Known pairings not found yet <span class="muted">${locked.length}</span></h3><div class="card pfcxl">${locked.map(([a, b, n, w]) => `<div class="pfcxr locked"><span class="pfcxri">🔒</span><div><b>??? ${'·'.repeat(Math.min(6, n.split(' ').length + 2))}</b><div class="muted pfsm">${w === 'T' ? 'Machine Age' : w === 'P' ? 'Primal Age' : 'Both ages'} · ${an(TECH[a] ? TECH[a].tags[0] : '')} technique with ${an(TECH[b] ? TECH[b].tags[0] : '')} one</div></div></div>`).join('')}</div>` : ''}`;
   }
 
   const css = document.createElement('style');
