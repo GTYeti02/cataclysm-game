@@ -260,6 +260,7 @@
     // narration read aloud: lower the music under the voice
     let sp = false; try { sp = !!(W.speechSynthesis && speechSynthesis.speaking); } catch (e) {}
     const d = sp ? 0.4 : 1; if (d !== duck) { duck = d; levels(); }
+    const nl = document.getElementById('sndNow'); if (nl) nl.textContent = nowLine();
   }, 1500);
 
   /* ---------- sound effects ---------- */
@@ -411,8 +412,11 @@
       <div class="setSeg sndSeg" role="group"><button class="chip${c.on ? ' on' : ''}" data-snd="on" aria-pressed="${c.on}">Sound on</button><button class="chip${!c.on ? ' on' : ''}" data-snd="off" aria-pressed="${!c.on}">Mute all</button></div>
       ${sliderRow('all', 'All sound')}${sliderRow('music', 'Music')}${sliderRow('fx', 'Effects')}
       <div class="row sndTry"><button class="chip" data-snd="try-music">▶ Hear the music</button><button class="chip" data-snd="try-fx">▶ Hear an effect</button></div>
+      <p class="muted sndSm" id="sndNow">${esc(nowLine())}</p>
       <p class="muted sndSm">${silent ? 'On iPhone the sound follows the silent switch, and music from other apps keeps playing.' : 'Sound starts after your first tap and pauses when you leave the app.'}</p>`;
   }
+  const MOODN = { title: 'Title', explore: 'Exploring', town: 'Town', fight: 'Fight', boss: 'Boss', victory: 'Victory', defeat: 'Defeat' };
+  function nowLine() { const c = cfg(); if (!c.on) return 'Sound is off.'; if (!ctx || ctx.state !== 'running') return 'Tap anywhere to start the sound.'; if (!song) return c.music ? 'Music: waiting for the next piece.' : 'Music is off.'; return 'Now playing: ' + (MOODN[song.mood] || song.mood) + ' music, ' + (song.age === 'P' ? 'Primal Age' : 'Machine Age') + '.'; }
   function el() { let p = document.getElementById('sndPop'); if (!p) { p = document.createElement('div'); p.id = 'sndPop'; document.body.appendChild(p); } return p; }
   function draw() { const p = el(); p.innerHTML = `<div class="qolback" data-snd="close"></div><div class="invsheet qolsheet sndSheet" role="dialog" aria-label="Sound"><button class="chip qolx" data-snd="close" aria-label="Close">✕</button>${html()}</div>`; }
   function open() { try { if (W.gocSettings && W.gocSettings.close) W.gocSettings.close(); } catch (e) {} draw(); unlock(); }
@@ -455,8 +459,8 @@
   const css = document.createElement('style');
   css.textContent = `.sndSheet h3{margin:0 0 4px}.sndSm{font-size:12.5px;margin:6px 0 0}.sndSeg{display:flex;gap:6px;margin:10px 0 4px}.sndSeg .chip{min-height:44px;min-width:96px}
 .sndSeg .chip.on{background:var(--acc);color:var(--panel);border-color:var(--acc);font-weight:700}
-.sndRow{display:grid;grid-template-columns:7.5em 1fr 2.4em;align-items:center;gap:8px;margin:10px 0;min-height:44px}
-.sndRow input{width:100%;height:32px;accent-color:var(--acc)}.sndRow b{text-align:right;font-variant-numeric:tabular-nums}
+.sndSheet .sndRow{display:grid!important;grid-template-columns:6.5em minmax(0,1fr) 2.2em;align-items:center;gap:8px;margin:8px 0;min-height:44px}
+.sndSheet .sndRow input{width:100%;height:32px;margin:0;accent-color:var(--acc)}.sndSheet .sndRow b{text-align:right;font-variant-numeric:tabular-nums}.sndSheet .sndRow span{font-weight:600}
 .sndTry{gap:6px;flex-wrap:wrap;margin-top:6px}.sndTry .chip{min-height:44px}`;
   document.head.appendChild(css);
 
