@@ -120,7 +120,7 @@
     all(g).push(n);
     trim(g);
     if (opt.accept && !g.questTrack) g.questTrack = n.id;
-    const gv = n.giver.split(/,| — | - |\(|;/)[0].trim();
+    const gv = n.giver.split(/,| — | - |\(|;|\.\s/)[0].trim();
     const who = gv ? ' from ' + gv : '';
     return { q: n, line: opt.accept ? '📌 New quest: ' + n.title + who + '.' : '📨 Quest offered' + who + ': ' + n.title + (opt.ai ? '.' : '. Open 📌 Quests to take it or turn it down.') };
   }
@@ -252,6 +252,7 @@
     const off = L.filter(q => q.state === 'offered'), act = L.filter(q => q.state === 'active'), past = L.filter(q => !live(q)).slice().reverse();
     let out = '';
     const god = !!opt.party;
+    if (god && !L.length) return '<p class="muted" style="margin:4px 0 0">No quests yet.</p>';
     if (off.length) out += `<h3 class="qx-h">${god ? 'Offered' : 'Offered to you'}</h3>${off.map(q => card(q, g, who)).join('')}`;
     out += `<h3 class="qx-h">In progress</h3>` + (act.length ? act.map(q => card(q, g, who)).join('') : god ? '<p class="muted">No quests yet.</p>' : `<p class="muted">No quest yet. Jobs come from the quest board, people in town, rumors, hidden maps${h.gmode && h.gmode(g) === 'DIVE' ? ', Sponsors and Patrons' : ''} and what happens in the story. When someone offers you one, it shows here.</p>`);
     if (!opt.party && !(h.isGod && h.isGod(g))) {

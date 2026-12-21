@@ -676,18 +676,22 @@
   /* Claude Duet, 2026-12-21: quest markers and the quest arrow under the compass (app/quests.js). A quest's "area" is
      matched to a place the way the DM's scene is (placeOfScene); a quest with no matching place gets no marker, and the
      arrow says it isn't on the map yet. */
+  let QSAVE = 0;
   function questPlaces(g, geo, e) {
     const Q = W.gocQuests;
     if (!Q || !Q.markers) return [];
     let L = [];
     try { L = Q.markers(g); } catch (x) { return []; }
-    return L.map(m => {
+    let heard = 0;
+    const out = L.map(m => {
       const r = placeOfScene(geo, m.area);
       let p = r && r.id ? placeById(geo, e, r.id) : null;
       if (!p && r && r.other) p = trailPos(geo, e).find(t => bare(t.name) === bare(r.other)) || null;
-      if (p && p.id && geo.areas.includes(p) && !e.seen[p.id]) e.heard[p.id] = 1; // a quest there: you've heard of the place
+      if (p && p.id && geo.areas.includes(p) && !e.seen[p.id] && !e.heard[p.id]) { e.heard[p.id] = 1; heard = 1; } // a quest there: you've heard of the place
       return Object.assign({}, m, { p });
     });
+    if (heard && !QSAVE) { QSAVE = 1; setTimeout(() => { QSAVE = 0; try { const h = H(); if (h.saveGame && g.explore === e) h.saveGame({ explore: e }).then(redraw, () => {}); } catch (x) {} }, 0); }
+    return out;
   }
   const QPIN = (x, y, q) => `<button class="wm-qm ${q.tracked ? 'trk' : ''} ${q.state}" data-qx="open" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%" aria-label="${esc((q.state === 'offered' ? 'Quest offered: ' : 'Quest: ') + q.title + ', at ' + q.area)}"><b>${q.state === 'offered' ? '?' : '!'}</b></button>`;
   const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
@@ -707,6 +711,7 @@
     const trail = trailPos(geo, e);
     const marks = [];
     const mk = (p, ic, col, label, cls) => marks.push(`<button class="wm-pin ${cls || ''} ${sel === p.id ? 'sel' : ''} ${p.x > 0.84 ? 'er' : p.x < 0.16 ? 'el' : ''}" data-wmsel="${esc(p.id)}" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" aria-label="${esc(label)}">${ic ? icon(ic, col) : ''}<span>${esc(short(p.name))}</span></button>`);
+    const qs = questPlaces(g, geo, e); // first, so a quest's place shows as heard of
     mk(geo.hub, 'town', '#f2d27a', geo.hub.name + ', explored', 'seen');
     for (const a of geo.areas) {
       if (e.seen[a.id]) mk(a, e.cleared[a.id] ? 'flag' : 'skull', e.cleared[a.id] ? '#8fe08a' : '#f0e6d2', a.name + (e.cleared[a.id] ? ', boss defeated' : ', explored'), 'seen');
@@ -736,7 +741,6 @@
     const storyN = e.trail.filter(t => !t.floor).length;
     const ladder = geo.mode === 'DIVE' ? diveLadder(g, e) : '';
     const o = herePos || geo.hub;
-    const qs = questPlaces(g, geo, e);
     for (const q of qs) if (q.p) marks.push(QPIN(q.p.x * 100, q.p.y * 100, q));
     const qdir = questDir(qs, o);
     return `<div class="wm" data-wmg="${esc(gid)}"><div class="wm-head"><b>${geo.mode === 'DIVE' ? 'Floor 1: ' : ''}${esc(geo.hub.name)} and around</b><span class="muted">${seenN} of ${geo.areas.length} nearby areas explored${storyN ? ' · ' + storyN + ' story place' + (storyN > 1 ? 's' : '') + ' past the gate' : ''}${heardN ? ' · ' + heardN + ' heard of' : ''}${mapsN ? ' · ' + mapsN + ' hidden map' + (mapsN > 1 ? 's' : '') : ''}</span></div>
