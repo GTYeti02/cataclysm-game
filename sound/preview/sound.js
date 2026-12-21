@@ -360,7 +360,7 @@
       const fresh = entries.filter(e => (e.ts || 0) > seen[c.gid]); seen[c.gid] = Math.max(seen[c.gid], newest);
       if (!fresh.length || !live() || document.visibilityState === 'hidden') return;
       const calm = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('goc-fx') === 'off'; } catch (e) { return false; } })();
-      const sceneAnimates = !!(W.gocScene && W.gocScene.owns && W.gocScene.owns()) && !calm && !(W.gocSpeed && +W.gocSpeed() >= 4);
+      const sceneAnimates = !!(W.gocScene && W.gocScene.active && W.gocScene.active()) && !calm && !(W.gocSpeed && +W.gocSpeed() >= 4);
       let d = 0; const later = (n, o) => { sfx(n, Object.assign({ delay: d }, o || {})); d += 0.22; };
       fresh.slice(-6).forEach(e => {
         const t = String(e.text || ''), who = String(e.who || '');
@@ -370,11 +370,31 @@
         if (/Crafting/.test(who)) return; // app/craft.js calls craft() itself
         if (sceneAnimates) return;
         let atks = []; try { atks = W.gocFX && W.gocFX.test && W.gocFX.test.attacksOf ? W.gocFX.test.attacksOf(e) : []; } catch (x) {}
-        atks.slice(0, 3).forEach(a => later(a.hit ? (a.crit ? 'crit' : 'hit') : 'miss'));
-        if (!atks.length && /\bregains? \d+ hit points|\bheals? \w+ for \d+/i.test(t)) later('heal');
-        if (/\b(drops|falls|is destroyed|is defeated|goes down|collapses)\b/i.test(t) && e.k !== 'roll') later('death');
+        if (atks.length) { atks.slice(0, 3).forEach(a => later(a.hit ? (a.crit ? 'crit' : 'hit') : 'miss')); return; }
+        if (e.k !== 'dm') return;
+        // the Table DM tells fights in sentences ("lands a blow on", "turns aside", "slips it"): one sound a sentence, five at most
+        let n = 0;
+        t.split(/(?<=[.!?])\s+/).forEach(x => {
+          if (n >= 5) return; const k = sentenceSound(x); if (k) { later(k.n, k.o); n++; }
+        });
       });
     } catch (e) {}
+  }
+  const S_CRIT = /\b(lands a critical hit|critically hits|crits)\b/i;
+  const S_MISS = /\b(misses|turns aside|slips it|slips the|dodges|glances off|goes wide|fails to)\b/i;
+  const S_HIT = /\b(lands a blow|solid strike|strikes|hits|for \d+ (?:\w+ )?damage|takes \d+)\b/i;
+  const S_HEAL = /\b(regains? \d+|heals?|stops the bleeding|is stable|wounds knit)\b/i;
+  const S_DOWN = /\b(drops|are both down|are all down|falls|is destroyed|is defeated|collapses)\b/i;
+  const S_SPELL = /\b(fire|cold|frost|lightning|thunder|radiant|necrotic|acid|poison|force|psychic)\b damage|\b(uses|casts) [A-Z]/;
+  function sentenceSound(x) {
+    if (S_CRIT.test(x)) return { n: 'crit' };
+    if (S_DOWN.test(x) && !/\bstill standing\b/i.test(x)) return { n: 'death' };
+    if (S_MISS.test(x)) return { n: 'miss' };
+    const m = x.match(/\b(fire|cold|frost|lightning|thunder|radiant|necrotic|acid|poison|force|psychic) damage/i);
+    if (S_HIT.test(x)) return { n: 'hit', o: { el: m ? ({ frost: 'cold' }[m[1].toLowerCase()] || m[1].toLowerCase()) : '' } };
+    if (S_SPELL.test(x)) return { n: 'cast' };
+    if (S_HEAL.test(x)) return { n: 'heal' };
+    return null;
   }
   function wrapLogs() {
     const Sc = W.gocScene;
@@ -472,6 +492,6 @@
     sfx, dice, craft, log, cfg, set, open, close, unlock,
     mood(m, age) { forced = m ? { mood: m, age: age || ageNow() } : null; moodTick(true); },
     get state() { return { ctx: ctx ? ctx.state : 'none', song: curKey, unlocked }; },
-    test: { P, SC, INST, FX, EL, phrase, moodOf, scaleNote, chordOf, step: (s, n, t) => step(s, n, t), build, start, pump, get song() { return song; } }
+    test: { sentenceSound, P, SC, INST, FX, EL, phrase, moodOf, scaleNote, chordOf, step: (s, n, t) => step(s, n, t), build, start, pump, get song() { return song; } }
   };
 })();
