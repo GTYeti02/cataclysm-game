@@ -443,6 +443,10 @@
   {
    "id": "2026-12-21-10",
    "text": "Fixes: fused techniques say the damage they deal, a new party's first fight can't hit one hero too hard, profile tabs fit on phones, Sleep no longer weaves into a heal, shops price the right item (and your world-named gear), no second crowbar in the starting kit, and story text no longer repeats or trails off."
+  },
+  {
+   "id": "2026-12-21-bd-01",
+   "text": "Companion bonds: each companion now has a bond with your hero that grows or sours with your deeds, fights won together, gifts and talks by the fire. Open 💞 Companions to give a gift (craft a keepsake for the best one) or talk. Close companions tend your wounds and can pull you back up; one who turns cold enough will leave, but a gift they like can win them back."
   }
  ]
 }

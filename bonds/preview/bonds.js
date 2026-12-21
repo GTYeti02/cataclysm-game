@@ -86,7 +86,7 @@
   /* ---------- likes ---------- */
   const KIND = [
     ['keepsake', /keepsake|locket|bone charm|stitched charm/i],
-    ['weapon', /sword|blade|axe|hammer|mace|spear|bow|crossbow|rifle|pistol|gun|dagger|knife|club|staff|glaive|halberd|whip|sling|cannon|launcher|saber|katana|flail|maul|\bpick(axe)?\b/i],
+    ['weapon', /sword|blade|rapier|jian\b|\bdao\b|scimitar|javelin|trident|sickle|lance|chakram|nunchaku|tonfa|guandao|axe|hammer|mace|spear|bow|crossbow|rifle|pistol|gun|dagger|knife|club|staff|glaive|halberd|whip|sling|cannon|launcher|saber|katana|flail|maul|\bpick(axe)?\b/i],
     ['armor', /armor|armour|mail|plate|helm|shield|vest|brigandine|robe of|cuirass|gauntlet|bracer/i],
     ['medicine', /potion|stim|medkit|med-?kit|healing|elixir|tonic|antidote|salve|bandage|pill|serum|draught/i],
     ['food', /stew|jerky|kebab|bread|soup|tea|brew|wine|ale|rice|bun|meal|ration|cake|dumpling|broth|cup\b|meat|fish/i],
@@ -183,7 +183,7 @@
 
   /* ---------- the DM's turns ---------- */
   let pend = null; // what the latest DM reply said: { deed, endCombat, rest }
-  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|rest(s|ed)? until morning|They camp on)\b/i;
+  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
   function saw(o) {
     if (!o || typeof o !== 'object') return;
     const p = pend || { deeds: [], end: false, rest: false };
@@ -347,7 +347,7 @@
 .bdZero{position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(255,255,255,.5)}
 .bdPerk{font-size:13.5px}.bdLikes{font-size:12px;margin-top:2px}.bdLog{margin:6px 0 0;padding-left:18px;font-size:12px;opacity:.85}
 .bdAct{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.bdAct select{flex:1 1 180px;min-width:0;min-height:40px}.bdAct .chip{min-height:40px}
-.bdHeart{position:absolute;right:14px;top:8px;font-size:22px;opacity:0;pointer-events:none}
+.bdHeart{position:absolute;left:58%;top:6px;font-size:22px;opacity:0;pointer-events:none}
 .bdFlash .bdHeart{animation:bdPop 1.6s ease-out}
 .bdFlash{animation:bdGlow 1.6s ease-out}
 @keyframes bdPop{0%{opacity:0;transform:translateY(8px) scale(.6)}20%{opacity:1;transform:translateY(0) scale(1.15)}70%{opacity:1;transform:translateY(-14px) scale(1)}100%{opacity:0;transform:translateY(-26px) scale(.9)}}
