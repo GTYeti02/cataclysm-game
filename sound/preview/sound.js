@@ -219,7 +219,7 @@
   const BOSSFOE = /\b(god|goddess|tyrant|king|queen|overlord|warlord|matriarch|patriarch|titan|colossus|ancient|elder|prime|sovereign|emperor|empress|avatar|herald)\b/i;
   const TOWNRE = /\b(town|market|bazaar|village|tavern|inn|shop|depot|hold|camp|haven|square|lobby|pavilion|hermitage|commons|stilts|shrine|outpost|settlement|guild|hall)\b/i;
   function readGame() {
-    try { return typeof G === 'function' ? G() : null; } catch (e) { return null; } // eslint-disable-line no-undef
+    try { const H = W.gocHost, g = H && H.G; return typeof g === 'function' ? g() : null; } catch (e) { return null; } // the page shares its game through window.gocHost
   }
   function moodOf(g) {
     if (!g) return { age: lastAge, mood: 'title' };
