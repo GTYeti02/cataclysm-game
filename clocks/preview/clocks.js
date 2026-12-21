@@ -175,7 +175,8 @@
     if (!host || !active(g) || !list(g).length) { if (el) el.remove(); return; }
     const html = list(g).map(c => `<button class="ckPie${c.fill >= c.size ? ' ckFull' : ''}" data-ck="${esc(c.id)}" aria-label="${esc(c.name)}: ${c.fill} of ${c.size}">${pie(c)}<span>${esc(c.kind === 'wanted' ? c.name + ' watch' : c.name)} ${c.fill}/${c.size}</span></button>`).join('');
     if (!el || el.nextElementSibling !== host) { if (el) el.remove(); el = document.createElement('div'); el.id = 'ckStrip'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Clocks'); host.parentNode.insertBefore(el, host); }
-    if (el.innerHTML !== html) el.innerHTML = html;
+    // Compare with what we last wrote: the browser rewrites SVG markup, so innerHTML never matches the source string.
+    if (el._ckHtml !== html) { el._ckHtml = html; el.innerHTML = html; }
   }
   document.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('[data-ck]'); if (!b) return;
