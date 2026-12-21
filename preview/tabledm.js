@@ -86,7 +86,7 @@ function words(s, n) {
     return 'a';
   }
   /* Claude Duet, 2026-12-19 (playtest): "asks 10 gp for a cold-weather wraps". A plural item name takes "some". */
-  function withArticle(word) { const t = String(word || '').trim(), last = t.replace(/\s*\(.*$/, '').split(/\s+/).pop() || ''; if (/^[a-z-]*[^su]s$/i.test(last) && !/(ness|ics)$/i.test(last)) return 'some ' + t; return an(word) + ' ' + t; }
+  function withArticle(word) { const t = String(word || '').trim(), last = t.replace(/\s*\(.*$/, '').split(/\s+/).pop() || ''; if (/^[a-z-]*[^su]s$/i.test(last) && !/(ness|ics)$/i.test(last)) return 'some ' + t; if (/^(armou?r|mail|plate|clothing|gear|equipment)$/i.test(last)) return t; /* "for leather armor", not "a leather armor" */ return an(word) + ' ' + t; }
   /* Safety net for generated text: fix "a" before a vowel-sound word. Skips all-caps words. */
   function fixArticles(text) {
     return String(text == null ? '' : text).replace(/\b([Aa]) (?=([A-Za-z][A-Za-z'’-]*))/g, (m, art, _w, off, whole) => {
@@ -587,7 +587,8 @@ function words(s, n) {
     for (const m of list) {
       const eff = m.eff != null ? m.eff : effCR(m);
       const xp = xpOf(eff);
-      if (alone && (onHit(m) > soloCeiling(level) || m.hp > soloHpCap(level))) continue;
+      /* Grok (Builder), 2026-12-20: solo fights already cap chosen HP at soloHpCap(level) below; filtering on raw HP dropped level-14 Machine solo fights to CR 4. */
+      if (alone && onHit(m) > soloCeiling(level)) continue;
       if (eff > Math.max(1, level) + 3) continue;
       const maxN = xp > bud * 1.2 ? 1 : capN;
       for (let n = 1; n <= maxN; n++) {
@@ -664,9 +665,13 @@ function words(s, n) {
   function gentleFirst(mons, pack, level, count, solo) {
     const cap = firstFightCap(level, count, solo);
     const dprCap = solo ? soloCeiling(level) : Math.max(7, Math.round((count || 1) * (level <= 1 ? 3.5 : 5)));
-    const fits = pk => pk.length && packRate(pk).adj <= cap && packDpr(pk) <= dprCap;
+    /* Claude Duet, 2026-12-20 (playtest; told Grok in NOTES): the cap above is for the whole party, but one foe's blows land on
+       one hero. A Legion Cultist (two dagger hits, about 9 a round) took a 9 hit point Rogue to 1 in the first fight. In the
+       first fight no single foe may deal more than about 6 a round at 1st level, 8 at 2nd. */
+    const oneCap = (level | 0) <= 1 ? 6 : 8;
+    const fits = pk => pk.length && packRate(pk).adj <= cap && packDpr(pk) <= dprCap && pk.every(m => onHit(m) <= oneCap);
     if (fits(pack)) return pack;
-    const pool = (mons || []).filter(m => m && m.hp > 0 && xpOf(m.eff != null ? m.eff : effCR(m)) <= cap && onHit(m) <= dprCap);
+    const pool = (mons || []).filter(m => m && m.hp > 0 && xpOf(m.eff != null ? m.eff : effCR(m)) <= cap && onHit(m) <= Math.min(dprCap, oneCap));
     for (let i = 0; i < 12 && pool.length; i++) {
       const pk = pickEncounter(pool, level, count, solo, i < 6 ? 0.75 : 0.5);
       if (fits(pk)) return pk;
@@ -1522,8 +1527,11 @@ function words(s, n) {
         if (!n || it.gp == null) continue;
         const head = normName(it.name.split(/[,(]/)[0]); // Claude (Primal playtest), 2026-12-12: "buy rope" missed "Rope, hempen (50 feet)"
         const tail = normName(it.name.replace(/\([^)]*\)/g, '').split(',')[0]).split(' ').pop() || ''; // Claude Duet, 2026-12-18: "buy noodles" found nothing next to "Bowl of noodles"
-        if ((tail.length >= 5 && new RegExp('\\b' + tail.replace(/s$/, '') + 's?\\b').test(t)) || t.includes(n) || n.includes(t) || n.split(' ').every(w => t.includes(w.replace(/s$/, ''))) || (head.length >= 4 && new RegExp('\\b' + head.replace(/s$/, '') + 's?\\b').test(t))) {
-          if (!best || n.length > best.n.length) best = { n, shop, item: it };
+        /* Claude Duet, 2026-12-20 (playtest): "sell leather armor" priced Studded leather armor (any "...armor" matched on its
+           last word, and the longest name won). A whole-name match now beats a head-word match, which beats a last-word one. */
+        const sc = t.includes(n) || n.split(' ').every(w => t.includes(w.replace(/s$/, ''))) ? 3 : n.includes(t) ? 2.5 : (head.length >= 4 && new RegExp('\\b' + head.replace(/s$/, '') + 's?\\b').test(t)) ? 2 : (tail.length >= 5 && new RegExp('\\b' + tail.replace(/s$/, '') + 's?\\b').test(t)) ? 1 : 0;
+        if (sc) {
+          if (!best || sc > best.sc || (sc === best.sc && n.length > best.n.length)) best = { n, shop, item: it, sc };
         }
       }
     }
@@ -1608,7 +1616,7 @@ function words(s, n) {
     const c = crNum(cr);
     const tier = c < 5 ? 0 : c < 11 ? 1 : c < 17 ? 2 : 3;
     const spec = [[2, 6, 10], [4, 6, 25], [4, 6, 100], [6, 6, 250]][tier];
-    const coins = Math.max(1, (await dice(tools, spec[0] + 'd' + spec[1], 'coins')).total) * spec[2];
+    let coins = Math.max(1, (await dice(tools, spec[0] + 'd' + spec[1], 'coins')).total) * spec[2];
     const roll = (await dice(tools, '1d10', 'hoard table')).total;
     const W = cat.items.weapon, U = cat.items.wondrous;
     const bag = (kind, rar) => {
@@ -1641,18 +1649,17 @@ function words(s, n) {
       } else if (roll <= 9) add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
       else add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
     } else if (tier === 1) {
+      /* Grok (Builder), 2026-12-20: mirror PR #20 hoard tables (trade goods on low rolls for 80%/90% magic curve; Primal talismans instead of implants). */
       if (roll <= 2) {
-        const n = (await dice(tools, '1d4', 'tech gear')).total;
-        const t = tech();
-        if (t.item) stack(n, t.item, t.rarity);
+        coins += Math.max(1, (await dice(tools, '4d6', 'trade goods')).total) * 50;
       } else if (roll <= 4) {
         const n = (await dice(tools, '1d4', 'stim-packs')).total;
         add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
         add(healName + (n > 1 ? ' ×' + n : ''), 'tech');
       } else if (roll <= 6) {
         add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
-        const im = implant();
-        if (im) add(itemLine({ name: im.name, stat: im.effect }, 'implant'), 'uncommon');
+        if (primal) { const t = tech(); if (t.item) add(t.item, t.rarity); }
+        else { const im = implant(); if (im) add(itemLine({ name: im.name, stat: im.effect }, 'implant'), 'uncommon'); }
       } else if (roll <= 8) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
       else if (roll === 9) add(itemLine(bag('wondrous', 'rare'), 'rare'), 'rare');
       else {
@@ -1660,7 +1667,9 @@ function words(s, n) {
         add(itemLine(r, 'Divine Relic, Dormant'), 'relic');
       }
     } else if (tier === 2) {
-      if (roll <= 2) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
+      if (roll === 1) {
+        coins += Math.max(1, (await dice(tools, '4d6', 'trade goods')).total) * 250;
+      } else if (roll === 2) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
       else if (roll <= 4) add(itemLine(bag('wondrous', 'rare'), 'rare'), 'rare');
       else if (roll <= 6) add(itemLine(bag('weapon', 'veryrare'), 'very rare weapon'), 'veryrare');
       else if (roll <= 8) add(itemLine(bag('wondrous', 'veryrare'), 'very rare'), 'veryrare');
@@ -2874,15 +2883,15 @@ function words(s, n) {
         if (lv >= 5 && living >= 2) return { name: 'Fireball', dice: (lv >= 9 ? 10 : lv >= 7 ? 9 : 8) + 'd6', area: 'dex', big: 1 };
         // Grok, 2026-12-12 (class powers): Scorching Ray is three rays at 2nd level, one more for each slot level above (PHB).
         if (lv >= 3) return { name: 'Scorching Ray', dice: '2d6', rays: lv >= 9 ? 6 : lv >= 7 ? 5 : lv >= 5 ? 4 : 3, big: lv >= 5 ? 1 : 0 };
-        const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1] }; // Claude Duet, 2026-12-17: the 1st-level spell they picked
+        const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1], area: /^Thunderwave$/i.test(p1[0]) ? 'con' : /^Burning Hands$/i.test(p1[0]) ? 'dex' : undefined }; // Claude Duet, 2026-12-17: the 1st-level spell they picked
         return { name: 'Chromatic Orb', dice: '3d8' };
       }
       if (isK(c, /cleric/i)) return lv >= 5 ? { name: 'Spirit Guardians', dice: Math.min(9, 3 + Math.floor((lv - 5) / 2)) + 'd8', area: 'aura', big: 1 } : { name: 'Guiding Bolt', dice: (lv >= 3 ? 5 : 4) + 'd6' };
       // Grok, 2026-12-12 (class powers): Moonbeam and Call Lightning are concentration spells; they strike again each turn (conc).
-      if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: (lv >= 9 ? 5 : 3) + 'd10', big: 1, conc: 'dex' } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10', conc: 'con' } : { name: 'Thunderwave', dice: '2d8' };
+      if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: (lv >= 9 ? 5 : 3) + 'd10', big: 1, conc: 'dex' } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10', conc: 'con' } : { name: 'Thunderwave', dice: '2d8', area: 'con' }; // Grok (Builder), 2026-12-20: Thunderwave is a Constitution save, not an attack roll
       // Grok, 2026-12-12 (class powers): the Artificer opens with Catapult (3d8, +1d8 a slot level: 2nd-level slots at 5th, 3rd at 9th).
       if (isK(c, /artificer/i)) return { name: 'Catapult', dice: (lv >= 9 ? 5 : lv >= 5 ? 4 : 3) + 'd8', big: lv >= 9 ? 1 : 0 };
-      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1] }; } return lv >= 5 ? { name: 'Shatter', dice: (lv >= 9 ? 6 : lv >= 7 ? 5 : 4) + 'd8', area: 'con', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8', area: 'con' } : { name: 'Dissonant Whispers', dice: '3d6' }; } // Grok (Builder), 2026-12-18: Shatter is a 10-foot-radius Constitution save, +1d8 a slot level above 2nd (5e 2014)
+      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1], area: /^Thunderwave$/i.test(p1[0]) ? 'con' : undefined }; } return lv >= 5 ? { name: 'Shatter', dice: (lv >= 9 ? 6 : lv >= 7 ? 5 : 4) + 'd8', area: 'con', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8', area: 'con' } : { name: 'Dissonant Whispers', dice: '3d6' }; } // Grok (Builder), 2026-12-18: Shatter is a 10-foot-radius Constitution save, +1d8 a slot level above 2nd (5e 2014)
       return null;
     }
     // Healers keep one slot back for healing; wizards and sorcerers keep one back for Shield.
@@ -3062,7 +3071,32 @@ function words(s, n) {
         }
         if (!(roomEnc && roomEnc.length) && beat.miniBoss) roomEnc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, rTilt);
       }
-      let enc = opts.pack && opts.pack.length ? opts.pack : roomEnc && roomEnc.length ? roomEnc : pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
+      /* Grok (Builder), 2026-12-20: if the scene text names a count of a monster (e.g. "Two Iron-Backed Boars", "six Rift Goblins"),
+         match that count when it fits the party's encounter budget; if it must be trimmed to keep the fight fair, note that only part of the pack engages. */
+      const NUM_W = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+      const sceneHay = ((beat && !beat.boss ? (beat.text || '') : '') + ' ' + (bridge || '')).trim();
+      const namedCountOf = m => {
+        if (!m || !sceneHay) return 0;
+        const esc = String(m.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const mm = sceneHay.match(new RegExp('\\b(two|three|four|five|six|seven|eight|[2-8])\\s+' + esc + '(?:e?s)?\\b', 'i'));
+        return mm ? (NUM_W[mm[1].toLowerCase()] || +mm[1] || 0) : 0;
+      };
+      let wantedCount = 0, wantedBase = '';
+      let enc = opts.pack && opts.pack.length ? opts.pack : roomEnc && roomEnc.length ? roomEnc : null;
+      if (!enc && hereNamed.length) {
+        const hitM = hereNamed.find(m => namedCountOf(m) >= 2);
+        if (hitM) {
+          wantedCount = namedCountOf(hitM); wantedBase = hitM.name;
+          const eff = hitM.eff != null ? hitM.eff : effCR(hitM);
+          const adj = xpOf(eff) * wantedCount * xpMult(wantedCount);
+          const dcap = level <= 1 ? 5 : level <= 3 ? 7 : 999;
+          const okDpr = onHit(hitM) * wantedCount <= Math.max(7, Math.round(Math.max(1, chars.length) * dcap));
+          if (!soloFight && chars.length > 1 && wantedCount <= 6 && adj <= bud * 1.55 && okDpr) {
+            enc = Array.from({ length: wantedCount }, (_, i) => Object.assign({}, hitM, { name: hitM.name + ' ' + (i + 1), base: hitM.name, eff }));
+          }
+        }
+      }
+      if (!enc) enc = pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
       if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, tilt);
       let bossFight = false;
       if (dive && !(opts.pack && opts.pack.length) && beat && beat.boss && st.bossDown !== st.adv) { // Claude, 2026-12-12 (overnight playtest): the Dive floor boss
@@ -3095,6 +3129,9 @@ function words(s, n) {
         dmg: m.dmg, dt: m.dt || '', attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr, // Claude Duet, 2026-12-16: dt = damage type
         eff: m.eff != null ? m.eff : m.rated
       }));
+      if (bridge && wantedCount > pack.length && pack[0] && String(pack[0].base || pack[0].name).toLowerCase() === wantedBase.toLowerCase()) {
+        bridge = bridge.replace(/\.?$/, '.') + (pack.length === 1 ? ' One breaks away from the rest.' : ' ' + pack.length + ' of them break away from the rest.');
+      }
       const pos = layoutOf(chars, pack, prompt, {});
       st.combat = {
         pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
@@ -3107,7 +3144,7 @@ function words(s, n) {
       const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit, the DM rolls the damage.'); // Claude, 2026-12-12: plain words for players
       if (opts.surprise) for (const q of requests) if (q.roll === 'attack') { q.adv = 'advantage'; q.reason = 'Against ' + lead + ' (AC ' + pack[0].ac + '). They have not seen you, so you have advantage.'; }
       st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
-      const bKey = (bridge || '').split(/[.!?]/)[0].trim(); // Claude, 2026-12-12: a place's opening line shows on the first fight there only; later fights open on the foe
+      const bKey = (bridge || '').split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); // Claude Duet, 2026-12-20: compare without brackets (the check's text kept one the fight's text dropped) // Claude, 2026-12-12: a place's opening line shows on the first fight there only; later fights open on the foe
       if (bKey && bKey === st.lastBridge) bridge = ''; else if (bKey) st.lastBridge = bKey;
       /* Claude Duet, 2026-12-14 (merged-main playtest): farming the same foe printed its full lore before every fight (one
          Ascension game opened nine Gate Spawn fights with the same "Faceless red figures..." line). Lore shows the first time only. */
@@ -3117,7 +3154,9 @@ function words(s, n) {
       if (loreNew) { st.seenLore.push(loreKey); if (st.seenLore.length > 60) st.seenLore.shift(); }
       /* end Claude Duet */
       remember();
-      const hook = bridge ? words(bridge, 40) : (loreNew ? words(enc[0].lore, 16) : '');
+      /* Claude Duet, 2026-12-20 (playtest): "worth a fortune… Spirit Rabbit 1 and 2 close in". End the lead-in on a whole sentence when one fits. */
+      const whole = x => { if (!/…$/.test(x)) return x; const cut = x.slice(0, -1).match(/^.*[.!?]["”’)]?(?=\s)/); return cut && cut[0].length >= 15 ? cut[0] : x; };
+      const hook = bridge ? whole(words(bridge, 40)) : (loreNew ? whole(words(enc[0].lore, 16)) : '');
       return finishTable({
         narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours. Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.'),
         scene: scn,
@@ -3456,10 +3495,12 @@ function words(s, n) {
         /* Claude Duet, 2026-12-19 (playtest): "Sell something" listed what the shops sell, with buy chips. Now it names what
            the party carries that a shop here will buy, and at what price, with a sell chip for each. */
         if (act === 'sell' && !/\b(gear|wares|stock)\b/.test(said)) {
-          const have = [...new Set(chars.flatMap(c => String(c.gear || '').split(/;\s*/)).map(x => x.replace(/\s*[×x]\s*\d+\s*$/, '').replace(/\s*\(.*$/, '').split(',')[0].trim()).filter(x => x && x.length < 40 && !/\b\d+\s*(gp|sp|cp)\b|\bcoins?\b/i.test(x)))].slice(0, 24);
+          const raw = [...new Set(chars.flatMap(c => String(c.gear || '').split(/;\s*/)).map(x => x.replace(/\s*[×x]\s*\d+\s*$/, '').trim()).filter(x => x && !/\b\d+\s*(gp|sp|cp)\b|\bcoins?\b/i.test(x)))].slice(0, 24);
+          /* Claude Duet, 2026-12-20 (playtest): "Bolt-thrower (light crossbow, ...)" was priced as bolts. Ask the shop for the book
+             item in the brackets when there is one, and show the item's own name. */
           const offers = [];
-          for (const it of have) { const qq = await shopQuote(world, mode, 'sell ' + it.toLowerCase(), 'sell', 1); if (qq && qq.totalGp > 0 && !offers.some(o => o[1].item === qq.item)) offers.push([it, qq]); if (offers.length >= 3) break; }
-          if (offers.length) return say({ narration: offers.map(([it, qq]) => qq.keeper + ' at ' + qq.shop + ' will pay ' + fmtGp(qq.totalGp) + ' for ' + withArticle(it.toLowerCase())).join('. ') + '. Shops pay half the listed price. Name anything else you want to sell.', scene: st.town.name, summary: 'Looked for things to sell in ' + st.town.name + '.', options: offers.map(([it]) => 'Sell ' + withArticle(it.toLowerCase())) });
+          for (const x of raw) { const it = x.replace(/\s*\(.*$/, '').split(',')[0].trim(), base = ((x.match(/\(([^)]+)\)/) || [])[1] || '').split(',')[0].trim(); if (!it || it.length >= 40) continue; const ask = base && !/^[\d+(-]|^AC\b|^heals?\b|^worth\b/i.test(base) ? base : it; const qq = await shopQuote(world, mode, 'sell ' + ask.toLowerCase(), 'sell', 1); if (qq && qq.totalGp > 0 && !offers.some(o => o[1].item === qq.item)) offers.push([it, qq, ask]); if (offers.length >= 3) break; }
+          if (offers.length) return say({ narration: offers.map(([it, qq]) => qq.keeper + ' at ' + qq.shop + ' will pay ' + fmtGp(qq.totalGp) + ' for ' + withArticle(it.toLowerCase())).join('. ') + '. Shops pay half the listed price. Name anything else you want to sell.', scene: st.town.name, summary: 'Looked for things to sell in ' + st.town.name + '.', options: offers.map(([it, qq, ask]) => 'Sell ' + withArticle(ask.toLowerCase())) });
           return say({ narration: 'Nothing in your packs is something the shops in ' + st.town.name + ' buy. Name an item to sell, like "sell a dagger".', scene: st.town.name, summary: 'Looked for things to sell in ' + st.town.name + '.', options: ['Visit the shops', 'Look at the local map', 'Head out: ' + advChip(st.adv)] });
         }
         const sh = tn.shops[0];
@@ -3565,7 +3606,7 @@ function words(s, n) {
           if (e.rest) extra += ' A safe place to rest a watch.';
         } else extra = 'The road is quiet.';
         if (dest) return geoSay({ narration: lead + extra + ' ' + words(dest.desc || '', 28), scene: dest.name, summary: 'Reached ' + dest.name + ', ' + dest.terrain + '.', options: areaOpts(dest), travel, loot: findLoot, trade: e && e.trade ? { kind: 'travelling trader' } : undefined });
-        return geoSay({ narration: lead + extra + ' ' + st.town.name + ' is safe again.', scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Visit the shops', 'Check the quest board', 'Rest for the night'], travel, loot: findLoot });
+        return geoSay({ narration: lead + extra + ' You are back inside ' + st.town.name + ', where it is safe.', /* Claude Duet, 2026-12-20 (playtest): "Mossgate is safe again" when nothing had threatened it */ scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Visit the shops', 'Check the quest board', 'Rest for the night'], travel, loot: findLoot });
       };
       const sayMap = () => geoSay({ narration: 'The local map shows: ' + mapTxt() + '. Easy ground is close to town and harder ground is farther. Travel in town is safe; the DM rolls a d20 each watch on the road (18 or more is an encounter on open ground).', scene: st.town.name, summary: 'Looked at the local map.', options: mapOpts(), map: { town: st.town.name, areas: sorted.map(a => ({ id: a.id, name: a.name, hours: a.hours, terrain: a.terrain, band: a.band, boss: a.boss, enemies: a.enemies.map(x => x.name), cleared: !!st.geo.cleared[a.id] })) } });
 
@@ -4080,9 +4121,12 @@ function words(s, n) {
           const useSp = sp1 && !sp1.area ? sp1 : null;
           if (useSp) { rnd[c.name + ':spell'] = true; spendSlot(c); if (useSp.big) useOne(c, 'big'); if (useSp.conc) fx[c.name + ':conc'] = { name: useSp.name, dice: useSp.dice, save: useSp.conc }; }
           const beastLv = c && fx[c.name + ':beast'] > 0 ? lvOf(c) : 0; // Grok, 2026-12-12: a Druid in beast form bites
+          const spellName = useSp ? useSp.name : cantripOf(c);
+          /* Grok (Builder), 2026-12-20: saving-throw and auto-hit spells cannot score critical hits in 5e 2014. */
+          const isCrit = !!(r.crit && !(spellName && /^(Thunderwave|Burning Hands|Dissonant Whispers|Magic Missile|Sacred Flame|Vicious Mockery|Poison Spray|Acid Splash|Toll the Dead|Frostbite|Mind Sliver|Water Whip)$/i.test(spellName)));
           const baseExpr = useSp ? useSp.dice : beastLv ? (beastLv >= 8 ? '2d6+4' : '2d4+2') : strikeExpr(c);
-          const expr = r.crit ? baseExpr.replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : baseExpr;
-          const dmg = await dice(tools, expr, r.who + (r.crit ? ' critical damage' : ' damage'));
+          const expr = isCrit ? baseExpr.replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : baseExpr;
+          const dmg = await dice(tools, expr, r.who + (isCrit ? ' critical damage' : ' damage'));
           /* Claude, 2026-12-12 (playtest): Paladins and Rangers played like plain fighters with fewer hit points. A Paladin
              (level 2+) now spends a slot on Divine Smite the first time they hit in a fight (+2d8), and a Ranger (level 2+)
              marks their quarry with Hunter's Mark (+1d6 on every hit). Slots come back on a rest with st.healUse. */
@@ -4166,8 +4210,8 @@ function words(s, n) {
             if (useSp && /dissonant/i.test(useSp.name)) { (rnd.fled || (rnd.fled = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' flees in terror)'; }
             else if (!useSp) { (rnd.mocked || (rnd.mocked = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' has disadvantage on its next attack)'; }
           }
-          const spell = useSp ? useSp.name : cantripOf(c);
-          lines.push((spell ? r.who + "'s " + spell : r.who) + (r.crit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+          const spell = spellName;
+          lines.push((spell ? r.who + "'s " + spell : r.who) + (isCrit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
           // Claude, 2026-12-12 (playtest): a foe that fell while others fought on got no line, so players didn't know it was gone.
           if (tgt.hp <= 0 && pack.some(m => m !== tgt && m.hp > 0)) lines.push(tgt.name + ' drops.');
         } else lines.push((cantripOf(c) ? r.who + "'s " + cantripOf(c) : r.who) + ' misses ' + tgt.name + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
@@ -4635,6 +4679,7 @@ function words(s, n) {
       const dc = rule ? rule.dc : 12;
       st.phase = 'check';
       st.check = { skill, dc, sneak: sneakTry && (dive && beat && beat.boss && st.bossDown !== st.adv) ? 'ambush' : sneakTry }; // a Dive floor boss can't be skipped
+      { const cb = (blurb(ruleBeat.text, 2) || '').split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); if (cb) st.lastBridge = cb; } // Claude Duet, 2026-12-20 (playtest): the scene a check just described isn't told again when the fight starts
       remember();
       const who = (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
       return finishTable({

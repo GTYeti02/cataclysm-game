@@ -631,7 +631,7 @@
   const css = document.createElement('style');
   css.textContent = `.pfview h2{margin:0}.pfhead{display:flex;gap:14px;align-items:center}.pfhi{flex:1;min-width:0}.pfhi .chip{margin-top:8px;color:#0f172a;background:#f8fafc;border-color:#f8fafc}
 .pfav{width:72px;height:104px;flex:0 0 auto;image-rendering:pixelated}.pfnoav{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:32px;font-weight:700;background:var(--line);flex:0 0 auto}
-.pftitle{color:#facc15;font-weight:600;margin-top:2px}.pfsm{font-size:12.5px}.pftabs{display:flex;gap:6px;overflow-x:auto;margin:4px 0 10px;padding-bottom:2px}
+.pftitle{color:#facc15;font-weight:600;margin-top:2px}.pfsm{font-size:12.5px}.pftabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 10px}.pftabs .chip{justify-content:center;text-align:center;min-height:40px;padding:5px 4px;font-size:12.5px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}@media(min-width:620px){.pftabs{display:flex;flex-wrap:wrap}.pftabs .chip{font-size:14px;padding:6px 12px}}/* Claude Duet, 2026-12-20: six tabs in one scrolling row were crowded on phones; two rows of three there */
 .pfgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.pfgrid.pfsmall{margin-top:8px}.pfbig{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
 .pfbig b{font-size:22px;line-height:1.2}.pfsmall .pfbig b{font-size:16px}.pfbig span{font-size:12.5px;color:var(--mute)}
 @media(min-width:620px){.pfgrid{grid-template-columns:repeat(4,1fr)}}

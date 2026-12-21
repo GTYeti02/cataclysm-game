@@ -280,7 +280,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     const txt = String((row && row[0]) || name).toLowerCase(), tags = [];
     let type = '';
     for (const t of DTYPES) if (new RegExp('\\b' + t + '\\b').test(txt)) { tags.push(T2TAG[t] || t); type = type || t; }
-    if (/hit points|heal/.test(txt)) tags.push('heal');
+    if (/\bregains?\b|\brestores?\b|\bheals?\b|\bhealing\b/.test(txt)) tags.push('heal'); // Claude Duet, 2026-12-20: Sleep ("hit points of creatures") was tagged heal and wove into a healing spell
     if (/save|cone|sphere|each creature|radius|cube|line\b/.test(txt)) tags.push('area');
     if (/slow|speed/.test(txt)) tags.push('slow');
     if (/advantage|disadvantage|frighten|charm|sleep|illusion|invisible/.test(txt)) tags.push('trick');
@@ -463,8 +463,10 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
       else if (t.kind === 'ward') { const got = await heal(c, dn); ctx.lines.push(n + ' ' + tag + t.n + (got ? ' and steadies, regaining ' + got + ' hit points' : '') + (rid.length ? '; it ' + rid.join(' and ') : '') + '.'); }
       else if (t.kind === 'aoe') {
         const dmg = await ctx.dice(ctx.tools, dn, label), dc = 8 + ctx.prof(c.level) + Math.max(0, best), hit = [];
-        for (const m of foes) { const sv = await ctx.dice(ctx.tools, '1d20' + ctx.sg(md(m.dex || 10)), m.name + ' save'); const dealt = sv.total >= dc ? Math.floor(dmg.total / 2) : dmg.total; m.hp -= dealt; hit.push(m.name + ' ' + dealt + (m.hp <= 0 ? ', and it drops' : '')); }
-        ctx.lines.push(n + ' ' + tag + t.n + ' (' + t.type + '): ' + hit.join('; ') + (rid.length ? '. It ' + rid.join(' and ') : '') + '.');
+        for (const m of foes) { const sv = await ctx.dice(ctx.tools, '1d20' + ctx.sg(md(m.dex || 10)), m.name + ' save'); const dealt = sv.total >= dc ? Math.floor(dmg.total / 2) : dmg.total; m.hp -= dealt; hit.push(m.name + ' takes ' + dealt); }
+        /* Claude Duet, 2026-12-20 (playtest): "Static Field (lightning): Scrapcrab 1. It slows them." Say the damage, and slow only the foes still up (the fight already says who drops). */
+        const upF = foes.filter(m => m.hp > 0), who2 = upF.length === 1 ? upF[0].name : upF.length === foes.length ? 'them' : upF.map(m => m.name).join(' and ');
+        ctx.lines.push(n + ' ' + tag + t.n + ': ' + hit.join(', ') + ' ' + t.type + ' damage' + (rid.length && upF.length ? '. It ' + rid.map(x => x.replace(/\bthem\b/, who2)).join(' and ') : '') + '.');
       } else {
         const m = foes.slice().sort((a, b) => a.hp - b.hp)[0];
         const atk = await ctx.dice(ctx.tools, '1d20' + ctx.sg(ctx.prof(c.level) + best), label + ' attack');
@@ -472,7 +474,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
           const dmg = await ctx.dice(ctx.tools, dn + ctx.sg(Math.max(0, best)), label); m.hp -= dmg.total;
           let tail = '';
           if (t.kind === 'drain') { const half = Math.max(1, Math.floor(dmg.total / 2)), max = c.max || c.maxhp || c.hp, now = Math.min(max, c.hp + half); if (now > c.hp) { ctx.changes.push({ who: n, hp: now - c.hp }); tail = ', and ' + n + ' drinks in ' + (now - c.hp) + ' hit points'; c.hp = now; } }
-          ctx.lines.push(n + ' ' + tag + t.n + ' on ' + m.name + ' for ' + dmg.total + ' ' + t.type + (m.hp <= 0 ? ', and it drops' : '') + tail + (rid.length && m.hp > 0 ? '; it ' + rid.join(' and ') : '') + '.');
+          ctx.lines.push(n + ' ' + tag + t.n + ' on ' + m.name + ' for ' + dmg.total + ' ' + t.type + tail + (rid.length && m.hp > 0 ? ' and ' + rid.join(' and ') : '') + '.'); // "for 5 bludgeoning and can stun it"
         } else ctx.lines.push(n + ' ' + tag + t.n + ', but ' + m.name + ' slips it.');
       }
       if ((F.u[t.id] || 0) === MASTER && t.tier === 1) ctx.lines.push(n + ' has mastered ' + t.n + ': it can be fused now.');

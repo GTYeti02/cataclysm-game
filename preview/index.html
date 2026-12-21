@@ -400,7 +400,7 @@ button.gsl:hover{border-color:var(--acc)}
 </div>
 <div id="modal"></div>
 <script src="choices.js?v=a1d1f47d"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
-<script src="tabledm.js?v=9313b209"></script>
+<script src="tabledm.js?v=f31aea6d"></script>
 <script src="starts.js?v=f4a9ea57"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
 <script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f1dbf497"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=cba00e4e"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
@@ -408,10 +408,10 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="dice.js?v=e3a5ec3e"></script><script src="emotes.js?v=4e9de21f"></script>
 <script src="auto.js?v=f78b8052"></script>
 <script src="craft.js?v=0cf834f4"></script>
-<script src="fusion.js?v=ae88ff3a"></script><!-- Claude Duet, 2026-12-20: skill fusion and techniques -->
+<script src="fusion.js?v=c71ab047"></script><!-- Claude Duet, 2026-12-20: skill fusion and techniques -->
 <script src="gather.js?v=9cb4b8df"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
 <script src="worldmap.js?v=cb2a3dcb"></script><!-- Claude Duet, 2026-12-17: world map with fog of war -->
-<script src="profile.js?v=fd10560a"></script><!-- Claude Duet, 2026-12-18: player profile, avatar and player achievements -->
+<script src="profile.js?v=29e6b614"></script><!-- Claude Duet, 2026-12-18: player profile, avatar and player achievements -->
 <script>
 {
 /* Claude Duet, 2026-12-13: this script keeps its names inside this block, so app/auto.js borrows them through these getters. */
@@ -2574,7 +2574,8 @@ async function exportLog(){const g=G();if(!g){note('Open a game first, then expo
  const txt=JSON.stringify(data,null,1),fn=`cataclysm-log-${(T.slug||'player')}-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;
  try{const f=new File([txt],fn,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'God of the Cataclysm game log',text:`Game log from ${T.name?testerWho():'a tester'}: ${g.title}`});return}}catch(e){if(e&&e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);note('Game log saved as '+fn+'. Send that file to Jonathan.')}
-function giveStarter(c,w,bg){/* Claude Duet, 2026-12-19 (playtest): Party mode heroes get the rolled start area's extras too (only Single Player set the tag) */if(!c.startTag&&typeof window.gocStartTag==='function'){try{const t=window.gocStartTag();if(t)c.startTag=t}catch(e){}}const B=BGS[w][bg]?bg:bgBest(w,c.race,c.cls,c.stats);const D=BGS[w][B];c.bg=B;c.skills=[...new Set([...(c.skills||[]),...D.sk.filter(x=>SK[x])])];choicesFill(c,w);{/* Claude Duet, 2026-12-19 (playtest): a background item the class kit already gives under its world name (a crowbar next to an "Iron pry bar (crowbar)") is not packed twice; same-name items still stack */const K=kitOf(c.cls,w,c.rc,c.startTag),kn=t=>String(t||'').toLowerCase().replace(/^(an?|a pair of|a set of)\s+/,'').replace(/\s*[×x]\d+$/,'').trim(),has=new Set();K.forEach(t=>{const m=String(t).match(/^([^(]+?)\s*(?:\(([^),]+)[^)]*\))?\s*(?:[×x]\d+)?$/);if(m&&m[2]&&kn(m[2]))has.add(kn(m[2]))});const E=D.eq.filter(t=>!has.has(kn(t)));c.inv=invNorm(packUnpack([...K,...E,D.gp+' gp']).join('; '))}c.notes=`Background: ${B}${D.tl?' (tools: '+((c.rc&&c.rc.bgtool)||D.tl.split(/,? or /)[0].replace(/^./,x=>x.toUpperCase()))+')':''}. ${D.ft}`+(D.lk?` Look: ${D.lk}.`:'')+(c.notes?' | '+c.notes:'');choicesFill(c,w);return c}
+function starterList(cls,w,rc,tag,D){const K=kitOf(cls,w,rc,tag),kn=t=>String(t||'').toLowerCase().replace(/^(an?|a pair of|a set of)\s+/,'').replace(/\s*[×x]\d+$/,'').trim(),has=new Set();K.forEach(t=>{const m=String(t).match(/^([^(]+?)\s*(?:\(([^),]+)[^)]*\))?\s*(?:[×x]\d+)?$/);if(m&&m[2]&&kn(m[2]))has.add(kn(m[2]));/* Claude Duet, 2026-12-20 (playtest): a background crowbar next to the kit's Crowbar made "Crowbar ×2" */if(m&&kn(m[1]))has.add(kn(m[1]))});const E=D.eq.filter(t=>!has.has(kn(t)));return[...K,...E,D.gp+' gp']}
+function giveStarter(c,w,bg){/* Claude Duet, 2026-12-19 (playtest): Party mode heroes get the rolled start area's extras too (only Single Player set the tag) */if(!c.startTag&&typeof window.gocStartTag==='function'){try{const t=window.gocStartTag();if(t)c.startTag=t}catch(e){}}const B=BGS[w][bg]?bg:bgBest(w,c.race,c.cls,c.stats);const D=BGS[w][B];c.bg=B;c.skills=[...new Set([...(c.skills||[]),...D.sk.filter(x=>SK[x])])];choicesFill(c,w);{/* Claude Duet, 2026-12-19 (playtest): a background item the class kit already gives under its world name (a crowbar next to an "Iron pry bar (crowbar)") is not packed twice; same-name items still stack */c.inv=invNorm(packUnpack(starterList(c.cls,w,c.rc,c.startTag,D)).join('; '))}c.notes=`Background: ${B}${D.tl?' (tools: '+((c.rc&&c.rc.bgtool)||D.tl.split(/,? or /)[0].replace(/^./,x=>x.toUpperCase()))+')':''}. ${D.ft}`+(D.lk?` Look: ${D.lk}.`:'')+(c.notes?' | '+c.notes:'');choicesFill(c,w);return c}
 /* Claude Duet, 2026-12-16 (hero choices): fill any pick a hero or companion lacks at random, then put the picks into play. */
 /* Claude Duet, 2026-12-17 (hero choices, part 3): picks that come with a level up (a Paladin's or Ranger's fighting style, a new spell or cantrip,
    a Warlock's pact, Bard and Rogue expertise, a Ranger's new favored enemy or terrain, a Spawnling's evolution). The hero makes them in a box
@@ -3267,7 +3268,7 @@ function hbClasses(h){return Object.keys(CL).filter(k=>h.mode==='ASC'?k!==(h.w==
    h.pack is the pack in order (inventory strings, coins left out), h.eq the main hand, off hand and armor. Nothing set means
    "Pack for me": hbPackFor fills both, so the step can be skipped. The start-area tag comes from hbTag (see NOTES.md). */
 function hbTag(h){try{const f=window.gocStartTag;return h.startTag||(typeof f==='function'?f(h.w,h.mode):f)||''}catch(e){return h.startTag||''}}
-function hbInvList(h){const D=BGS[h.w][h.bg]||{eq:[],gp:0};return invSplit(invNorm(packUnpack([...kitOf(h.cls,h.w,h.rc,hbTag(h)),...D.eq,D.gp+' gp']).join('; ')))}
+function hbInvList(h){const D=BGS[h.w][h.bg]||{eq:[],gp:0};return invSplit(invNorm(packUnpack(starterList(h.cls,h.w,h.rc,hbTag(h),D)).join('; ')))}
 const HBPACKO=['sword','axe','mace','spear','dagger','staff','bow','gun','shield','armor','ammo','potion','food','tool','rope','torch','pack','cloth','scroll','gem','trinket','tech'];
 function hbFake(h,inv){return{cls:h.cls,race:h.race,stats:hbFinal(h),inv:inv.join('; '),eq:h.eq?{...h.eq}:{},rc:h.rc||{}}}
 function hbPackFor(h){const all=hbInvList(h).filter(t=>!COINRE.test(t)),rank=t=>{const i=HBPACKO.indexOf(invCat(t));return i<0?99:i};h.pack=all.map((t,i)=>[t,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);h.eq=null;const g=gearOf(hbFake(h,h.pack));h.eq={main:g.main||'—',off:g.off||'—',armor:g.armor||'—'};h.sel=null}

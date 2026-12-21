@@ -427,6 +427,22 @@
   {
    "id": "2026-12-20-fu-02",
    "text": "School of Fusion wizards can now weave two spells they know into one woven spell, by the same rules, and every fusion you find goes into a new Fusions tab in your Codex."
+  },
+  {
+   "id": "2026-12-20-14",
+   "text": "Primal Age loot now fits the Primal Age: Static Javelin, Whisperwire Whip, Scavenger's Sling and Scavenger's Satchel become the Thunder-Seed Javelin, Stormthread Whip, Riverstone Sling and Gatherer's Satchel, each with its own crafting recipe, and the Primal treasure hoards and quick adventure hooks lose their Machine Age scrap, stim-packs, implants and vehicles."
+  },
+  {
+   "id": "2026-12-20-15",
+   "text": "Treasure Hoards: in the Challenge 5-10 hoard, a roll of 1-2 now gives trade goods (salvaged cores and gems, or spirit stones and jade) instead of gear, and in the Challenge 11-16 hoard a roll of 1 gives trade goods, so magic items no longer come from every hoard at those tiers. The Primal hoard headings list spirit stones instead of fuel cells."
+  },
+  {
+   "id": "2026-12-20-16",
+   "text": "Table DM fixes: Thunderwave and other saving-throw spells no longer score critical hits, scene monster counts match the pack or note when part of a pack breaks away, treasure hoards now match the updated CR 5–16 trade-goods tables, and level-14 solo Machine Age encounters stay on curve."
+  },
+  {
+   "id": "2026-12-21-10",
+   "text": "Fixes: fused techniques say the damage they deal, a new party's first fight can't hit one hero too hard, profile tabs fit on phones, Sleep no longer weaves into a heal, shops price the right item (and your world-named gear), no second crowbar in the starting kit, and story text no longer repeats or trails off."
   }
  ]
 }
