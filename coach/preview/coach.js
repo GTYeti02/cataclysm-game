@@ -79,7 +79,7 @@
   });
   let tmr = 0;
   const mo = new MutationObserver(() => { if (tmr) return; tmr = setTimeout(() => { tmr = 0; try { check(); } catch (e) {} }, 500); });
-  function start() { if (document.body) mo.observe(document.body, { childList: true, subtree: true }); else setTimeout(start, 100); }
+  function start() { if (document.body) { mo.observe(document.body, { childList: true, subtree: true }); setInterval(() => { try { check(); } catch (e) {} }, 3000); } else setTimeout(start, 100); }
   start();
 
   const css = document.createElement('style');
