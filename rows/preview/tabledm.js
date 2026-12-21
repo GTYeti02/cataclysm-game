@@ -3144,7 +3144,7 @@ function words(s, n) {
       st.phase = 'attack';
       const lead = pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name : pack.map(m => m.name).join(''); // Claude, 2026-12-12: 'A, B and C close in'
       const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit, the DM rolls the damage.'); // Claude, 2026-12-12: plain words for players
-      if (window.gocRows && st.combat.rows) { try { gocRows.asks(st.combat, requests, chars, cantripOf); } catch (e) {} } // Claude Duet, 2026-12-21 (rows)
+      const holdL = []; if (window.gocRows && st.combat.rows) { try { gocRows.asks(st.combat, requests, chars, cantripOf, holdL); } catch (e) {} } // Claude Duet, 2026-12-21 (rows)
       if (opts.surprise) for (const q of requests) if (q.roll === 'attack') { q.adv = 'advantage'; q.reason = 'Against ' + lead + ' (AC ' + pack[0].ac + '). They have not seen you, so you have advantage.'; }
       st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
       const bKey = (bridge || '').split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); // Claude Duet, 2026-12-20: compare without brackets (the check's text kept one the fight's text dropped) // Claude, 2026-12-12: a place's opening line shows on the first fight there only; later fights open on the foe
@@ -3161,7 +3161,7 @@ function words(s, n) {
       const whole = x => { if (!/…$/.test(x)) return x; const cut = x.slice(0, -1).match(/^.*[.!?]["”’)]?(?=\s)/); return cut && cut[0].length >= 15 ? cut[0] : x; };
       const hook = bridge ? whole(words(bridge, 40)) : (loreNew ? whole(words(enc[0].lore, 16)) : '');
       return finishTable({
-        narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours. Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.'),
+        narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours. Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.') + (holdL.length ? ' ' + holdL.join(' ') : ''), // Claude Duet, 2026-12-21 (rows): who holds back
         scene: scn,
         summary: 'Fighting ' + (enc[0].base || enc[0].name) + ' at ' + scn + '.',
         options: ['Press the attack', 'Fall back', 'Protect an ally'],
