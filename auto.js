@@ -311,6 +311,7 @@
       const d = decide(me, v);
       if (d.stop) return stop(d.stop);
       if (d.pause) { me.paused = { why: d.pause, opts: d.opts || [], at: Date.now() }; render(); try { if (navigator.vibrate) navigator.vibrate(120) } catch (e) {} continue; }
+      if (v.inCombat && window.gocRows) { try { await window.gocRows.autoTurn(g); } catch (e) {} } // Claude Duet, 2026-12-21 (fight rows): pull a badly hurt hero back when a foe means to hit them
       await act(d.act);
       if (me.turns > 400) return stop('Auto ran 400 turns; take a look.');
       await wait(me.mode === 'auto' ? 1200 : 450);

@@ -419,6 +419,66 @@
   {
    "id": "2026-12-20-10",
    "text": "Table fixes: Back away and Try a different approach no longer start a fight, Sell something lists what shops will buy from you, a downed hero gets one rescue a round, magic loot says what it does, and story text no longer cuts off mid-sentence or shows notes meant for the game master."
+  },
+  {
+   "id": "2026-12-20-fu-01",
+   "text": "New: Techniques and skill fusion. Every hero now learns techniques, 141 new skills across both ages, from their class, by levelling up, by training once in each town, and sometimes by insight in a fight. Slot them from ✨ Techniques and each is used once a fight. Use one three times to master it, then fuse two mastered techniques that share a tag into a new, stronger one. The same pair always makes the same technique, and some pairings are famous. A fusion of fusions needs a shrine or a craftable Fusion catalyst or Harmony pill."
+  },
+  {
+   "id": "2026-12-20-fu-02",
+   "text": "School of Fusion wizards can now weave two spells they know into one woven spell, by the same rules, and every fusion you find goes into a new Fusions tab in your Codex."
+  },
+  {
+   "id": "2026-12-20-14",
+   "text": "Primal Age loot now fits the Primal Age: Static Javelin, Whisperwire Whip, Scavenger's Sling and Scavenger's Satchel become the Thunder-Seed Javelin, Stormthread Whip, Riverstone Sling and Gatherer's Satchel, each with its own crafting recipe, and the Primal treasure hoards and quick adventure hooks lose their Machine Age scrap, stim-packs, implants and vehicles."
+  },
+  {
+   "id": "2026-12-20-15",
+   "text": "Treasure Hoards: in the Challenge 5-10 hoard, a roll of 1-2 now gives trade goods (salvaged cores and gems, or spirit stones and jade) instead of gear, and in the Challenge 11-16 hoard a roll of 1 gives trade goods, so magic items no longer come from every hoard at those tiers. The Primal hoard headings list spirit stones instead of fuel cells."
+  },
+  {
+   "id": "2026-12-20-16",
+   "text": "Table DM fixes: Thunderwave and other saving-throw spells no longer score critical hits, scene monster counts match the pack or note when part of a pack breaks away, treasure hoards now match the updated CR 5–16 trade-goods tables, and level-14 solo Machine Age encounters stay on curve."
+  },
+  {
+   "id": "2026-12-21-10",
+   "text": "Fixes: fused techniques say the damage they deal, a new party's first fight can't hit one hero too hard, profile tabs fit on phones, Sleep no longer weaves into a heal, shops price the right item (and your world-named gear), no second crowbar in the starting kit, and story text no longer repeats or trails off."
+  },
+  {
+   "id": "2026-12-20-17",
+   "text": "Level 1 balance: after the first fight, a group of 1st-level heroes no longer faces a single foe that hits one hero too hard, so wizards and sorcerers have a fairer chance in later fights."
+  },
+  {
+   "id": "2026-12-21-11",
+   "text": "Fixes: heroes use a carried stim-pack or Blood Clotting Pills when you help the wounded, techniques now count every use so you can master and fuse them, a foe that resists an area technique shrugs off its side effect, Dungeon Dive opens on Floor 1, start codes can't drop a new party into a high-level adventure, the Pantheon keeps playing with one world, searching asks for the right skill, and loot lines read cleanly."
+  },
+  {
+   "id": "2026-12-21-qu-01",
+   "text": "New: a 📌 Quests tab in every mode. Jobs from the quest board, people in town, rumors, hidden maps and the story show up there as offers you can take or turn down, with their steps and reward. Sign up for jobs on your starting area's quest board right from the tab. Quests you've taken get a marker on the Map, and an arrow under the compass points to the one you're following. In World mode, the Quests tab shows each party's faction jobs and quests."
+  },
+  {
+   "id": "2026-12-21-bd-01",
+   "text": "Companion bonds: each companion now has a bond with your hero that grows or sours with your deeds, fights won together, gifts and talks by the fire. Open 💞 Companions to give a gift (craft a keepsake for the best one) or talk. Close companions tend your wounds and can pull you back up; one who turns cold enough will leave, but a gift they like can win them back."
+  },
+  {
+   "id": "2026-12-21-rw",
+   "text": "Fights now have a front row and a back row. Enemies in melee can only reach your front row while someone there is standing; archers, casters and fast flyers can hit the back. Every enemy shows what it will do next, and who it's after, so you can pull a hurt hero back (a foe in melee gets a parting swing) or Protect an ally. Tap ⇅ Rows to set who stands where."
+  },
+  {
+   "id": "2026-12-21-st-01",
+   "text": "New ⚙️ Settings (on the Home menu, and ♿ Settings in More): bigger text, high contrast, a difficulty choice (Story, Normal, Hard or Deadly; it changes new fights), and switches for animations and vibration. They stay on your device."
+  },
+  {
+   "id": "2026-12-21-co-01",
+   "text": "New players get a few short tips in their first game: the story choices, the first fight, crafting materials, techniques, companions, levelling up and the map. Each shows once, with the button it means glowing. Tap No more tips to turn them off."
+  },
+  {
+   "id": "2026-12-21-ck-01",
+   "text": "Danger clocks: small pie timers above your choices show trouble growing. Your adventure's danger fills when days pass, when you fall back and when a hero goes down; when it is full, the threat strikes. Crimes in town fill the watch's clock. Tap a clock to see what fills it."
+  },
+  {
+   "id": "2026-12-21-snd-01",
+   "text": "Music and sound! Each age has its own music for exploring, towns, fights and bosses, with a short tune when a fight is won or lost. Dice rattle, blows land, spells crackle, crafting rings and level-ups chime. Open 🔊 Sound in the More menu or on the Home menu to set the volume or mute it. On iPhone it follows the silent switch."
   }
  ]
 }

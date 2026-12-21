@@ -118,11 +118,13 @@
 
   /* ---------- foe hit points ---------- */
   const maxSeen = {};
-  function tdmHP(names) {
+  function tdmHP(names, party) {
     const out = {};
     try {
       const o = JSON.parse(localStorage.getItem('goc-tdm-state') || '{}'); let best = null, bestN = 0;
-      for (const k in o) { const pack = o[k] && o[k].combat && o[k].combat.pack; if (!Array.isArray(pack)) continue; const n = pack.filter(m => names.includes(m.name)).length; if (n > bestN) { bestN = n; best = pack; } }
+      /* Claude Duet, 2026-12-21: two games in one browser can fight foes with the same names ("E-Rank Hunter 1"), and the
+         other game's dead foe showed as down here. A fight that lists this party in its rows (app/rows.js) wins. */
+      for (const k in o) { const cb = o[k] && o[k].combat, pack = cb && cb.pack; if (!Array.isArray(pack)) continue; const ours = party && party.length && cb.rows && party.every(n => cb.rows[n]); const n = pack.filter(m => names.includes(m.name)).length + (ours ? 100 : 0); if (n > bestN) { bestN = n; best = pack; } }
       if (best) for (const m of best) out[m.name] = { hp: Math.max(0, +m.hp || 0), max: +m.max || 0 };
     } catch (e) {}
     return out;
@@ -169,13 +171,13 @@
     css();
     const names = d.party.map(u => u.n).concat(['|'], d.foes.map(u => u.n)).join(',') + '|' + (d.gid || '');
     if (!root || !el.contains(root) || key !== names) {
-      el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gsch"><span class="gscl">⚔️ <span class="gsct"></span></span><button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
+      el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gsch"><span class="gscl">⚔️ <span class="gsct"></span></span>${window.gocRows ? '<button data-rows="open" aria-label="Battle rows: who stands in front and what the foes will do" title="Battle rows">⇅</button>' : ''}<button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
       root = el.querySelector('.gsc'); key = names;
       root.querySelector('.gscs.l').innerHTML = d.party.map(u => unitHTML(u, false, sizeFor(d.party.length, false))).join('');
       const fs = foeSizes(d.foes); root.querySelector('.gscs.r').innerHTML = d.foes.map((u, i) => unitHTML(u, true, fs[i])).join('');
     }
     root.classList.toggle('mini', !!d.mini);
-    const fh = Object.assign({}, logHP(d.foes.map(u => u.n), d.log), tdmHP(d.foes.map(u => u.n)));
+    const fh = Object.assign({}, logHP(d.foes.map(u => u.n), d.log), tdmHP(d.foes.map(u => u.n), d.party.map(u => u.n)));
     const set = (u, foe) => {
       const box = root.querySelector(`.gu[data-gu="${CSS.escape(u.n)}"]`); if (!box) return;
       let hp = u.hp, max = u.max;
@@ -186,11 +188,43 @@
       box.title = u.n + (hp != null ? ': ' + Math.max(0, hp) + (max ? '/' + max : '') + ' HP' : '');
     };
     d.party.forEach(u => set(u, false)); d.foes.forEach(u => set(u, true));
+    rowsDraw(d);
     const t = root.querySelector('.gsct'); const txt = d.turn ? `<b>${esc(d.turn)}</b>'s turn` : 'Battle';
     if (t.innerHTML !== txt) t.innerHTML = txt;
     const db = root.querySelector('[data-gscdice]'); db.setAttribute('aria-pressed', d.dice ? 'true' : 'false');
     const mb = root.querySelector('[data-gscmini]'); mb.textContent = d.mini ? '▸' : '▾'; mb.setAttribute('aria-label', d.mini ? 'Make the scene bigger' : 'Make the scene smaller');
     last = d; fightAt = Date.now(); if (holdT) { clearTimeout(holdT); holdT = 0; }
+  }
+  /* Claude Duet, 2026-12-21 (fight rows, app/rows.js): each side stands in a front row (nearest the middle) and a back row
+     (a step behind, a little higher and smaller). A hero who changes row glows for 1.5 s. Every foe still up wears a small
+     badge with its next move: ⚔️ melee, 🏹 shot, ✨ spell, 🦅 swoop, 🔱 long reach, and its target's name; that hero's
+     name turns red. */
+  const rowWas = {};
+  function rowsDraw(d) {
+    if (!root || !window.gocRows) return;
+    const R = d.rows || {}, I = d.intents || {}, side = (sel, units) => {
+      const box = root.querySelector(sel); if (!box) return;
+      const els = units.map(u => unit(u.n)).filter(Boolean);
+      const back = els.filter(e => R[e.dataset.gu] === 'back'), front = els.filter(e => R[e.dataset.gu] !== 'back');
+      [...back, ...front].forEach(e => { if (e.parentNode !== box || box.lastElementChild !== e) box.appendChild(e); });
+      for (const e of els) {
+        const n = e.dataset.gu, r = R[n] === 'back' ? 'back' : 'front', k = (d.gid || '') + '|' + n;
+        e.classList.toggle('rwback', r === 'back' && Object.keys(R).length > 0);
+        if (rowWas[k] && rowWas[k] !== r && !calm()) { e.classList.remove('rwmove'); void e.offsetWidth; e.classList.add('rwmove'); setTimeout(() => e.classList.remove('rwmove'), 1600); }
+        rowWas[k] = r;
+      }
+    };
+    side('.gscs.l', d.party); side('.gscs.r', d.foes);
+    const aimed = new Set(Object.values(I).map(v => v && v.t).filter(Boolean));
+    for (const u of d.party) { const e = unit(u.n); if (e) e.classList.toggle('tgt', aimed.has(u.n)); }
+    for (const u of d.foes) {
+      const e = unit(u.n); if (!e) continue;
+      const it = I[u.n], key = it && !e.classList.contains('down') ? [it.k, it.t, it.d, it.s].join('|') : '';
+      const old = e.querySelector('.gint');
+      if ((old ? old.dataset.k : '') === key) continue;
+      if (old) old.remove();
+      if (key) { e.insertAdjacentHTML('afterbegin', gocRows.badge(it)); const b = e.querySelector('.gint'); if (b) b.dataset.k = key; }
+    }
   }
   /* The fight can end in the same update as its last blows. hold() keeps the scene up, marked "Battle over",
      until those blows have played, then hands the slot back (done() re-renders it). */
