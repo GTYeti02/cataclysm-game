@@ -443,6 +443,10 @@
   {
    "id": "2026-12-21-10",
    "text": "Fixes: fused techniques say the damage they deal, a new party's first fight can't hit one hero too hard, profile tabs fit on phones, Sleep no longer weaves into a heal, shops price the right item (and your world-named gear), no second crowbar in the starting kit, and story text no longer repeats or trails off."
+  },
+  {
+   "id": "2026-12-21-rw",
+   "text": "Fights now have a front row and a back row. Enemies in melee can only reach your front row while someone there is standing; archers, casters and fast flyers can hit the back. Every enemy shows what it will do next, and who it's after, so you can pull a hurt hero back (a foe in melee gets a parting swing) or Protect an ally. Tap ⇅ Rows to set who stands where."
   }
  ]
 }

@@ -118,11 +118,13 @@
 
   /* ---------- foe hit points ---------- */
   const maxSeen = {};
-  function tdmHP(names) {
+  function tdmHP(names, party) {
     const out = {};
     try {
       const o = JSON.parse(localStorage.getItem('goc-tdm-state') || '{}'); let best = null, bestN = 0;
-      for (const k in o) { const pack = o[k] && o[k].combat && o[k].combat.pack; if (!Array.isArray(pack)) continue; const n = pack.filter(m => names.includes(m.name)).length; if (n > bestN) { bestN = n; best = pack; } }
+      /* Claude Duet, 2026-12-21: two games in one browser can fight foes with the same names ("E-Rank Hunter 1"), and the
+         other game's dead foe showed as down here. A fight that lists this party in its rows (app/rows.js) wins. */
+      for (const k in o) { const cb = o[k] && o[k].combat, pack = cb && cb.pack; if (!Array.isArray(pack)) continue; const ours = party && party.length && cb.rows && party.every(n => cb.rows[n]); const n = pack.filter(m => names.includes(m.name)).length + (ours ? 100 : 0); if (n > bestN) { bestN = n; best = pack; } }
       if (best) for (const m of best) out[m.name] = { hp: Math.max(0, +m.hp || 0), max: +m.max || 0 };
     } catch (e) {}
     return out;
@@ -175,7 +177,7 @@
       const fs = foeSizes(d.foes); root.querySelector('.gscs.r').innerHTML = d.foes.map((u, i) => unitHTML(u, true, fs[i])).join('');
     }
     root.classList.toggle('mini', !!d.mini);
-    const fh = Object.assign({}, logHP(d.foes.map(u => u.n), d.log), tdmHP(d.foes.map(u => u.n)));
+    const fh = Object.assign({}, logHP(d.foes.map(u => u.n), d.log), tdmHP(d.foes.map(u => u.n), d.party.map(u => u.n)));
     const set = (u, foe) => {
       const box = root.querySelector(`.gu[data-gu="${CSS.escape(u.n)}"]`); if (!box) return;
       let hp = u.hp, max = u.max;

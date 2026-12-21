@@ -334,7 +334,7 @@
     };
     const pl = planList(g);
     return `<h3 style="margin:0 0 6px">⇅ Battle rows</h3>
-      <p class="muted rwsm">Foes in melee can only reach your front row while someone there is standing. Shooters, casters and flyers reach the back. A melee hero in the back steps up to swing.${fight ? ' <b>Moving back mid-fight gives a foe in melee a parting swing.</b>' : ''}</p>
+      <p class="muted rwsm">Foes in melee can only reach your front row while someone there is standing. Shooters, casters, fast flyers and long reaches get the back too. A melee hero in the back row holds back (no attack) until the front row falls or you move them up.${fight ? ' <b>Moving back mid-fight gives a foe in melee a parting swing.</b>' : ''}</p>
       ${(g.chars || []).map(row).join('')}
       ${pl ? `<h4 class="rwh4">What the foes will do next</h4>${pl}` : ''}
       <p class="muted rwsm" style="margin-top:8px">${fight ? 'Changes happen at the start of the next round.' : 'Your rows carry into the next fight.'}</p>`;
