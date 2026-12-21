@@ -400,15 +400,15 @@ button.gsl:hover{border-color:var(--acc)}
 </div>
 <div id="modal"></div>
 <script src="choices.js?v=a1d1f47d"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
-<script src="tabledm.js?v=0cfc3b39"></script>
-<script src="starts.js?v=f4a9ea57"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
+<script src="tabledm.js?v=de3ac9f6"></script>
+<script src="starts.js?v=c846e093"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
 <script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f1dbf497"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=cba00e4e"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
 <script src="scene.js?v=8c881855"></script>
 <script src="dice.js?v=e3a5ec3e"></script><script src="emotes.js?v=4e9de21f"></script>
 <script src="auto.js?v=f78b8052"></script>
 <script src="craft.js?v=0cf834f4"></script>
-<script src="fusion.js?v=c71ab047"></script><!-- Claude Duet, 2026-12-20: skill fusion and techniques -->
+<script src="fusion.js?v=b7bb9548"></script><!-- Claude Duet, 2026-12-20: skill fusion and techniques -->
 <script src="gather.js?v=9cb4b8df"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
 <script src="worldmap.js?v=cb2a3dcb"></script><!-- Claude Duet, 2026-12-17: world map with fog of war -->
 <script src="profile.js?v=29e6b614"></script><!-- Claude Duet, 2026-12-18: player profile, avatar and player achievements -->
@@ -564,14 +564,16 @@ Reply with ONLY JSON: {"actions":[{"who":name,"text":string}]}`;
   try{const o=await askJSON(sys+'\n\n'+ctx,bookTools(MB(g,'pg'),'players_guide'));for(const a of (o.actions||[]))if(ai.some(c=>c.name===a.who))await post('party',a.who,a.text);
   }catch(e){note('The party hesitated: '+(e.message||e.code||'error'))}
   S.busy=false;render()}
-async function applyChanges(ch){const cs=G().chars,xpGot=[];for(let x of ch){const c=cs.find(c=>c.name===x.who);if(!c)continue;
+async function applyChanges(ch){const cs=G().chars,xpGot=[];/* Claude Duet, 2026-12-21: technique use counts from the fight (app/fusion.js keep) */let fuKept=false;try{fuKept=!!(window.gocFusion&&gocFusion.keep&&gocFusion.keep(G()))}catch(e){}for(let x of ch){const c=cs.find(c=>c.name===x.who);if(!c)continue;
   if(typeof x.xp==='number'&&x.xp>0&&!(c.conds||[]).some(k=>/^dead$/i.test(k))&&!ch.some(y=>y&&y.who===c.name&&/^dead$/i.test(String(y.addCondition||'')))){const before=+c.xp||XPT[Math.max(0,c.level-1)];c.xp=before+Math.round(x.xp);xpGot.push(`${c.name} +${Math.round(x.xp)} XP`+(c.level<20&&c.xp>=XPT[c.level]&&before<XPT[c.level]?(c.ctrl==='ai'?' (ready to level up, and rises when your hero does)':' (ready to level up! Me → XP & level)'):''))} /* Claude Duet, 2026-12-14: companions have no Me tab; they level with the hero */
   /* Claude Duet, 2026-12-13 (merged-main playtest): a hero who died (condition "dead") gets no healing back unless the DM lifts "dead" itself (a revival). */
   const isDeadC=(c.conds||[]).some(k=>/^dead$/i.test(k))&&!/^dead$/i.test(String(x.removeCondition||''));if(isDeadC&&typeof x.hp==='number'&&x.hp>0)x=Object.assign({},x,{hp:0});
   stChange(c,x,'');if(typeof x.hp==='number'){c.hp=Math.max(0,Math.min(c.maxhp,c.hp+x.hp));if(x.hp<0)heroEmote(c,'hurt')}if(x.addCondition&&!c.conds.includes(x.addCondition))c.conds.push(x.addCondition);
   if(x.removeCondition)c.conds=c.conds.filter(k=>k.toLowerCase()!==String(x.removeCondition).toLowerCase());
+  /* Claude Duet, 2026-12-21 (playtest): the Table DM can say a hero used up a carried item (a stim-pack on a downed friend). */
+  if(x.useItem){const u=String(x.useItem).toLowerCase(),L=gItems(c),t=L.find(s=>invParse(s).name.toLowerCase()===u)||L.find(s=>invParse(s).name.toLowerCase().startsWith(u));if(t)invTake1(c,t)}
   if(x.resource&&typeof x.resourceDelta==='number'){const r=c.res.find(r=>r.n.toLowerCase()===String(x.resource).toLowerCase());if(r)r.c=Math.max(0,Math.min(r.m,r.c+x.resourceDelta))}}
-  if(xpGot.length){try{await saveGame({chars:cs})}catch(e){}try{await post('sys','⭐ XP',xpGot.join('. ')+'.')}catch(e){}}}
+  if(xpGot.length){try{await saveGame({chars:cs})}catch(e){}try{await post('sys','⭐ XP',xpGot.join('. ')+'.')}catch(e){}}else if(fuKept){try{await saveGame({chars:cs})}catch(e){}}}
 /* Claude Duet, 2026-12-16 (Jonathan: "I want the table roll animation for this screen too. Any roll should have it"): one way in for every roll the player watches.
    diceShow(c,o) throws o's dice with hero c's hand in the tray for the scene; diceOf turns rollExpr's "2d6[3,4] +3" into the dice to draw;
    diceMine plays the rolls the DM makes for a hero this player controls (attacks, damage, saves, checks, death saves). Companions, monsters, Autoplay and Auto stay instant. */
@@ -1027,16 +1029,17 @@ function cosMark(){document.querySelectorAll('#pvcos .orb').forEach(o=>{const id
 async function panLoop(){if(S.panLooping)return;S.panLooping=true;S.panMsg='';
   try{while(S.panRun&&!S.gid&&(S.panLeft||0)>0){const ws=panReady();const mode=S.panBatch||'veils';
       if(mode==='veils'&&allVeilsOpen()){S.panRun=false;S.panMsg='🌌 Every Veil is open. The realms have met.';break}
-      if(mode==='veils'&&!veilPairs().length){S.panRun=false;S.panMsg='Only one world can converge. Create another world (or turn its Veil on) to have Veils to open.';break}
+      /* Claude Duet, 2026-12-21 (Grok note): with one world there are no Veils to open, so play on like "Until something needs you" (up to 60 rounds) instead of stopping. */
+      const solo=mode==='veils'&&!veilPairs().length;if(solo&&!S.panSolo){S.panSolo=true;S.panLeft=Math.min(S.panLeft||0,60)}
       if(!ws.length){S.panRun=false;S.panMsg='Every world in play is waiting for your judgment, resting, or finished.';break}
       S.panRound=(S.panRound||0)+1;S.panDone=[];S.panAll=ws.map(w=>w.id);let any=false;const stops=[];
       for(const w of ws){if(!S.panRun||S.gid)break;S.panNow=w.title;S.panNowId=w.id;pvCtrlSync();cosMark();let did=false,stop='';
         try{await withWorld(w.id,async()=>{if(!(await lock()))return;S.godStop='';did=await godStep();stop=S.godStop;S.godStop=''})}catch(e){note('A turn stumbled in '+w.title+': '+(e.message||e.code||'error'));if(e&&(e.code==='rate_limited'||e.code==='not_granted')){S.panRun=false;break}}
         S.panDone.push(w.id);if(did)any=true;if(stop)stops.push(w.title+': '+stop);pvCtrlSync();cosMark()}
       panNewsFetch(ws.map(w=>w.id));if(any)S.panLeft--;S.panNow='';S.panNowId='';
-      if(stops.length&&mode==='until'){S.panRun=false;S.panMsg='Paused after round '+S.panRound+'. '+stops.join(' · ');try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}break}
+      if(stops.length&&(mode==='until'||solo)){S.panRun=false;S.panMsg='Paused after round '+S.panRound+'. '+stops.join(' · ');try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}break}
       render();await new Promise(r=>setTimeout(r,any?({fast:900,normal:3000,slow:9000}[S.panSpeed||'normal']):1500))}}
-  finally{S.panLooping=false;if((S.panLeft||0)<=0)S.panRun=false;S.panNow='';S.panNowId='';S.panDone=[];pvCtrlSync();render()}}
+  finally{S.panLooping=false;if(S.panSolo&&!S.panMsg&&(S.panLeft||0)<=0)S.panMsg='Played 60 rounds. Only one world is in play, so there are no Veils to open yet.';S.panSolo=false;if((S.panLeft||0)<=0)S.panRun=false;S.panNow='';S.panNowId='';S.panDone=[];pvCtrlSync();render()}}
 
 
 

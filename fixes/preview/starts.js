@@ -356,10 +356,15 @@
       if (P.length > 1 && P[si].id === lastS) si = (si + 1) % P.length;
     }
     let ai = 0;
-    if (use && use.a < advs.length) ai = use.a;
+    /* Claude Duet, 2026-12-21: a start code's adventure must still suit the party's level (Grok note: PC0023 forced The Walker Wakes at level 1). */
+    const codeAdvOk = use && use.a < advs.length && advNeed(advs[use.a]) <= top;
+    if (use && use.a < advs.length && !codeAdvOk) codeNote = 'That start code\'s adventure (' + advs[use.a].replace(/\s*\(.*$/, '') + ') is for higher levels, so the adventure was rolled to suit your party.';
+    if (codeAdvOk) ai = use.a;
     else {
       const named = (area.opening || []).map(o => advs.findIndex(a => low(a).startsWith(low(o)))).filter(i => i >= 0);
-      const pool = (named.length ? named : advs.map((a, i) => i).filter(i => !/^free play|^the red gate|^the walker wakes/i.test(advs[i])))
+      /* Claude Duet, 2026-12-21 (playtest): a Dungeon Dive game rolled "The Tournament of a Hundred Peaks" at the Gate Hall. A Dive opens on its Floor 1 unless the area names an opening. */
+      const diveF = normMode(mode) === 'DIVE' ? advs.findIndex(a => /^floor 1:/i.test(a)) : -1;
+      const pool = (named.length ? named : diveF >= 0 ? [diveF] : advs.map((a, i) => i).filter(i => !/^free play|^the red gate|^the walker wakes/i.test(advs[i])))
         .filter(i => advNeed(advs[i]) <= top);
       const fits = pool.length ? pool : advs.map((a, i) => i).filter(i => advNeed(advs[i]) <= top && !/^free play/i.test(advs[i]));
       ai = fits.length ? fits[Math.floor(rnd() * fits.length)] : advs.length - 1;

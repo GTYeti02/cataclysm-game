@@ -587,7 +587,8 @@ function words(s, n) {
     for (const m of list) {
       const eff = m.eff != null ? m.eff : effCR(m);
       const xp = xpOf(eff);
-      if (alone && (onHit(m) > soloCeiling(level) || m.hp > soloHpCap(level))) continue;
+      /* Grok (Builder), 2026-12-20: solo fights already cap chosen HP at soloHpCap(level) below; filtering on raw HP dropped level-14 Machine solo fights to CR 4. */
+      if (alone && onHit(m) > soloCeiling(level)) continue;
       if (eff > Math.max(1, level) + 3) continue;
       const maxN = xp > bud * 1.2 ? 1 : capN;
       for (let n = 1; n <= maxN; n++) {
@@ -1615,7 +1616,7 @@ function words(s, n) {
     const c = crNum(cr);
     const tier = c < 5 ? 0 : c < 11 ? 1 : c < 17 ? 2 : 3;
     const spec = [[2, 6, 10], [4, 6, 25], [4, 6, 100], [6, 6, 250]][tier];
-    const coins = Math.max(1, (await dice(tools, spec[0] + 'd' + spec[1], 'coins')).total) * spec[2];
+    let coins = Math.max(1, (await dice(tools, spec[0] + 'd' + spec[1], 'coins')).total) * spec[2];
     const roll = (await dice(tools, '1d10', 'hoard table')).total;
     const W = cat.items.weapon, U = cat.items.wondrous;
     const bag = (kind, rar) => {
@@ -1634,7 +1635,8 @@ function words(s, n) {
     const stack = (n, text, rarity) => add((n > 1 ? n + ' ' : '') + text, rarity);
     const tech = () => {
       const g = gear();
-      if (g) return { item: itemLine({ name: g.name, stat: g.effect }, 'tech'), rarity: 'tech' };
+      /* Claude Duet, 2026-12-21 (playtest): Primal loot read "Candle (×10) (tech: 1 gp.)". Say gear in the Primal Age, write the count as ×n, and drop a description that is only a price. */
+      if (g) { const nm = String(g.name).replace(/\s*\(×\s*(\d+)\)\s*$/, ' ×$1'), ef = /^\s*[\d.,]+\s*(gp|sp|cp|scrip|spirit stones?)\.?\s*$/i.test(g.effect || '') ? '' : g.effect; return { item: itemLine({ name: nm, stat: ef }, primal ? 'gear' : 'tech'), rarity: 'tech' }; }
       const w = bag('wondrous', 'uncommon');
       return w ? { item: itemLine(w, 'uncommon'), rarity: 'uncommon' } : { item: '', rarity: '' };
     };
@@ -1648,18 +1650,17 @@ function words(s, n) {
       } else if (roll <= 9) add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
       else add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
     } else if (tier === 1) {
+      /* Grok (Builder), 2026-12-20: mirror PR #20 hoard tables (trade goods on low rolls for 80%/90% magic curve; Primal talismans instead of implants). */
       if (roll <= 2) {
-        const n = (await dice(tools, '1d4', 'tech gear')).total;
-        const t = tech();
-        if (t.item) stack(n, t.item, t.rarity);
+        coins += Math.max(1, (await dice(tools, '4d6', 'trade goods')).total) * 50;
       } else if (roll <= 4) {
         const n = (await dice(tools, '1d4', 'stim-packs')).total;
         add(itemLine(bag('weapon', 'uncommon'), 'uncommon weapon'), 'uncommon');
         add(healName + (n > 1 ? ' ×' + n : ''), 'tech');
       } else if (roll <= 6) {
         add(itemLine(bag('wondrous', 'uncommon'), 'uncommon'), 'uncommon');
-        const im = implant();
-        if (im) add(itemLine({ name: im.name, stat: im.effect }, 'implant'), 'uncommon');
+        if (primal) { const t = tech(); if (t.item) add(t.item, t.rarity); }
+        else { const im = implant(); if (im) add(itemLine({ name: im.name, stat: im.effect }, 'implant'), 'uncommon'); }
       } else if (roll <= 8) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
       else if (roll === 9) add(itemLine(bag('wondrous', 'rare'), 'rare'), 'rare');
       else {
@@ -1667,7 +1668,9 @@ function words(s, n) {
         add(itemLine(r, 'Divine Relic, Dormant'), 'relic');
       }
     } else if (tier === 2) {
-      if (roll <= 2) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
+      if (roll === 1) {
+        coins += Math.max(1, (await dice(tools, '4d6', 'trade goods')).total) * 250;
+      } else if (roll === 2) add(itemLine(bag('weapon', 'rare'), 'rare weapon'), 'rare');
       else if (roll <= 4) add(itemLine(bag('wondrous', 'rare'), 'rare'), 'rare');
       else if (roll <= 6) add(itemLine(bag('weapon', 'veryrare'), 'very rare weapon'), 'veryrare');
       else if (roll <= 8) add(itemLine(bag('wondrous', 'veryrare'), 'very rare'), 'veryrare');
@@ -2881,15 +2884,15 @@ function words(s, n) {
         if (lv >= 5 && living >= 2) return { name: 'Fireball', dice: (lv >= 9 ? 10 : lv >= 7 ? 9 : 8) + 'd6', area: 'dex', big: 1 };
         // Grok, 2026-12-12 (class powers): Scorching Ray is three rays at 2nd level, one more for each slot level above (PHB).
         if (lv >= 3) return { name: 'Scorching Ray', dice: '2d6', rays: lv >= 9 ? 6 : lv >= 7 ? 5 : lv >= 5 ? 4 : 3, big: lv >= 5 ? 1 : 0 };
-        const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1] }; // Claude Duet, 2026-12-17: the 1st-level spell they picked
+        const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1], area: /^Thunderwave$/i.test(p1[0]) ? 'con' : /^Burning Hands$/i.test(p1[0]) ? 'dex' : undefined }; // Claude Duet, 2026-12-17: the 1st-level spell they picked
         return { name: 'Chromatic Orb', dice: '3d8' };
       }
       if (isK(c, /cleric/i)) return lv >= 5 ? { name: 'Spirit Guardians', dice: Math.min(9, 3 + Math.floor((lv - 5) / 2)) + 'd8', area: 'aura', big: 1 } : { name: 'Guiding Bolt', dice: (lv >= 3 ? 5 : 4) + 'd6' };
       // Grok, 2026-12-12 (class powers): Moonbeam and Call Lightning are concentration spells; they strike again each turn (conc).
-      if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: (lv >= 9 ? 5 : 3) + 'd10', big: 1, conc: 'dex' } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10', conc: 'con' } : { name: 'Thunderwave', dice: '2d8' };
+      if (isK(c, /druid/i)) return lv >= 5 ? { name: 'Call Lightning', dice: (lv >= 9 ? 5 : 3) + 'd10', big: 1, conc: 'dex' } : lv >= 3 ? { name: 'Moonbeam', dice: '2d10', conc: 'con' } : { name: 'Thunderwave', dice: '2d8', area: 'con' }; // Grok (Builder), 2026-12-20: Thunderwave is a Constitution save, not an attack roll
       // Grok, 2026-12-12 (class powers): the Artificer opens with Catapult (3d8, +1d8 a slot level: 2nd-level slots at 5th, 3rd at 9th).
       if (isK(c, /artificer/i)) return { name: 'Catapult', dice: (lv >= 9 ? 5 : lv >= 5 ? 4 : 3) + 'd8', big: lv >= 9 ? 1 : 0 };
-      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1] }; } return lv >= 5 ? { name: 'Shatter', dice: (lv >= 9 ? 6 : lv >= 7 ? 5 : 4) + 'd8', area: 'con', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8', area: 'con' } : { name: 'Dissonant Whispers', dice: '3d6' }; } // Grok (Builder), 2026-12-18: Shatter is a 10-foot-radius Constitution save, +1d8 a slot level above 2nd (5e 2014)
+      if (isK(c, /bard/i)) { if (lv < 3) { const p1 = CH() ? CH().sp1Dmg(c) : undefined; if (p1 === null) return null; /* Grok (Builder), 2026-12-19: with no choices.js loaded (balance tools), CH() is null, so p1 was null and read as 'picked no damage spell' */ if (p1) return { name: p1[0], dice: p1[1], area: /^Thunderwave$/i.test(p1[0]) ? 'con' : undefined }; } return lv >= 5 ? { name: 'Shatter', dice: (lv >= 9 ? 6 : lv >= 7 ? 5 : 4) + 'd8', area: 'con', big: 1 } : lv >= 3 ? { name: 'Shatter', dice: '3d8', area: 'con' } : { name: 'Dissonant Whispers', dice: '3d6' }; } // Grok (Builder), 2026-12-18: Shatter is a 10-foot-radius Constitution save, +1d8 a slot level above 2nd (5e 2014)
       return null;
     }
     // Healers keep one slot back for healing; wizards and sorcerers keep one back for Shield.
@@ -2933,6 +2936,20 @@ function words(s, n) {
           (cb.wind || (cb.wind = {}))[actor.name] = true;
           healL.push(actor.name + ' catches a Second Wind and regains ' + (now - actor.hp) + (now - actor.hp === 1 ? ' hit point (' : ' hit points (') + now + '/' + actor.max + ').');
           actor.hp = now;
+        } else if (target && (() => { /* Claude Duet, 2026-12-21 (playtest): "Nobody in the party can heal" while a companion carried two stim-packs. Use a carried healing item first. */
+          const HEALIT = /^(stim-pack|healing potion|potion of healing|blood clotting pills?|healing salve|herbal salve)\b/i;
+          const holders = (force ? [actor] : [actor, ...up]).filter(c => c && c.hp > 0);
+          for (const h of holders) { const it = String(h.gear || '').split(/;\s*/).map(x => x.trim()).find(x => HEALIT.test(x)); if (it) { st.healItem = { h, name: it.match(HEALIT)[0] }; return true; } }
+          return false;
+        })()) {
+          const { h, name } = st.healItem; delete st.healItem;
+          const r = await dice(tools, '2d4+2', h.name + ' ' + name);
+          const was = target.hp, now = Math.min(target.max, Math.max(0, was) + Math.max(1, r.total)), got = now - Math.max(0, was);
+          healC.push({ who: target.name, hp: now - was, removeCondition: was <= 0 ? 'unconscious' : '' });
+          healC.push({ who: h.name, useItem: name });
+          h.gear = String(h.gear).replace(new RegExp(name.replace(/[-]/g, '\\-') + '(\\s*×\\s*(\\d+))?', 'i'), (m0, _a, q) => q && +q > 2 ? name + ' ×' + (q - 1) : q && +q === 2 ? name : '');
+          target.hp = now; if (was <= 0) delete dsH[target.name];
+          healL.push((h === target ? h.name + ' uses ' + withArticle(name.toLowerCase()) + ' and regains ' : h.name + ' uses ' + withArticle(name.toLowerCase()) + ' on ' + target.name + ': ' + target.name + ' regains ') + got + (got === 1 ? ' hit point (' : ' hit points (') + now + '/' + target.max + ').');
         } else {
           const down = force ? [force.target] : chars.filter(c => c.hp <= 0 && !isDead(dsH, c) && !(dsH[c.name] && dsH[c.name].stable));
           // Claude Duet, 2026-12-13: Medicine adds proficiency for a hero trained in it (from the sheet's skills).
@@ -3069,7 +3086,32 @@ function words(s, n) {
         }
         if (!(roomEnc && roomEnc.length) && beat.miniBoss) roomEnc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, rTilt);
       }
-      let enc = opts.pack && opts.pack.length ? opts.pack : roomEnc && roomEnc.length ? roomEnc : pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
+      /* Grok (Builder), 2026-12-20: if the scene text names a count of a monster (e.g. "Two Iron-Backed Boars", "six Rift Goblins"),
+         match that count when it fits the party's encounter budget; if it must be trimmed to keep the fight fair, note that only part of the pack engages. */
+      const NUM_W = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+      const sceneHay = ((beat && !beat.boss ? (beat.text || '') : '') + ' ' + (bridge || '')).trim();
+      const namedCountOf = m => {
+        if (!m || !sceneHay) return 0;
+        const esc = String(m.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const mm = sceneHay.match(new RegExp('\\b(two|three|four|five|six|seven|eight|[2-8])\\s+' + esc + '(?:e?s)?\\b', 'i'));
+        return mm ? (NUM_W[mm[1].toLowerCase()] || +mm[1] || 0) : 0;
+      };
+      let wantedCount = 0, wantedBase = '';
+      let enc = opts.pack && opts.pack.length ? opts.pack : roomEnc && roomEnc.length ? roomEnc : null;
+      if (!enc && hereNamed.length) {
+        const hitM = hereNamed.find(m => namedCountOf(m) >= 2);
+        if (hitM) {
+          wantedCount = namedCountOf(hitM); wantedBase = hitM.name;
+          const eff = hitM.eff != null ? hitM.eff : effCR(hitM);
+          const adj = xpOf(eff) * wantedCount * xpMult(wantedCount);
+          const dcap = level <= 1 ? 5 : level <= 3 ? 7 : 999;
+          const okDpr = onHit(hitM) * wantedCount <= Math.max(7, Math.round(Math.max(1, chars.length) * dcap));
+          if (!soloFight && chars.length > 1 && wantedCount <= 6 && adj <= bud * 1.55 && okDpr) {
+            enc = Array.from({ length: wantedCount }, (_, i) => Object.assign({}, hitM, { name: hitM.name + ' ' + (i + 1), base: hitM.name, eff }));
+          }
+        }
+      }
+      if (!enc) enc = pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
       if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, tilt);
       let bossFight = false;
       if (dive && !(opts.pack && opts.pack.length) && beat && beat.boss && st.bossDown !== st.adv) { // Claude, 2026-12-12 (overnight playtest): the Dive floor boss
@@ -3102,6 +3144,9 @@ function words(s, n) {
         dmg: m.dmg, dt: m.dt || '', attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr, // Claude Duet, 2026-12-16: dt = damage type
         eff: m.eff != null ? m.eff : m.rated
       }));
+      if (bridge && wantedCount > pack.length && pack[0] && String(pack[0].base || pack[0].name).toLowerCase() === wantedBase.toLowerCase()) {
+        bridge = bridge.replace(/\.?$/, '.') + (pack.length === 1 ? ' One breaks away from the rest.' : ' ' + pack.length + ' of them break away from the rest.');
+      }
       const pos = layoutOf(chars, pack, prompt, {});
       st.combat = {
         pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
@@ -4091,9 +4136,12 @@ function words(s, n) {
           const useSp = sp1 && !sp1.area ? sp1 : null;
           if (useSp) { rnd[c.name + ':spell'] = true; spendSlot(c); if (useSp.big) useOne(c, 'big'); if (useSp.conc) fx[c.name + ':conc'] = { name: useSp.name, dice: useSp.dice, save: useSp.conc }; }
           const beastLv = c && fx[c.name + ':beast'] > 0 ? lvOf(c) : 0; // Grok, 2026-12-12: a Druid in beast form bites
+          const spellName = useSp ? useSp.name : cantripOf(c);
+          /* Grok (Builder), 2026-12-20: saving-throw and auto-hit spells cannot score critical hits in 5e 2014. */
+          const isCrit = !!(r.crit && !(spellName && /^(Thunderwave|Burning Hands|Dissonant Whispers|Magic Missile|Sacred Flame|Vicious Mockery|Poison Spray|Acid Splash|Toll the Dead|Frostbite|Mind Sliver|Water Whip)$/i.test(spellName)));
           const baseExpr = useSp ? useSp.dice : beastLv ? (beastLv >= 8 ? '2d6+4' : '2d4+2') : strikeExpr(c);
-          const expr = r.crit ? baseExpr.replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : baseExpr;
-          const dmg = await dice(tools, expr, r.who + (r.crit ? ' critical damage' : ' damage'));
+          const expr = isCrit ? baseExpr.replace(/(\d+)d(\d+)/g, (_, n, d) => (2 * n) + 'd' + d) : baseExpr;
+          const dmg = await dice(tools, expr, r.who + (isCrit ? ' critical damage' : ' damage'));
           /* Claude, 2026-12-12 (playtest): Paladins and Rangers played like plain fighters with fewer hit points. A Paladin
              (level 2+) now spends a slot on Divine Smite the first time they hit in a fight (+2d8), and a Ranger (level 2+)
              marks their quarry with Hunter's Mark (+1d6 on every hit). Slots come back on a rest with st.healUse. */
@@ -4177,8 +4225,8 @@ function words(s, n) {
             if (useSp && /dissonant/i.test(useSp.name)) { (rnd.fled || (rnd.fled = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' flees in terror)'; }
             else if (!useSp) { (rnd.mocked || (rnd.mocked = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' has disadvantage on its next attack)'; }
           }
-          const spell = useSp ? useSp.name : cantripOf(c);
-          lines.push((spell ? r.who + "'s " + spell : r.who) + (r.crit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+          const spell = spellName;
+          lines.push((spell ? r.who + "'s " + spell : r.who) + (isCrit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
           // Claude, 2026-12-12 (playtest): a foe that fell while others fought on got no line, so players didn't know it was gone.
           if (tgt.hp <= 0 && pack.some(m => m !== tgt && m.hp > 0)) lines.push(tgt.name + ' drops.');
         } else lines.push((cantripOf(c) ? r.who + "'s " + cantripOf(c) : r.who) + ' misses ' + tgt.name + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
@@ -4633,8 +4681,8 @@ function words(s, n) {
       let rule = ruleHere || noSave(ruleSentence(beatBlob));
       /* Claude, 2026-12-12 (playtest): "Search the area" in the Rave Tunnel called for a Performance check, the dance-floor rule
          from the floor's text. A search or a look takes an eyes-and-wits skill; keep the book's DC. */
-      if (rule && /\b(search|look|listen|investigate|scout|examine)\b/.test(said) && !/Perception|Investigation|Survival|Insight|Arcana|Nature|Religion|History|Medicine/i.test(rule.roll))
-        rule = { roll: 'Perception check', dc: rule.dc, sentence: 'DC ' + rule.dc + '.' };
+      if (rule && /\b(search|look|listen|investigate|scout|examine)\b/.test(said) && !/Perception|Investigation|Survival|Insight|Arcana|Nature|Religion|History/i.test(rule.roll))
+        rule = { roll: 'Perception check', dc: rule.dc, sentence: 'DC ' + rule.dc + '.' }; // Claude Duet, 2026-12-21 (playtest): "Search the area" called for a Medicine check; Medicine is for tending someone
       // Claude (Primal playtest), 2026-12-12: "Ask who is in charge" called for the Dexterity check for catching a spirit
       // rabbit from another location. Talking takes a talking skill; keep the DC.
       if (rule && /\b(ask|talk|persuade|question|speak)\b/.test(said) && !/Persuasion|Deception|Intimidation|Insight|Performance|Charisma/i.test(rule.roll))
@@ -4646,11 +4694,13 @@ function words(s, n) {
       const dc = rule ? rule.dc : 12;
       st.phase = 'check';
       st.check = { skill, dc, sneak: sneakTry && (dive && beat && beat.boss && st.bossDown !== st.adv) ? 'ambush' : sneakTry }; // a Dive floor boss can't be skipped
-      { const cb = (blurb(ruleBeat.text, 2) || '').split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); if (cb) st.lastBridge = cb; } // Claude Duet, 2026-12-20 (playtest): the scene a check just described isn't told again when the fight starts
+      /* Claude Duet, 2026-12-21 (playtest): "Search the area" after a fight told the floor's opening lines again ("Endless terraced rice paddies ..."). If that scene was already told, say what the party does instead. */
+      let lead = blurb(ruleBeat.text, 2) || '';
+      { const cb = lead.split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); if (cb && cb === st.lastBridge) lead = /\b(ask|talk|persuade|question|speak)\b/.test(said) ? 'You look for someone who will talk.' : /\b(sneak|hide)\b/.test(said) ? 'You keep low and pick your moment.' : /\b(climb|force|break)\b/.test(said) ? 'You set your hands and brace.' : 'You take a careful look around.'; else if (cb) st.lastBridge = cb; } // Claude Duet, 2026-12-20 (playtest): the scene a check just described isn't told again when the fight starts
       remember();
       const who = (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
       return finishTable({
-        narration: (blurb(ruleBeat.text, 2) || 'You look closer.') + ' This calls for ' + withArticle(skill.toLowerCase()) + '.',
+        narration: (lead || 'You look closer.') + ' This calls for ' + withArticle(skill.toLowerCase()) + '.',
         scene: sceneName,
         summary: words(sceneName + ': ' + withArticle(skill) + ' at DC ' + dc, 24),
         options: ['Try a different approach', 'Help with the check', 'Back away'],
@@ -4715,7 +4765,7 @@ function words(s, n) {
     const body = {
       narration: fixArticles(words(o.narration, 140)),
       requests: o.requests || [],
-      changes: (o.changes || []).filter(c => c && c.who && (c.hp || c.addCondition || c.removeCondition || typeof c.xp === 'number')),
+      changes: (o.changes || []).filter(c => c && c.who && (c.hp || c.addCondition || c.removeCondition || c.useItem || typeof c.xp === 'number')), /* Claude Duet, 2026-12-21: keep useItem rows */
       loot: (o.loot || []).filter(x => x && x.who && x.item),
       achievement: null,
       scene: o.scene || 'the wastes',

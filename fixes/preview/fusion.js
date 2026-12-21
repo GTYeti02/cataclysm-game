@@ -437,6 +437,19 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
   /* ---------- in a fight (no-AI Table DM) ----------
      ctx: { c (the parsed sheet), living() -> foes still up, chars, dice, tools, lines, changes, fx (this fight), rnd (this round), mod, prof, sg, slotsLeft, spendSlot }
      Uses one slotted technique (or woven spell) a turn, each once a fight. Counts uses on the real hero (g.chars). */
+  const PEND = {};
+  /* Put pending fight edits (use counts, techniques learned by insight) on the game's current characters. Returns true if any changed. */
+  function keep(g) {
+    let any = false;
+    for (const c of (g && g.chars) || []) {
+      const pd = PEND[c.name]; if (!pd) continue; delete PEND[c.name];
+      const F = c.fu && typeof c.fu === 'object' ? c.fu : (c.fu = {}); F.u = F.u && typeof F.u === 'object' ? F.u : {}; F.k = Array.isArray(F.k) ? F.k : [];
+      for (const id in pd.u) F.u[id] = Math.max(F.u[id] || 0, pd.u[id]);
+      for (const id of pd.k) if (!F.k.includes(id)) F.k.push(id);
+      any = true;
+    }
+    return any;
+  }
   async function turn(ctx) {
     try {
       const g = H().G && H().G(); if (!g) return;
@@ -455,6 +468,9 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
       fx[n + ':fu:' + t.id] = true; rnd[n + ':fu'] = true;
       if (t.spell && t.lvl > 0 && ctx.spendSlot) ctx.spendSlot(c);
       F.u[t.id] = (F.u[t.id] || 0) + 1;
+      /* Claude Duet, 2026-12-21 (playtest): use counts stayed at 1 and "has mastered" showed twice. The game copy is reloaded
+         from storage while the DM works, so these edits were lost. Keep them as pending notes; keep() puts them on the saved copy. */
+      const pd = PEND[c.name] || (PEND[c.name] = { u: {}, k: [] }); pd.u[t.id] = Math.max(pd.u[t.id] || 0, F.u[t.id]);
       const s = c.stats || {}, md = ctx.mod, best = Math.max(md(s.str), md(s.dex), md(s.int), md(s.wis), md(s.cha));
       const dn = scaled(t.dice, c), label = n + ' ' + t.n, rid = riders(t, RIDER_F);
       const heal = async (who, d) => { const max = who.max || who.maxhp || who.hp; const r = await ctx.dice(ctx.tools, d + ctx.sg(Math.max(0, best)), label); const now = Math.min(max, who.hp + Math.max(1, r.total)); const got = now - who.hp; if (got > 0) { ctx.changes.push({ who: who.name, hp: got }); who.hp = now; } return got; };
@@ -463,10 +479,15 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
       else if (t.kind === 'ward') { const got = await heal(c, dn); ctx.lines.push(n + ' ' + tag + t.n + (got ? ' and steadies, regaining ' + got + ' hit points' : '') + (rid.length ? '; it ' + rid.join(' and ') : '') + '.'); }
       else if (t.kind === 'aoe') {
         const dmg = await ctx.dice(ctx.tools, dn, label), dc = 8 + ctx.prof(c.level) + Math.max(0, best), hit = [];
-        for (const m of foes) { const sv = await ctx.dice(ctx.tools, '1d20' + ctx.sg(md(m.dex || 10)), m.name + ' save'); const dealt = sv.total >= dc ? Math.floor(dmg.total / 2) : dmg.total; m.hp -= dealt; hit.push(m.name + ' takes ' + dealt); }
+        const failed = new Set();
+        /* Claude Duet, 2026-12-21 (playtest): a foe that makes its save takes half and shrugs off the rider ("takes 0 ... It frightens them" read wrong). */
+        for (const m of foes) { const sv = await ctx.dice(ctx.tools, '1d20' + ctx.sg(md(m.dex || 10)), m.name + ' save'); const ok = sv.total >= dc, dealt = ok ? Math.floor(dmg.total / 2) : dmg.total; if (!ok) failed.add(m); m.hp -= dealt; hit.push({ m: m.name, d: dealt }); }
         /* Claude Duet, 2026-12-20 (playtest): "Static Field (lightning): Scrapcrab 1. It slows them." Say the damage, and slow only the foes still up (the fight already says who drops). */
-        const upF = foes.filter(m => m.hp > 0), who2 = upF.length === 1 ? upF[0].name : upF.length === foes.length ? 'them' : upF.map(m => m.name).join(' and ');
-        ctx.lines.push(n + ' ' + tag + t.n + ': ' + hit.join(', ') + ' ' + t.type + ' damage' + (rid.length && upF.length ? '. It ' + rid.map(x => x.replace(/\bthem\b/, who2)).join(' and ') : '') + '.');
+        const upF = foes.filter(m => m.hp > 0 && failed.has(m)), who2 = upF.length === 1 ? upF[0].name : upF.length === foes.length ? 'them' : upF.map(m => m.name).join(' and ');
+        const and = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
+        const grp = []; for (const h of hit) { const gg = grp.find(x => x.d === h.d); if (gg) gg.n.push(h.m); else grp.push({ d: h.d, n: [h.m] }); }
+        const hl = and(grp.map(x => x.d > 0 ? and(x.n) + (x.n.length > 1 ? ' take ' + x.d + ' ' + t.type + ' damage each' : ' takes ' + x.d + ' ' + t.type + ' damage') : and(x.n) + (x.n.length > 1 ? ' shrug it off' : ' shrugs it off')));
+        ctx.lines.push(n + ' ' + tag + t.n + ': ' + hl + (rid.length && upF.length ? '. It ' + rid.map(x => x.replace(/\bthem\b/, who2)).join(' and ') : '') + '.');
       } else {
         const m = foes.slice().sort((a, b) => a.hp - b.hp)[0];
         const atk = await ctx.dice(ctx.tools, '1d20' + ctx.sg(ctx.prof(c.level) + best), label + ' attack');
@@ -479,7 +500,7 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
       }
       if ((F.u[t.id] || 0) === MASTER && t.tier === 1) ctx.lines.push(n + ' has mastered ' + t.n + ': it can be fused now.');
       // an insight: using a technique can teach a related one
-      if (t.tier === 1 && !t.spell && Math.random() < 0.12) { const nt = learnOne(real, g.world === 'P' ? 'P' : 'T', Math.random, t.tags[Math.floor(Math.random() * t.tags.length)]); if (nt) ctx.lines.push('Insight: using ' + t.n + ' teaches ' + n + ' a new technique, ' + nt.n + '.'); }
+      if (t.tier === 1 && !t.spell && Math.random() < 0.12) { const nt = learnOne(real, g.world === 'P' ? 'P' : 'T', Math.random, t.tags[Math.floor(Math.random() * t.tags.length)]); if (nt) { (PEND[c.name] || (PEND[c.name] = { u: {}, k: [] })).k.push(nt.id); } if (nt) ctx.lines.push('Insight: using ' + t.n + ' teaches ' + n + ' a new technique, ' + nt.n + '.'); }
     } catch (e) { /* never break a fight */ }
   }
 
@@ -618,5 +639,5 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
   @media (prefers-reduced-motion:reduce){.fuLeft,.fuRight,.fuOut,.fuFlash{animation-duration:.01s;animation-delay:0s}}`;
   (document.head || document.documentElement).appendChild(css);
 
-  W.gocFusion = { TECH, LEGEND, ensure, check, fuse, get, slots, used, turn, sheetLine, effText, codexHTML, discovered, open, close, fuseTech, fuseSpell, spellTech, spellsOf, fusionWizard, weaveMax, count: () => ALL.length, byWorld: w => ALL.filter(t => fitsWorld(t, w)).length };
+  W.gocFusion = { TECH, LEGEND, keep, ensure, check, fuse, get, slots, used, turn, sheetLine, effText, codexHTML, discovered, open, close, fuseTech, fuseSpell, spellTech, spellsOf, fusionWizard, weaveMax, count: () => ALL.length, byWorld: w => ALL.filter(t => fitsWorld(t, w)).length };
 })();
