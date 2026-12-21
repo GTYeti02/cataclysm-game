@@ -479,6 +479,14 @@
   {
    "id": "2026-12-21-snd-01",
    "text": "Music and sound! Each age has its own music for exploring, towns, fights and bosses, with a short tune when a fight is won or lost. Dice rattle, blows land, spells crackle, crafting rings and level-ups chime. Open 🔊 Sound in the More menu or on the Home menu to set the volume or mute it. On iPhone it follows the silent switch."
+  },
+  {
+   "id": "2026-12-21-12",
+   "text": "The Table DM now works with the Quests tab and danger clocks. Taking a job from the quest board puts it in Quests, each step of the job ticks it off, and finishing the job marks it complete. When an adventure's danger clock is full, the next fight out there is a step harder and the story says the danger has come to a head. When a town's watch clock is full, the watch stops the party on sight in that town."
+  },
+  {
+   "id": "2026-12-21-au-01",
+   "text": "Aura color is now a free color picker, in hero creation, Change look and your player avatar: drag around the color square and hue bar, type a color code like #FF8800, or tap one of the 24 quick colors. Gear and drops take a shade of whatever color you pick."
   }
  ]
 }

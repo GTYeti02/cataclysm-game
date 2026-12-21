@@ -2792,6 +2792,10 @@ function words(s, n) {
     };
   }
 
+  /* Grok (Builder), 2026-12-21 (danger clocks, app/clocks.js): set while a turn runs whose CLOCKS line shows a FULL adventure
+     danger clock, so the next fight out on the adventure comes a step harder. */
+  let qcDangerNow = null;
+
   async function tableDM(prompt, tools) {
     const world = worldOf(prompt);
     try { useTown(world, modeOf(prompt), startAreaOf(prompt)); } catch (e) {} /* Claude Duet, 2026-12-19: starting areas */
@@ -3044,7 +3048,11 @@ function words(s, n) {
       const mons = await bestiary(world, mode);
       const diveFloor = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
       const diveLeft = (prompt.match(/(\d+) of \d+ watches/) || [])[1];
-      const tilt = dive ? diveTilt(diveFloor, diveLeft == null ? watches : diveLeft) : 1;
+      let tilt = dive ? diveTilt(diveFloor, diveLeft == null ? watches : diveLeft) : 1;
+      /* Grok (Builder), 2026-12-21 (danger clocks): a FULL adventure danger clock makes this fight a step harder (~1.25x budget).
+         Not the watch, not a first fight at level 1-2 (gentleFirst still caps it below), and once per full clock. */
+      const qcHard = !!(qcDangerNow && !opts.watch && !st.qcHard && !(!st.fought && level <= 2) && st.phase !== 'town');
+      if (qcHard) tilt *= 1.25;
       const bud = encounterBudget(level, Math.max(1, chars.length), soloFight, tilt);
       const nameIn = hay => mons.filter(m => {
         const nm = String(m.name || '').toLowerCase();
@@ -3119,6 +3127,14 @@ function words(s, n) {
       }
       if (!enc) enc = pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
       if (!enc.length) enc = pickEncounter(mons, level, Math.max(1, chars.length), soloFight, tilt);
+      /* Grok (Builder), 2026-12-21 (danger clocks): packs handed in ready-made (map areas, travel, rooms) skip the budget, so
+         the harder step is one more of the same foe when the party is not solo and the pack is small. */
+      if (qcHard && !soloFight && chars.length > 1 && enc.length < 4 && !(opts.geo && opts.geo.boss) && enc[0] && !enc[0].boss && !(dive && beat && beat.boss)) {
+        const base0 = enc[0].base || enc[0].name;
+        enc = enc.concat([Object.assign({}, enc[0], { name: base0 + ' ' + (enc.length + 1) })]);
+        if (enc.length === 2 && !/ \d$/.test(enc[0].name)) enc[0] = Object.assign({}, enc[0], { name: base0 + ' 1' });
+      }
+      if (qcHard) { st.qcHard = qcDangerNow; qcDangerNow = null; }
       let bossFight = false;
       if (dive && !(opts.pack && opts.pack.length) && beat && beat.boss && st.bossDown !== st.adv) { // Claude, 2026-12-12 (overnight playtest): the Dive floor boss
         const bm = findNamed(mons, beat.boss);
@@ -3313,6 +3329,16 @@ function words(s, n) {
       st.fought = true;
       return startFight(lead, { watch: true, pack, scene: (deedPlace || sceneName) + ': the watch', geo: st.geo && deedPlace ? { travelTo: 'town', from: 'town' } : null });
     };
+    /* Grok (Builder), 2026-12-21 (danger clocks, app/clocks.js): a FULL town watch clock ("Mossgate (town watch) 6/6 FULL") means the
+       watch knows the party's faces, so it stops them on sight while they are in that town, through the same watch fight as a crime. */
+    {
+      const ckW = qcParseClocks(prompt).find(c => c.kind === 'wanted' && c.full);
+      if (ckW && st.town && deedTown() && !st.combat && !opening && st.phase !== 'check' && normName(ckW.name) === normName(st.town.name) && st.qcWatch !== ckW.name) {
+        st.qcWatch = ckW.name; remember();
+        return watchFight('The ' + st.town.name + ' watch knows your faces now. Guards step out of the crowd and close around you, hands on their weapons. Stop where you are.');
+      }
+      if (!ckW && st.qcWatch) { delete st.qcWatch; remember(); }
+    }
     /* Claude (Primal playtest), 2026-12-12: "buy rope" out in the wilds started a fight or moved the story on. There is no
        shop out here; say where the traders are. */
     if (!st.combat && !opening && st.phase !== 'check' && (!deedPlace || (st.phase === '' && st.beat >= 1)) && (/^\s*(?:i |we )?(?:buy|purchase|sell)\b/.test(said) || /^\s*(?:i |we )?(?:visit|find|go to|head to|look for|check|talk to|browse|shop at)\s+(?:the |a |an |some )?(?:local |nearest )?(?:merchants?|shops?|stores?|traders?|markets?|vendors?|stalls?)\b/.test(said)) /* Claude Duet, 2026-12-14: "I visit the merchant" mid-adventure started the next fight */ && !/\b(captives?|prisoners?|hostages?|slaves?|survivors?)\b/.test(said)) {
@@ -4822,6 +4848,116 @@ function words(s, n) {
     return body;
   }
 
+  /* Grok (Builder), 2026-12-21: Quests tab (app/quests.js) and danger clocks (app/clocks.js) wiring for the Table DM.
+     Reads the page's QUESTS line (after START AREA) and CLOCKS line (after SCENE) and adds the optional "quest" field to the
+     finish object, the same field the AI DM sends. Nothing here changes a reply when those lines are absent. */
+  function qcParseClocks(prompt) {
+    const m = String(prompt || '').match(/^CLOCKS: ([^\n]*)$/m);
+    if (!m) return [];
+    return m[1].split('; ').map(x => {
+      const k = x.match(/^(.+?)(?: \((adventure danger|town watch)\))? (\d+)\/(\d+)( FULL: make this happen now)?$/);
+      return k ? { name: k[1].trim(), kind: k[2] === 'town watch' ? 'wanted' : k[2] === 'adventure danger' ? 'danger' : 'dm', fill: +k[3], size: +k[4], full: !!k[5] || +k[3] >= +k[4] } : null;
+    }).filter(Boolean);
+  }
+  function qcParseQuests(prompt) {
+    const m = String(prompt || '').match(/^QUESTS: ([^\n]*)$/m);
+    if (!m) return [];
+    return m[1].split(' | ').map(x => {
+      const k = x.match(/^(active|offered) "([^"]+)" \(id ([^;)]+)(.*?)\)?$/);
+      if (!k) return null;
+      const at = (k[3 + 1].match(/; at ([^;]+?)(?=; |$)/) || [])[1] || '';
+      const next = (k[4].match(/; next: (.+)$/) || [])[1] || '';
+      return { state: k[1], title: k[2], id: k[3].trim(), area: at.trim(), next: next.trim() };
+    }).filter(Boolean);
+  }
+  const qcBare = t => String(t || '').toLowerCase().replace(/\s*\(levels?[^)]*\)\s*$/i, '').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(the|a|an) /, '');
+  function qcSame(a, b) {
+    const x = qcBare(a), y = qcBare(b);
+    if (!x || !y) return false;
+    return x === y || (Math.min(x.length, y.length) >= 8 && (x.startsWith(y.slice(0, 24)) || y.startsWith(x.slice(0, 24))));
+  }
+  function qcStates() { try { return JSON.parse(localStorage.getItem('goc-tdm-state') || '{}') || {}; } catch (e) { return {}; } }
+  function qcSave(o) { try { localStorage.setItem('goc-tdm-state', JSON.stringify(o)); } catch (e) {} }
+  // the party state tableDM used this turn: the one whose saved copy changed, else the one named by the adventure stamp
+  function qcPickState(before, after, prompt) {
+    const changed = Object.keys(after).filter(k => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
+    const pool = changed.length ? changed : Object.keys(after);
+    if (!pool.length) return null;
+    const scene = ((String(prompt).match(/\nSCENE: ([^\n]+)/) || [])[1] || '');
+    const score = k => { const st = after[k] || {}; let n = changed.includes(k) ? 2 : 0; if (st.adv && scene && qcSame(st.adv, scene)) n += 1; return n; };
+    const k = pool.slice().sort((a, b) => score(b) - score(a))[0];
+    return { key: k, st: after[k], was: before[k] || null };
+  }
+  async function qcBoardJob(prompt, title) {
+    try {
+      const t = await starterTown(worldOf(prompt), modeOf(prompt), startAreaOf(prompt) || undefined);
+      const w = String(title || '').replace(/…$/, '').trim().toLowerCase();
+      const job = t && (t.board || []).find(b => b.title.toLowerCase().startsWith(w.slice(0, 24)) || w.startsWith(b.title.toLowerCase().slice(0, 24)));
+      return job ? { job, town: t.name } : null;
+    } catch (e) { return null; }
+  }
+  async function tableDMQuestsClocks(prompt, tools) {
+    const before = qcStates();
+    const clocks = qcParseClocks(prompt);
+    const danger = clocks.find(c => c.kind === 'danger' && c.full) || null;
+    qcDangerNow = danger ? danger.name : null;
+    let obj;
+    try { obj = await tableDM(prompt, tools); } finally { qcDangerNow = null; }
+    if (!obj || typeof obj !== 'object') return obj;
+    try {
+      const after = qcStates();
+      const pick = qcPickState(before, after, prompt);
+      const st = pick && pick.st, was = (pick && pick.was) || {};
+      const quests = qcParseQuests(prompt);
+      const q = {};
+      const advTitle = st && st.adv ? String(st.adv).replace(/\s*\(levels?[^)]*\)\s*$/i, '').trim() : '';
+      // Board job taken ("Take the job: <title>"): offer it from the board and accept it.
+      const recent = section(prompt, 'RECENT LOG:', '') || section(prompt, 'RECENT EVENTS:', '');
+      const tail = recent.slice(Math.max(0, recent.lastIndexOf('\nDM:')));
+      const saidRaw = ((tail.match(/^(?!DM:|ROLL:|NOTE:|ACHIEVEMENT:)[^:\n]{1,40}: ([^\n]+)/m) || [])[1] || '');
+      const jobWant = (saidRaw.match(/\btake the job:?\s*(.+)$/i) || [])[1];
+      let tookJob = false;
+      if (jobWant && st && advTitle && qcSame(advTitle, jobWant.replace(/…$/, '')) && !qcSame(was.adv || '', advTitle)) {
+        const bj = await qcBoardJob(prompt, advTitle);
+        const job = bj ? bj.job : { title: advTitle };
+        const town = (bj && bj.town) || (st.town && st.town.name) || '';
+        const known = quests.find(x => qcSame(x.title, job.title));
+        q.offer = { title: job.title, from: 'board' };
+        if (job.giver) q.offer.giver = String(job.giver).split(/,|\.\s|\.$/)[0].trim();
+        if (town) q.offer.area = town;
+        if (job.level) q.offer.level = String(job.level).replace(/\.\s*$/, '');
+        if (job.hook || job.pitch) q.offer.hook = String(job.hook || job.pitch).replace(/\*\*/g, '');
+        q.offer.steps = [town ? 'Leave ' + town + ' and take on the job' : 'Take on the job', 'See ' + job.title + ' through'];
+        if (!known || known.state !== 'active') q.accept = job.title;
+        tookJob = true;
+        if (pick) { after[pick.key].qcAdv = advTitle; qcSave(after); }
+      }
+      /* Only a job taken from the board is tracked as a quest here, so the opening adventure never ticks someone's board job. */
+      const trackedAdv = !!(st && st.qcAdv && advTitle && qcSame(st.qcAdv, advTitle));
+      const live = advTitle && trackedAdv ? (quests.find(x => x.state === 'active' && qcSame(x.title, advTitle)) || (quests.length ? null : { title: advTitle, next: '' })) : null;
+      if (st && live && !tookJob) {
+        if (st.done && !was.done) {
+          q.done = live.title;
+        } else if ((st.beat | 0) > (was.beat | 0) && !st.done && st.phase !== 'town') {
+          const step = { quest: live.title };
+          if (live.next) step.done = live.next; else step.done = 0;
+          step.next = 'Press on with ' + live.title + ' (part ' + ((st.beat | 0) + 1) + ')';
+          q.step = step;
+        }
+      }
+      if (Object.keys(q).length) obj.quest = q;
+      // FULL adventure danger clock: a complication line on the next scene out on the adventure, once per full clock.
+      if (danger && st && st.phase !== 'town' && st.qcTold !== danger.name && typeof obj.narration === 'string' && !/^The .* watch knows your faces/.test(obj.narration)) {
+        const line = 'The danger in ' + danger.name + ' has come to a head: the trail is turning cold, and the threat is closing in.';
+        obj.narration = line + ' ' + obj.narration;
+        after[pick.key].qcTold = danger.name;
+        qcSave(after);
+      }
+      if (!danger && st && st.qcTold && pick) { delete after[pick.key].qcTold; delete after[pick.key].qcHard; qcSave(after); }
+    } catch (e) { /* never break a turn over the quest or clock extras */ }
+    return obj;
+  }
+
   async function respond(prompt, tools) {
     if (/Write the epilogue/.test(prompt)) return { text: epilogue(prompt) };
     let obj;
@@ -4831,7 +4967,7 @@ function words(s, n) {
     else if (/faction game master/.test(prompt)) obj = await factionTurn(prompt, tools);
     else if (/serve as a sub-god/.test(prompt)) obj = await subgod(prompt);
     else if (/shared world/.test(prompt) && /GOD MODE RULES|Dungeon Master for/.test(prompt)) obj = await godDM(prompt, tools);
-    else if (/You are the Dungeon Master/.test(prompt)) obj = await tableDM(prompt, tools);
+    else if (/You are the Dungeon Master/.test(prompt)) obj = await tableDMQuestsClocks(prompt, tools);
     else obj = { narration: 'The wind moves. Say what you do next.', options: ['Look around', 'Call out', 'Ready a weapon'], scene: 'the wastes', summary: 'The moment waits.' };
     if (obj && obj.favor === null) delete obj.favor;
     return { text: JSON.stringify(obj) };

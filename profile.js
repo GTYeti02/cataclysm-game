@@ -607,6 +607,8 @@
     if (t.dataset.pfa) {
       if (!UI.av) return;
       if (t.dataset.pfa === 'pxa') { try { UI.av[t.dataset.k] = H().pxStep(Object.assign({}, UI.av), t.dataset.k, +t.dataset.d); } catch (e2) {} }
+      /* Claude Duet, 2026-12-21: a colour from the aura picker (swatch, drag or colour code) */
+      if (t.dataset.pfa === 'pxc') { try { const n = H().auNorm ? H().auNorm(t.dataset.v) : null; if (n) UI.av[t.dataset.k] = n; } catch (e2) {} }
       if (t.dataset.pfa === 'pxr') { try { const L = H().pxLists(UI.av.race); for (const [k, , arr] of L) UI.av[k] = arr[Math.floor(Math.random() * arr.length)]; } catch (e2) {} }
       return draw();
     }
