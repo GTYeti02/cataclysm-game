@@ -685,6 +685,7 @@
       const r = placeOfScene(geo, m.area);
       let p = r && r.id ? placeById(geo, e, r.id) : null;
       if (!p && r && r.other) p = trailPos(geo, e).find(t => bare(t.name) === bare(r.other)) || null;
+      if (p && p.id && geo.areas.includes(p) && !e.seen[p.id]) e.heard[p.id] = 1; // a quest there: you've heard of the place
       return Object.assign({}, m, { p });
     });
   }
@@ -698,7 +699,7 @@
     if (Math.hypot(dx, dy) < 0.02) return `<button class="wm-qdir" data-qx="open" aria-label="${esc('Quest ' + t.title + ': you are here')}"><span class="wm-qdi">!</span><span class="wm-qdl">Here</span></button>`;
     const deg = Math.atan2(dx, -dy) * 180 / Math.PI;
     const dir = DIRS[((Math.round(deg / 45) % 8) + 8) % 8];
-    return `<button class="wm-qdir" data-qx="open" aria-label="${esc('Quest ' + t.title + ' lies ' + dir)}"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g transform="rotate(${deg.toFixed(1)})"><path d="M0-10L6 4L0 1L-6 4Z" fill="#f2d27a" stroke="#0b0f12" stroke-width="1.2"/></g></svg><span class="wm-qdl">Quest</span></button>`;
+    return `<button class="wm-qdir" data-qx="open" aria-label="${esc('Quest ' + t.title + ' lies ' + dir)}"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g transform="rotate(${deg.toFixed(1)})"><path d="M0 9V-7M-5.5-2.5L0-9.5L5.5-2.5" fill="none" stroke="#0b0f12" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 9V-7M-5.5-2.5L0-9.5L5.5-2.5" fill="none" stroke="#f2d27a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></svg><span class="wm-qdl">Quest</span></button>`;
   }
   function nearHTML(g, geo, e) {
     const gid = gidOf(g);
@@ -1074,7 +1075,7 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
 .wm-tag{font:600 11px/1 var(--bf);padding:3px 6px;border-radius:9px;border:1px solid var(--line);color:var(--mute)}.wm-tag.you{color:var(--acc);border-color:var(--acc)}.wm-tag.heard{font-style:italic}
 .wm-sub{font:700 13px/1.3 var(--hf);margin-top:6px}.wm-spots{list-style:none;padding:0;margin:4px 0}.wm-spots li{display:flex;gap:6px;align-items:flex-start;margin:4px 0;font-size:13.5px}.wm-spots li.done{opacity:.55}.wm-spots small{color:var(--mute)}
 .wm-ladder{display:flex;flex-direction:column;gap:2px}.wm-floor{display:flex;gap:6px;align-items:center;font-size:13px;padding:2px 4px;border-radius:4px}.wm-floor b{min-width:56px}.wm-floor.fog{color:var(--mute);font-style:italic}.wm-floor.here{background:color-mix(in srgb,var(--acc) 16%,transparent)}.wm-floor small{color:var(--mute)}`;
-  const qcss = `.wm-qm{position:absolute;transform:translate(-10%,-135%);z-index:3;width:20px;height:20px;min-width:20px;padding:0;border-radius:50%;border:1.5px solid #0b0f12;background:#f2d27a;color:#0b0f12;font:800 13px/1 var(--bf);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px #000}
+  const qcss = `.wm-qm{position:absolute;transform:translate(-10%,-135%);z-index:3;width:20px;height:20px;min-width:20px!important;min-height:20px!important;max-height:20px;box-sizing:border-box;padding:0;border-radius:50%;border:1.5px solid #0b0f12;background:#f2d27a;color:#0b0f12;font:800 13px/1 var(--bf);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px #000}
 .wm-qm.offered{background:#c9ced4}.wm-qm.trk{animation:wmq 1.6s ease-in-out infinite}@keyframes wmq{50%{box-shadow:0 0 0 5px rgba(242,210,122,.35),0 1px 3px #000}}@media (prefers-reduced-motion:reduce){.wm-qm.trk{animation:none}}
 .wm-qdir{position:absolute;top:68px;right:10px;z-index:4;width:50px;padding:3px 0 2px;border-radius:8px;border:1px solid #d9c89a;background:rgba(11,15,18,.72);color:#f4e7bf;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
 .wm-qdir svg{width:24px;height:24px;display:block}.wm-qdi{font:800 16px/24px var(--bf);color:#f2d27a}.wm-qdir.off .wm-qdi{color:#c9ced4}.wm-qdl{font:600 10px/1 var(--bf)}.wm-qinfo{margin:6px 0 0}`;
