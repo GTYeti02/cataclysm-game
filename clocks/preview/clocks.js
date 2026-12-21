@@ -120,7 +120,7 @@
       const lines = []; let changed = false;
       const say = l => { if (l) lines.push(l); changed = true; };
       const adv = advName(g);
-      if (adv && !inTown(g)) make(g, 'adv:' + slug(adv), adv, 6, 'danger');
+      if (adv && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
       const dc = list(g).find(c => c.kind === 'danger' && c.fill < c.size);
       if (p.rest) {
         g.ckDay = day(g) + 1; changed = true;
