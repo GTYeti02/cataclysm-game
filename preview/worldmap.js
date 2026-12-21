@@ -673,12 +673,45 @@
     const v = viewOf(g, geo);
     return v === 'near' ? nearHTML(g, geo, e) : worldHTML(g, geo, e, v);
   }
+  /* Claude Duet, 2026-12-21: quest markers and the quest arrow under the compass (app/quests.js). A quest's "area" is
+     matched to a place the way the DM's scene is (placeOfScene); a quest with no matching place gets no marker, and the
+     arrow says it isn't on the map yet. */
+  let QSAVE = 0;
+  function questPlaces(g, geo, e) {
+    const Q = W.gocQuests;
+    if (!Q || !Q.markers) return [];
+    let L = [];
+    try { L = Q.markers(g); } catch (x) { return []; }
+    let heard = 0;
+    const out = L.map(m => {
+      const r = placeOfScene(geo, m.area);
+      let p = r && r.id ? placeById(geo, e, r.id) : null;
+      if (!p && r && r.other) p = trailPos(geo, e).find(t => bare(t.name) === bare(r.other)) || null;
+      if (p && p.id && geo.areas.includes(p) && !e.seen[p.id] && !e.heard[p.id]) { e.heard[p.id] = 1; heard = 1; } // a quest there: you've heard of the place
+      return Object.assign({}, m, { p });
+    });
+    if (heard && !QSAVE) { QSAVE = 1; setTimeout(() => { QSAVE = 0; try { const h = H(); if (h.saveGame && g.explore === e) h.saveGame({ explore: e }).then(redraw, () => {}); } catch (x) {} }, 0); }
+    return out;
+  }
+  const QPIN = (x, y, q) => `<button class="wm-qm ${q.tracked ? 'trk' : ''} ${q.state}" data-qx="open" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%" aria-label="${esc((q.state === 'offered' ? 'Quest offered: ' : 'Quest: ') + q.title + ', at ' + q.area)}"><b>${q.state === 'offered' ? '?' : '!'}</b></button>`;
+  const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+  function questDir(qs, from) {
+    const t = qs.find(q => q.tracked) || null;
+    if (!t) return '';
+    if (!t.p) return `<button class="wm-qdir off" data-qx="open" aria-label="${esc('Quest ' + t.title + ' is not on this map yet')}"><span class="wm-qdi">?</span><span class="wm-qdl">Quest</span></button>`;
+    const dx = t.p.x - from.x, dy = t.p.y - from.y;
+    if (Math.hypot(dx, dy) < 0.02) return `<button class="wm-qdir" data-qx="open" aria-label="${esc('Quest ' + t.title + ': you are here')}"><span class="wm-qdi">!</span><span class="wm-qdl">Here</span></button>`;
+    const deg = Math.atan2(dx, -dy) * 180 / Math.PI;
+    const dir = DIRS[((Math.round(deg / 45) % 8) + 8) % 8];
+    return `<button class="wm-qdir" data-qx="open" aria-label="${esc('Quest ' + t.title + ' lies ' + dir)}"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g transform="rotate(${deg.toFixed(1)})"><path d="M0 9V-7M-5.5-2.5L0-9.5L5.5-2.5" fill="none" stroke="#0b0f12" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 9V-7M-5.5-2.5L0-9.5L5.5-2.5" fill="none" stroke="#f2d27a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></svg><span class="wm-qdl">Quest</span></button>`;
+  }
   function nearHTML(g, geo, e) {
     const gid = gidOf(g);
     const sel = SEL[gid] && placeById(geo, e, SEL[gid]) ? SEL[gid] : (e.at && e.at !== 'floor' && placeById(geo, e, e.at) ? e.at : 'town');
     const trail = trailPos(geo, e);
     const marks = [];
     const mk = (p, ic, col, label, cls) => marks.push(`<button class="wm-pin ${cls || ''} ${sel === p.id ? 'sel' : ''} ${p.x > 0.84 ? 'er' : p.x < 0.16 ? 'el' : ''}" data-wmsel="${esc(p.id)}" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" aria-label="${esc(label)}">${ic ? icon(ic, col) : ''}<span>${esc(short(p.name))}</span></button>`);
+    const qs = questPlaces(g, geo, e); // first, so a quest's place shows as heard of
     mk(geo.hub, 'town', '#f2d27a', geo.hub.name + ', explored', 'seen');
     for (const a of geo.areas) {
       if (e.seen[a.id]) mk(a, e.cleared[a.id] ? 'flag' : 'skull', e.cleared[a.id] ? '#8fe08a' : '#f0e6d2', a.name + (e.cleared[a.id] ? ', boss defeated' : ', explored'), 'seen');
@@ -708,8 +741,10 @@
     const storyN = e.trail.filter(t => !t.floor).length;
     const ladder = geo.mode === 'DIVE' ? diveLadder(g, e) : '';
     const o = herePos || geo.hub;
+    for (const q of qs) if (q.p) marks.push(QPIN(q.p.x * 100, q.p.y * 100, q));
+    const qdir = questDir(qs, o);
     return `<div class="wm" data-wmg="${esc(gid)}"><div class="wm-head"><b>${geo.mode === 'DIVE' ? 'Floor 1: ' : ''}${esc(geo.hub.name)} and around</b><span class="muted">${seenN} of ${geo.areas.length} nearby areas explored${storyN ? ' · ' + storyN + ' story place' + (storyN > 1 ? 's' : '') + ' past the gate' : ''}${heardN ? ' · ' + heardN + ' heard of' : ''}${mapsN ? ' · ' + mapsN + ' hidden map' + (mapsN > 1 ? 's' : '') : ''}</span></div>
-${zoomBar(geo, 'near')}<div class="wm-box"><div class="wm-in ${trSel ? 'trsel' : ''}" style="transform-origin:${(o.x * 100).toFixed(1)}% ${(o.y * 100).toFixed(1)}%"><canvas class="wm-cv" width="${N}" height="${N}" data-wmcv="${esc(keyOf(g))}" data-wmv="near"></canvas>${path}${marks.join('')}</div>${COMPASS}${zoomBtns(geo, 'near')}</div>
+${zoomBar(geo, 'near')}<div class="wm-box"><div class="wm-in ${trSel ? 'trsel' : ''}" style="transform-origin:${(o.x * 100).toFixed(1)}% ${(o.y * 100).toFixed(1)}%"><canvas class="wm-cv" width="${N}" height="${N}" data-wmcv="${esc(keyOf(g))}" data-wmv="near"></canvas>${path}${marks.join('')}</div>${COMPASS}${qdir}${zoomBtns(geo, 'near')}</div>
 <p class="muted wm-key">Grey is fog: places you haven't explored. A grey pin is a place you've only heard of. The gold line is the way you walked. Tap a place for more, or pinch to zoom.</p>
 ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
   }
@@ -738,12 +773,20 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
       const isHub = hw && hw.t === t, id = isHub ? 'town' : 's:' + slug(t.name);
       marks.push(`<button class="wm-pin ${isHub ? 'seen hub' : 'heard'} ${v === 'world' && !isHub ? 'quiet' : ''} ${sel === id ? 'sel' : ''} ${P(t.x, t.y)[0] > 84 ? 'er' : P(t.x, t.y)[0] < 16 ? 'el' : ''}" data-wmsel="${id}" style="${pc(t.x, t.y)}" aria-label="${esc(t.name + (isHub ? ', you started here' : ', a settlement'))}">${icon('town', isHub ? '#f2d27a' : '#b9c0c8', v === 'world' ? 13 : 16)}<span>${esc(short(t.name))}</span></button>`);
     }
-    let you = '', foot = '', path = '', origin = '50% 50%';
+    let you = '', foot = '', path = '', origin = '50% 50%', qdir = '';
+    const qs = questPlaces(g, geo, e);
+    for (const q of qs) { // a quest at a named settlement on the world map
+      if (q.p) continue;
+      const t = WD.towns.find(x => bare(x.name) === bare(q.area) || (bare(q.area).length > 5 && bare(q.area).includes(bare(x.name))));
+      if (t && inside(t.x, t.y, 0.02)) { const [a, b] = P(t.x, t.y); marks.push(QPIN(a, b, q)); }
+    }
     if (hw) {
       const ox = hw.x - geo.hub.x * LOC, oy = hw.y - geo.hub.y * LOC; // where the local map's corner sits in the world
       const W2 = p => P(ox + p.x * LOC, oy + p.y * LOC);
       const here = e.at === 'floor' ? geo.hub : placeById(geo, e, e.at) || geo.hub;
       const [yx, yy] = v === 'area' ? W2(here) : P(hw.x, hw.y);
+      for (const q of qs) if (q.p && v === 'area') { const [a, b] = W2(q.p); marks.push(QPIN(a, b, q)); }
+      qdir = questDir(qs, here);
       you = `<div class="wm-you" style="left:${yx.toFixed(2)}%;top:${yy.toFixed(2)}%" aria-hidden="true">${leadOf(g)}</div>`;
       const [hx, hy] = P(hw.x, hw.y);
       origin = hx.toFixed(1) + '% ' + hy.toFixed(1) + '%';
@@ -758,7 +801,7 @@ ${ladder}<div class="wm-info">${info(g, geo, e, sel)}</div></div>`;
       : `<b>${esc(WD.name)}</b><span class="muted">${lit.size} of ${WD.regions.length} regions explored</span>`;
     const key = (v === 'area' ? 'The box is the map up close: tap it to zoom in. ' : '') + 'Grey land is known only from stories; go there to see it. ' + (hw ? '' : 'The Nine Floors lie below; the books don\'t place their way in on this map. ') + 'Tap a region or town for more.';
     return `<div class="wm" data-wmg="${esc(gid)}"><div class="wm-head">${head}</div>
-${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin:${origin}"><canvas class="wm-cv" width="${WV}" height="${WV}" data-wmcv="${esc(keyOf(g))}" data-wmv="${v}"></canvas>${foot}${path}${marks.join('')}${you}</div>${COMPASS}${zoomBtns(geo, v)}</div>
+${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin:${origin}"><canvas class="wm-cv" width="${WV}" height="${WV}" data-wmcv="${esc(keyOf(g))}" data-wmv="${v}"></canvas>${foot}${path}${marks.join('')}${you}</div>${COMPASS}${qdir}${zoomBtns(geo, v)}</div>
 <p class="muted wm-key">${key}</p>
 <div class="wm-info">${worldInfo(g, geo, e, sel)}</div></div>`;
   }
@@ -835,6 +878,15 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
     return `<div class="wm-ladder"><div class="wm-sub">The Nine Floors</div>${rows}</div>`;
   }
   function info(g, geo, e, id) {
+    let h = info0(g, geo, e, id);
+    try {
+      const p = placeById(geo, e, id) || geo.hub;
+      const qs = questPlaces(g, geo, e).filter(q => q.p === p);
+      if (qs.length) h += `<p class="wm-qinfo">${qs.map(q => `<button class="linkish" data-qx="open">${q.state === 'offered' ? '📨' : '📌'} ${esc(q.title)}</button>`).join(' · ')}</p>`;
+    } catch (x) {}
+    return h;
+  }
+  function info0(g, geo, e, id) {
     const p = placeById(geo, e, id) || geo.hub;
     const here = e.at === p.id;
     const isAI = g.dm && g.dm.type === 'ai';
@@ -1027,7 +1079,11 @@ ${zoomBar(geo, v)}<div class="wm-box"><div class="wm-in" style="transform-origin
 .wm-tag{font:600 11px/1 var(--bf);padding:3px 6px;border-radius:9px;border:1px solid var(--line);color:var(--mute)}.wm-tag.you{color:var(--acc);border-color:var(--acc)}.wm-tag.heard{font-style:italic}
 .wm-sub{font:700 13px/1.3 var(--hf);margin-top:6px}.wm-spots{list-style:none;padding:0;margin:4px 0}.wm-spots li{display:flex;gap:6px;align-items:flex-start;margin:4px 0;font-size:13.5px}.wm-spots li.done{opacity:.55}.wm-spots small{color:var(--mute)}
 .wm-ladder{display:flex;flex-direction:column;gap:2px}.wm-floor{display:flex;gap:6px;align-items:center;font-size:13px;padding:2px 4px;border-radius:4px}.wm-floor b{min-width:56px}.wm-floor.fog{color:var(--mute);font-style:italic}.wm-floor.here{background:color-mix(in srgb,var(--acc) 16%,transparent)}.wm-floor small{color:var(--mute)}`;
-  try { const st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st); } catch (e) {}
+  const qcss = `.wm-qm{position:absolute;transform:translate(-10%,-135%);z-index:3;width:20px;height:20px;min-width:20px!important;min-height:20px!important;max-height:20px;box-sizing:border-box;padding:0;border-radius:50%;border:1.5px solid #0b0f12;background:#f2d27a;color:#0b0f12;font:800 13px/1 var(--bf);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px #000}
+.wm-qm.offered{background:#c9ced4}.wm-qm.trk{animation:wmq 1.6s ease-in-out infinite}@keyframes wmq{50%{box-shadow:0 0 0 5px rgba(242,210,122,.35),0 1px 3px #000}}@media (prefers-reduced-motion:reduce){.wm-qm.trk{animation:none}}
+.wm-qdir{position:absolute;top:68px;right:10px;z-index:4;width:50px;padding:3px 0 2px;border-radius:8px;border:1px solid #d9c89a;background:rgba(11,15,18,.72);color:#f4e7bf;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
+.wm-qdir svg{width:24px;height:24px;display:block}.wm-qdi{font:800 16px/24px var(--bf);color:#f2d27a}.wm-qdir.off .wm-qdi{color:#c9ced4}.wm-qdl{font:600 10px/1 var(--bf)}.wm-qinfo{margin:6px 0 0}`;
+  try { const st = document.createElement('style'); st.textContent = css + qcss; (document.head || document.documentElement).appendChild(st); } catch (e) {}
 
   W.gocWorldMap = { html, note, line, load: loadGeo, paintAll, useChart, rec, _t: { layout, placeOfScene, mentions, kindOf, GEO, MAPS, trailPos, info, fresh, worldTex, WORLD, dirOf } };
 })();

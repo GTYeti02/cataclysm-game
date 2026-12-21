@@ -278,6 +278,7 @@
     }
     if (up) line += '\n⬆️ Crafting level ' + up + '!' + (gridOf(up).n > grid.n ? ' The grid grows to ' + gridOf(up).cols + ' × ' + gridOf(up).rows + '.' : '') + (checkBonus(up) > checkBonus(up - 1) ? ' +' + checkBonus(up) + ' to crafting checks.' : '');
     await saveHero(c);
+    try { if (W.gocSound) W.gocSound.craft(made, Q.tier); } catch (e) {} // Claude Duet, 2026-12-21 (sound)
     try { await post('sys', '🛠️ Crafting', line); } catch (e) {}
     return { made, line, up, tier: Q.tier };
   }

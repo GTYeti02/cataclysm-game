@@ -403,7 +403,10 @@
       if (fast) out(); else setTimeout(out, 650 / k);
     };
     cur = { el, finish };
+    const snd = x => { try { if (window.gocSound) window.gocSound.dice(x); } catch (e) {} }; // Claude Duet, 2026-12-21 (sound): app/sound.js
+    snd({ at: 'throw' });
     function showRes() {
+      snd({ at: 'result', word: o.word || '', keep: o.keep, sides: dice.length === 1 ? dice[0].f : 20, many: dice.length > 1 && !pair });
       const w = o.word || '';
       const nums = o.showNums && o.total != null ? `${o.total}${w ? ' · ' : ''}` : '';
       res.textContent = nums + w + (o.keep === 20 && !/crit/i.test(w) ? ' Natural 20!' : '');
@@ -448,7 +451,7 @@
           d.vz -= 320 * dt; d.z += d.vz * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.ang += d.w * dt;
           if (d.z <= 0) {
             d.z = 0;
-            if (Math.abs(d.vz) > 14) { d.vz = -d.vz * rnd(0.42, 0.58); d.vx *= rnd(0.72, 0.88); d.vy = d.vy * 0.7 + rnd(-18, 18); d.w = d.w * rnd(0.55, 0.8) + rnd(-5, 5); d.sq = 0.7; d.bounces++; d.face = faceOf(d.f); }
+            if (Math.abs(d.vz) > 14) { d.vz = -d.vz * rnd(0.42, 0.58); d.vx *= rnd(0.72, 0.88); d.vy = d.vy * 0.7 + rnd(-18, 18); d.w = d.w * rnd(0.55, 0.8) + rnd(-5, 5); d.sq = 0.7; d.bounces++; d.face = faceOf(d.f); snd({ at: 'bounce', v: Math.abs(d.vz) }); }
             else { d.vz = 0; const f = Math.pow(0.04, dt); d.vx *= f; d.vy *= f; d.w *= Math.pow(0.02, dt); }
           }
           d.sq += (1 - d.sq) * Math.min(1, dt * 14);

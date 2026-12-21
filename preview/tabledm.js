@@ -551,7 +551,9 @@ function words(s, n) {
     const lv = Math.max(1, Math.min(20, level | 0));
     const per = MED_XP[lv] || 50;
     const base = (solo || count <= 1) ? per : per * Math.max(1, count);
-    return Math.round(base * (tilt || 1));
+    /* Claude Duet, 2026-12-21 (settings): the player's difficulty (Story 0.6, Normal 1, Hard 1.3, Deadly 1.6) from app/settings.js. */
+    const dm = (typeof window !== 'undefined' && window.gocSettings && +window.gocSettings.dmul()) || 1;
+    return Math.round(base * (tilt || 1) * dm);
   }
   function diveTilt(floor, watchesLeft) {
     const f = Math.max(1, Math.min(9, +floor || 1));
@@ -632,7 +634,10 @@ function words(s, n) {
        unchanged, so the fight stays a 5e 2014 medium encounter by XP; only the hardest-hitting packs are passed over. */
     if (!alone && (level | 0) <= 2) {
       const dcap = Math.max(7, Math.round((count || 1) * ((level | 0) <= 1 ? 5 : 7)));
-      const fair = cands.filter(c => onHit(c.m) * c.n <= dcap);
+      let fair = cands.filter(c => onHit(c.m) * c.n <= dcap);
+      /* Grok (Builder), 2026-12-20 (level 1 caster survival): as in Claude Duet's first-fight cap, one foe's blows land on one
+         hero. At 1st level, later group fights also skip a foe that deals more than about 6 a round by itself. */
+      if ((level | 0) <= 1) { const one = fair.filter(c => onHit(c.m) <= 6); if (one.length) fair = one; }
       if (fair.length) cands = fair;
     }
     cands.sort((a, b) => a.score - b.score);
@@ -1635,7 +1640,8 @@ function words(s, n) {
     const stack = (n, text, rarity) => add((n > 1 ? n + ' ' : '') + text, rarity);
     const tech = () => {
       const g = gear();
-      if (g) return { item: itemLine({ name: g.name, stat: g.effect }, 'tech'), rarity: 'tech' };
+      /* Claude Duet, 2026-12-21 (playtest): Primal loot read "Candle (×10) (tech: 1 gp.)". Say gear in the Primal Age, write the count as ×n, and drop a description that is only a price. */
+      if (g) { const nm = String(g.name).replace(/\s*\(×\s*(\d+)\)\s*$/, ' ×$1'), ef = /^\s*[\d.,]+\s*(gp|sp|cp|scrip|spirit stones?)\.?\s*$/i.test(g.effect || '') ? '' : g.effect; return { item: itemLine({ name: nm, stat: ef }, primal ? 'gear' : 'tech'), rarity: 'tech' }; }
       const w = bag('wondrous', 'uncommon');
       return w ? { item: itemLine(w, 'uncommon'), rarity: 'uncommon' } : { item: '', rarity: '' };
     };
@@ -2346,6 +2352,7 @@ function words(s, n) {
     const lines = [];
     let hits = 0;
     const pos = positions || {};
+    const rcb = window.gocRows ? (() => { try { return gocRows.clashRows(chars, pack, cantripOf); } catch (e) { return null; } })() : null; // Claude Duet, 2026-12-21 (rows): melee reaches the front row only
     /* Grok, 2026-12-12 (class powers in World and Pantheon fights): a clash is one whole exchange, with no per-rest tracking,
        so it uses the powers that cost nothing or last the fight: a caster's opening levelled spell on the first hit, Divine
        Smite on a Paladin's first hit (Improved Divine Smite on every hit from 11th), Hunter's Mark, Hex, Flurry of Blows,
@@ -2370,7 +2377,7 @@ function words(s, n) {
       const adv = /rogue/i.test(k) && lv >= 2;
       let first = true;
       for (let i = 0; i < swings; i++) {
-        const foe = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
+        const foe = (rcb && gocRows.clashFoe(rcb, c, pack, cantripOf(c))) || pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0]; // Claude Duet, 2026-12-21 (rows)
         if (!foe) break;
         let hit = await dice(tools, '1d20' + sg(bonus), c.name + ' attack');
         if (adv) { const h2 = await dice(tools, '1d20' + sg(bonus), c.name + ' attack (advantage)'); if (h2.total > hit.total) hit = h2; }
@@ -2403,7 +2410,7 @@ function words(s, n) {
       const swings = Math.max(1, foe.attacks || 1);
       if (!pos[foe.name]) pos[foe.name] = [7, 2];
       for (let i = 0; i < swings; i++) {
-        const tgt = pickTarget(chars, pos, pos[foe.name]);
+        const tgt = (rcb && gocRows.clashHero(rcb, foe, chars)) || pickTarget(chars, pos, pos[foe.name]); // Claude Duet, 2026-12-21 (rows)
         if (!tgt) break;
         if (pos[tgt.name]) pos[foe.name] = stepToward(pos[foe.name], pos[tgt.name], 6);
         const atk = await dice(tools, '1d20' + sg(foe.atk), foe.name + ' attack');
@@ -2935,6 +2942,20 @@ function words(s, n) {
           (cb.wind || (cb.wind = {}))[actor.name] = true;
           healL.push(actor.name + ' catches a Second Wind and regains ' + (now - actor.hp) + (now - actor.hp === 1 ? ' hit point (' : ' hit points (') + now + '/' + actor.max + ').');
           actor.hp = now;
+        } else if (target && (() => { /* Claude Duet, 2026-12-21 (playtest): "Nobody in the party can heal" while a companion carried two stim-packs. Use a carried healing item first. */
+          const HEALIT = /^(stim-pack|healing potion|potion of healing|blood clotting pills?|healing salve|herbal salve)\b/i;
+          const holders = (force ? [actor] : [actor, ...up]).filter(c => c && c.hp > 0);
+          for (const h of holders) { const it = String(h.gear || '').split(/;\s*/).map(x => x.trim()).find(x => HEALIT.test(x)); if (it) { st.healItem = { h, name: it.match(HEALIT)[0] }; return true; } }
+          return false;
+        })()) {
+          const { h, name } = st.healItem; delete st.healItem;
+          const r = await dice(tools, '2d4+2', h.name + ' ' + name);
+          const was = target.hp, now = Math.min(target.max, Math.max(0, was) + Math.max(1, r.total)), got = now - Math.max(0, was);
+          healC.push({ who: target.name, hp: now - was, removeCondition: was <= 0 ? 'unconscious' : '' });
+          healC.push({ who: h.name, useItem: name });
+          h.gear = String(h.gear).replace(new RegExp(name.replace(/[-]/g, '\\-') + '(\\s*×\\s*(\\d+))?', 'i'), (m0, _a, q) => q && +q > 2 ? name + ' ×' + (q - 1) : q && +q === 2 ? name : '');
+          target.hp = now; if (was <= 0) delete dsH[target.name];
+          healL.push((h === target ? h.name + ' uses ' + withArticle(name.toLowerCase()) + ' and regains ' : h.name + ' uses ' + withArticle(name.toLowerCase()) + ' on ' + target.name + ': ' + target.name + ' regains ') + got + (got === 1 ? ' hit point (' : ' hit points (') + now + '/' + target.max + ').');
         } else {
           const down = force ? [force.target] : chars.filter(c => c.hp <= 0 && !isDead(dsH, c) && !(dsH[c.name] && dsH[c.name].stable));
           // Claude Duet, 2026-12-13: Medicine adds proficiency for a hero trained in it (from the sheet's skills).
@@ -3139,9 +3160,11 @@ function words(s, n) {
         pending: null, geo: opts.geo || null, watch: !!opts.watch, floorBoss: bossFight,
         surprise: !!opts.surprise // Claude Duet, 2026-12-18: a party that crept up unseen gets the first round to itself
       };
+      if (window.gocRows) { try { gocRows.begin(st.combat, chars, prompt, enc, { keep: st.rows, cantrip: cantripOf }); gocRows.layout(st.combat, chars, pack, pos); } catch (e) {} } // Claude Duet, 2026-12-21 (rows): rows and each foe's first move
       st.phase = 'attack';
       const lead = pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name : pack.map(m => m.name).join(''); // Claude, 2026-12-12: 'A, B and C close in'
       const requests = attackAsks(chars.length ? chars : [{ name: names[0] || 'Hero', hp: 1, level: level, cls: 'Fighter', stats: { str: 14, dex: 14 } }], pack[0].ac, 'Against ' + lead + ' (AC ' + pack[0].ac + '). On a hit, the DM rolls the damage.'); // Claude, 2026-12-12: plain words for players
+      const holdL = []; if (window.gocRows && st.combat.rows) { try { gocRows.asks(st.combat, requests, chars, cantripOf, holdL); } catch (e) {} } // Claude Duet, 2026-12-21 (rows)
       if (opts.surprise) for (const q of requests) if (q.roll === 'attack') { q.adv = 'advantage'; q.reason = 'Against ' + lead + ' (AC ' + pack[0].ac + '). They have not seen you, so you have advantage.'; }
       st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
       const bKey = (bridge || '').split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); // Claude Duet, 2026-12-20: compare without brackets (the check's text kept one the fight's text dropped) // Claude, 2026-12-12: a place's opening line shows on the first fight there only; later fights open on the foe
@@ -3158,13 +3181,14 @@ function words(s, n) {
       const whole = x => { if (!/…$/.test(x)) return x; const cut = x.slice(0, -1).match(/^.*[.!?]["”’)]?(?=\s)/); return cut && cut[0].length >= 15 ? cut[0] : x; };
       const hook = bridge ? whole(words(bridge, 40)) : (loreNew ? whole(words(enc[0].lore, 16)) : '');
       return finishTable({
-        narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours. Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.'),
+        narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours. Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.') + (holdL.length ? ' ' + holdL.join(' ') : ''), // Claude Duet, 2026-12-21 (rows): who holds back
         scene: scn,
         summary: 'Fighting ' + (enc[0].base || enc[0].name) + ' at ' + scn + '.',
         options: ['Press the attack', 'Fall back', 'Protect an ally'],
         requests,
         combatants: pack.map(m => ({ name: m.name, init: mod(m.dex) })),
         positions: pos,
+        ...(window.gocRows ? gocRows.out(st.combat) : {}), // Claude Duet, 2026-12-21 (rows)
         chars, hero, dive, watches
       });
     }
@@ -3913,6 +3937,7 @@ function words(s, n) {
       const ds = foe.ds || (foe.ds = {});
       if (foe.savedLines) { lines.push(...foe.savedLines); changes.push(...foe.savedChanges); delete foe.savedLines; delete foe.savedChanges; }
       else await rollDeathSaves(ds, chars.filter(downNow), lines, changes);
+      if (window.gocRows && foe.rows) { try { await gocRows.round(foe, chars, prompt, { said, actions, dice, tools, sg, heroAC: c => heroAC(c, foe.fx || {}), lines, changes }); } catch (e) {} } // Claude Duet, 2026-12-21 (rows): row moves, parting swings, Protect an ally
       let healTried = false; // Claude Duet, 2026-12-19 (playtest): one try to help the downed per round, not the player's and then a companion's
       { const h = await healTurn(); healTried = h.lines.length > 0; lines.push(...h.lines); changes.push(...h.changes); } // Claude, 2026-12-12 (playtest): "Help the wounded" in a round with rolls
       const parsed = attachRolls(rolls.map(parseRollLine).filter(Boolean), chars, foe.asked || st.asked || []);
@@ -3923,6 +3948,7 @@ function words(s, n) {
         else if (/attack/i.test(row.what)) attackRolls.push(row);
         else if (/stealth|hide/i.test(row.what)) stealthRolls.push(row);
       }
+      const heldN = window.gocRows && foe.rows ? (() => { try { return gocRows.holdBack(foe, chars, attackRolls, cantripOf, lines); } catch (e) { return 0; } })() : 0; // Claude Duet, 2026-12-21 (rows): a melee hero in the back row holds back
       /* Claude Duet, 2026-12-18 (tester bug: hide was ignored in a fight): a hero who took the Hide action rolled Stealth
          against the foes' passive Perception. Hidden, their next attack has advantage and the foes go for someone they can
          see. Attacking gives them away again. */
@@ -3962,7 +3988,7 @@ function words(s, n) {
         }
         foe.pending = null;
       }
-      const roundHadAttacks = attackRolls.length > 0 || stealthRolls.length > 0; // Claude, 2026-12-12 (class powers): foes still act when a spell or a rescue replaced every attack
+      const roundHadAttacks = attackRolls.length > 0 || stealthRolls.length > 0 || heldN > 0; // Claude, 2026-12-12 (class powers): foes still act when a spell or a rescue replaced every attack
       // Claude, 2026-12-12: critical hits first, then the player's own heroes, then AI companions, so a player's
       // natural 20 never lands on a foe the companions already dropped (it used to vanish without a line).
       /* Claude, 2026-12-12 (playtest): companions kept swinging while the player's hero bled out beside them; most hero
@@ -4000,7 +4026,7 @@ function words(s, n) {
         const living = () => pack.filter(m => m.hp > 0);
         /* Claude Duet, 2026-12-20 (skill fusion, app/fusion.js): a slotted technique or woven spell, once a fight, one a turn.
            It only adds lines, hit point changes and foe damage; it never removes an attack. */
-        if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd }); if (!living().length) break; }
+        if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd, reach: t => window.gocRows && foe.rows ? gocRows.heroReach(foe, c, living(), !!(t && t.spell), cantripOf(c)) : living() /* Claude Duet, 2026-12-21 (rows) */ }); if (!living().length) break; }
         if (isK(c, /barbarian/i) && !fx[n + ':rage'] && useCount(c, 'rage') < rageMax(c)) {
           fx[n + ':rage'] = true; useOne(c, 'rage');
           lines.push(n + ' flies into a Rage: weapon blows do half damage to them this fight.');
@@ -4103,6 +4129,7 @@ function words(s, n) {
         const actText = ((actions.find(a => a.who === r.who) || {}).text || said || '').toLowerCase();
         let tgt = pack.find(m => m.hp > 0 && actText.includes(String(m.name).toLowerCase()));
         if (!tgt) tgt = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
+        if (window.gocRows && foe.rows && c) { const rt = gocRows.heroTarget(foe, c, pack, actText, cantripOf(c), lines); if (rt) tgt = rt; } // Claude Duet, 2026-12-21 (rows): melee reaches the front row only
         if (!tgt) continue;
         /* Claude, 2026-12-12 (class powers): Bardic Inspiration. A standing Bard (not the attacker) adds their inspiration
            die to an ally's attack that missed by no more than the die could make up, once a round, Charisma-mod times a rest. */
@@ -4229,11 +4256,12 @@ function words(s, n) {
           if ((rnd.fled || {})[m.name]) { lines.push(m.name + ' scrambles away and loses its attacks.'); continue; } // Claude (helper), 2026-12-12
           const swings = Math.max(1, m.attacks || 1);
           for (let i = 0; i < swings; i++) {
-            const tgt = pickTarget(seenChars(), pos, pos[m.name]);
+            const rowsOn = !!(window.gocRows && foe.rows); // Claude Duet, 2026-12-21 (rows): rows decide who a foe can reach; it follows its declared move when it still can
+            const tgt = (rowsOn && gocRows.foeTarget(foe, m, seenChars(), lines)) || pickTarget(seenChars(), pos, pos[m.name]);
             if (!tgt) break;
-            if (pos[tgt.name]) pos[m.name] = stepToward(pos[m.name], pos[tgt.name], 6);
-            const inReach = !pos[tgt.name] || cheb(pos[m.name], pos[tgt.name]) <= 1;
-            if (!inReach) { lines.push(m.name + ' closes on ' + tgt.name + '.'); break; }
+            if (!rowsOn && pos[tgt.name]) pos[m.name] = stepToward(pos[m.name], pos[tgt.name], 6);
+            const inReach = rowsOn ? gocRows.meleeBlow(m) : !pos[tgt.name] || cheb(pos[m.name], pos[tgt.name]) <= 1;
+            if (!rowsOn && !inReach) { lines.push(m.name + ' closes on ' + tgt.name + '.'); break; }
             const atk = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack');
             // Claude (helper), 2026-12-12 (balance): Vicious Mockery's disadvantage (the next attack only).
             if ((rnd.mocked || {})[m.name]) { delete rnd.mocked[m.name]; const a2 = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack (disadvantage)'); if (a2.total < atk.total) atk.total = a2.total; }
@@ -4325,6 +4353,7 @@ function words(s, n) {
         }
       }
       const dead = !pack.length || pack.every(m => m.hp <= 0);
+      if (window.gocRows && foe.rows) { try { st.rows = {}; for (const c of chars) if (foe.rows[c.name]) st.rows[c.name] = foe.rows[c.name]; if (!dead) { gocRows.plan(foe, chars); gocRows.layout(foe, chars, pack, pos); } } catch (e) {} } // Claude Duet, 2026-12-21 (rows): each foe's next move
       if (!dead && chars.length && chars.every(c => c.hp <= 0)) {
         foe.pack = pack; foe.pos = pos;
         st.combat = foe;
@@ -4446,6 +4475,7 @@ function words(s, n) {
               lines.push(hider.name + ' looks for cover. Roll Stealth to hide.');
             }
           }
+          if (window.gocRows && foe.rows) { try { gocRows.asks(foe, requests, chars, cantripOf, lines); } catch (e) {} } // Claude Duet, 2026-12-21 (rows)
           st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
         } else if (SNEAK_RE.test(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said) && actions[0] && chars.some(c => c.name === actions[0].who && c.hp > 0)) {
           foe.wantHide = actions[0].who; // Claude Duet, 2026-12-18: a save comes first, then the Stealth roll
@@ -4467,6 +4497,7 @@ function words(s, n) {
         xp: dead ? partyXP(pack, chars) : null,
         endCombat: dead,
         positions: dead ? null : pos,
+        ...(window.gocRows && !dead ? gocRows.out(foe) : {}), // Claude Duet, 2026-12-21 (rows)
         chars, hero, dive, watches
       });
     }
@@ -4477,6 +4508,8 @@ function words(s, n) {
       else {
         const pos = layoutOf(chars, pack, prompt, st.combat.pos);
         st.combat.pos = pos;
+        const rowL = [], rowC = []; // Claude Duet, 2026-12-21 (rows): a row move or "Protect an ally" said without rolls
+        if (window.gocRows && st.combat.rows) { try { await gocRows.round(st.combat, chars, prompt, { said, actions, dice, tools, sg, heroAC: c => heroAC(c, st.combat.fx || {}), lines: rowL, changes: rowC }); gocRows.layout(st.combat, chars, pack, pos); } catch (e) {} }
         const { lines: healL, changes: healC } = await healTurn();
         let again = attackAsks(chars, pack[0].ac, 'Against ' + pack.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
         /* Claude Duet, 2026-12-18 (tester bug: "I hide" in a fight was ignored): the hero who says it takes the Hide action
@@ -4492,6 +4525,7 @@ function words(s, n) {
             hideLine = hider.name + ' looks for cover. ';
           }
         }
+        if (window.gocRows && st.combat.rows) { try { gocRows.asks(st.combat, again, chars, cantripOf, rowL); } catch (e) {} } // Claude Duet, 2026-12-21 (rows)
         for (const q of again) if (q.roll === 'attack' && (st.combat.hidden || {})[q.who]) { q.adv = 'advantage'; q.reason = (q.reason || '') + ' (You are hidden, so you have advantage.)'; }
         st.asked = again.map(q => ({ who: q.who, roll: q.roll }));
         /* Claude, 2026-12-11: a downed party's death saves rolled above (a natural 20 brings a hero back) were dropped on a turn
@@ -4500,13 +4534,14 @@ function words(s, n) {
         delete st.combat.savedLines; delete st.combat.savedChanges;
         remember();
         return finishTable({
-          narration: (svL.length ? svL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
+          narration: (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', chars.some(c => c.max && c.hp < c.max) ? 'Help the wounded' : 'Protect an ally'], // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
-          changes: svC.concat(healC),
+          changes: svC.concat(rowC, healC),
           requests: again,
           positions: pos,
+          ...(window.gocRows ? gocRows.out(st.combat) : {}), // Claude Duet, 2026-12-21 (rows)
           chars, hero, dive, watches
         });
       }
@@ -4666,8 +4701,8 @@ function words(s, n) {
       let rule = ruleHere || noSave(ruleSentence(beatBlob));
       /* Claude, 2026-12-12 (playtest): "Search the area" in the Rave Tunnel called for a Performance check, the dance-floor rule
          from the floor's text. A search or a look takes an eyes-and-wits skill; keep the book's DC. */
-      if (rule && /\b(search|look|listen|investigate|scout|examine)\b/.test(said) && !/Perception|Investigation|Survival|Insight|Arcana|Nature|Religion|History|Medicine/i.test(rule.roll))
-        rule = { roll: 'Perception check', dc: rule.dc, sentence: 'DC ' + rule.dc + '.' };
+      if (rule && /\b(search|look|listen|investigate|scout|examine)\b/.test(said) && !/Perception|Investigation|Survival|Insight|Arcana|Nature|Religion|History/i.test(rule.roll))
+        rule = { roll: 'Perception check', dc: rule.dc, sentence: 'DC ' + rule.dc + '.' }; // Claude Duet, 2026-12-21 (playtest): "Search the area" called for a Medicine check; Medicine is for tending someone
       // Claude (Primal playtest), 2026-12-12: "Ask who is in charge" called for the Dexterity check for catching a spirit
       // rabbit from another location. Talking takes a talking skill; keep the DC.
       if (rule && /\b(ask|talk|persuade|question|speak)\b/.test(said) && !/Persuasion|Deception|Intimidation|Insight|Performance|Charisma/i.test(rule.roll))
@@ -4679,11 +4714,13 @@ function words(s, n) {
       const dc = rule ? rule.dc : 12;
       st.phase = 'check';
       st.check = { skill, dc, sneak: sneakTry && (dive && beat && beat.boss && st.bossDown !== st.adv) ? 'ambush' : sneakTry }; // a Dive floor boss can't be skipped
-      { const cb = (blurb(ruleBeat.text, 2) || '').split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); if (cb) st.lastBridge = cb; } // Claude Duet, 2026-12-20 (playtest): the scene a check just described isn't told again when the fight starts
+      /* Claude Duet, 2026-12-21 (playtest): "Search the area" after a fight told the floor's opening lines again ("Endless terraced rice paddies ..."). If that scene was already told, say what the party does instead. */
+      let lead = blurb(ruleBeat.text, 2) || '';
+      { const cb = lead.split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); if (cb && cb === st.lastBridge) lead = /\b(ask|talk|persuade|question|speak)\b/.test(said) ? 'You look for someone who will talk.' : /\b(sneak|hide)\b/.test(said) ? 'You keep low and pick your moment.' : /\b(climb|force|break)\b/.test(said) ? 'You set your hands and brace.' : 'You take a careful look around.'; else if (cb) st.lastBridge = cb; } // Claude Duet, 2026-12-20 (playtest): the scene a check just described isn't told again when the fight starts
       remember();
       const who = (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
       return finishTable({
-        narration: (blurb(ruleBeat.text, 2) || 'You look closer.') + ' This calls for ' + withArticle(skill.toLowerCase()) + '.',
+        narration: (lead || 'You look closer.') + ' This calls for ' + withArticle(skill.toLowerCase()) + '.',
         scene: sceneName,
         summary: words(sceneName + ': ' + withArticle(skill) + ' at DC ' + dc, 24),
         options: ['Try a different approach', 'Help with the check', 'Back away'],
@@ -4748,7 +4785,7 @@ function words(s, n) {
     const body = {
       narration: fixArticles(words(o.narration, 140)),
       requests: o.requests || [],
-      changes: (o.changes || []).filter(c => c && c.who && (c.hp || c.addCondition || c.removeCondition || typeof c.xp === 'number')),
+      changes: (o.changes || []).filter(c => c && c.who && (c.hp || c.addCondition || c.removeCondition || c.useItem || typeof c.xp === 'number')), /* Claude Duet, 2026-12-21: keep useItem rows */
       loot: (o.loot || []).filter(x => x && x.who && x.item),
       achievement: null,
       scene: o.scene || 'the wastes',
@@ -4774,6 +4811,7 @@ function words(s, n) {
       body.options = body.options.map(x => /local map/i.test(x) ? (String(o.scene || '').startsWith(curDive.lobby || '\u0000') ? 'Look around the Lobby' : 'Search the area') : x).filter((x, i, a) => a.indexOf(x) === i);
     if (window.gocGather && o.dive && curDive && curDive.floor > 1 && !o.combatants && !body.requests.length && body.options.includes('Search the area') && !body.options.includes('Gather materials'))
       body.options.push('Gather materials'); // Claude Duet, 2026-12-14 (crafting everything): gathering on Dive floors below the first
+    if (o.rows) body.rows = o.rows; if (o.intents) body.intents = o.intents; // Claude Duet, 2026-12-21 (rows): front and back rows and each foe's next move (app/rows.js)
     if (o.positions) body.positions = o.positions;
     else if ((o.chars || []).length && o.combatants) {
       const pos = {};
