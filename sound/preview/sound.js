@@ -447,7 +447,7 @@
     const k = b.dataset.snd; unlock();
     if (k === 'open') { ev.preventDefault(); open(); return; }
     if (k === 'close') { close(); return; }
-    if (k === 'on' || k === 'off') { set({ on: k === 'on' }); if (k === 'on') { unlock(); setTimeout(() => { sfx('open'); moodTick(true); }, 80); } draw(); return; }
+    if (k === 'on' || k === 'off') { set({ on: k === 'on' }); if (k === 'on') { unlock(); setTimeout(() => { sfx('open'); moodTick(true); }, 80); } draw(); drawHooks(true); return; }
     if (k === 'mute') { set({ on: !cfg().on }); if (cfg().on) { unlock(); moodTick(true); } drawHooks(true); return; }
     if (k === 'try-music') { const L = ['explore', 'town', 'fight', 'boss', 'title']; forced = { age: ageNow(), mood: L[trial++ % L.length], trial: true }; if (!cfg().music) set({ music: 45 }); moodTick(true); b.textContent = '▶ ' + ({ explore: 'Exploring', town: 'Town', fight: 'Fight', boss: 'Boss', title: 'Title' })[forced.mood] + ' (tap for the next)'; return; }
     if (k === 'try-fx') { const L = ['hit', 'miss', 'crit', 'spell', 'heal', 'coins', 'craft', 'levelup']; const n = L[trial++ % L.length]; sfx(n, { el: ['fire', 'cold', 'lightning', 'radiant'][trial % 4], age: ageNow() }); return; }
