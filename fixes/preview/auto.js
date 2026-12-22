@@ -74,7 +74,7 @@
       } else if (low) return { stop: c.name + ' is down to ' + c.hp + ' of ' + (c.maxhp || c.max) + ' hit points in a fight.' };
       return { act: v.options.find(x => /^press the attack$/i.test(x)) || v.options.find(x => /attack|strike|fight/i.test(x)) || 'Press the attack' };
     }
-    if (run.mode === 'auto') return autoplayPick(run, v);
+    if (run.mode === 'auto') return noLoop(run, v, autoplayPick(run, v));
     const A = run.area;
     if (!A) return { stop: 'No area on the local map fits this.' };
     const here = (v.area && nn(v.area) === nn(A.boss)) || (!!v.scene && nn(v.scene) === nn(A.name));   // after a search or a fight the chips drop the boss, so go by the scene too
@@ -111,6 +111,22 @@
     [/^head out\b|^take the stair|^descend|^enter the\b|^open the\b/i, 'Heading somewhere new.']
   ];
   const SAFE = [/^press on$/i, /^search the area$/i, /^search the bodies$/i, /^look around$/i, /^continue/i, /^bind wounds$/i, /^rest/i, /^search the hidden map$/i, /^ready weapons$/i, /^press on carefully$/i];
+  /* Claude Duet, 2026-12-22 (playtest round 6): after the Collapse dropped the party into a new Lobby, Autoplay picked "Look
+     around the Lobby" over and over and never headed out, because a safe look-around always won over going somewhere new.
+     The same choice three turns running in the same place now moves on: the way forward if there is one (or a pause, when
+     the player asked Autoplay to stop before heading somewhere new), else the player picks. */
+  function noLoop(run, v, d) {
+    if (!d || !d.act) { run.repKey = ''; run.rep = 0; return d; }
+    const key = nn(v.scene || '') + '|' + d.act.toLowerCase();
+    run.rep = run.repKey === key ? (run.rep || 0) + 1 : 1; run.repKey = key;
+    if (run.rep < 3 || /^hunt the local /i.test(d.act)) return d;
+    run.rep = 0; run.repKey = '';
+    const o = v.options || [];
+    const fwd = o.find(x => x !== d.act && /^(head out\b|take the stair|descend|press on|continue)/i.test(x));
+    if (fwd && /^(head out\b|take the stair|descend)/i.test(fwd) && run.flags.travel) return { pause: 'Heading somewhere new.', opts: [fwd] };
+    if (fwd) return { act: fwd };
+    return { pause: 'Autoplay keeps doing the same thing here. Pick what ' + ((v.hero && v.hero.name) || 'your hero') + ' does next.', opts: o.slice() };
+  }
   function autoplayPick(run, v) {
     const o = v.options;
     if (!o.length) return { act: 'Look around' };
@@ -128,6 +144,13 @@
     if (must.length && (!safe || must.length === o.length || /\b(boss|alignment)\b/.test(must[0][1]))) return { pause: must[0][1], opts: must.map(f => f[0]) };
     if (safe) return { act: safe };
     const free = o.find(x => !isFlagged(x));
+    /* Claude Duet, 2026-12-22 (playtest round 6): after the player passed on a boss, Autoplay hunted the same ash crows again and
+       again (7 fights in a row) because the hunt was the only choice left that wasn't flagged. Three hunts of the same foe in a row
+       is enough: ask the player where to go next. */
+    if (free && /^hunt the local /i.test(free)) {
+      run.hunts = run.lastHunt === free ? (run.hunts || 0) + 1 : 1; run.lastHunt = free;
+      if (run.hunts > 3) { run.hunts = 0; return { pause: 'You have hunted here three times in a row. Hunt again, take on the boss, or go somewhere else?', opts: o.slice() }; }
+    } else if (free) { run.hunts = 0; run.lastHunt = ''; }
     if (!free && flagged.length) return { pause: flagged[0][1], opts: flagged.map(f => f[0]) };   // only choices the player passed over are left: ask again
     return { act: free || o[0] };
   }

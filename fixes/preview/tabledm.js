@@ -112,6 +112,12 @@ function words(s, n) {
     }
     /* Claude Duet, 2026-12-22 (playtest): "Cloud-Stepping Boots (uncommon)" lost its whole line because its one sentence ran past the room
        left on a loot line. Keep the part up to a comma that fits ("Your speed increases by 10 feet."). */
+    /* Claude Duet, 2026-12-22 (playtest round 6): "Scrapblade (uncommon weapon)" lost "Welded together from Old World scrap, this blade
+       grants a +1 bonus..." Drop a lead-in before ", this / it / you" when that makes the sentence fit. */
+    if (!out) {
+      const m = (sents[0] || t).match(/^[^,]{6,80},\s+((?:this|these|it|its|you|your|the)\b.*)$/i);
+      if (m && m[1].length <= max) out = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+    }
     if (!out) {
       const s0 = sents[0] || t, cuts = [...s0.matchAll(/,\s+(?:and|but|or)\s+/g)].map(m => m.index);
       let acc = '';
@@ -1614,7 +1620,10 @@ function words(s, n) {
     /* Claude Duet, 2026-12-19 (playtest): "Earth Wyrm Fang (uncommon weapon: This dagger is a polished tooth from an Earth
        Wyrm.)" kept the flavour sentence and lost what it does (extra 1d4 acid). Put the sentences that say what it does first. */
     const rules = x => /\d+d\d+|[+-]\d|\bdamage\b|\bAC\b|advantage|resistan|bonus|regain|heal|saving throw|\bcharges?\b|once per|per day/i.test(x);
-    const sents = String(row.stat || '').split(/(?<=[.!?])\s+/).filter(Boolean);
+    /* Claude Duet, 2026-12-22 (playtest round 6): "Qi-Gathering Gourd (uncommon: You can spend them as your own...)" moved the
+       rules sentence ahead of the one that says what "them" is (4 Qi Points). A sentence that leans on the one before it
+       (them, they, these, those) stays joined to it. */
+    const sents = String(row.stat || '').split(/(?<=[.!?])\s+/).filter(Boolean).reduce((a, x) => { if (a.length && /^(?:\S+\s+){0,4}(?:them|they|these|those)\b/i.test(x)) a[a.length - 1] += ' ' + x; else a.push(x); return a; }, []);
     const statTxt = sents.some(rules) ? [...sents.filter(rules), ...sents.filter(x => !rules(x))].join(' ') : row.stat;
     const stat = row.stat && room >= 20 ? shortDesc(statTxt, room) : '';
     return row.name + ' (' + tag + (stat ? ': ' + stat : '') + ')';
@@ -1649,7 +1658,10 @@ function words(s, n) {
     const tech = () => {
       const g = gear();
       /* Claude Duet, 2026-12-21 (playtest): Primal loot read "Candle (×10) (tech: 1 gp.)". Say gear in the Primal Age, write the count as ×n, and drop a description that is only a price. */
-      if (g) { const qm = String(g.name).match(/\s*\(×\s*(\d+)\)\s*$/), nm = qm ? String(g.name).slice(0, qm.index) : g.name, ef = /^\s*[\d.,]+\s*(gp|sp|cp|scrip|spirit stones?)\.?\s*$/i.test(g.effect || '') ? '' : g.effect; return { item: itemLine({ name: nm, stat: ef }, primal ? 'gear' : 'tech') + (qm ? ' ×' + qm[1] : ''), rarity: 'tech' }; } // the count goes last, so the pack stacks it ("Candle (gear) ×10")
+      if (g) { const qm = String(g.name).match(/\s*\(×\s*(\d+)\)\s*$/), nm = qm ? String(g.name).slice(0, qm.index) : g.name, ef = /^\s*[\d.,]+\s*(gp|sp|cp|scrip|spirit stones?)\.?\s*$/i.test(g.effect || '') ? '' : g.effect; /* Claude Duet, 2026-12-22 (playtest round 6): "Holy symbol (prayer beads) (gear)" read as two brackets, and the pack
+           split it into "Holy symbol" with a note of "prayer beads) (gear". The bracket in the name moves into the description. */
+        const pn = String(nm).match(/^(.*?)\s*\(([^()]+)\)\s*$/), nm2 = pn ? pn[1] : nm, ef2 = pn ? (pn[2].charAt(0).toUpperCase() + pn[2].slice(1) + '.' + (ef ? ' ' + ef : '')) : ef;
+        return { item: itemLine({ name: nm2, stat: ef2 }, primal ? 'gear' : 'tech') + (qm ? ' ×' + qm[1] : ''), rarity: 'tech' }; } // the count goes last, so the pack stacks it ("Candle (gear) ×10")
       const w = bag('wondrous', 'uncommon');
       return w ? { item: itemLine(w, 'uncommon'), rarity: 'uncommon' } : { item: '', rarity: '' };
     };
@@ -2893,6 +2905,9 @@ function words(s, n) {
     }
     const rageMax = c => { const lv = lvOf(c); return lv >= 17 ? 6 : lv >= 12 ? 5 : lv >= 6 ? 4 : lv >= 3 ? 3 : 2; };
     const indulgeMax = c => { const lv = lvOf(c); return lv < 2 ? 0 : lv >= 17 ? 5 : lv >= 11 ? 4 : lv >= 5 ? 3 : 2; };
+    /* Claude Duet, 2026-12-22 (class balance, for Grok): the Gorger chapter's Fading rule. After a long rest a Gorger's Essence
+       becomes their proficiency bonus, so a Gorger starts the day able to Gorge or Surge. Before, Essence came only from Devour. */
+    for (const c of chars) if (isK(c, /gorger/i) && lvOf(c) >= 2) { const es = st.essence || (st.essence = {}); if (es[c.name] == null) es[c.name] = prof(lvOf(c)); }
     const essenceFor = cr => { const v = String(cr || '0').includes('/') ? 0.5 : +cr || 0; return v <= 0.5 ? 1 : v <= 4 ? 2 : v <= 10 ? 3 : 4; };
     function inspireDie(c) { const lv = lvOf(c); return lv >= 15 ? 12 : lv >= 10 ? 10 : lv >= 5 ? 8 : 6; }
     // The levelled spell a caster opens a fight with, on their first hit (or, for an area spell, instead of attacking).
@@ -2919,6 +2934,18 @@ function words(s, n) {
     // Claude (helper), 2026-12-12 (balance): a Warlock has only a few pact slots and no healing to save them for, so it may spend the last one.
     const canCast = c => slotsLeft(c) >= (isK(c, /warlock/i) ? 1 : 2) && !(st.combat && st.combat.fx && st.combat.fx[c.name + ':beast'] > 0); // Grok: no spells in beast form
     const spellDC = c => { const s = c.stats || {}; const k = String(c.cls || ''); const m = /wizard/i.test(k) ? s.int : /cleric|druid/i.test(k) ? s.wis : s.cha; return 8 + prof(lvOf(c)) + mod(m); };
+    /* Claude Duet, 2026-12-22 (playtest round 6): a Wizard, Fighter-less party with no healer and no potions was offered
+       "Help the wounded" every round, and picking it only said "Nobody in the party can heal." Offer it only when someone
+       can do something: a healing class still up, a carried healing item, an unused Second Wind, or a downed ally to stabilize. */
+    const canHelp = cs => {
+      const hurt = cs.filter(c => c.max && c.hp < c.max);
+      if (!hurt.length) return false;
+      if (hurt.some(c => c.hp <= 0)) return cs.some(c => c.hp > 0);
+      const up = cs.filter(c => c.hp > 0);
+      if (up.some(c => /cleric|druid|bard|paladin|artificer/i.test(String(c.cls || '')) || (/ranger/i.test(String(c.cls || '')) && (+c.level || 1) >= 2))) return true;
+      if (up.some(c => /(^|;\s*)(stim-pack|healing potion|potion of healing|blood clotting pills?|healing salve|herbal salve)\b/i.test(String(c.gear || '')))) return true;
+      return up.some(c => /fighter/i.test(String(c.cls || '')) && c.hp < c.max && !((st.combat || {}).wind || {})[c.name]);
+    };
     async function healTurn(force) { // force: { actor, target } when a companion runs to a downed hero
       const healL = [], healC = [];
       const cb = st.combat || {}; // Claude, 2026-12-12 (playtest): also works between fights, out at an area
@@ -3764,7 +3791,7 @@ function words(s, n) {
            a map area all got "The party holds at ..." back, word for word, every time. */
         const foesHere = (here.enemies || []).map(x => x.name).filter(Boolean);
         if (/\b(bind|bandage|tend|patch|first aid|heal|rest|camp|catch (?:our|my) breath)\b/.test(said)) {
-          if (/\b(rest|camp)\b/.test(said)) st.healUse = {}; // Claude, 2026-12-12 (playtest): healing uses come back on a rest
+          if (/\b(rest|camp)\b/.test(said)) { st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back on a rest (Claude Duet, 2026-12-22: and Gorger Essence fades back to the proficiency bonus)
           const back = chars.filter(c => c.max && c.hp > 0 && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)) }));
           return geoSay({ narration: back.length ? 'The party takes a short rest at ' + here.name + ' and binds its wounds. Everyone standing gets back about half of what they lost. This is not a safe place to sleep; ' + st.town.name + ' is.' : 'The party catches its breath at ' + here.name + '. Nobody standing needs patching up.', scene: here.name, summary: 'Short rest at ' + here.name + '.', options: areaOpts(here), changes: back });
         }
@@ -3936,7 +3963,12 @@ function words(s, n) {
       });
     }
 
-    if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r))) {
+    /* Claude Duet, 2026-12-22 (playtest round 6): with companions along, "Fall back" never broke off. The page rolls the
+       companions' attacks before the DM's turn, and any attack roll at all kept the fight going, so the party fought on
+       and the danger clock still counted a retreat. Only the leader's own attack or save keeps them in the fight now.
+       Also: the narration read st.combat.pack after st.combat was cleared, which threw. */
+    const fleeMe = actions[0] && actions[0].who;
+    if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r) && (!/^[^:]{1,40}: /.test(r) || (fleeMe && r.startsWith(fleeMe + ': '))))) {
       const gn = (st.combat.pack || []).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
       const fgeo = st.combat.geo;
       st.combat = null;
@@ -3944,7 +3976,7 @@ function words(s, n) {
       if (fgeo && st.geo) { st.geo.dest = null; st.phase = st.geo.at === 'town' ? 'town' : 'area'; }
       remember();
       return finishTable({
-        narration: 'You break off. ' + gone + ((st.combat.pack || []).length > 1 ? ' do not follow far.' : ' does not follow far.'), // Claude Duet, 2026-12-19: one foe "does"
+        narration: 'You break off. ' + gone + (gn.length > 1 ? ' do not follow far.' : ' does not follow far.'), // Claude Duet, 2026-12-19: one foe "does"
         scene: sceneName, summary: 'Fled a fight at ' + sceneName + '.',
         options: ['Catch your breath', 'Look for another way', 'Circle back'],
         endCombat: true, chars, hero, dive, watches
@@ -4528,7 +4560,7 @@ function words(s, n) {
         scene: sceneName,
         summary: words((dead ? 'Defeated ' : 'Fighting ') + ((pack[0] && (pack[0].base || pack[0].name)) || 'a foe') + ' at ' + sceneName, 24),
         hiddenMap: geoDrop ? { area: geoDrop.area, name: geoDrop.name, spots: geoDrop.spots.map(s => ({ id: s.id, name: s.name, dc: s.dc, check: s.check, done: false })) } : undefined,
-        options: dead ? (finale && st.town ? ['Return to ' + st.town.name, 'Search the bodies', 'Bind wounds'] : geoDrop ? ['Search the hidden map', 'Return to town', 'Bind wounds'] : geoPhase ? ['Search the bodies', 'Look at the local map', 'Bind wounds'] : ['Search the bodies', 'Press on', 'Bind wounds']) : ['Press the attack', 'Fall back', chars.some(c => c.max && c.hp < c.max) ? 'Help the wounded' : 'Protect an ally'], // Claude Duet, 2026-12-18 (playtest): no 'Help the wounded' when nobody is hurt
+        options: dead ? (finale && st.town ? ['Return to ' + st.town.name, 'Search the bodies', 'Bind wounds'] : geoDrop ? ['Search the hidden map', 'Return to town', 'Bind wounds'] : geoPhase ? ['Search the bodies', 'Look at the local map', 'Bind wounds'] : ['Search the bodies', 'Press on', 'Bind wounds']) : ['Press the attack', 'Fall back', canHelp(chars) ? 'Help the wounded' : 'Protect an ally'], // Claude Duet, 2026-12-18 (playtest): no 'Help the wounded' when nobody is hurt
         changes, loot, requests,
         xp: dead ? partyXP(pack, chars) : null,
         endCombat: dead,
@@ -4573,7 +4605,7 @@ function words(s, n) {
           narration: (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
-          options: ['Press the attack', 'Fall back', chars.some(c => c.max && c.hp < c.max) ? 'Help the wounded' : 'Protect an ally'], // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
+          options: ['Press the attack', 'Fall back', canHelp(chars) ? 'Help the wounded' : 'Protect an ally'], // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
           changes: svC.concat(rowC, healC),
           requests: again,
           positions: pos,
@@ -4672,7 +4704,7 @@ function words(s, n) {
     }
 
     if (/\b(rest|sleep|camp|bind|heal|tend)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: \b ("nearest", "interest")
-      if (/\b(rest|sleep|camp)\b/.test(said)) st.healUse = {}; // Claude, 2026-12-12 (playtest): healing uses come back on a rest
+      if (/\b(rest|sleep|camp)\b/.test(said)) { st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back on a rest (Claude Duet, 2026-12-22: and Gorger Essence fades back to the proficiency bonus)
       const changes = chars.filter(c => c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
       st.phase = '';
       remember();

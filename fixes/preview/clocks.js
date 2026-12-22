@@ -56,7 +56,9 @@
   }
 
   /* ---------- reading the DM's turns ---------- */
-  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
+  // Claude Duet, 2026-12-22 (playtest round 6): a bare "at dawn" or "next morning" in quest text ("You meet on the stair at dawn") passed a day
+  // and filled the danger clock. Now only waking, setting out or a new sentence that starts with the next morning counts.
+  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|(?:wake|wakes|woke|rise|rises|rose|set out|sets out|break camp|breaks camp|let out) at dawn|(?:^|[.!?]\s+)(?:the )?next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
   const CRIME = { steal: 1, con: 1, threat: 1, slander: 1, assault: 2, vandal: 2, arson: 2, sabotage: 2, betray: 2, kill: 3, slaver: 3 };
   let pend = null, fled = false, downSeen = new Set(), wasFight = false;
   function saw(o) {
@@ -65,6 +67,7 @@
     if (typeof o.narration === 'string' && REST.test(o.narration)) p.rest = true;
     if (o.deed && o.deed.kind && CRIME[o.deed.kind]) p.deeds.push(o.deed.kind);
     if (o.clock && o.clock.name) p.clocks.push(o.clock);
+    if (o.xp && o.xp.total) p.won = true; // Claude Duet, 2026-12-22 (playtest round 6): see the fall-back tick below
     pend = p; afterTurn();
   }
   const SPEC = /"achievement":null or \{[^}]*\},/;
@@ -128,7 +131,9 @@
         for (const c of list(g)) if (c.kind === 'wanted' && c.fill > 0 && c.fill < c.size) { c.fill--; changed = true; }
         g.clocks = list(g).filter(c => !(c.kind === 'wanted' && c.fill <= 0));
       }
-      if (fled) { fled = false; if (dc) say(tick(g, dc, 1, 'you fell back')); }
+      /* Claude Duet, 2026-12-22 (playtest round 6): "Fall back" filled a piece even when the companions killed the last foe that
+         same round, so a won fight counted as a retreat. A turn that ends the fight with XP is a win, not a retreat. */
+      if (fled) { fled = false; if (dc && !p.won) say(tick(g, dc, 1, 'you fell back')); }
       const f = (g.init || []).length > 0;
       if (!f && wasFight) downSeen = new Set();
       wasFight = f;
