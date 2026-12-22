@@ -143,7 +143,7 @@
     let el = document.getElementById('dnPill');
     if (!host || !active(g) || !g.wt) { if (el) el.remove(); return; }
     const w = g.wt, n = isNight(w.hour);
-    const html = `<button class="dnBtn${n ? ' dnNight' : ''}" data-dn="1">${n ? '🌙' : '☀️'} Day ${w.day} · ${hh(w.hour)} · ${ICON[w.weather] || ''} ${w.weather}</button>`;
+    const html = `<button class="dnBtn${n ? ' dnNight' : ''}" data-dn="1">${n ? '🌙' : '☀️'} Day ${w.day} · ${hh(w.hour)} · ${w.weather === 'clear' ? '' : (ICON[w.weather] || '') + ' '}${w.weather}</button>`;
     const before = document.getElementById('dkStrip') || document.getElementById('ckStrip') || host;
     if (!el || el.nextElementSibling !== before) { if (el) el.remove(); el = document.createElement('div'); el.id = 'dnPill'; before.parentNode.insertBefore(el, before); }
     if (el._h !== html) { el._h = html; el.innerHTML = html; }

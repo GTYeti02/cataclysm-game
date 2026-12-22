@@ -165,15 +165,17 @@
       for (const h of r.heroes || []) {
         if (!(h.ret || h.dead || (+h.lv || 1) >= 5)) continue;
         const k = h.n + '|' + h.cls; if (seen.has(k)) continue; seen.add(k);
-        out.push({ n: h.n, race: h.race || '', cls: h.cls || '', lv: +h.lv || 1, sk: (h.sk || []).slice(0, 2), sc: h.sc || [], how: h.ret ? 'retired' : h.dead ? 'fallen' : 'a hero of an earlier story', run: r.title || '', w: r.w });
+        out.push({ n: h.n, race: h.race || '', cls: h.cls || '', lv: +h.lv || 1, sk: ((h.sk || []).length ? h.sk : clsSkills(h.cls)).slice(0, 2), sc: h.sc || [], how: h.ret ? 'retired' : h.dead ? 'fallen' : 'a hero of an earlier story', run: r.title || '', w: r.w });
       }
     }
     return out.slice(0, 40);
   }
+  // older hero records have no skills saved: use what the class is known for
+  const CLSK = [[/fight|warrior|soldier|knight|blade/i, ['Athletics', 'Intimidation']], [/barbar|berserk/i, ['Athletics', 'Survival']], [/rogue|thief|assassin|shadow/i, ['Stealth', 'Sleight of Hand']], [/ranger|hunter|scout/i, ['Survival', 'Nature']], [/wizard|mage|scholar|artific|tinker|engineer/i, ['Arcana', 'Investigation']], [/cleric|priest|monk/i, ['Religion', 'Insight']], [/paladin/i, ['Athletics', 'Persuasion']], [/druid|shaman/i, ['Nature', 'Survival']], [/bard|face|streamer/i, ['Performance', 'Persuasion']], [/sorcer|warlock|witch/i, ['Arcana', 'Deception']]];
+  const clsSkills = cls => { for (const [re, sk] of CLSK) if (re.test(String(cls || ''))) return sk.slice(); return ['Insight', 'Perception']; };
   async function pickMentor(i) {
     const g = G(); if (!active(g)) return;
     const L = legends(g), m = L[i]; if (!m) return;
-    if (!m.sk.length) m.sk = ['Insight'];
     g.mentor = { n: m.n, race: m.race, cls: m.cls, lv: m.lv, sk: m.sk, how: m.how, run: m.run };
     try { await H().saveGame({ mentor: g.mentor }); } catch (e) {}
     try { await H().post('sys', '🎓 Mentor', `${m.n}, the ${m.how === 'retired' ? 'retired' : m.how === 'fallen' ? 'fallen' : 'legendary'} level ${m.lv} ${m.cls} from "${m.run}", watches over this party. Their lessons give everyone +1 on ${m.sk.join(' and ')} checks for this run.`); } catch (e) {}
@@ -199,7 +201,7 @@
       body = `<b>🎓 ${esc(m.n)}</b><p>The ${esc(m.how)} level ${m.lv} ${esc(m.race)} ${esc(m.cls)} from "${esc(m.run)}" is this party's mentor. Everyone gets +1 on ${esc(m.sk.join(' and '))} checks. A run keeps its mentor to the end.</p><div class="jrBtns"><button data-lg="close">Close</button></div>`;
     } else {
       const L = legends(g);
-      body = `<b>Choose a mentor</b><p>Heroes from your earlier runs who retired, fell, or reached level 5 can teach this party. Everyone gets +1 on the mentor's two best skills for the whole run. You pick once.</p><div class="lgList">${L.map((m, i) => `<button class="lgPick" data-lg="pick" data-i="${i}"><b>${esc(m.n)}</b> <span class="muted">${esc(m.race)} ${esc(m.cls)} · level ${m.lv} · ${esc(m.how)}</span><br><span class="muted">+1 ${esc((m.sk.length ? m.sk : ['Insight']).join(', +1 '))}${m.sc.length ? ' · ' + m.sc.length + ' scar' + (m.sc.length > 1 ? 's' : '') : ''}</span></button>`).join('')}</div><div class="jrBtns"><button data-lg="close">Not now</button></div>`;
+      body = `<b>Choose a mentor</b><p>Heroes from your earlier runs who retired, fell, or reached level 5 can teach this party. Everyone gets +1 on the mentor's two best skills for the whole run. You pick once.</p><div class="lgList">${L.map((m, i) => `<button class="lgPick" data-lg="pick" data-i="${i}"><b>${esc(m.n)}</b> <span class="muted">${esc(m.race)} ${esc(m.cls)} · level ${m.lv} · ${esc(m.how)}</span><br><span class="muted">+1 ${esc(m.sk.join(', +1 '))}${m.sc.length ? ' · ' + m.sc.length + ' scar' + (m.sc.length > 1 ? 's' : '') : ''}</span></button>`).join('')}</div><div class="jrBtns"><button data-lg="close">Not now</button></div>`;
     }
     el.innerHTML = `<div class="lgBox">${body}</div>`;
     document.body.appendChild(el);
