@@ -22,10 +22,10 @@
   function portrait(c) {
     return new Promise(res => {
       try {
-        const h = H(), px = h.pxCur ? h.pxCur(c) : h.pxOf(c);
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 36 52" width="360" height="520" shape-rendering="crispEdges">${h.pxSVG(px, 3)}</svg>`;
+        const h = H(), px = h.pxCur ? h.pxCur(c) : h.pxOf(c), url = h.pxURL && h.pxURL(px);
+        if (!url) return res(null);
         const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
-        im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        im.src = url;
       } catch (e) { res(null); }
     });
   }
@@ -50,7 +50,10 @@
     x.fillStyle = age.glow; x.font = '700 40px ' + fam; x.fillText('HERO OF THE CATACLYSM', Wd / 2, 130);
     const im = await portrait(c);
     x.imageSmoothingEnabled = false;
-    if (im) x.drawImage(im, Wd / 2 - 180, 160, 360, 520);
+    if (im) {
+      x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.ellipse(Wd / 2, 668, 130, 14, 0, 0, Math.PI * 2); x.fill();
+      x.drawImage(im, Wd / 2 - 168, 170, 336, 504);
+    }
     // name and class
     let y = 760;
     x.fillStyle = '#ffffff'; let ns = 84; x.font = '800 ' + ns + 'px ' + fam;
