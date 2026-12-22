@@ -36,7 +36,7 @@
     st.textContent = `:root{--rar0:light-dark(#6b7280,#9ca3af);--rar1:var(--ink);--rar2:light-dark(#15803d,#4ade80);--rar3:light-dark(#1d4ed8,#60a5fa);--rar4:light-dark(#7e22ce,#c084fc);--rar5:light-dark(#c2410c,#fb923c);--rar6:light-dark(#b91c1c,#f87171)}
 html.hc{--rar0:light-dark(#374151,#d1d5db);--rar2:light-dark(#14532d,#86efac);--rar3:light-dark(#1e3a8a,#93c5fd);--rar4:light-dark(#581c87,#d8b4fe);--rar5:light-dark(#7c2d12,#fdba74);--rar6:light-dark(#7f1d1d,#fca5a5)}
 .rar0{--rc:var(--rar0)}.rar1{--rc:var(--rar1)}.rar2{--rc:var(--rar2)}.rar3{--rc:var(--rar3)}.rar4{--rc:var(--rar4)}.rar5{--rc:var(--rar5)}.rar6{--rc:var(--rar6)}
-.invt.rar0 .invn{color:var(--rc);opacity:.85}
+.invt.rar0 .invn{color:var(--rc)}
 .invt.rar2,.invt.rar3,.invt.rar4,.invt.rar5,.invt.rar6{border-color:var(--rc);box-shadow:inset 0 -3px 0 var(--rc),0 0 10px -4px var(--rc)}
 .invt.rar2 .invn,.invt.rar3 .invn,.invt.rar4 .invn,.invt.rar5 .invn,.invt.rar6 .invn{color:var(--rc);font-weight:600}
 .invt.rar5{box-shadow:inset 0 -3px 0 var(--rc),0 0 12px -3px var(--rc)}

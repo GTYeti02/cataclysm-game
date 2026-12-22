@@ -193,7 +193,7 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
     if (!root || !el.contains(root) || key !== names) {
       el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gsch"><span class="gscl">⚔️ <span class="gsct"></span></span>${window.gocRows ? '<button data-rows="open" aria-label="Battle rows: who stands in front and what the foes will do" title="Battle rows">⇅</button>' : ''}<button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
       root = el.querySelector('.gsc'); key = names;
-      root.addEventListener('click', e => { if (e.target.closest('button')) return; if (big) skipBig(); if (root && root.classList.contains('walkin')) root.classList.remove('walkin'); });
+      root.addEventListener('click', e => { if (e.target.closest('button')) return; if (big) skipBig(); if (root && root.classList.contains('walkin')) { root.classList.remove('walkin'); walkUntil = 0; } });
       root.querySelector('.gscs.l').innerHTML = d.party.map(u => unitHTML(u, false, sizeFor(d.party.length, false))).join('');
       const fs = foeSizes(d.foes); root.querySelector('.gscs.r').innerHTML = d.foes.map((u, i) => unitHTML(u, true, fs[i])).join('');
       /* Claude Duet, 2026-12-22 (Jonathan: "walking in combat when the combat screen pops up"): the party walks in from the
@@ -202,7 +202,8 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
         walked[names] = 1; const r0 = root;
         r0.style.setProperty('--wd', (1.6 / spd()).toFixed(2) + 's');
         r0.querySelectorAll('.gscs').forEach(sd => [...sd.children].forEach((u, i) => u.style.setProperty('--wi', i)));
-        r0.classList.add('walkin'); setTimeout(() => r0.classList.remove('walkin'), (1900 + 120 * Math.max(d.party.length, d.foes.length)) / spd());
+        const wms = (1900 + 120 * Math.max(d.party.length, d.foes.length)) / spd(); walkUntil = Date.now() + wms - 300;
+        r0.classList.add('walkin'); setTimeout(() => r0.classList.remove('walkin'), wms);
       }
     }
     root.classList.toggle('mini', !!d.mini);
@@ -257,11 +258,11 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
   }
   /* The fight can end in the same update as its last blows. hold() keeps the scene up, marked "Battle over",
      until those blows have played, then hands the slot back (done() re-renders it). */
-  const walked = {};
+  const walked = {}; let walkUntil = 0;
   function hold(el, done) {
     try {
       if (!root || !el || !el.contains(root) || !last) return false;
-      const k = spd(), min = 1600 / k, cap = 9000 / k, since = Date.now() - fightAt;
+      const k = spd(), min = 1600 * slowOf(null) / k, cap = 24000 / k, since = Date.now() - fightAt; // Claude Duet, 2026-12-22: room for the longer animations and slow motion; it still closes as soon as the queue is empty
       if (since > cap || (since > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; return false; }
       const t = root.querySelector('.gsct'); if (t && t.textContent !== 'Battle over') t.textContent = 'Battle over';
       root.querySelectorAll('.gu.now').forEach(u => u.classList.remove('now'));
@@ -271,7 +272,7 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
   }
   /* the host says whether this game's fights use the scene (so app/fx.js keeps its pop-up away) */
   function owns() { try { return active() || !!(window.gocScene.on && window.gocScene.on()); } catch (e) { return false; } }
-  async function ready() { for (let i = 0; i < 10 && !active(); i++) await wait(100); return active(); }
+  async function ready() { for (let i = 0; i < 10 && !active(); i++) await wait(100); for (let i = 0; i < 40 && Date.now() < walkUntil; i++) await wait(100); return active(); }
   function active() { try { return !!(root && document.body.contains(root) && root.offsetParent !== null && document.visibilityState !== 'hidden'); } catch (e) { return false; } }
 
   /* ---------- reading the story for animations ----------
