@@ -505,8 +505,36 @@
    "text": "Every roll that is waiting now shows your chance of success beside the Roll button, like \"60% to hit\" or \"45% to succeed\", in green, amber or red. Hold or hover over it to see the numbers behind it. Advantage and disadvantage are counted."
   },
   {
+   "id": "2026-12-21-ch-01",
+   "text": "Checks now have more than pass or fail. Miss the DC by 1 or 2 and you still succeed, at a cost: a few hit points, or time on your adventure's danger clock. Beat it by 10 for a great success, miss by 10 for a bad failure. When your own hero fails a check, you can push it once: roll again, and the strain costs 1d4 hit points."
+  },
+  {
+   "id": "2026-12-21-sv-01",
+   "text": "Stress: brutal blows, a friend going down, bosses and a danger clock that fills all wear on your heroes. A won fight, a camp and above all a rest in town ease it. At 100 a hero hits the breaking point and comes out Shaken (-1 to checks) or, now and then, Steeled (+1), until a rest in town. 😰 on a hero's name means they're on edge; the Party tab shows each hero's stress."
+  },
+  {
+   "id": "2026-12-21-dk-01",
+   "text": "Dungeon Dive: light and food matter now. Each watch burns a torch, and with no light you're in the dark (-2 on checks). Each new floor everyone eats a day of rations, and a hero with nothing to eat goes Hungry (-1 on checks and more stress). A lantern lasts the whole Dive, and torches and rations can be crafted. 🔥 and 🍖 above your choices show what's left."
+  },
+  {
+   "id": "2026-12-21-jr-01",
+   "text": "Journeys: on every trip over the map your heroes take jobs. The 🧭 pathfinder keeps you from wrong turns that cost time, the 🏹 hunter brings back rations, and the 👁️ lookout spots trouble and keeps spirits up. Tap 🧭 Roles to choose who does what. Nights camped on the road bring a camp event: stories by the fire, a noise in the dark, a bad dream, a quiet night or a companion who opens up."
+  },
+  {
+   "id": "2026-12-21-dn-01",
+   "text": "Day, night and weather: time passes as you play, trips take their hours and a rest ends at 7 the next morning. At night, heroes without darkvision find it harder to spot things (-1 on Perception, Investigation and Survival), and so does everyone in fog or a storm. Each day brings weather that fits where you started, and a trip through a storm, blizzard, heat or dust adds stress. The ☀️/🌙 pill above your choices shows the day, hour and weather."
+  },
+  {
+   "id": "2026-12-21-lg-01",
+   "text": "Scars, seasons and legends: a hero who goes down and gets back up may keep a scar, +1 on one skill and -1 on another (3 at most). After six seasons on the road, or at level 10, heroes are Weathered: wiser, but stiffer. In town, a seasoned hero can retire from the Party tab and becomes a legend. In your next run, tap 🎓 Mentor to have a legend from an earlier run teach the party: +1 on their two best skills for the whole run. Your profile's Heroes tab shows scars, retired heroes and who can mentor."
+  },
+  {
    "id": "2026-12-22-bal-01",
    "text": "Gorgers are tougher, as the Gorger chapter says: a d12 hit die, and each day starts with Essence equal to your proficiency bonus, so you can Gorge or Surge before your first Devour."
+  },
+  {
+   "id": "2026-12-22-bal-02",
+   "text": "Casters get a fairer start. Bards fight with their rapier while they're healthy and fall back on Vicious Mockery when hurt. Wizards, Sorcerers and Bards at levels 1 to 4 who know Sleep cast it when two weak foes can be put to sleep; a sleeping foe loses its turns until a blow wakes it."
   }
  ]
 }

@@ -2265,7 +2265,12 @@ function words(s, n) {
   const CH = () => (typeof window !== 'undefined' && window.gocChoices) || null;
   const knowsSp = (c, sp) => { const C = CH(); return !C || C.knows(c, sp); };
   const pickedCantrip = c => { const C = CH(); return C ? C.atkCantrip(c) : ''; };
+  /* Claude Duet, 2026-12-22 (class balance, for Grok): a Bard is proficient with a rapier, and a 1d4 Vicious Mockery left a
+     level-1 Bard winning 23% of solo runs. A Bard above half hit points now fights with the blade (1d8 + Dex or Str); a hurt
+     Bard falls back on Vicious Mockery, whose disadvantage protects them. */
+  const bardSteel = c => !!c && /bard/i.test(String(c.cls || '')) && +c.max > 0 && +c.hp > +c.max / 2;
   function cantripOf(c) {
+    if (bardSteel(c)) return '';
     const pc = pickedCantrip(c); if (pc && /wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c || {}).cls || ''))) return pc;
     const k = String((c || {}).cls || '');
     return /wizard|sorcerer/i.test(k) ? 'Fire Bolt' : /warlock/i.test(k) ? 'Eldritch Blast' : /cleric/i.test(k) ? 'Sacred Flame' : /druid/i.test(k) ? 'Produce Flame' : /bard/i.test(k) ? 'Vicious Mockery' : ''; // Claude (helper), 2026-12-12: Bards mock
@@ -2292,6 +2297,7 @@ function words(s, n) {
        (Agonizing Blast). Class dice from the books: Sin Die (Sinful One), Maw Die (Gorger), Qi Die (Cultivator). */
     const tierN = lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
     /* Claude Duet, 2026-12-17: a picked attack cantrip sets the die (Ray of Frost d8, Poison Spray d12...). Eldritch Blast keeps its beams. */
+    if (/bard/i.test(cls) && bardSteel(c)) return '1d8' + sg(mod(Math.max(s.dex || 10, s.str || 10))); // Claude Duet, 2026-12-22: the blade while healthy
     const pc = /wizard|sorcerer|cleric|druid|warlock|bard/i.test(cls) ? pickedCantrip(c) : '', pcd = pc && CH().ATK[pc];
     if (pcd && pc !== 'Eldritch Blast' && !(pc === 'Vicious Mockery' && /bard/i.test(cls))) return tierN + pcd[0] + (/cleric/i.test(cls) && lv >= 8 ? sg(mod(s.wis)) : '');
     if (/wizard|sorcerer/i.test(cls)) return tierN + 'd10';
@@ -4105,6 +4111,22 @@ function words(s, n) {
           for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
           continue;
         }
+        /* Claude Duet, 2026-12-22 (class balance, for Grok): Sleep (1st level, 5e 2014). A level-1 Wizard spent one slot on Mage
+           Armor and kept the other for Shield, so it never cast a spell and won 42% of solo runs. Once a fight, at levels 1-4, a
+           Wizard, Sorcerer or Bard who knows Sleep and still has a slot casts it when two foes are weak enough to fall asleep: 5d8
+           (+2d8 a slot level above 1st), lowest current hit points first. A sleeping foe loses its attacks until a blow wakes it. */
+        if (lv <= 4 && isK(c, /wizard|sorcerer|bard/i) && knowsSp(c, 'Sleep') && !rnd[n + ':spell'] && !fx[n + ':sleep'] && slotsLeft(c) >= 1 && !(fx[n + ':beast'] > 0)) {
+          const awake = living().filter(m => !(fx.asleep || {})[m.name] && !/^SUB[^\n]*\b(undead|construct)/im.test(String(m.raw || ''))).sort((a, b) => a.hp - b.hp);
+          if (awake.length >= 2 && awake[0].hp + awake[1].hp <= (lv >= 3 ? 30 : 22)) { // two or more foes the average roll can put down
+            const sl = Math.min(lv >= 3 ? 2 : 1, 2);
+            rnd[n + ':spell'] = true; fx[n + ':sleep'] = true; spendSlot(c);
+            for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+            const pool = await dice(tools, (5 + 2 * (sl - 1)) + 'd8', n + ' Sleep');
+            let left = pool.total; const slept = [];
+            for (const m of awake) { if (m.hp > left) break; left -= m.hp; (fx.asleep || (fx.asleep = {}))[m.name] = true; slept.push(m.name); }
+            lines.push(n + ' casts Sleep (' + pool.total + ' hit points' + (slept.length ? '): ' + slept.join(', ') + (slept.length > 1 ? ' fall' : ' falls') + ' asleep.' : '): nobody nods off.'));
+          }
+        }
         // Claude (helper), 2026-12-12 (balance): a levelled spell once a round (was once a fight), keeping a slot in reserve.
         const sp = !rnd[n + ':spell'] && canCast(c) && bigSpell(c, living().length);
         if (sp && sp.area) {
@@ -4250,6 +4272,7 @@ function words(s, n) {
           }
           dmg.total += bonus;
           tgt.hp -= Math.max(1, dmg.total);
+          if ((fx.asleep || {})[tgt.name]) { delete fx.asleep[tgt.name]; if (tgt.hp > 0) bonusTxt += ' (' + tgt.name + ' wakes up)'; } // Claude Duet, 2026-12-22: Sleep
           /* Grok, 2026-12-12 (class powers): Monk Stunning Strike (5th level, 1 ki) and Cultivator Acupoint Strike (11th level,
              2 Qi; Qi here is the level per rest), once a turn on a hit: a Constitution save or the foe is stunned and loses its
              next attacks. Monk DC 8 + proficiency + Wisdom; cultivation DC 8 + proficiency + Constitution. */
@@ -4274,7 +4297,7 @@ function words(s, n) {
              disadvantage on its next attack; Dissonant Whispers sends it fleeing, so it loses its attacks this round. */
           if (c && isK(c, /bard/i) && tgt.hp > 0) {
             if (useSp && /dissonant/i.test(useSp.name)) { (rnd.fled || (rnd.fled = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' flees in terror)'; }
-            else if (!useSp) { (rnd.mocked || (rnd.mocked = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' has disadvantage on its next attack)'; }
+            else if (!useSp && /mockery/i.test(spellName || '')) { (rnd.mocked || (rnd.mocked = {}))[tgt.name] = true; bonusTxt += ' (' + tgt.name + ' has disadvantage on its next attack)'; }
           }
           const spell = spellName;
           lines.push((spell ? r.who + "'s " + spell : r.who) + (isCrit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
@@ -4292,6 +4315,7 @@ function words(s, n) {
         for (const m of living) {
           if (!pos[m.name]) pos[m.name] = [7, 2];
           if ((rnd.stunned || {})[m.name]) { lines.push(m.name + ' is stunned and loses its attacks.'); continue; } // Grok, 2026-12-12 (class powers)
+          if ((fx.asleep || {})[m.name]) { lines.push(m.name + ' is asleep.'); continue; } // Claude Duet, 2026-12-22: Sleep
           if ((rnd.fled || {})[m.name]) { lines.push(m.name + ' scrambles away and loses its attacks.'); continue; } // Claude (helper), 2026-12-12
           const swings = Math.max(1, m.attacks || 1);
           for (let i = 0; i < swings; i++) {

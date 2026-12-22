@@ -400,7 +400,7 @@ button.gsl:hover{border-color:var(--acc)}
 </div>
 <div id="modal"></div>
 <script src="settings.js?v=5c585292"></script><script src="choices.js?v=a1d1f47d"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
-<script src="tabledm.js?v=7a414c2e"></script>
+<script src="tabledm.js?v=7d1991d1"></script>
 <script src="rows.js?v=88c14446"></script><!-- Claude Duet, 2026-12-21: front and back rows in fights, and what each foe will do next -->
 <script src="starts.js?v=c846e093"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
@@ -411,11 +411,17 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="sound.js?v=c50ca207"></script><!-- Claude Duet, 2026-12-21: music and sound effects, made in code (app/SOUND_SOURCES.md) -->
 <script src="craft.js?v=545eaacb"></script>
 <script src="clocks.js?v=bf89783f"></script><!-- Claude Duet, 2026-12-21: danger clocks -->
+<script src="checks.js?v=833e49a2"></script><!-- Claude Duet, 2026-12-21: success at a cost, critical results, push a roll -->
+<script src="stress.js?v=99d993eb"></script><!-- Claude Duet, 2026-12-21: stress and breaking points -->
+<script src="divekit.js?v=fc9eeb09"></script><!-- Claude Duet, 2026-12-21: light and food in the Dungeon Dive -->
+<script src="journey.js?v=9839bba6"></script><!-- Claude Duet, 2026-12-21: journey roles and camp nights -->
+<script src="daynight.js?v=12db89a6"></script><!-- Claude Duet, 2026-12-21: day, night and weather -->
+<script src="legacy.js?v=1aef22a7"></script><!-- Claude Duet, 2026-12-21: scars, aging and legacy heroes -->
 <script src="fusion.js?v=6d3f184b"></script><!-- Claude Duet, 2026-12-20: skill fusion and techniques -->
 <script src="gather.js?v=9cb4b8df"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
 <script src="worldmap.js?v=2e1fed64"></script><!-- Claude Duet, 2026-12-17: world map with fog of war -->
 <script src="quests.js?v=e7165fdf"></script><!-- Claude Duet, 2026-12-21: quests, the Quests tab and quest map markers -->
-<script src="profile.js?v=2ac092cf"></script><!-- Claude Duet, 2026-12-18: player profile, avatar and player achievements -->
+<script src="profile.js?v=b439be08"></script><!-- Claude Duet, 2026-12-18: player profile, avatar and player achievements -->
 <script src="coach.js?v=c4af80d9"></script><!-- Claude Duet, 2026-12-21: first-session coach -->
 <script src="front.js?v=adcbb057"></script><!-- Claude Duet, 2026-12-22: the front door (Play now, modes open after the first run) -->
 <script src="share.js?v=ab3ad895"></script><!-- Claude Duet, 2026-12-22: share cards for inventions -->
@@ -592,16 +598,19 @@ async function diceMine(label,r){try{if(!window.gocDice||gocDice.speed()==='skip
   const c=g.chars.filter(c=>c.ctrl===S.uid&&c.name&&L.startsWith(c.name)).sort((a,b)=>b.name.length-a.name.length)[0];if(!c)return;const ds=diceOf(r&&r.detail);if(!ds.length)return;
   const what=L.slice(c.name.length).replace(/^(?:'s|’s)?[\s:]*/,'').trim(),one=ds.length===1&&ds[0].f===20,ds20=one&&/death sav/i.test(what),v=one?ds[0].v:0;
   await diceShow(c,{who:c.name,what,dice:ds,keep:one?v:undefined,total:r.total,showNums:true,speed:diceFast(),word:ds20?(v===20?'Back on their feet!':v===1?'Two failures':r.total>=10?'Holds on':'Slips toward death'):''})}catch(e){}}
-async function doRoll(p,adv,show){const c=G().chars.find(c=>c.name===p.who);const m=c?rollMod(c,p.roll):0;let a=d(20),b=adv?d(20):null;const nat=adv==='adv'?Math.max(a,b):adv==='dis'?Math.min(a,b):a;
-  const tot=nat+m,isAtk=/attack|to hit|strike/i.test(p.roll||'');const ok=p.dc?(isAtk?(nat===20?' — critical hit!':nat===1?' — miss (natural 1)':tot>=p.dc?' — hit':' — miss'):(tot>=p.dc?' — success':' — failure')):'';
+async function doRoll(p,adv,show){const c=G().chars.find(c=>c.name===p.who);let m=c?rollMod(c,p.roll):0;let a=d(20),b=adv?d(20):null;let nat=adv==='adv'?Math.max(a,b):adv==='dis'?Math.min(a,b):a;
+  /* Claude Duet, 2026-12-21 (checks): success at a cost, critical success and failure on checks, the +2 edge and pushing a failed check live in app/checks.js */try{if(window.gocChecks)m+=gocChecks.edge(p,c)}catch(e){}
+  let tot=nat+m;const isAtk=/attack|to hit|strike/i.test(p.roll||'');let ok=p.dc?(isAtk?(nat===20?' — critical hit!':nat===1?' — miss (natural 1)':tot>=p.dc?' — hit':' — miss'):(tot>=p.dc?' — success':' — failure')):'';try{if(window.gocChecks)ok=gocChecks.grade(p,c,nat,tot,isAtk)||ok}catch(e){}
   /* Claude Duet, 2026-12-15 (Jonathan: "the character's hand shaking the die, throwing it into a tray that changes based on the setting"): app/dice.js plays the throw before the result is posted. show is true for a tap on Roll, 'auto' when battle speed 2x/4x pressed it. */
   if(show&&window.gocDice){try{let skin='#c68642',hand;try{const q=pxOf(c);skin=q.skin||skin;hand=pxHandOf(q)}catch(e){}const g=G(),w=ok.replace(/^ — /,''),ds=/death sav/i.test(p.roll||'');let sp=gocDice.speed();if(show==='auto'&&sp!=='skip'){const bs=+(window.gocSpeed&&window.gocSpeed())||1;sp=String(Math.max(+sp||1,bs>=4?4:bs>=2?2:1))}
     await gocDice.roll({who:p.who,what:p.roll,dice:b!==null?[a,b]:[a],keep:nat,adv:b!==null?adv:'',total:tot,showNums:!storyOn(),skin,hand,sleeve:g.world==='T'?'#3a4a5e':g.world==='P'?'#6b2a2a':'#5b4a3a',setting:gocDice.settingOf(g),speed:sp,
-      word:ds?(nat===20?'Back on their feet!':nat===1?'Two failures':tot>=10?'Holds on':'Slips toward death'):w==='critical hit!'?'Critical hit!':/^miss/.test(w)?'Miss':w==='hit'?'Hit!':w==='success'?'Success!':w==='failure'?'Failure':''})}catch(e){}}
+      word:ds?(nat===20?'Back on their feet!':nat===1?'Two failures':tot>=10?'Holds on':'Slips toward death'):w==='critical hit!'?'Critical hit!':/^miss/.test(w)?'Miss':w==='hit'?'Hit!':w==='success'?'Success!':w==='failure'?'Failure':(window.gocChecks&&gocChecks.WORD[w])||''})}catch(e){}}
+  try{if(window.gocChecks){const q=await gocChecks.push(p,c,{nat,tot,m,ok,isAtk,show});if(q){a=q.nat;b=null;nat=q.nat;tot=q.tot;ok=q.ok}}}catch(e){}/* Claude Duet, 2026-12-21 (checks) */
   await post('roll',p.who,`${p.roll}: ${tot} (d20 ${b!==null?a+'/'+b+' '+(adv==='adv'?'advantage':'disadvantage'):nat} ${sg(m)})${p.dc?(isAtk?' vs AC ':' vs DC ')+p.dc:''}${ok}`);
+  try{if(window.gocChecks)await gocChecks.after(p,c,ok)}catch(e){}/* Claude Duet, 2026-12-21 (checks) */
   let rest=(G().pending||[]).filter(q=>q.id!==p.id);
   /* Claude Duet, 2026-12-14 (Jonathan's Dive game): the DM asked for a Medicine check and a death save in the same turn, Seven's Medicine succeeded and Yeti still rolled the death save and failed it. A stabilized hero makes no more death saves, so a successful Medicine check on a downed hero drops that hero's waiting death save. */
-  if((ok===' — success'||(!p.dc&&tot>=10))&&/medicine|stabili[sz]e/i.test((p.roll||'')+' '+(p.reason||''))){const ds=rest.filter(q=>/death sav/i.test(q.roll||''));const down=(G().chars||[]).filter(c=>c.hp<=0&&ds.some(q=>q.who===c.name));const named=down.filter(c=>(p.reason||'').includes(c.name));const tgt=named.length?named:down.length===1?down:[];
+  if((/success/.test(ok)||(!p.dc&&tot>=10))&&/medicine|stabili[sz]e/i.test((p.roll||'')+' '+(p.reason||''))){const ds=rest.filter(q=>/death sav/i.test(q.roll||''));const down=(G().chars||[]).filter(c=>c.hp<=0&&ds.some(q=>q.who===c.name));const named=down.filter(c=>(p.reason||'').includes(c.name));const tgt=named.length?named:down.length===1?down:[];
     if(tgt.length){rest=rest.filter(q=>!(/death sav/i.test(q.roll||'')&&tgt.some(c=>c.name===q.who)));await post('sys','',tgt.map(c=>c.name).join(' and ')+(tgt.length>1?' are':' is')+' stable now, so no death save is needed.')}}
   await saveGame({pending:rest});return rest}
 async function autoRollAI(){let rest=G().pending||[],any=false;for(const p of [...rest]){const c=G().chars.find(c=>c.name===p.who);if(c&&c.ctrl==='ai'){rest=await doRoll(p);any=true}}return any&&!rest.length}
@@ -745,8 +754,8 @@ function undice(t){return String(t||'').replace(/\b([A-Z][\w'’ -]{0,40}?) roll
 function storySay(t){const sents=undice(t).split(/(?<=[.!?])\s+(?=[A-Z0-9"“'])/);let fight=0;const out=sents.map(s=>{let m=s.match(/^([A-Z][\w'’ -]{0,40}?) hits ([A-Z][\w'’ -]{0,40}?)( for \d+)?(,[^.]*)?\.$/);if(m){fight=1;const n=(m[3]?m[3]+' damage':'')+(m[4]||'');return STV[/['’]s /.test(m[1])?0:stH(s)%STV.length](m[1],m[2],n)}
   m=s.match(/^([A-Z][\w'’ -]{0,40}?) misses ([A-Z][\w'’ -]{0,40}?)\.$/);if(m){fight=1;return STM[/['’]s /.test(m[1])?0:stH(s)%STM.length](m[1],m[2])}
   if(/\b(lands a critical hit on|strikes|hits) .+ for \d+/.test(s)){fight=1;return s.replace(/\bfor (\d+)(?! damage)/,'for $1 damage')}if(/\b(misses|drops\.|is still standing|falls|is down|death save)\b/.test(s))fight=1;return s});return out.join(fight?'\n':' ')}
-function storyRoll(e){const t=String(e.text||''),w=e.who||'';if(!w||/^(DM|DM rolls|Faction rolls|Initiative|🎲)/.test(w))return null;const m=t.match(/^([^:]{1,60}):.*—\s*(success|failure|critical hit!|hit|miss(?: \(natural 1\))?)\s*$/);if(!m)return null;if(/hit|miss/.test(m[2]))return null;const what=m[1].trim(),ok=m[2]==='success';
-  if(/death save/i.test(what))return ok?`${w} clings on and fights to stay alive.`:`${w} slips further toward death.`;return `${w}${/^[a-z]/.test(what)?' tries':"'s"} ${what} ${/^[a-z]/.test(what)?(ok?'and succeeds':'and fails'):(ok?'succeeds':'fails')}.`}
+function storyRoll(e){const t=String(e.text||''),w=e.who||'';if(!w||/^(DM|DM rolls|Faction rolls|Initiative|🎲)/.test(w))return null;const m=t.match(/^([^:]{1,60}):.*—\s*(critical success|success at a cost|success|critical failure|failure|critical hit!|hit|miss(?: \(natural 1\))?)\s*$/);if(!m)return null;if(/hit|miss/.test(m[2]))return null;const what=m[1].trim(),ok=/success/.test(m[2]);/* Claude Duet, 2026-12-21 (checks): new result words */
+  if(/death save/i.test(what))return ok?`${w} clings on and fights to stay alive.`:`${w} slips further toward death.`;const how=m[2]==='success at a cost'?', at a cost':m[2]==='critical success'?' brilliantly':m[2]==='critical failure'?' badly':'';return `${w}${/^[a-z]/.test(what)?' tries':"'s"} ${what} ${/^[a-z]/.test(what)?(ok?'and succeeds':'and fails'):(ok?'succeeds':'fails')}${how}.`}
 function storyEntries(){if(!storyOn())return S.log.filter(e=>e.k!=='ooc');const out=[];for(const e of S.log){if(e.k==='ooc')continue;if(e.k==='roll'){const t=storyRoll(e);if(t)out.push({k:'sys story',who:'',text:t});continue}if(e.k==='dm')out.push(Object.assign({},e,{text:storySay(e.text)}));else out.push(e)}return out}
 function renderLog(){const el=$('#log');if(!el)return;const box=el.closest('.pb');const wasEnd=!box||box.scrollHeight-box.scrollTop-box.clientHeight<80||!S.logSeen;
   el.innerHTML=(S.log.length?'':'<div class="e sys">The story has not started. Write an opening action, or ask the DM to begin.</div>')+storyEntries().map(e=>`<div class="e ${esc(e.k)}">${/^sys/.test(e.k)?'':`<span class="w">${esc(e.k==='dm'?'Dungeon Master':e.k==='ach'?(W[G().world].voice.replace(/^the /,'The ')+' · '+e.who):e.who)}</span>`}${esc(e.text)}</div>`).join('')+(S.busy?'<div class="e sys think">The table is thinking…</div>':'')+(S.flash?`<div class="e sys">${esc(S.flash)}</div>`:'');
