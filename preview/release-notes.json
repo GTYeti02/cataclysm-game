@@ -1,10 +1,6 @@
 {
  "notes": [
   {
-   "id": "2026-12-22-art-06",
-   "text": "Changing your look on a phone keeps your hero in view at the top while you scroll the options, and the colour picker folds away when you change something else."
-  },
-  {
    "id": "2026-12-10-01",
    "text": "Android and Samsung phones: an Install app button, setup tips for your phone, and the Back button steps back inside the game."
   },
@@ -615,6 +611,14 @@
   {
    "id": "2026-12-22-bal-03",
    "text": "Healers look after themselves: a Cleric, Druid or Bard who knows Healing Word and drops to half health or less casts it on themself as a bonus action, and still attacks that turn."
+  },
+  {
+   "id": "2026-12-22-art-06",
+   "text": "Changing your look on a phone keeps your hero in view at the top while you scroll the options, and the colour picker folds away when you change something else."
+  },
+  {
+   "id": "2026-12-22-art-07",
+   "text": "Loot you find now pops up in its rarity colour for a moment, and a legendary or god-made drop gets its own banner with sparks. Tap it to dismiss it, and it stays quiet when animations are off. Quivers and backpacks read more clearly on your hero, and the Dungeon Master's description of your hero now mentions facial hair, headwear and what's on their back."
   }
  ]
 }
