@@ -86,9 +86,16 @@
     x.fillStyle = t[1]; x.fillRect(120, Ht - 250, Wd - 240, 3);
     x.fillStyle = '#ffffff'; x.font = '700 40px ' + fam;
     const tag = o.tag || tagOf();
-    x.fillText(tag ? 'Invented by ' + tag : 'Invented by ' + (o.hero || 'a hero'), Wd / 2, Ht - 190);
+    const by = tag ? 'Invented by ' + tag : 'Invented by ' + (o.hero || 'a hero');
+    const sub = [tag && o.hero ? o.hero : '', age.name].filter(Boolean).join(' · ');
+    // Claude Duet, 2026-12-22 (polish): the hero's pixel portrait beside the credit, the text moved over to keep the pair centred
+    const pim = o.px ? await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = o.px; }) : null;
+    const tw = Math.max(x.measureText(by).width, (x.font = '400 32px ' + fam, x.measureText(sub).width)); x.font = '700 40px ' + fam;
+    const pw = pim ? 72 : 0, gap = pim ? 24 : 0, cx = Wd / 2 + (pw + gap) / 2;
+    if (pim) { x.imageSmoothingEnabled = false; x.drawImage(pim, cx - tw / 2 - gap - pw, Ht - 236, pw, 108); }
+    x.fillText(by, cx, Ht - 190);
     x.fillStyle = '#cbd5e1'; x.font = '400 32px ' + fam;
-    x.fillText([tag && o.hero ? o.hero : '', age.name].filter(Boolean).join(' · '), Wd / 2, Ht - 142);
+    x.fillText(sub, cx, Ht - 142);
     x.fillStyle = age.glow; x.font = '800 38px ' + fam; x.fillText('GOD OF THE CATACLYSM', Wd / 2, Ht - 84);
     return cv;
   }
@@ -116,7 +123,8 @@
     const g = G(); if (!g) return null;
     const c = (g.chars || []).find(h => h.id === heroId) || (g.chars || []).find(h => h.craft && h.craft.combos && h.craft.combos[sig]);
     const r = c && c.craft && c.craft.combos && c.craft.combos[sig]; if (!r) return null;
-    return { name: r.name, note: r.note, tier: r.tier, mats: r.mats, hero: c.name, world: g.world };
+    let px = null; try { px = H().pxURL && H().pxOf ? H().pxURL(H().pxOf(c)) : null; } catch (e) {}   // the hero's pixel portrait (a PNG data URL)
+    return { name: r.name, note: r.note, tier: r.tier, mats: r.mats, hero: c.name, world: g.world, px };
   }
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-shcard],[data-sh]'); if (!t) return;
