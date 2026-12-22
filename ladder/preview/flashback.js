@@ -135,7 +135,7 @@
 #fbPop .fbBox{width:min(460px,94vw);max-height:84vh;overflow:auto;margin:0 0 8vh;padding:14px 16px;border-radius:14px;background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#999);box-shadow:0 8px 30px rgba(0,0,0,.3)}
 #fbPop p{font-size:13.5px;margin:6px 0 10px}.fbRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:13.5px}.fbRow select{min-height:36px;max-width:60%}
 .fbCol{flex-direction:column;align-items:stretch}.fbCol input{min-height:38px;font-size:14px}.fbKinds{display:flex;flex-direction:column;gap:6px}
-.fbKind{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;padding:6px 8px;border:1px solid var(--line,#ccd);border-radius:10px}.fbKind input{margin-top:4px}
+.fbKind{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;padding:6px 8px;border:1px solid var(--line,#ccd);border-radius:10px}.fbKind input{flex:none;width:auto;min-width:0;margin-top:4px}
 .fbBtns{display:flex;gap:8px;margin-top:10px}.fbBtns button{min-height:40px;padding:6px 14px}#fbChip:disabled{opacity:.5}`;
   (document.head || document.documentElement).appendChild(css);
 
