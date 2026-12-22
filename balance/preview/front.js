@@ -67,6 +67,18 @@
   }
   setInterval(drive, 500);
 
+  /* Claude Duet, 2026-12-22 (polish): tell the player the moment the quick run opens everything (Floor 2 reached or
+     the hero falls), in the game itself, instead of only on the next visit to the Home menu. */
+  setInterval(() => {
+    const s = st(); if (!s.quick || s.open) return;
+    const g = G(); if (!g || g.id !== s.quick) return;
+    const why = runOver(s); if (!why) return;
+    put({ open: 1, why, told: 1 });
+    const msg = why === 'fell' ? '🔓 Every mode is open now. Build your own hero, try Party or World mode, or visit the Machine Age from the Home menu.'
+      : '🔓 Floor 2! Every mode is open now: build your own hero, try Party or World mode, or visit the Machine Age from the Home menu.';
+    try { if (H().note) H().note(msg); } catch (e) {}
+  }, 3000);
+
   async function play(btn) {
     const run = H().quickRun; if (!run) return;
     if (btn) { btn.disabled = true; const md = btn.querySelector('.md'); if (md) md.textContent = 'Getting your hero ready…'; }

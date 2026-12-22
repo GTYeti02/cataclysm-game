@@ -212,6 +212,7 @@
     }).catch(() => {});
   }
   try { W.addEventListener('goc:recipe', e => { const d = (e && e.detail) || {}; recordRecipe(d.name, d); }); } catch (e) {}
+  try { W.addEventListener('goc:fusion', () => { load().then(() => { check(false); save(); }).catch(() => {}); }); } catch (e) {} // Claude Duet, 2026-12-22: fusion achievements unlock when found
 
   /* ---------- totals over every run ---------- */
   function totals(p) {
@@ -233,6 +234,7 @@
     }
     { const cx = codexAll(p); T.kinds_slain = Object.keys(cx.mon).length; T.recipes = Object.keys(cx.rec).length; }
     T.combos = Object.keys(T.wm).length; T.kinds = Object.keys(T.kind).length;
+    { const F = Object.values(p.fu || {}); T.fus = F.length; T.fusS = F.filter(e => e && e.spell).length; T.fusL = new Set(F.filter(e => e && e.legend).map(e => e.n)).size; T.fusT = F.reduce((x, e) => Math.max(x, +(e && e.tier) || 0), 0); } // Claude Duet, 2026-12-22: fusion achievements
     T.tut = !!p.tut; T.avatar = !!p.av;
     return T;
   }
@@ -305,7 +307,54 @@
     ['cx10', '📖', 'Field Notes', 'Slay 10 different kinds of monster.', 'Codex', T => [Math.min(T.kinds_slain, 10), 10]],
     ['cx50', '📚', 'Bestiary', 'Slay 50 different kinds of monster.', 'Codex', T => [Math.min(T.kinds_slain, 50), 50]],
     ['rec10', '📜', 'Recipe Card', 'Make or learn 10 recipes.', 'Codex', T => [Math.min(T.recipes, 10), 10]],
-    ['rec50', '🗒️', 'Cookbook of the Cataclysm', 'Make or learn 50 recipes.', 'Codex', T => [Math.min(T.recipes, 50), 50]]
+    ['rec50', '🗒️', 'Cookbook of the Cataclysm', 'Make or learn 50 recipes.', 'Codex', T => [Math.min(T.recipes, 50), 50]],
+    /* Claude Duet, 2026-12-22 (more content, batch 1): more tiers on stats the game already keeps, and a Fusions group */
+    ['ages10', '🌓', 'Twice-Told Legend', 'Take a hero to level 10 in both ages.', 'Stories', T => [(T.lvW.T >= 10 ? 1 : 0) + (T.lvW.P >= 10 ? 1 : 0), 2]],
+    ['expl30', '🛰️', 'Nothing Left Unmapped', 'Explore 30 places across both ages.', 'Stories', T => [Math.min(T.seenW.T + T.seenW.P, 30), 30]],
+    ['dive9both', '🗼', 'Both Summits', 'Reach floor 9 of the Dive in both ages.', 'Modes', T => [(T.floorW.T >= 9 ? 1 : 0) + (T.floorW.P >= 9 ? 1 : 0), 2]],
+    ['fb10', '🎬', 'Encore', 'Defeat 10 Dive floor bosses.', 'Modes', T => [Math.min(T.fbW.T + T.fbW.P, 10), 10]],
+    ['asc10', '🌄', 'Ascended Twice Over', 'Take a hero to level 10 in an Ascension run in both ages.', 'Modes', T => [((T.lvWM['T|ASC'] || 0) >= 10 ? 1 : 0) + ((T.lvWM['P|ASC'] || 0) >= 10 ? 1 : 0), 2]],
+    ['lv15', '💫', 'Paragon', 'Take a hero to level 15.', 'Heroes', T => [Math.min(T.lv, 15), 15]],
+    ['hach50', '🏅', 'Living Legend', 'Your heroes earn 50 achievements in their stories.', 'Heroes', T => [Math.min(T.hach, 50), 50]],
+    ['hach150', '🏆', 'Song of the Ages', 'Your heroes earn 150 achievements in their stories.', 'Heroes', T => [Math.min(T.hach, 150), 150]],
+    ['down10', '🩼', 'Still Standing', 'Your heroes drop to 0 hit points 10 times and get back up.', 'Heroes', T => [Math.min(T.downs, 10), 10]],
+    ['dead5', '⚱️', 'Hall of the Fallen', 'Lose 5 heroes for good.', 'Heroes', T => [Math.min(T.heroDead + T.deaths, 5), 5]],
+    ['win100', '🛡️', 'Centurion', 'Win 100 fights.', 'Battle', T => [Math.min(T.fights, 100), 100]],
+    ['win250', '🏛️', 'Undying Legion', 'Win 250 fights.', 'Battle', T => [Math.min(T.fights, 250), 250]],
+    ['foe1k', '🌋', 'Extinction Event', 'Defeat 1,000 foes.', 'Battle', T => [Math.min(T.foes, 1000), 1000]],
+    ['dmg5k', '🪨', 'Unbreakable', 'Your parties take 5,000 damage and keep going.', 'Battle', T => [Math.min(T.dmg, 5000), 5000]],
+    ['heal2k', '💚', 'Field Surgeon', 'Heal 2,000 hit points.', 'Battle', T => [Math.min(T.heal, 2000), 2000]],
+    ['heal10k', '🌿', 'Saint of the Ash', 'Heal 10,000 hit points.', 'Battle', T => [Math.min(T.heal, 10000), 10000]],
+    ['god3', '🌩️', 'Pantheon Breaker', 'Defeat 3 gods in battle.', 'Battle', T => [Math.min(T.gods, 3), 3]],
+    ['god10', '🔱', 'Twilight of the Gods', 'Defeat 10 gods in battle.', 'Battle', T => [Math.min(T.gods, 10), 10]],
+    ['star3', '🌒', 'Again, and Again', 'Defeat the Star-Eater 3 times.', 'Battle', T => [Math.min(T.star, 3), 3]],
+    ['loot250', '🪙', 'Scrap Baron', 'Find 250 pieces of loot.', 'Loot and crafting', T => [Math.min(T.loot, 250), 250]],
+    ['craft10', '🔨', 'Apprentice of the Bench', 'Craft 10 items.', 'Loot and crafting', T => [Math.min(T.crafted, 10), 10]],
+    ['craft150', '🏭', 'Forge-Born', 'Craft 150 items.', 'Loot and crafting', T => [Math.min(T.crafted, 150), 150]],
+    ['craft500', '♨️', 'Thousand Hammers', 'Craft 500 items.', 'Loot and crafting', T => [Math.min(T.crafted, 500), 500]],
+    ['clv10', '🧰', 'Journeyman Crafter', 'Raise a hero\'s crafting to level 10.', 'Loot and crafting', T => [Math.min(T.clv, 10), 10]],
+    ['clv20', '💎', 'Grandmaster of the Bench', 'Raise a hero\'s crafting to level 20.', 'Loot and crafting', T => [Math.min(T.clv, 20), 20]],
+    ['map10', '📍', 'Atlas of the Lost', 'Hold 10 hidden maps.', 'Loot and crafting', T => [Math.min(T.maps, 10), 10]],
+    ['cx25', '📓', 'Hunter\'s Ledger', 'Slay 25 different kinds of monster.', 'Codex', T => [Math.min(T.kinds_slain, 25), 25]],
+    ['cx100', '🦕', 'Keeper of the Bestiary', 'Slay 100 different kinds of monster.', 'Codex', T => [Math.min(T.kinds_slain, 100), 100]],
+    ['rec25', '🍲', 'Recipe Box', 'Make or learn 25 recipes.', 'Codex', T => [Math.min(T.recipes, 25), 25]],
+    ['rec100', '📕', 'Grand Grimoire', 'Make or learn 100 recipes.', 'Codex', T => [Math.min(T.recipes, 100), 100]],
+    ['fu1', '✨', 'Two Become One', 'Fuse your first technique or spell.', 'Fusions', T => [Math.min(T.fus, 1), 1]],
+    ['fu10', '🧬', 'Weaver of Arts', 'Find 10 different fusions.', 'Fusions', T => [Math.min(T.fus, 10), 10]],
+    ['fu30', '🌀', 'Living Library', 'Find 30 different fusions.', 'Fusions', T => [Math.min(T.fus, 30), 30]],
+    ['fuS1', '🔮', 'Spellweaver', 'Fuse two spells into one.', 'Fusions', T => [Math.min(T.fusS, 1), 1]],
+    ['fuS10', '🌌', 'Loom of Stars', 'Find 10 different fused spells.', 'Fusions', T => [Math.min(T.fusS, 10), 10]],
+    ['fuL1', '🌟', 'The Old Pairing', 'Find one of the known legendary pairings.', 'Fusions', T => [Math.min(T.fusL, 1), 1]],
+    ['fuL10', '📿', 'Keeper of Pairings', 'Find 10 of the known legendary pairings.', 'Fusions', T => [Math.min(T.fusL, 10), 10]],
+    ['fuT3', '🔺', 'Third Form', 'Make a fusion of a fusion (tier 3 or higher).', 'Fusions', T => [Math.min(T.fusT, 3), 3]],
+    ['rule50', '🏛️', 'Throne of Judgment', 'Rule on 50 judgments in God mode.', 'God mode', T => [Math.min(T.rulings, 50), 50]],
+    ['pow50', '☄️', 'Wrath and Mercy', 'Use your powers 50 times in God mode.', 'God mode', T => [Math.min(T.powers, 50), 50]],
+    ['major25', '🖋️', 'Chronicler of Ages', 'See 25 major moments in your worlds.', 'God mode', T => [Math.min(T.majors, 25), 25]],
+    ['worlds10', '🪐', 'Ten Thousand Heavens', 'Watch over 10 worlds.', 'God mode', T => [Math.min(T.worlds, 10), 10]],
+    ['tpk1', '🥀', 'Grim Harvest', 'See a whole party fall in one of your worlds.', 'God mode', T => [Math.min(T.tpk, 1), 1]],
+    ['deals10', '🤝', 'Broker of Fates', 'See 10 contracts finished in your worlds.', 'God mode', T => [Math.min(T.deals, 10), 10]],
+    ['runs50', '♾️', 'Lifer', 'Play 50 runs.', 'Dedication', T => [Math.min(T.runs, 50), 50]],
+    ['runs100', '🌞', 'Eternal Return', 'Play 100 runs.', 'Dedication', T => [Math.min(T.runs, 100), 100]]
   ];
   const ACHBY = Object.fromEntries(ACH.map(a => [a[0], a]));
   /* collectibles (Jonathan, 2026-12-18: "some achievements unlock different backgrounds based on what you've explored or
@@ -346,6 +395,53 @@
     ['ncWorld', 'nc', 'Worldwalker', 'world', 'worlds3'],
     ['ncVet', 'nc', 'Veteran Silver', 'vet', 'runs25'],
     ['ncMend', 'nc', 'Mender Green', 'mend', 'heal500'],
+    /* Claude Duet, 2026-12-22 (more content, batch 1): one cosmetic for each new achievement; looks only, never sold, never power */
+    ['bgSkyW', 'bg', 'Sky-Wound over the Old Growth', 'PP-010', 'ages10'],
+    ['bgSteppe', 'bg', 'The Storm Steppe', 'PP-004', 'expl30'],
+    ['bgCrane', 'bg', 'The Crane of Nine Heavens', 'TK-021', 'dive9both'],
+    ['bgEncore', 'bg', 'The Last Popstar', 'GS-017', 'fb10'],
+    ['bgEye', 'bg', 'The Eye of the Storm', 'PG-022', 'asc10'],
+    ['bgMaw', 'bg', 'The Maw in the Sky', 'MG-063', 'star3'],
+    ['bgNebula', 'bg', 'The Anvil Nebula', 'PG-028', 'craft500'],
+    ['bgChain', 'bg', 'The Chained Forge', 'MG-030', 'clv10'],
+    ['bgChrome', 'bg', 'Chrome Dragon', 'MG-118', 'cx100'],
+    ['bgMarket', 'bg', 'Rustmarket', 'MG-265', 'rec100'],
+    ['bgLotus', 'bg', 'The Wheel Lotus', 'PG-021', 'fu30'],
+    ['bgOrbit', 'bg', 'The Orbital Eye', 'MG-015', 'worlds10'],
+    ['bgTree', 'bg', 'The Sacred Tree', 'PG-146', 'runs100'],
+    ['frPara', 'fr', 'Paragon', 'paragon', 'lv15'],
+    ['frUrn', 'fr', 'Ash Urn', 'urn', 'dead5'],
+    ['frLegion', 'fr', 'Legion Iron', 'legion', 'win100'],
+    ['frWall', 'fr', 'Shieldwall', 'shieldwall', 'win250'],
+    ['frMagma', 'fr', 'Magma', 'magma', 'foe1k'],
+    ['frGranite', 'fr', 'Granite', 'granite', 'dmg5k'],
+    ['frHalo', 'fr', 'Halo', 'halo', 'heal10k'],
+    ['frStorm', 'fr', 'Stormcrown', 'storm', 'god3'],
+    ['frTwi', 'fr', 'Twilight', 'twilight', 'god10'],
+    ['frGM', 'fr', 'Grandmaster', 'grandmaster', 'clv20'],
+    ['frHelix', 'fr', 'Helix', 'helix', 'fu10'],
+    ['frEclipse', 'fr', 'Eclipse', 'eclipse', 'fuS1'],
+    ['frTwin', 'fr', 'Twin Stars', 'twinstar', 'fuL10'],
+    ['frPrism', 'fr', 'Third Form', 'prism', 'fuT3'],
+    ['ncLegend', 'nc', 'Living Legend', 'legend', 'hach50'],
+    ['ncSong', 'nc', 'Song of Ages', 'song', 'hach150'],
+    ['ncBruise', 'nc', 'Bruise Violet', 'bruise', 'down10'],
+    ['ncSurgeon', 'nc', 'Surgeon Teal', 'surgeon', 'heal2k'],
+    ['ncBaron', 'nc', 'Scrap Baron', 'baron', 'loot250'],
+    ['ncCopper', 'nc', 'Apprentice Copper', 'copper', 'craft10'],
+    ['ncAnvil', 'nc', 'Anvil Glow', 'anvil', 'craft150'],
+    ['ncAtlas', 'nc', 'Atlas Blue', 'atlas', 'map10'],
+    ['ncHunter', 'nc', 'Hunter Moss', 'hunter', 'cx25'],
+    ['ncSaffron', 'nc', 'Saffron', 'saffron', 'rec25'],
+    ['ncWeaver', 'nc', 'Weaver Violet', 'weaver', 'fu1'],
+    ['ncStarloom', 'nc', 'Starloom', 'starloom', 'fuS10'],
+    ['ncOldGold', 'nc', 'Old Gold', 'oldgold', 'fuL1'],
+    ['ncThrone', 'nc', 'Throne Purple', 'throne', 'rule50'],
+    ['ncWrath', 'nc', 'Wrath and Mercy', 'wrathmercy', 'pow50'],
+    ['ncSepia', 'nc', 'Chronicle Sepia', 'sepia', 'major25'],
+    ['ncGrave', 'nc', 'Grave Ash', 'grave', 'tpk1'],
+    ['ncBroker', 'nc', 'Broker Jade', 'broker', 'deals10'],
+    ['ncLifer', 'nc', 'Lifer Crimson', 'lifer', 'runs50'],
   ];
   const KINDN = { bg: 'background', fr: 'frame', nc: 'name colour' };
   const REWBY = Object.fromEntries(REW.map(r => [r[0], r])), REWOF = Object.fromEntries(REW.filter(r => r[4]).map(r => [r[4], r]));
@@ -620,7 +716,7 @@
     if (a === 'cls' && UI.av) { UI.av.cls = v; UI.open = 'cls'; return draw(); }
     if (a === 'avcancel') { UI.edit = false; UI.av = null; return draw(); }
     if (a === 'avsave' && UI.av) {
-      const keep = ['race', 'cls', 'skin', 'hair', 'hs', 'eye', 'rv', 'mk', 'bd', 'sx', 'au'];
+      const keep = ['race', 'cls', 'skin', 'hair', 'hs', 'eye', 'rv', 'mk', 'bd', 'sx', 'au', 'fh', 'hw', 'bk']; // Claude Duet, 2026-12-22: the new look rows save too
       P.av = Object.fromEntries(keep.filter(k => UI.av[k] !== undefined).map(k => [k, UI.av[k]]));
       if (UI.name && W.gocTester && W.gocTagOk && !W.gocTagOk(UI.name)) { if (H().note) H().note('A gamer tag is 2 to 24 letters or numbers (spaces and . _ - \' are fine too).'); return draw(); }
       P.name = UI.name || P.name || ''; if (UI.name && W.gocSetTag) W.gocSetTag(UI.name); UI.edit = false; UI.av = null; check(false); save(true);
@@ -673,11 +769,31 @@
 .pfn-victor{color:#f8fafc;text-shadow:0 0 8px rgba(248,250,252,.8)}
 .pfn-world{background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pfn-vet{background:linear-gradient(90deg,#e2e8f0,#64748b,#e2e8f0);-webkit-background-clip:text;background-clip:text;color:transparent}.pfn-mend{color:#4ade80}
+.pff-paragon{background:linear-gradient(135deg,#e0e7ff,#818cf8,#fef9c3,#818cf8,#e0e7ff);box-shadow:0 0 12px rgba(129,140,248,.55)}
+.pff-urn{background:linear-gradient(180deg,#57534e,#a8a29e 45%,#292524);box-shadow:inset 0 0 0 1px #d6d3d1}
+.pff-legion{background:repeating-linear-gradient(90deg,#475569 0 6px,#94a3b8 6px 8px)}
+.pff-shieldwall{background:repeating-linear-gradient(135deg,#7f1d1d 0 6px,#d6d3d1 6px 8px,#1e293b 8px 14px);box-shadow:0 0 8px rgba(214,211,209,.35)}
+.pff-magma{background:radial-gradient(circle at 30% 70%,#fde047,#ea580c 30%,#1c1917 70%);box-shadow:0 0 12px rgba(234,88,12,.6)}
+.pff-granite{background:radial-gradient(#9ca3af 1px,transparent 1.5px) 0 0/5px 5px,linear-gradient(135deg,#374151,#6b7280,#374151)}
+.pff-halo{background:radial-gradient(circle,#fff 0,#fef3c7 35%,#4ade80 75%);box-shadow:0 0 14px rgba(254,243,199,.8)}
+.pff-storm{background:linear-gradient(160deg,#1e3a8a,#38bdf8 40%,#fef08a 48%,#1e3a8a 56%,#0f172a);box-shadow:0 0 12px rgba(56,189,248,.6)}
+.pff-twilight{background:linear-gradient(180deg,#fb923c,#a21caf 50%,#1e1b4b);box-shadow:0 0 12px rgba(162,28,175,.55)}
+.pff-grandmaster{background:conic-gradient(#b45309,#fde68a,#78350f,#fde68a,#b45309);box-shadow:0 0 10px rgba(253,230,138,.55),inset 0 0 0 1px #451a03}
+.pff-helix{background:repeating-linear-gradient(60deg,#c084fc 0 4px,#0f172a 4px 7px,#22d3ee 7px 11px,#0f172a 11px 14px)}
+.pff-eclipse{background:radial-gradient(circle at 60% 40%,#000 38%,#fde68a 42%,#7c3aed 70%,#000);box-shadow:0 0 12px rgba(253,230,138,.5)}
+.pff-twinstar{background:radial-gradient(circle at 25% 25%,#fff 0 2px,transparent 3px),radial-gradient(circle at 75% 75%,#fff 0 2px,transparent 3px),linear-gradient(135deg,#1e1b4b,#4338ca)}
+.pff-prism{background:conic-gradient(#ef4444,#f59e0b,#84cc16,#06b6d4,#8b5cf6,#ec4899,#ef4444);box-shadow:0 0 12px rgba(139,92,246,.6)}
+.pfn-legend{color:#fde68a;text-shadow:0 0 6px rgba(234,179,8,.7)}.pfn-song{background:linear-gradient(90deg,#fde68a,#f472b6,#a78bfa,#fde68a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-bruise{color:#c4b5fd}.pfn-surgeon{color:#2dd4bf}.pfn-baron{background:linear-gradient(90deg,#a3a3a3,#facc15,#a3a3a3);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-copper{color:#d97706}.pfn-anvil{color:#fb923c;text-shadow:0 0 7px rgba(251,146,60,.75)}.pfn-atlas{color:#60a5fa}.pfn-hunter{color:#86c06c}.pfn-saffron{color:#fbbf24}
+.pfn-weaver{color:#c084fc}.pfn-starloom{background:linear-gradient(90deg,#818cf8,#e0e7ff,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-oldgold{color:#ca8a04}.pfn-throne{color:#a855f7;text-shadow:0 0 6px rgba(168,85,247,.55)}.pfn-wrathmercy{background:linear-gradient(90deg,#ef4444,#f8fafc,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-sepia{color:#d6b98c}.pfn-grave{color:#a8a29e}.pfn-broker{color:#34d399}.pfn-lifer{color:#f43f5e}
 .pfsw{display:block;font-size:1.05em;padding:10px 4px;background:#0b1020;border-radius:6px;text-align:center;color:#f8fafc}
 .pftop{margin-left:auto;padding:2px 6px!important;min-height:36px;display:inline-flex;align-items:center}.pftop .pffr{padding:2px;border-radius:7px;display:inline-flex}.pftop .pfav{width:22px;height:33px}.pftopi{font-size:20px}
 #pfSheet,#pfSheetGone{position:fixed;inset:0;z-index:9000;background:var(--bg,#0b1020);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease}#pfSheet.pfin{transform:none}
 .pfsbar{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--panel)}.pfsbar .t{font-weight:700}
-#pfSheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 0 24px}html.pfopen,html.pfopen body{overflow:hidden}
+#pfSheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 0 24px}#pfSheetBody>.pfview{overflow:visible}/* Claude Duet, 2026-12-22: the sheet body is the one scroller here; a second (never-scrolling) one inside it stopped the pinned avatar preview from sticking */html.pfopen,html.pfopen body{overflow:hidden}
 @media(prefers-reduced-motion:reduce){#pfSheet,#pfSheetGone{transition:none}}
 .pfcxsw{display:flex;gap:6px;margin:0 0 10px}.pfcxg{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:620px){.pfcxg{grid-template-columns:1fr 1fr}}
 .pfcxm{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}.pfcxm.hard{border-color:#a16207;box-shadow:0 0 0 1px #a16207 inset}.pfcxm.locked{opacity:.7}

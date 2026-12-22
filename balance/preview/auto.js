@@ -59,6 +59,8 @@
       area: boss ? boss.replace(/^face the boss: /i, '').trim() : null,         // the boss named on the area's chips
       town: !inCombat && !boss && !!has(/^(visit the shops|rest for the night|check the quest board|stay in |travel to |buy something else|look at the local map)/i),
       mapLeft: !!has(/^search the hidden map$/i),
+      down: (g.chars || []).some(c => c && c.hp <= 0 && !isDead(c)),   // Claude Duet, 2026-12-22 (playtest round 7)
+      hurt: (g.chars || []).some(c => c && c.hp > 0 && (+c.maxhp || +c.max || 0) > c.hp),   // Claude Duet, 2026-12-22 (playtest round 7)
       hero: hero(g)
     };
   }
@@ -72,9 +74,14 @@
       if (run.mode === 'auto') {
         if (low && v.options.some(x => /^fall back$/i.test(x))) return { pause: c.name + ' is badly hurt in a fight. Press on or fall back?' };
       } else if (low) return { stop: c.name + ' is down to ' + c.hp + ' of ' + (c.maxhp || c.max) + ' hit points in a fight.' };
+      /* Claude Duet, 2026-12-22 (playtest round 7): a Druid hero kept attacking while two companions lay dying and rolled death
+         saves; "Help the wounded" was right there. With an ally down, Autoplay helps (twice in a row at most, then attacks). */
+      const help = v.options.find(x => /^help the wounded$/i.test(x));
+      if (help && v.down && (run.helps || 0) < 2) { run.helps = (run.helps || 0) + 1; return { act: help }; }
+      run.helps = 0;
       return { act: v.options.find(x => /^press the attack$/i.test(x)) || v.options.find(x => /attack|strike|fight/i.test(x)) || 'Press the attack' };
     }
-    if (run.mode === 'auto') return autoplayPick(run, v);
+    if (run.mode === 'auto') return noLoop(run, v, autoplayPick(run, v));
     const A = run.area;
     if (!A) return { stop: 'No area on the local map fits this.' };
     const here = (v.area && nn(v.area) === nn(A.boss)) || (!!v.scene && nn(v.scene) === nn(A.name));   // after a search or a fight the chips drop the boss, so go by the scene too
@@ -111,6 +118,22 @@
     [/^head out\b|^take the stair|^descend|^enter the\b|^open the\b/i, 'Heading somewhere new.']
   ];
   const SAFE = [/^press on$/i, /^search the area$/i, /^search the bodies$/i, /^look around$/i, /^continue/i, /^bind wounds$/i, /^rest/i, /^search the hidden map$/i, /^ready weapons$/i, /^press on carefully$/i];
+  /* Claude Duet, 2026-12-22 (playtest round 6): after the Collapse dropped the party into a new Lobby, Autoplay picked "Look
+     around the Lobby" over and over and never headed out, because a safe look-around always won over going somewhere new.
+     The same choice three turns running in the same place now moves on: the way forward if there is one (or a pause, when
+     the player asked Autoplay to stop before heading somewhere new), else the player picks. */
+  function noLoop(run, v, d) {
+    if (!d || !d.act) { run.repKey = ''; run.rep = 0; return d; }
+    const key = nn(v.scene || '') + '|' + d.act.toLowerCase();
+    run.rep = run.repKey === key ? (run.rep || 0) + 1 : 1; run.repKey = key;
+    if (run.rep < 3 || /^hunt the local /i.test(d.act)) return d;
+    run.rep = 0; run.repKey = '';
+    const o = v.options || [];
+    const fwd = o.find(x => x !== d.act && /^(head out\b|take the stair|descend|press on|continue)/i.test(x));
+    if (fwd && /^(head out\b|take the stair|descend)/i.test(fwd) && run.flags.travel) return { pause: 'Heading somewhere new.', opts: [fwd] };
+    if (fwd) return { act: fwd };
+    return { pause: 'Autoplay keeps doing the same thing here. Pick what ' + ((v.hero && v.hero.name) || 'your hero') + ' does next.', opts: o.slice() };
+  }
   function autoplayPick(run, v) {
     const o = v.options;
     if (!o.length) return { act: 'Look around' };
@@ -123,13 +146,36 @@
     const isFlagged = x => flagged.some(f => f[0] === x);
     const keyOn = why => (/boss/.test(why) && run.flags.boss) || (/alignment/.test(why) && run.flags.moral) || (/story/.test(why) && run.flags.story) || (/Spending/.test(why) && run.flags.spend) || (/somewhere new/.test(why) && run.flags.travel);
     const must = flagged.filter(f => keyOn(f[1]) && !(run.passed || []).includes(f[0]));
-    const safe = o.find(x => !isFlagged(x) && SAFE.some(re => re.test(x)));
+    const safe = o.find(x => !isFlagged(x) && SAFE.some(re => re.test(x)) && !(/^(bind wounds$|rest\b)/i.test(x) && v.hurt === false));   // Claude Duet, 2026-12-22 (playtest round 7): in town it rested and checked the board in turn forever instead of asking about the job
     // a fork where every way forward is a flagged choice is the player's
     if (must.length && (!safe || must.length === o.length || /\b(boss|alignment)\b/.test(must[0][1]))) return { pause: must[0][1], opts: must.map(f => f[0]) };
+    /* Claude Duet, 2026-12-22 (playtest round 7): after a job was finished, Autoplay swapped "Bind wounds" (with nobody hurt) and
+       "Press on" forever and never took "Return to <town>". Binding wounds is only worth it when someone is hurt, and with
+       nothing left ahead (no Press on, hunt, boss or hidden map) it heads back to town. */
+    const home = o.find(x => /^return to /i.test(x) && !isFlagged(x));
+    if (home && !v.inCombat && !o.some(x => /^(press on|hunt the local|face the boss|search the hidden map|search the bodies)/i.test(x)) && !v.hurt) return { act: home };
+    /* Claude Duet, 2026-12-22 (playtest round 7): with "stop before heading somewhere new" off, Autoplay still never took
+       "Head out: <the adventure>" in town, because the local map came first; it farmed the map areas and the story never
+       started. When the player lets it travel, the adventure in town goes first. */
+    const goOn = !run.flags.travel && o.find(x => /^head out\b/i.test(x) && !(run.passed || []).includes(x));
+    if (goOn && !must.length) return { act: goOn };
     if (safe) return { act: safe };
     const free = o.find(x => !isFlagged(x));
+    /* Claude Duet, 2026-12-22 (playtest round 6): after the player passed on a boss, Autoplay hunted the same ash crows again and
+       again (7 fights in a row) because the hunt was the only choice left that wasn't flagged. Three hunts of the same foe in a row
+       is enough: ask the player where to go next. */
+    if (free && /^hunt the local /i.test(free)) {
+      run.hunts = run.lastHunt === free ? (run.hunts || 0) + 1 : 1; run.lastHunt = free;
+      if (run.hunts > 3) { run.hunts = 0; return { pause: 'You have hunted here three times in a row. Hunt again, take on the boss, or go somewhere else?', opts: o.slice() }; }
+    } else if (free) { run.hunts = 0; run.lastHunt = ''; }
     if (!free && flagged.length) return { pause: flagged[0][1], opts: flagged.map(f => f[0]) };   // only choices the player passed over are left: ask again
-    return { act: free || o[0] };
+    /* Claude Duet, 2026-12-22 (polish): in a Dive Lobby the only unflagged chip is "Look around the Lobby", so Autoplay
+       looked around forever. After the same free pick twice in a row, take a flagged way forward the player lets it take
+       (its switch is off, like "Head out" with Heading somewhere new off) instead. */
+    const pick = free || o[0];
+    run.same = run.lastPick === pick ? (run.same || 0) + 1 : 0; run.lastPick = pick;
+    if (run.same >= 2) { const go = flagged.find(f => !keyOn(f[1]) && /somewhere new/.test(f[1])) || flagged.find(f => !keyOn(f[1])); if (go) { run.same = 0; run.lastPick = go[0]; return { act: go[0] }; } }
+    return { act: pick };
   }
 
   /* ---------- the run ---------- */

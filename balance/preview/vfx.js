@@ -566,9 +566,38 @@
   }
   const mbase = n => String(n || '').replace(/\s+(?:\d+|[A-Z])$/, '').replace(/^the /i, '').trim();
   function monAct(name) { const D2 = (window.GOC_FX || {}).m || {}, base = mbase(name); let L = D2[base]; if (!L) { const lk = base.toLowerCase(); for (const k in D2) if (k.toLowerCase() === lk || lk.endsWith(' ' + k.toLowerCase())) { L = D2[k]; break; } } return L; }
+  /* Claude Duet, 2026-12-22 (Jonathan: "an animation for every attack (skill attack, spells, melee, ranged, etc)"): a
+     technique from app/fusion.js (tags, kind hit/aoe/drain/heal/ward, damage type) gets a body-fitting animation instead
+     of the generic magic orb: claws claw, palms palm, kicks and jabs punch, shivs stab, lunges thrust, snares lash, shots
+     fly, howls ring out, and the colour follows the damage type or the technique's tags. */
+  const TECH_EL = { fire: 'fire', cold: 'cold', lightning: 'lightning', thunder: 'thunder', acid: 'acid', poison: 'poison', necrotic: 'necrotic', radiant: 'radiant', force: 'force', psychic: 'psychic' };
+  const TAG_EL = [['qi', 'qi'], ['jade', 'jade'], ['frost', 'cold'], ['storm', 'lightning'], ['venom', 'poison'], ['rot', 'acid'], ['shadow', 'shadow'], ['blood', 'blood'], ['beast', 'blood'], ['light', 'light'], ['sound', 'sonic'], ['fire', 'fire'], ['tech', 'tech'], ['spirit', 'jade'], ['wild', 'plant'], ['earth', 'earth'], ['water', 'water'], ['wind', 'wind'], ['void', 'void'], ['rift', 'void'], ['time', 'time'], ['metal', 'steel']];
+  const TECH_FX = [[/claw|talon|rake|tiger/, 'claw'], [/bite|fang|maw|devour|gorge/, 'bite'], [/palm/, 'palm'], [/kick|fist|punch|jab|uppercut|knuckle|elbow|knee|blow\b/, 'punch'],
+    [/shiv|stab|backstab|dagger|knife/, 'stab'], [/lunge|thrust|spear|pierce|lance/, 'thrust'], [/lash|whip|snare|chain|wire|tendril/, 'lash'], [/sting|stinger/, 'sting'],
+    [/cleave|axe|reap|scythe/, 'cleave'], [/swing|smash|slam|hammer|crush|quake|stomp|charge|ram|bash|trip|shove|sweep/, 'smash'], [/lightning|spark|static|tribulation|thunderbolt/, 'spark'], [/lantern|ghost|wisp|spirit flame/, 'wisp'], [/pull|magnet/, 'beam'], [/crescent|sword qi|wave of/, 'crescent'],
+    [/sword|blade|edge|slash|cut/, 'slash'], [/vine|root|bind|thorn|bramble/, 'vines'], [/needle|dart/, 'needle'], [/shuriken|star/, 'shuriken'],
+    [/molotov|cocktail|toss|throw|grenade|bomb|splash/, 'flask'], [/headshot|snipe|shot|bullet|round/, 'bullet'], [/arrow|volley|bow/, 'arrow'], [/beam|ray|laser/, 'ray'],
+    [/howl|wail|riff|beat|song|chant|roar|scream/, 'notes'], [/whisper|rot|mind|brain/, 'mind'], [/drain|leech|siphon|hunger/, 'drain'], [/brand|smite|judg/, 'smite'], [/touch|grip|grasp/, 'touch']];
+  function techRec(t, world) {
+    try {
+      const n = String(t.n || '').toLowerCase(), tags = (t.tags || []).join(' '), kind = t.kind || 'hit';
+      let el = TECH_EL[String(t.type || '').toLowerCase()] || ''; if (!el) { const te = TAG_EL.find(x => (' ' + tags + ' ').includes(' ' + x[0] + ' ')); el = te ? te[1] : (world === 'P' ? 'qi' : 'steel'); }
+      if (kind === 'heal') return norm({ fx: 'heal', el: 'life', m: 'cast' });
+      if (kind === 'ward') return norm({ fx: 'shield', el, m: 'self', area: 'all' });
+      const hit = TECH_FX.find(x => x[0].test(n));
+      if (kind === 'aoe') {
+        const fx = /notes/.test(hit ? hit[1] : '') || /sound/.test(tags) ? 'ring' : /storm/.test(tags) ? 'chain' : /venom|acid|rot|spore|smoke/.test(tags + n) ? 'cloud' : /frost|ice/.test(tags + n) ? 'shards' : /quake|stomp|earth/.test(tags + n) ? 'ring' : /rain|meteor|storm|fall/.test(n) ? 'rain' : 'burst';
+        return norm({ fx, el, area: 'all', m: 'cast' });
+      }
+      let fx = hit ? hit[1] : /ranged/.test(tags) ? (world === 'T' ? 'bullet' : 'arrow') : /beast/.test(tags) ? 'claw' : /blade/.test(tags) ? 'slash' : /strike/.test(tags) ? 'punch' : /sound/.test(tags) ? 'notes' : /mind/.test(tags) ? 'mind' : /trick/.test(tags) ? 'lash' : 'orb';
+      if (kind === 'drain' && !hit) fx = 'drain';
+      return norm({ fx, el });
+    } catch (e) { return null; }
+  }
   function recipe(info) {
     try {
-      info = info || {}; const text = String(info.text || ''), rnd = info.rng || M.random, w = String(info.weapon || '').toLowerCase(), cls = String(info.cls || '');
+      info = info || {};
+      if (info.tech) { const tr = techRec(info.tech, info.world); if (tr) return tr; } const text = String(info.text || ''), rnd = info.rng || M.random, w = String(info.weapon || '').toLowerCase(), cls = String(info.cls || '');
       // a named spell or power
       let sn = info.spell || (text.match(/\bcasts ([A-Z][\w'’ -]+?)(?= \(|:|\.|,| on | at | and |$)/) || [])[1] || (text.match(/\b(?:calls down|answers with|uses) ([A-Z][\w'’ -]+?)(?=:|\.|,| and | to |$)/) || [])[1] || '';
       let r = null; if (info.monster || info.foe) { const L = monAct(info.monster || info.foe); const a = L && L.find(a => a[0] && text.toLowerCase().includes(a[0].toLowerCase())); if (a) { r = dec(a[1]); r.act = a[0]; return r; } }
@@ -603,8 +632,8 @@
     G = null;
   }
   function hitsOf(g) { G = g; S = g.seed | 0; let h; try { const ti = D[g.fx].ti; h = typeof ti === 'function' ? ti() : g.B.map((b, i) => g.all || i === 0 ? ti : null); } catch (e) { h = g.B.map(() => .45); } G = null; const t0 = T0(g); return h.map(v => v == null ? null : g.fast ? cl((v - t0) / (1 - t0), 0, 1) : v); }
-  function durOf(g, speed) { const s = speed >= 4 ? 4 : speed >= 2 ? 2 : 1; return g.fast ? M.max(110, g.D * (1 - T0(g)) / 3) : g.D / s; }
-  function timing(rec, job) { job = job || {}; const P = job.P || 3, g = mkG(rec, scale(job, P)), ms = durOf(g, job.speed || 1); return { ms, hits: hitsOf(g).map(v => v == null ? null : rd(v * ms)) }; }
+  function durOf(g, speed, slow) { const s = speed >= 4 ? 4 : speed >= 2 ? 2 : 1; return g.fast ? M.max(110, g.D * (1 - T0(g)) / 3) : g.D / s * M.max(1, M.min(4, +slow || 1)); } // Claude Duet, 2026-12-22: slow = 1 to 4 (longer fights, slow motion for big moments)
+  function timing(rec, job) { job = job || {}; const P = job.P || 3, g = mkG(rec, scale(job, P)), ms = durOf(g, job.speed || 1, job.slow); return { ms, hits: hitsOf(g).map(v => v == null ? null : rd(v * ms)) }; }
   function scale(job, P) { const s = v => v && [v[0] / P, v[1] / P]; return { from: s(job.from || job.at), to: (job.to || (job.at ? [job.at] : [])).map(s), hit: job.hit, crit: job.crit, speed: job.speed, dir: job.dir, seed: job.seed || ((M.random() * 1e9) | 0), kind: job.kind }; }
 
   const RUN = typeof WeakMap === 'function' ? new WeakMap() : new Map();
@@ -617,7 +646,7 @@
         if (!st && canvas && canvas.getContext) { ctx = canvas.getContext('2d'); if (ctx) { st = { ctx, jobs: [], raf: 0 }; RUN.set(canvas, st); } }
         if (st && !st.jobs.length) { const w = canvas.clientWidth || (canvas.getBoundingClientRect && canvas.getBoundingClientRect().width) || (st.hd ? canvas.width / 2 : canvas.width) * P, h = canvas.clientHeight || (canvas.getBoundingClientRect && canvas.getBoundingClientRect().height) || (st.hd ? canvas.height / 2 : canvas.height) * P; canvas.width = 2 * M.max(40, rd(w / P)); canvas.height = 2 * M.max(20, rd(h / P)); st.ctx.imageSmoothingEnabled = false; st.ctx.setTransform(2, 0, 0, 2, 0, 0); st.hd = 1; }
         geo.W = canvas ? canvas.width / 2 : 120; geo.H = canvas ? canvas.height / 2 : 46;
-        const g = mkG(job.recipe || 'slash|steel', geo), ms = durOf(g, sp), hits = hitsOf(g), fired = hits.map(v => v == null);
+        const g = mkG(job.recipe || 'slash|steel', geo), ms = durOf(g, sp, job.slow), hits = hitsOf(g), fired = hits.map(v => v == null);
         const imp = t => { hits.forEach((v, i) => { if (!fired[i] && t >= v) { fired[i] = true; try { job.onImpact && job.onImpact(i, g.hit[i]); } catch (e) {} } }); };
         const J = { g, ms, t0: 0, imp, fin, end: () => { imp(2); fin(); } };
         const safety = setTimeout(() => { J.end(); if (st) { const k = st.jobs.indexOf(J); if (k >= 0) st.jobs.splice(k, 1); } }, ms + 600);
@@ -630,13 +659,16 @@
   }
   const kindJob = (fx, job, el) => Object.assign({}, job, { recipe: norm({ fx, el: job.el || el, m: 'self', area: 'all' }), to: job.to || (job.at ? [job.at] : [job.from]), from: job.from || job.at || (job.to && job.to[0]) });
   function heal(canvas, job) { return play(canvas, kindJob('heal', job || {}, 'life')); }
-  const BUFF_EL = { shield: 'force', armor: 'force', rage: 'blood', indulge: 'fire', shape: 'plant', surge: 'gold', flurry: 'qi', inspire: 'psychic', aura: 'radiant', guardians: 'radiant', mark: 'necrotic' };
+  /* Claude Duet, 2026-12-22 (Jonathan: "different colors for buffs"): each buff its own colour, matching the badges in scene.js */
+  const BUFF_EL = { shield: 'water', armor: 'steel', rage: 'blood', indulge: 'fire', shape: 'plant', surge: 'lightning', flurry: 'qi', inspire: 'psychic', aura: 'radiant', guardians: 'radiant', mark: 'necrotic' };
+  // a tap on the scene hurries what is playing on that canvas: the rest of each effect plays in about a quarter second
+  function hurry(canvas) { try { const st = canvas && RUN.get(canvas), now = (typeof performance !== 'undefined' ? performance.now() : Date.now()); if (!st) return; for (const j of st.jobs) { if (!j.t0) continue; const t = M.min(1, (now - j.t0) / j.ms), n = M.min(j.ms, 260); j.ms = n; j.t0 = now - t * n; } } catch (e) {} }
   function buff(canvas, job) { job = job || {}; let k = String(job.kind || 'aura').toLowerCase(); k = { 'mage armor': 'armor', 'wild shape': 'shape', 'action surge': 'surge', 'spirit guardians': 'aura', guardians: 'aura', inspiration: 'inspire', hex: 'mark', "hunter's mark": 'mark', sin: 'indulge', qi: 'indulge' }[k] || k; if (!D[k]) k = 'aura'; const el = job.el || (job.sin ? EAL[job.sin] : '') || BUFF_EL[k]; return play(canvas, kindJob(k, Object.assign({}, job, { el }), el)); }
   function death(canvas, job) { job = job || {}; return play(canvas, Object.assign(kindJob('death', job, job.kind === 'robot' ? 'steel' : job.kind === 'ghost' ? 'necrotic' : 'smoke'), { kind: job.kind || 'poof' })); }
 
   const FXL = Object.keys(D);
   window.gocVFX = {
-    play, recipe, heal, buff, death, timing, FX: FXL, EL: Object.keys(PAL),
+    play, recipe, techRec, heal, buff, death, timing, hurry, FX: FXL, EL: Object.keys(PAL),
     test: { draw: (ctx, rec, t, geo) => { const g = mkG(rec, geo || {}); g.D = D[g.fx].d; g.strict = !!(geo && geo.strict); drawG(ctx, g, t); return g; }, hits: (rec, geo) => hitsOf(mkG(rec, geo || {})), mkG, dec, norm, elOf, PAL, STY, D }
   };
 })();

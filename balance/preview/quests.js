@@ -324,6 +324,7 @@
         await h.post('act', who, 'Take the job: ' + q.title);
         try { if (h.aiChars && h.aiChars().length) await h.aiParty(); } catch (e) {}
         await h.aiDM();
+        await jobBegun(q.title);
       } else { const el = document.getElementById('act'); if (el) { el.value = 'Take the job: ' + q.title; el.focus(); } }
       return;
     }
@@ -334,6 +335,23 @@
       return save(g, [r.line]);
     }
   }
+  /* Claude Duet, 2026-12-22 (playtest round 6): a board job's first step, "Leave <town> and take on the job", stayed
+     unchecked after the party set out on it (the DM never sends a step for it). Once the job's turn has run, tick it. */
+  async function jobBegun(title) {
+    const h = W.gocHost || {}, S = h.S || {};
+    for (let i = 0; i < 300 && S.busy; i++) await new Promise(r => setTimeout(r, 100));
+    const g = h.G && h.G(); if (!g) return;
+    const q = find(g, title); if (!q || q.state !== 'active') return;
+    const st = (q.steps || []).find(x => !x.done && /^leave .* and take on the job$/i.test(x.t));
+    if (!st) return;
+    const r = step(g, { quest: q.id, done: st.t });
+    await save(g, r && r.line ? [r.line] : []);
+  }
+  document.addEventListener('click', ev => {
+    const b = ev.target && ev.target.closest && ev.target.closest('.optchips button');
+    const m = b && /^take the job: (.+)$/i.exec((b.textContent || '').trim());
+    if (m) setTimeout(() => jobBegun(m[1]).catch(() => {}), 300);
+  }, true);
   document.addEventListener('click', ev => {
     const t = ev.target && ev.target.closest && ev.target.closest('[data-qx]');
     if (!t) return;

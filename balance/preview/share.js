@@ -56,30 +56,46 @@
     // header
     x.fillStyle = age.glow; x.font = '700 40px ' + fam; x.fillText('NEW INVENTION', Wd / 2, 140);
     x.fillStyle = t[1]; x.font = '700 34px ' + fam; x.fillText(t[0].toUpperCase(), Wd / 2, 190);
+    // Claude Duet, 2026-12-22 (polish): measure the words first, then size the icon to the room left, so a long name
+    // is never cut off and a long note never runs into the footer.
+    const W2 = Wd - 180;
+    let ns = 84, nameLines = [];
+    for (; ns >= 48; ns -= 4) { x.font = '800 ' + ns + 'px ' + fam; nameLines = wrap(x, o.name, W2, 9); if (nameLines.length <= (ns > 64 ? 2 : 3)) break; }
+    if (nameLines.length > 3) { x.font = '800 ' + ns + 'px ' + fam; nameLines = wrap(x, o.name, W2, 3); }
+    const mats = (o.mats || []).map(m => m.qty + ' ' + m.name).join(' + ');
+    x.font = '600 36px ' + fam; const matLines = mats ? wrap(x, 'Made from ' + mats, Wd - 200, 2) : [];
+    const note = String(o.note || '').replace(/^[^:]*invention:\s*/i, '');
+    x.font = '400 32px ' + fam; const noteLines = note ? wrap(x, note.charAt(0).toUpperCase() + note.slice(1), Wd - 220, 3) : [];
+    const textH = nameLines.length * (ns + 10) + matLines.length * 50 + (noteLines.length ? 26 + noteLines.length * 42 : 0);
+    const top = 220, bottom = Ht - 300, iconH = Math.max(220, Math.min(440, bottom - top - textH - 70));
+    const iconW = Math.round(iconH * 480 / 440);
     // the icon
     const im = await iconImg(o.name);
     x.imageSmoothingEnabled = false;
-    if (im) x.drawImage(im, Wd / 2 - 240, 240, 480, 440); else { x.font = '220px ' + fam; x.fillText('🛠️', Wd / 2, 540); }
+    if (im) x.drawImage(im, Wd / 2 - iconW / 2, top + 20, iconW, iconH); else { x.font = Math.round(iconH * 0.5) + 'px ' + fam; x.fillText('🛠️', Wd / 2, top + 20 + iconH * 0.7); }
     // name
-    x.fillStyle = '#ffffff';
-    const nameLines = (() => { x.font = '800 76px ' + fam; return wrap(x, o.name, Wd - 180, 2); })();
-    let y = 780; const ns = nameLines.length > 1 ? 66 : fit(x, nameLines[0] || '', Wd - 180, 84, 56, '800', fam);
-    x.font = '800 ' + ns + 'px ' + fam; x.shadowColor = t[1]; x.shadowBlur = 24;
+    let y = top + 20 + iconH + 40 + ns * 0.8;
+    x.fillStyle = '#ffffff'; x.font = '800 ' + ns + 'px ' + fam; x.shadowColor = t[1]; x.shadowBlur = 24;
     for (const l of nameLines) { x.fillText(l, Wd / 2, y); y += ns + 10; }
     x.shadowBlur = 0;
     // made from
-    const mats = (o.mats || []).map(m => m.qty + ' ' + m.name).join(' + ');
-    if (mats) { x.fillStyle = '#e2e8f0'; x.font = '600 36px ' + fam; for (const l of wrap(x, 'Made from ' + mats, Wd - 200, 2)) { y += 6; x.fillText(l, Wd / 2, y + 30); y += 44; } }
+    if (matLines.length) { x.fillStyle = '#e2e8f0'; x.font = '600 36px ' + fam; for (const l of matLines) { y += 6; x.fillText(l, Wd / 2, y + 30); y += 44; } }
     // what it does
-    const note = String(o.note || '').replace(/^[^:]*invention:\s*/i, '');
-    if (note) { y += 26; x.fillStyle = '#cbd5e1'; x.font = '400 32px ' + fam; for (const l of wrap(x, note.charAt(0).toUpperCase() + note.slice(1), Wd - 220, 4)) { x.fillText(l, Wd / 2, y + 28); y += 42; } }
+    if (noteLines.length) { y += 26; x.fillStyle = '#cbd5e1'; x.font = '400 32px ' + fam; for (const l of noteLines) { x.fillText(l, Wd / 2, y + 28); y += 42; } }
     // footer
     x.fillStyle = t[1]; x.fillRect(120, Ht - 250, Wd - 240, 3);
     x.fillStyle = '#ffffff'; x.font = '700 40px ' + fam;
     const tag = o.tag || tagOf();
-    x.fillText(tag ? 'Invented by ' + tag : 'Invented by ' + (o.hero || 'a hero'), Wd / 2, Ht - 190);
+    const by = tag ? 'Invented by ' + tag : 'Invented by ' + (o.hero || 'a hero');
+    const sub = [tag && o.hero ? o.hero : '', age.name].filter(Boolean).join(' · ');
+    // Claude Duet, 2026-12-22 (polish): the hero's pixel portrait beside the credit, the text moved over to keep the pair centred
+    const pim = o.px ? await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = o.px; }) : null;
+    const tw = Math.max(x.measureText(by).width, (x.font = '400 32px ' + fam, x.measureText(sub).width)); x.font = '700 40px ' + fam;
+    const pw = pim ? 72 : 0, gap = pim ? 24 : 0, cx = Wd / 2 + (pw + gap) / 2;
+    if (pim) { x.imageSmoothingEnabled = false; x.drawImage(pim, cx - tw / 2 - gap - pw, Ht - 236, pw, 108); }
+    x.fillText(by, cx, Ht - 190);
     x.fillStyle = '#cbd5e1'; x.font = '400 32px ' + fam;
-    x.fillText([tag && o.hero ? o.hero : '', age.name].filter(Boolean).join(' · '), Wd / 2, Ht - 142);
+    x.fillText(sub, cx, Ht - 142);
     x.fillStyle = age.glow; x.font = '800 38px ' + fam; x.fillText('GOD OF THE CATACLYSM', Wd / 2, Ht - 84);
     return cv;
   }
@@ -94,18 +110,21 @@
     document.body.appendChild(box);
     const cv = await card(o), b = await blobOf(cv), url = URL.createObjectURL(b), file = new File([b], fileName(o.name), { type: 'image/png' });
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const canCopy = !!(navigator.clipboard && navigator.clipboard.write && W.ClipboardItem);
     box.querySelector('.shsheet').innerHTML = `<div class="shhead"><b>📸 ${esc(o.name)}</b><button class="chip" data-sh="close" aria-label="Close">✕</button></div>
       <img class="shimg" src="${url}" alt="Share card for ${esc(o.name)}">
-      <div class="row" style="gap:8px;margin-top:10px;justify-content:center">${canShare ? '<button class="pri" data-sh="share">Share</button>' : ''}<button class="${canShare ? '' : 'pri'}" data-sh="save">Save picture</button></div>
+      <div class="row" style="gap:8px;margin-top:10px;justify-content:center">${canShare ? '<button class="pri" data-sh="share">Share</button>' : ''}<button class="${canShare ? '' : 'pri'}" data-sh="save">Save picture</button>${!canShare && canCopy ? '<button data-sh="copy">Copy picture</button>' : ''}</div>
       <p class="muted" style="font-size:12.5px;text-align:center;margin:8px 0 0">${tagOf() ? '' : 'Pick a gamer tag on your profile to put your name on the card. '}Post it anywhere: the card says which game it is from.</p>`;
     box._save = () => { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); };
+    box._copy = async t => { try { await navigator.clipboard.write([new W.ClipboardItem({ 'image/png': b })]); t.textContent = 'Copied ✓'; } catch (e) { t.textContent = "Couldn't copy"; } setTimeout(() => { if (t.isConnected) t.textContent = 'Copy picture'; }, 2000); };
     box._share = async () => { try { await navigator.share({ files: [file], title: o.name, text: 'I invented ' + o.name + ' in God of the Cataclysm.' }); } catch (e) {} };
   }
   function fromHero(sig, heroId) {
     const g = G(); if (!g) return null;
     const c = (g.chars || []).find(h => h.id === heroId) || (g.chars || []).find(h => h.craft && h.craft.combos && h.craft.combos[sig]);
     const r = c && c.craft && c.craft.combos && c.craft.combos[sig]; if (!r) return null;
-    return { name: r.name, note: r.note, tier: r.tier, mats: r.mats, hero: c.name, world: g.world };
+    let px = null; try { px = H().pxURL && H().pxOf ? H().pxURL(H().pxOf(c)) : null; } catch (e) {}   // the hero's pixel portrait (a PNG data URL)
+    return { name: r.name, note: r.note, tier: r.tier, mats: r.mats, hero: c.name, world: g.world, px };
   }
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-shcard],[data-sh]'); if (!t) return;
@@ -114,6 +133,7 @@
     if (a === 'close') { e.preventDefault(); close(); }
     else if (a === 'share') { e.preventDefault(); if (box._share) box._share(); }
     else if (a === 'save') { e.preventDefault(); if (box._save) box._save(); }
+    else if (a === 'copy') { e.preventDefault(); if (box._copy) box._copy(t); }
   }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('shPop')) close(); });
 

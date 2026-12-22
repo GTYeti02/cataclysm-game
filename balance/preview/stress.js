@@ -35,6 +35,7 @@
   // change one hero's stress; returns lines for the story
   function add(c, n, why) {
     if (!c || !n) return [];
+    if (n > 0) { try { if (W.gocLadder) n = Math.round(n * W.gocLadder.stressMul()); } catch (e) {} } // Spotlight 3 (app/ladder.js)
     const was = +c.sv || 0, out = [];
     c.sv = Math.max(0, Math.min(100, was + n));
     if (n > 0 && was < 50 && c.sv >= 50 && c.sv < 100) out.push(`${c.name} is on edge (stress ${c.sv}/100${why ? ', ' + why : ''}).`);
