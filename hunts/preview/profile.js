@@ -396,7 +396,7 @@
     ['ncVet', 'nc', 'Veteran Silver', 'vet', 'runs25'],
     ['ncMend', 'nc', 'Mender Green', 'mend', 'heal500'],
     /* Claude Duet, 2026-12-22 (more content, batch 1): one cosmetic for each new achievement; looks only, never sold, never power */
-    ['bgSkyW', 'bg', 'The Sky-Wound', 'PP-010', 'ages10'],
+    ['bgSkyW', 'bg', 'Sky-Wound over the Old Growth', 'PP-010', 'ages10'],
     ['bgSteppe', 'bg', 'The Storm Steppe', 'PP-004', 'expl30'],
     ['bgCrane', 'bg', 'The Crane of Nine Heavens', 'TK-021', 'dive9both'],
     ['bgEncore', 'bg', 'The Last Popstar', 'GS-017', 'fb10'],
