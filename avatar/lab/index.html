@@ -7,7 +7,7 @@ f.onload=async()=>{await sl(2500);const w=f.contentWindow,d=w.document;
  try{const b=d.getElementById('pfTopBtn');L('topbtn '+!!b);b&&b.click();await sl(1500);
  const e=d.querySelector('[data-pf="edit"]');L('edit '+!!e);e&&e.click();await sl(1200);
  const s=d.querySelector('.pxstick');L('stick '+!!s);if(!s)return;
- let n=s;while(n&&n.nodeType===1){const c=w.getComputedStyle(n);L((n.id?'#'+n.id:'')+'.'+String(n.className).slice(0,30)+' pos='+c.position+' ov='+c.overflowX+'/'+c.overflowY+' disp='+c.display+' contain='+c.contain+' cv='+c.contentVisibility+' tf='+c.transform+' h='+n.getBoundingClientRect().height|0);n=n.parentElement}
+ let n=s;while(n&&n.nodeType===1){const c=w.getComputedStyle(n);L((n.id?'#'+n.id:'')+'.'+String(n.className).slice(0,30)+' pos='+c.position+' ov='+c.overflowX+'/'+c.overflowY+' disp='+c.display+' contain='+c.contain+' cv='+c.contentVisibility+' tf='+c.transform+' h='+(n.getBoundingClientRect().height|0));n=n.parentElement}
  const sb=d.getElementById('pfSheetBody');L('top before '+s.getBoundingClientRect().top);sb.scrollTop=600;await sl(300);L('scrollTop '+sb.scrollTop+' top after '+s.getBoundingClientRect().top+' sbtop '+sb.getBoundingClientRect().top);
  }catch(x){L('ERR '+x)}};
 </script>
