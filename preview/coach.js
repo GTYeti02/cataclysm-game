@@ -61,9 +61,11 @@
   }
   const open = () => !!document.getElementById('coachPop');
   function check() {
-    const o = st(); if (o.off || open()) return;
+    const o = st();
+    if (open() && !q('.optchips') && !q('#act')) { document.getElementById('coachPop').remove(); return; } // left the story screen: the tip waits for next time
+    if (o.off || open()) return;
     const g = G(); if (!g || g.type === 'god' || !Array.isArray(g.chars) || !hero(g)) return;
-    if (!q('.optchips') && !inFight(g)) return; // only on the story screen of a game
+    if (!q('.optchips') && !q('#act')) return; // only on the story screen of a game (Claude Duet, 2026-12-22: a fight tip popped up over the More menu)
     if (firstScene == null) firstScene = g.scene || '';
     const f = inFight(g); if (wasFight && !f) fightsEnded++; wasFight = f;
     if (Date.now() - lastShown < 6000) return;

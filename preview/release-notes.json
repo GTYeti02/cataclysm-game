@@ -487,6 +487,22 @@
   {
    "id": "2026-12-21-au-01",
    "text": "Aura color is now a free color picker, in hero creation, Change look and your player avatar: drag around the color square and hue bar, type a color code like #FF8800, or tap one of the 24 quick colors. Gear and drops take a shade of whatever color you pick."
+  },
+  {
+   "id": "2026-12-22-10",
+   "text": "Fixes: Autoplay asks about a boss only once in an area and keeps hunting after you pick, taking a quest board job from the new starting towns starts that job, party members no longer share a first name, crafting materials stack with clear counts, counted gear stacks in your pack, loot keeps a short description, tips stay on the story screen, and quest givers read naturally."
+  },
+  {
+   "id": "2026-12-22-front",
+   "text": "New players: a big Play now button on the Home menu gives you a ready-made hero, two companions and a short dungeon run, with your first fight about a minute later. The other modes and the Machine Age open when that run reaches Floor 2, or tap Show everything now. If you already have games, nothing is locked; you just get a Play now button for a quick run."
+  },
+  {
+   "id": "2026-12-22-share",
+   "text": "Share cards: when you invent something new with Combine on the crafting table, tap 📸 Share card to make a picture of it, with its icon, how rare it is, what went into it, what it does, and your gamer tag. Share it from your phone or save the picture. Every invention in Journal > My inventions has a 📸 button too."
+  },
+  {
+   "id": "2026-12-22-odds",
+   "text": "Every roll that is waiting now shows your chance of success beside the Roll button, like \"60% to hit\" or \"45% to succeed\", in green, amber or red. Hold or hover over it to see the numbers behind it. Advantage and disadvantage are counted."
   }
  ]
 }

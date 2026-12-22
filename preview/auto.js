@@ -104,7 +104,7 @@
 
   /* Autoplay: pick what a sensible player would, and stop for the choices that are the player's to make. */
   const BIG = [
-    [/^face the (floor )?boss\b|\bboss\b/i, 'A boss fight is next.'],
+    [/^face the (floor )?boss\b|\bboss\b/i, 'You can take on a boss here.'], // Claude Duet, 2026-12-22: it was "A boss fight is next." while hunting was still on offer
     [/\b(spare|kill|execute|finish (?:him|her|them|it) off|betray|steal|rob|pickpocket|threaten|torture|intimidate|bribe|lie to|blackmail|sacrifice|desecrate|burn the|murder)\b/i, 'A choice that can shift your alignment.'],
     [/\b(side with|join (?:the|them)|swear|pledge|accept the|refuse the|decline|hear them out|make a deal|bargain|take the job|turn (?:them|it) in|let (?:them|it) go)\b/i, 'A story choice.'],
     [/\b(buy|sell|pay|spend|offer (?:the|a|your)|drink the|use the|break the seal|read the scroll)\b/i, 'Spending or using something of yours.'],
@@ -122,13 +122,14 @@
     for (const x of o) for (const [re, why] of BIG) if (re.test(x)) { flagged.push([x, why]); break; }
     const isFlagged = x => flagged.some(f => f[0] === x);
     const keyOn = why => (/boss/.test(why) && run.flags.boss) || (/alignment/.test(why) && run.flags.moral) || (/story/.test(why) && run.flags.story) || (/Spending/.test(why) && run.flags.spend) || (/somewhere new/.test(why) && run.flags.travel);
-    const must = flagged.filter(f => keyOn(f[1]));
+    const must = flagged.filter(f => keyOn(f[1]) && !(run.passed || []).includes(f[0]));
     const safe = o.find(x => !isFlagged(x) && SAFE.some(re => re.test(x)));
     // a fork where every way forward is a flagged choice is the player's
     if (must.length && (!safe || must.length === o.length || /\b(boss|alignment)\b/.test(must[0][1]))) return { pause: must[0][1], opts: must.map(f => f[0]) };
     if (safe) return { act: safe };
-    const free = o.find(x => !isFlagged(x)) || o[0];
-    return { act: free };
+    const free = o.find(x => !isFlagged(x));
+    if (!free && flagged.length) return { pause: flagged[0][1], opts: flagged.map(f => f[0]) };   // only choices the player passed over are left: ask again
+    return { act: free || o[0] };
   }
 
   /* ---------- the run ---------- */
@@ -564,7 +565,13 @@ ${DM_MODES[cfg.mode] || cfg.mode === 'craft' ? `<label><input type="number" id="
     if (t.id === 'auStop') { if (R) stop('You took control.'); return; }
     if (t.id === 'auGo') { if (R && R.paused) { const o = R.paused.opts[0]; R.paused = null; render(); if (o) act(o).catch(() => {}); } return; }
     if (!R || !R.on) return;
-    if (R.paused && R.mode === 'auto') { R.userMoved = true; return; }   // the player made the flagged choice; Autoplay carries on after
+    if (R.paused && R.mode === 'auto') {
+      /* Claude Duet, 2026-12-22 (playtest): Autoplay paused for "Face the boss" after every fight in an area with a boss, even after the
+         player had picked another way. A flagged choice the player passed over isn't asked about again this run. */
+      const picked = t.matches('[data-opt]') ? String(t.textContent || '').trim() : '';
+      if (picked) for (const o of R.paused.opts || []) if (o !== picked) (R.passed || (R.passed = [])).push(o);
+      R.userMoved = true; return;
+    }   // the player made the flagged choice; Autoplay carries on after
     stop('You took control.');
   }, true);
 

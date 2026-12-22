@@ -110,6 +110,14 @@ function words(s, n) {
       const clause = (sents[0] || t).split(/;\s+/)[0].replace(/[,:]+$/, '');
       if (clause.length <= max && clause.length >= 8 && !/[(\[]$/.test(clause) && (clause.match(/\(/g) || []).length === (clause.match(/\)/g) || []).length) out = clause;
     }
+    /* Claude Duet, 2026-12-22 (playtest): "Cloud-Stepping Boots (uncommon)" lost its whole line because its one sentence ran past the room
+       left on a loot line. Keep the part up to a comma that fits ("Your speed increases by 10 feet."). */
+    if (!out) {
+      const s0 = sents[0] || t, cuts = [...s0.matchAll(/,\s+(?:and|but|or)\s+/g)].map(m => m.index);
+      let acc = '';
+      for (const k of cuts) if (k <= max - 1) acc = s0.slice(0, k);
+      if (acc.length >= 15 && acc.length < (sents[0] || t).length && (acc.match(/\(/g) || []).length === (acc.match(/\)/g) || []).length) out = acc.replace(/[,;:]+$/, '');
+    }
     if (!out) return '';
     return /[.!?]$/.test(out) ? out : out + '.';
   }
@@ -738,7 +746,7 @@ function words(s, n) {
     /* Claude, 2026-12-12 (playtest): side quests (the quest board) are written as GM notes with a **Hook.** line; open on the hook
        instead of encounter math ("For four 2nd-level characters the hard threshold is 600"). */
     const hook = (raw.match(/\*\*Hook\.\*\*\s*([^\n]+)/) || [])[1];
-    if (hook) { const giver = (raw.match(/\*\*Quest giver\.\*\*\s*([^\n]+)/) || [])[1]; const hs = prose(((giver ? giver.split(/(?<=\.)\s/)[0].replace(/\.$/, '') + ', has work for you. ' : '') + hook).replace(/\bthe party\b/gi, 'you'), 80).split(/(?<=[.!?])\s+/); let out = ''; for (const x of hs) { if ((out + ' ' + x).trim().split(' ').length > 38) break; out = (out + ' ' + x).trim(); } return out || words(hs.join(' '), 38); }
+    if (hook) { const giver = (raw.match(/\*\*Quest giver\.\*\*\s*([^\n]+)/) || [])[1]; const hs = prose(((giver ? (g0 => g0 + (/,/.test(g0) ? ', has' : ' has') + ' work for you. ')(giver.split(/(?<=\.)\s/)[0].replace(/\.$/, '')) : '') /* Claude Duet, 2026-12-22: "Doctor Su Lan of the Hundred Herbs, has work" lost its comma (only an appositive takes one) */ + hook).replace(/\bthe party\b/gi, 'you'), 80).split(/(?<=[.!?])\s+/); let out = ''; for (const x of hs) { if ((out + ' ' + x).trim().split(' ').length > 38) break; out = (out + ' ' + x).trim(); } return out || words(hs.join(' '), 38); }
     // Claude (Primal playtest), 2026-12-12: field labels ("**Premise.**") leaked into the story as "Premise. Every spring...".
     let t = raw.replace(/\*\*(?:Premise|Hooks?|Setting|Overview|Summary|Background)[.:]\*\*\s*/gi, '').split(/The truth\s*:/i)[0].split(/\b(?:GM note|For the GM|Don't tell|Do not tell)\b/i)[0];
     // Claude (Primal playtest), 2026-12-12: cutting at "the truth:" left half a sentence ("At midnight, Ash reveals")
@@ -1641,7 +1649,7 @@ function words(s, n) {
     const tech = () => {
       const g = gear();
       /* Claude Duet, 2026-12-21 (playtest): Primal loot read "Candle (×10) (tech: 1 gp.)". Say gear in the Primal Age, write the count as ×n, and drop a description that is only a price. */
-      if (g) { const nm = String(g.name).replace(/\s*\(×\s*(\d+)\)\s*$/, ' ×$1'), ef = /^\s*[\d.,]+\s*(gp|sp|cp|scrip|spirit stones?)\.?\s*$/i.test(g.effect || '') ? '' : g.effect; return { item: itemLine({ name: nm, stat: ef }, primal ? 'gear' : 'tech'), rarity: 'tech' }; }
+      if (g) { const qm = String(g.name).match(/\s*\(×\s*(\d+)\)\s*$/), nm = qm ? String(g.name).slice(0, qm.index) : g.name, ef = /^\s*[\d.,]+\s*(gp|sp|cp|scrip|spirit stones?)\.?\s*$/i.test(g.effect || '') ? '' : g.effect; return { item: itemLine({ name: nm, stat: ef }, primal ? 'gear' : 'tech') + (qm ? ' ×' + qm[1] : ''), rarity: 'tech' }; } // the count goes last, so the pack stacks it ("Candle (gear) ×10")
       const w = bag('wondrous', 'uncommon');
       return w ? { item: itemLine(w, 'uncommon'), rarity: 'uncommon' } : { item: '', rarity: '' };
     };
@@ -1865,7 +1873,9 @@ function words(s, n) {
     /* Claude, 2026-12-12 (playtest): Ascension quest boards list side quests written in the Ascension player books (HH, CC),
        so "Take the job: The Daily That Would Not Close" found nothing and fell back to the Classic opener, Dimwater. The Dive
        Lobby's board (The Receipt, The Beat They Owe) is written in the Dive player books (GD, TN) the same way. */
-    const sideBook = ({ T: { ASC: 'HH', DIVE: 'GD' }, P: { ASC: 'CC', DIVE: 'TN' } }[world] || {})[mode];
+    /* Claude Duet, 2026-12-22 (playtest): Classic boards list side quests from the Classic player books too (Frostfang Hold's
+       "Debt of the Root" is in the Primal player's guide), so Classic games search TP / PP as well. */
+    const sideBook = ({ T: { ASC: 'HH', DIVE: 'GD', CORE: 'TP' }, P: { ASC: 'CC', DIVE: 'TN', CORE: 'PP' } }[world] || {})[mode];
     const books = [GM[world][mode], GM[world].CORE, mode === 'DIVE' ? null : GM[world].DIVE, sideBook].filter((k, i, a) => k && a.indexOf(k) === i);
     let hits = [];
     for (const bk of books) {
