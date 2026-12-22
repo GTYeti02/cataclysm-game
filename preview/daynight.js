@@ -61,7 +61,9 @@
   const dayLine = w => `${ICON[w.weather] || '☀️'} Day ${w.day}: ${w.weather === 'clear' ? 'a clear sky' : w.weather === 'indoors' ? 'the same lights as always' : w.weather}.`;
 
   /* ---------- reading the DM's turns ---------- */
-  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on|You rest in)\b/i;
+  // Claude Duet, 2026-12-22 (playtest round 6): a bare "at dawn" or "next morning" in quest text ("You meet on the stair at dawn") passed a day
+  // and filled the danger clock. Now only waking, setting out or a new sentence that starts with the next morning counts.
+  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|(?:wake|wakes|woke|rise|rises|rose|set out|sets out|break camp|breaks camp|let out) at dawn|(?:^|[.!?]\s+)(?:the )?next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on|You rest in)\b/i;
   let pend = null, afterP = null;
   function saw(o) {
     if (!o || typeof o !== 'object') return;

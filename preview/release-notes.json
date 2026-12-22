@@ -533,6 +533,14 @@
    "text": "Gorgers are tougher, as the Gorger chapter says: a d12 hit die, and each day starts with Essence equal to your proficiency bonus, so you can Gorge or Surge before your first Devour."
   },
   {
+   "id": "2026-12-22-pt6",
+   "text": "Playtest fixes: Fall back now breaks off a fight even with companions along; Autoplay stops hunting the same foe over and over and heads out of a new Lobby; Help the wounded only shows when someone can heal; a story line that mentions dawn no longer skips a day; a board job's first step is checked off when you set out; clearer loot text."
+  },
+  {
+   "id": "2026-12-22-pt7",
+   "text": "More playtest fixes: Autoplay now starts the story adventure, goes back to town when a job is done, asks you before taking a board job, and helps a downed ally in a fight; The Rift Break plays its five waves; backing away from a check no longer fills the danger clock; companions no longer share a family name; clearer area spell lines."
+  },
+  {
    "id": "2026-12-22-bal-02",
    "text": "Casters get a fairer start. Bards fight with their rapier while they're healthy and fall back on Vicious Mockery when hurt. Wizards, Sorcerers and Bards at levels 1 to 4 who know Sleep cast it when two weak foes can be put to sleep; a sleeping foe loses its turns until a blow wakes it."
   },
