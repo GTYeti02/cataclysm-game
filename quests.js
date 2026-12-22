@@ -120,7 +120,7 @@
     all(g).push(n);
     trim(g);
     if (opt.accept && !g.questTrack) g.questTrack = n.id;
-    const gv = n.giver.split(/,| — | - |\(|;|\.\s/)[0].trim();
+    const gv = n.giver.split(/,| — | - |\(|;|\.\s/)[0].trim().replace(/^(A|An|The)\s/, m => m.toLowerCase()); // "from a Mycelid exile"
     const who = gv ? ' from ' + gv : '';
     return { q: n, line: opt.accept ? '📌 New quest: ' + n.title + who + '.' : '📨 Quest offered' + who + ': ' + n.title + (opt.ai ? '.' : '. Open 📌 Quests to take it or turn it down.') };
   }
@@ -231,7 +231,8 @@
     const isT = q.state === 'active' && (tracked(g, q.party) || {}).id === q.id;
     const steps = (q.steps || []).length ? `<ol class="qx-steps">${q.steps.map(s => `<li class="${s.done ? 'done' : ''}">${s.done ? '✔️ ' : ''}${esc(s.t)}</li>`).join('')}</ol>` : '';
     const lv = String(q.level || '').replace(/\.$/, '');
-    const meta = [q.giver ? 'From ' + esc(q.giver.split(/(?<=[.!?])\s/)[0]) : esc(FROM[q.from] || ''), q.area ? '📍 ' + esc(q.area) : '', lv ? (/^\d/.test(lv) ? 'Levels ' : 'Level ') + esc(lv) : ''].filter(Boolean).join(' · ');
+    /* Claude Duet, 2026-12-22 (playtest): "From A woodcutter" reads "From a woodcutter" */
+    const meta = [q.giver ? 'From ' + esc(q.giver.split(/(?<=[.!?])\s/)[0].replace(/^(A|An|The)\s/, m => m.toLowerCase())) : esc(FROM[q.from] || ''), q.area ? '📍 ' + esc(q.area) : '', lv ? (/^\d/.test(lv) ? 'Levels ' : 'Level ') + esc(lv) : ''].filter(Boolean).join(' · ');
     let btns = '';
     if (who !== 'view') {
       if (q.state === 'offered' && who === 'player') btns = `<button class="chip pri" data-qx="accept" data-qid="${esc(q.id)}">Take it</button><button class="chip" data-qx="decline" data-qid="${esc(q.id)}">Turn down</button>`;
@@ -260,7 +261,7 @@
       if (!b) out += `<p class="muted">Reading the quest board…</p>`;
       else {
         const open = b.jobs.filter(j => !all(g).some(q => bare(q.title) === bare(j.title)));
-        if (open.length) out += `<h3 class="qx-h">On the board in ${esc(b.town || 'town')}</h3>` + open.map((j, i) => `<div class="card qx board"><div class="row" style="gap:6px;flex-wrap:nowrap"><b style="flex:1;font-family:var(--hf)">${esc(j.title)}</b>${j.level ? `<span class="tag">Levels ${esc(String(j.level).replace(/\.$/, ''))}</span>` : ''}</div>${j.giver ? `<div class="muted qx-meta">From ${esc(j.giver)}</div>` : ''}<p class="qx-hook">${esc(j.hook || j.pitch || '')}</p><div class="row qx-btns"><button class="chip ${who === 'dm' ? '' : 'pri'}" data-qx="${who === 'dm' ? 'offerjob' : 'signup'}" data-qjob="${i}">${who === 'dm' ? '📨 Offer to the party' : '✍️ Sign up'}</button></div></div>`).join('');
+        if (open.length) out += `<h3 class="qx-h">On the board in ${esc(b.town || 'town')}</h3>` + open.map((j, i) => `<div class="card qx board"><div class="row" style="gap:6px;flex-wrap:nowrap"><b style="flex:1;font-family:var(--hf)">${esc(j.title)}</b>${j.level ? `<span class="tag">Levels ${esc(String(j.level).replace(/\.$/, ''))}</span>` : ''}</div>${j.giver ? `<div class="muted qx-meta">From ${esc(String(j.giver).replace(/^(A|An|The)\s/, m => m.toLowerCase()))}</div>` : ''}<p class="qx-hook">${esc(j.hook || j.pitch || '')}</p><div class="row qx-btns"><button class="chip ${who === 'dm' ? '' : 'pri'}" data-qx="${who === 'dm' ? 'offerjob' : 'signup'}" data-qjob="${i}">${who === 'dm' ? '📨 Offer to the party' : '✍️ Sign up'}</button></div></div>`).join('');
       }
     }
     if (who === 'dm' && !opt.party) out += `<details class="card qx-new"><summary>📨 Offer a quest of your own</summary><label for="qxT">Quest</label><input id="qxT" maxlength="80" placeholder="Clear the rats from the grain store"><div class="grid2"><div><label for="qxG">Who offers it</label><input id="qxG" maxlength="60" placeholder="Old Wren"></div><div><label for="qxA">Where</label><input id="qxA" maxlength="60" placeholder="a place on the map"></div></div><label for="qxS">Steps, one a line</label><textarea id="qxS" rows="2" placeholder="Find the grain store&#10;Deal with what lives there"></textarea><label for="qxR">Reward</label><input id="qxR" maxlength="120" placeholder="50 gp and a sack of flour"><button class="pri" data-qx="new" style="margin-top:8px">Offer to the party</button></details>`;
@@ -323,6 +324,7 @@
         await h.post('act', who, 'Take the job: ' + q.title);
         try { if (h.aiChars && h.aiChars().length) await h.aiParty(); } catch (e) {}
         await h.aiDM();
+        await jobBegun(q.title);
       } else { const el = document.getElementById('act'); if (el) { el.value = 'Take the job: ' + q.title; el.focus(); } }
       return;
     }
@@ -333,6 +335,23 @@
       return save(g, [r.line]);
     }
   }
+  /* Claude Duet, 2026-12-22 (playtest round 6): a board job's first step, "Leave <town> and take on the job", stayed
+     unchecked after the party set out on it (the DM never sends a step for it). Once the job's turn has run, tick it. */
+  async function jobBegun(title) {
+    const h = W.gocHost || {}, S = h.S || {};
+    for (let i = 0; i < 300 && S.busy; i++) await new Promise(r => setTimeout(r, 100));
+    const g = h.G && h.G(); if (!g) return;
+    const q = find(g, title); if (!q || q.state !== 'active') return;
+    const st = (q.steps || []).find(x => !x.done && /^leave .* and take on the job$/i.test(x.t));
+    if (!st) return;
+    const r = step(g, { quest: q.id, done: st.t });
+    await save(g, r && r.line ? [r.line] : []);
+  }
+  document.addEventListener('click', ev => {
+    const b = ev.target && ev.target.closest && ev.target.closest('.optchips button');
+    const m = b && /^take the job: (.+)$/i.exec((b.textContent || '').trim());
+    if (m) setTimeout(() => jobBegun(m[1]).catch(() => {}), 300);
+  }, true);
   document.addEventListener('click', ev => {
     const t = ev.target && ev.target.closest && ev.target.closest('[data-qx]');
     if (!t) return;

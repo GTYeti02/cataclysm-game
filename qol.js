@@ -289,7 +289,7 @@
     const c = g.chars.find(x => x.id === sel.cid), t = sel.t; if (!c || !t) return;
     sh.classList.add('qoldone');
     const can = isDM() || c.ctrl === S.uid;
-    sh.insertAdjacentHTML('beforeend', compareHTML(c, t) + `<div class="row qolpopx" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px;flex:1">${esc(RAR[rarity(t)])}${filterable(t) ? ' · a trader pays about ' + coinTxt(sellCp(t)) : ''}</span>${can ? `<button class="chip" data-qolstashput="${esc(c.id)}">📦 Stash it</button>` : ''}</div>`);
+    sh.insertAdjacentHTML('beforeend', compareHTML(c, t) + `<div class="row qolpopx" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px;flex:1">${W.gocRarity ? (filterable(t) ? 'A trader pays about ' + coinTxt(sellCp(t)) : '') : esc(RAR[rarity(t)]) + (filterable(t) ? ' · a trader pays about ' + coinTxt(sellCp(t)) : '')}</span>${can ? `<button class="chip" data-qolstashput="${esc(c.id)}">📦 Stash it</button>` : ''}</div>`);
   }
   function moveOut(list, t) { const L = W.invSplit(W.invNorm(list)).filter(Boolean); const i = L.indexOf(t); if (i < 0) return null; L.splice(i, 1); return L.join('; '); }
   function closePop() { const pop = document.getElementById('invPop'); if (pop) pop.innerHTML = ''; document.body.classList.remove('invopen'); document.querySelectorAll('.invt.sel').forEach(x => x.classList.remove('sel')); S.invSel = null; }

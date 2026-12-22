@@ -112,7 +112,27 @@
 .gscmsg{position:absolute;left:0;right:0;top:4px;text-align:center;font:800 12px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:#fff;text-shadow:1px 1px 0 #000;z-index:4;pointer-events:none;opacity:0;transition:opacity .2s}.gscmsg.on{opacity:1}
 .gsc.mini .gscf{height:64px}.gsc.mini .gnm{display:none}
 @media (min-width:900px){.gscf{height:170px}.gscs{gap:10px}}
-@media (prefers-reduced-motion:reduce){.gu.now::before,.gu .gfl,.gu .gsp img,.gu .gsp svg{animation:none!important}}`;
+
+.gu .gbfs{position:absolute;top:-2px;right:-4px;display:flex;flex-direction:column;gap:1px;z-index:2;pointer-events:none}
+.gu .gbf{font-size:10px;line-height:1;width:15px;height:15px;display:grid;place-items:center;border-radius:50%;background:#0b0f18d9;box-shadow:0 0 0 1.5px var(--bfc),0 0 6px var(--bfc)}
+.gu.buffed .gsp img,.gu.buffed .gsp svg{filter:drop-shadow(0 2px 0 #0009) drop-shadow(0 0 3px var(--bfc))}
+html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
+.gsc.walkin .gscs.l .gu{animation:gscinL var(--wd,1.6s) cubic-bezier(.25,.6,.35,1) both;animation-delay:calc(var(--wi,0) * .12s)}
+.gsc.walkin .gscs.r .gu{animation:gscinR var(--wd,1.6s) cubic-bezier(.25,.6,.35,1) both;animation-delay:calc(var(--wi,0) * .12s)}
+.gsc.walkin .gu .gsp{animation:gscstep .22s steps(2) 7}
+@keyframes gscinL{0%{transform:translateX(-58vw);opacity:0}12%{opacity:1}100%{transform:none}}
+@keyframes gscinR{0%{transform:translateX(58vw);opacity:0}12%{opacity:1}100%{transform:none}}
+@keyframes gscstep{50%{transform:translateY(-3px)}}
+.gsc.slowmo::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,#0000 45%,#000b 100%);z-index:4;pointer-events:none;animation:gscvig .4s ease-out both}
+@keyframes gscvig{from{opacity:0}}
+.gsbig{position:absolute;left:0;right:0;top:34%;text-align:center;font:900 22px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#ffd23f;text-shadow:2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 0 14px #ffd23f99;z-index:5;pointer-events:none;animation:gsbigin .55s cubic-bezier(.2,1.6,.4,1) both}
+.gsbig::after{content:'tap to skip';display:block;margin-top:4px;font:600 10px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;color:#cbd5e1;text-shadow:1px 1px 0 #000}
+.gsbig[data-k=n1]{color:#9fb4ff;text-shadow:2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 0 14px #9fb4ff99}
+.gsbig[data-k=down]{color:#ff6b6b;font-size:18px;text-shadow:2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 0 14px #ff6b6b99}
+.gsbig[data-k=boss]{color:#ff9a1f;font-size:26px;text-shadow:2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 0 18px #ff9a1fcc}
+.gsc.mini .gsbig{top:8%;font-size:15px}.gsc.mini .gsbig::after{display:none}
+@keyframes gsbigin{0%{opacity:0;transform:scale(2.4)}100%{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.gsbig,.gsc.walkin .gu,.gsc.walkin .gu .gsp,.gu .gfl,.gu .gsp img,.gu .gsp svg{animation:none!important}}`;
     document.head.appendChild(st);
   }
 
@@ -173,8 +193,18 @@
     if (!root || !el.contains(root) || key !== names) {
       el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gsch"><span class="gscl">⚔️ <span class="gsct"></span></span>${window.gocRows ? '<button data-rows="open" aria-label="Battle rows: who stands in front and what the foes will do" title="Battle rows">⇅</button>' : ''}<button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
       root = el.querySelector('.gsc'); key = names;
+      root.addEventListener('click', e => { if (e.target.closest('button')) return; if (big) skipBig(); if (root && root.classList.contains('walkin')) { root.classList.remove('walkin'); walkUntil = 0; } });
       root.querySelector('.gscs.l').innerHTML = d.party.map(u => unitHTML(u, false, sizeFor(d.party.length, false))).join('');
       const fs = foeSizes(d.foes); root.querySelector('.gscs.r').innerHTML = d.foes.map((u, i) => unitHTML(u, true, fs[i])).join('');
+      /* Claude Duet, 2026-12-22 (Jonathan: "walking in combat when the combat screen pops up"): the party walks in from the
+         left and the foes from the right, about 1.6 s, once per fight; not at 4x speed or with animations off. */
+      if (!walked[names] && !calm() && spd() < 4 && !(d.log || []).some(e => e.k === 'dm' && / (hits|misses|strikes) /.test(e.text || '') && Date.now() - (e.ts || 0) > 60000)) {
+        walked[names] = 1; const r0 = root;
+        r0.style.setProperty('--wd', (1.6 / spd()).toFixed(2) + 's');
+        r0.querySelectorAll('.gscs').forEach(sd => [...sd.children].forEach((u, i) => u.style.setProperty('--wi', i)));
+        const wms = (1900 + 120 * Math.max(d.party.length, d.foes.length)) / spd(); walkUntil = Date.now() + wms - 300;
+        r0.classList.add('walkin'); setTimeout(() => r0.classList.remove('walkin'), wms);
+      }
     }
     root.classList.toggle('mini', !!d.mini);
     const fh = Object.assign({}, logHP(d.foes.map(u => u.n), d.log), tdmHP(d.foes.map(u => u.n), d.party.map(u => u.n)));
@@ -228,20 +258,21 @@
   }
   /* The fight can end in the same update as its last blows. hold() keeps the scene up, marked "Battle over",
      until those blows have played, then hands the slot back (done() re-renders it). */
+  const walked = {}; let walkUntil = 0;
   function hold(el, done) {
     try {
       if (!root || !el || !el.contains(root) || !last) return false;
-      const k = spd(), min = 1600 / k, cap = 9000 / k, since = Date.now() - fightAt;
-      if (since > cap || (since > min && !busy && !queue.length)) { root = null; key = ''; return false; }
+      const k = spd(), min = 1600 * slowOf(null) / k, cap = 24000 / k, since = Date.now() - fightAt; // Claude Duet, 2026-12-22: room for the longer animations and slow motion; it still closes as soon as the queue is empty
+      if (since > cap || (since > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; return false; }
       const t = root.querySelector('.gsct'); if (t && t.textContent !== 'Battle over') t.textContent = 'Battle over';
       root.querySelectorAll('.gu.now').forEach(u => u.classList.remove('now'));
-      if (!holdT) holdT = setTimeout(function tick() { holdT = 0; const s = Date.now() - fightAt; if (s > cap || (s > min && !busy && !queue.length)) { root = null; key = ''; try { done && done(); } catch (e) {} } else holdT = setTimeout(tick, 300); }, 300);
+      if (!holdT) holdT = setTimeout(function tick() { holdT = 0; const s = Date.now() - fightAt; if (s > cap || (s > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; try { done && done(); } catch (e) {} } else holdT = setTimeout(tick, 300); }, 300);
       return true;
     } catch (e) { return false; }
   }
   /* the host says whether this game's fights use the scene (so app/fx.js keeps its pop-up away) */
   function owns() { try { return active() || !!(window.gocScene.on && window.gocScene.on()); } catch (e) { return false; } }
-  async function ready() { for (let i = 0; i < 10 && !active(); i++) await wait(100); return active(); }
+  async function ready() { for (let i = 0; i < 10 && !active(); i++) await wait(100); for (let i = 0; i < 40 && Date.now() < walkUntil; i++) await wait(100); return active(); }
   function active() { try { return !!(root && document.body.contains(root) && root.offsetParent !== null && document.visibilityState !== 'hidden'); } catch (e) { return false; } }
 
   /* ---------- reading the story for animations ----------
@@ -262,6 +293,13 @@
     const reDrop = new RegExp('^(' + N + ') (drops|falls|is defeated|is slain|dies|collapses)');
     const reRebuke = new RegExp('^(' + N + ') answers with ([A-Z][\\w\' ]+?): (\\d+)');
     const reTear = /^Spirit Guardians tear at the foes: (.+)$/;
+    // techniques and woven spells from app/fusion.js (Claude Duet, 2026-12-22): "N uses Tiger Claw on M for 11 slashing",
+    // "N uses T, but M slips it", "N uses T: A takes 6 fire damage, B and C take 3 fire damage each", "N uses T and steadies"
+    const TV = "(?:✨ )?(?:uses|weaves) ([A-Z][\\w'’ -]{1,40}?)";
+    const reTech = new RegExp('^(' + N + ') ' + TV + ' on (' + N + ') for (\\d+)');
+    const reTechMiss = new RegExp('^(' + N + ') ' + TV + ', but (' + N + ') slips it');
+    const reTechAoe = new RegExp('^(' + N + ') ' + TV + ': (.+? (?:takes?|shrugs?|shrug) .+)$');
+    const reTechWard = new RegExp('^(' + N + ') ' + TV + ' and steadies');
     const BUFF = [[/flies into a Rage/, 'rage'], [/Indulges their sin/, 'indulge'], [/has Mage Armor up/, 'armor'], [/uses Wild Shape/, 'shape'], [/uses Action Surge/, 'surge'], [/Flurry of Blows/, 'flurry'], [/Glutton's Surge/, 'surge'], [/calls down Spirit Guardians/, 'aura'], [/Cutting Words/, 'inspire'], [/Bardic Inspiration gives/, 'inspire'], [/bends the odds/, 'inspire']];
     const listT = s => { const r = []; for (const part of String(s).replace(/\.$/, '').split(/;\s*/)) { const m = part.match(new RegExp('^(' + N + ') (\\d+)')); if (m) r.push({ n: m[1], dmg: +m[2], drop: /drops/.test(part) }); } return r; };
     for (const s0 of sents) {
@@ -269,6 +307,10 @@
       if ((m = s.match(reArea))) { out.push({ k: 'atk', who: m[1], spell: m[2], targets: listT(m[3]), hit: true, text: s }); continue; }
       if ((m = s.match(reTear))) { out.push({ k: 'atk', who: '', spell: 'Spirit Guardians', targets: listT(m[1]), hit: true, text: s }); continue; }
       if ((m = s.match(reRebuke))) { out.push({ k: 'atk', who: m[1], spell: m[2], target: '@last', hit: true, dmg: +m[3], text: s }); const dr = s.match(new RegExp('and (' + N + ') drops')); if (dr) out.push({ k: 'drop', who: dr[1] }); continue; }
+      if ((m = s.match(reTech))) { out.push({ k: 'atk', who: m[1], spell: m[2], tech: 1, target: m[3], hit: true, dmg: +m[4], text: s }); continue; }
+      if ((m = s.match(reTechMiss))) { out.push({ k: 'atk', who: m[1], spell: m[2], tech: 1, target: m[3], hit: false, text: s }); continue; }
+      if ((m = s.match(reTechAoe))) { const cl = m[3], tg = names.filter(n => n !== m[1] && cl.includes(n)).map(n => { const d = cl.slice(cl.indexOf(n)).match(/takes? (\d+)/); return { n, dmg: d ? +d[1] : 0 }; }); if (tg.length) { out.push({ k: 'atk', who: m[1], spell: m[2], tech: 1, targets: tg, hit: true, text: s }); continue; } }
+      if ((m = s.match(reTechWard))) { out.push({ k: 'buff', who: m[1], kind: 'shield', tech: m[2] }); continue; }
       if ((m = s.match(/^(.+?) casts Shield:/)) && names.includes(m[1])) { out.push({ k: 'buff', who: m[1], kind: 'shield' }); continue; }
       m = s.match(reAtk);
       if (m) {
@@ -303,6 +345,64 @@
   const seen = {};
   const queue = []; let busy = false;
   const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  /* Claude Duet, 2026-12-22 (Jonathan: "Make the fight animations longer. Maybe slow it down if it's a critical or
+     legendary moment. Like a natural 20 or natural 1 and maybe the killing blow on a boss"). Every fight animation now
+     plays 1.4x longer at 1x speed. Big moments play 2.5x slower with a banner and a short hold: a natural 20 or critical
+     hit, a natural 1 (a miss whose total still beat the AC, or a hero's own die), the blow that drops a boss or the last
+     foe, and a hero going down. 2x battle speed halves both, 4x has no slow motion, animations off plays nothing (calm()),
+     and a tap on the scene hurries a slow moment along. */
+  const TEMPO = 1.4, SLOWMO = 2.5, HOLD = 650;
+  let big = null;
+  const slowOf = b => spd() >= 4 ? 1 : b ? (b.skip ? 1 : SLOWMO) : TEMPO;
+  const tw = (ms, b) => wait(b && b.skip ? Math.min(ms, 60) : ms * slowOf(b) / spd());
+  const BOSSN = /\b(boss|god|goddess|king|queen|lord|tyrant|titan|dragon|wyrm|lich|guardian|avatar|warlord|overlord|matriarch|patriarch|prime|emperor|empress|sovereign|herald|colossus|behemoth|leviathan|demon prince|archdevil|the walker)\b/i;
+  function isBossU(n) { const u = unit(n); return !!(u && u.classList.contains('foe') && (u.classList.contains('big') || BOSSN.test(n))); }
+  function natOf(who) { try { const g = window.gocNat; return g && g.who === who && Date.now() - g.at < 45000 ? g.v : 0; } catch (e) { return 0; } }
+  function bigOf(a, targets) {
+    if (spd() >= 4) return null;
+    const txt = String(a.text || ''), nat = natOf(a.who);
+    let b = null;
+    if (a.hit !== false && (a.crit || nat === 20)) b = { k: 'n20', t: nat === 20 || /natural 20/i.test(txt) ? 'NATURAL 20!' : 'CRITICAL HIT!' };
+    else if (a.hit === false) { const m = txt.match(/\((\d+) vs AC (\d+)/); if (nat === 1 || /natural 1\b|fumbles?/i.test(txt) || (m && +m[1] >= +m[2])) b = { k: 'n1', t: 'NATURAL 1' }; }
+    const kill = a.kills && targets.find(t => t.n === a.kills);
+    if (kill) {
+      const foe = isFoe(kill.n), others = foe && last ? last.foes.map(u => unit(u.n)).filter(u => u && u.dataset.gu !== kill.n && !u.classList.contains('down')) : [];
+      if (foe && isBossU(kill.n)) b = { k: 'boss', t: 'BOSS DOWN!' };
+      else if (foe && !others.length) b = b || { k: 'fin', t: 'FINISHING BLOW' };
+      else if (!foe) b = { k: 'down', t: kill.n.toUpperCase() + ' IS DOWN' };
+    }
+    if (b && nat && window.gocNat) window.gocNat = null; // one die, one slow moment
+    return b;
+  }
+  function bigOn(b) {
+    if (!b || !root) return; big = b;
+    let el = root.querySelector('.gsbig'); if (!el) { el = document.createElement('div'); el.className = 'gsbig'; el.setAttribute('aria-live', 'polite'); root.querySelector('.gscf').appendChild(el); }
+    el.textContent = b.t; el.dataset.k = b.k; root.classList.add('slowmo'); root.dataset.big = b.k;
+    try { if (navigator.vibrate && (b.k === 'n20' || b.k === 'boss')) navigator.vibrate([30, 40, 60]); } catch (e) {}
+  }
+  async function dropEv(n) {
+    const u = unit(n); if (!u || u.classList.contains('down')) return;
+    const b = !isFoe(n) && spd() < 4 ? { k: 'down', t: n.toUpperCase() + ' IS DOWN' } : null;
+    bigOn(b); await dropFx(n, b); if (b && !b.skip) await wait(HOLD / spd()); if (b) bigOff();
+  }
+  /* buff badges (Jonathan: "different colors for buffs"): a coloured glow and a small icon on whoever has it; the colours
+     match the buff's effect in app/vfx.js (BUFF_EL). Short ones fade after a few seconds, the rest last the fight. */
+  const BADGE = { shield: ['🛡️', '#5ac8f0', 'Shield'], armor: ['🪖', '#b8c4d1', 'Mage Armor', 1], rage: ['💢', '#ff4d5e', 'Rage', 1], indulge: ['🔥', '#ff8a1f', 'Indulging their sin', 1],
+    shape: ['🐾', '#7ddc5a', 'Wild Shape', 1], surge: ['⚡', '#fff36b', 'Action Surge'], flurry: ['👊', '#ffb83d', 'Flurry of Blows'], inspire: ['🎵', '#ff8fd0', 'Inspired'],
+    aura: ['✨', '#ffe9a0', 'Spirit Guardians', 1], mark: ['🎯', '#b77cff', 'Marked', 1] };
+  function badge(U, kind) {
+    try {
+      const k = BADGE[kind] ? kind : 'aura', [ic, col, name, keep] = BADGE[k];
+      let row = U.querySelector('.gbfs'); if (!row) { row = document.createElement('span'); row.className = 'gbfs'; U.appendChild(row); }
+      let b = row.querySelector(`[data-k="${k}"]`); if (!b) { b = document.createElement('span'); b.className = 'gbf'; b.dataset.k = k; b.textContent = ic; row.appendChild(b); }
+      b.style.setProperty('--bfc', col); b.title = name; b.setAttribute('aria-label', name); U.style.setProperty('--bfc', col); U.classList.add('buffed');
+      clearTimeout(b._t);
+      if (!keep) b._t = setTimeout(() => { b.remove(); const l = row.lastElementChild; if (!l) U.classList.remove('buffed'); else U.style.setProperty('--bfc', l.style.getPropertyValue('--bfc')); }, 6000 * slowOf(null) / spd());
+    } catch (e) {}
+  }
+  function bigOff() { big = null; if (!root) return; root.classList.remove('slowmo'); delete root.dataset.big; const el = root.querySelector('.gsbig'); if (el) el.remove(); }
+  function skipBig() { if (!big || big.skip) return; big.skip = true; try { const V = VFX(), c = canv(); if (V && V.hurry && c) V.hurry(c); } catch (e) {} bigOff(); }
   function unit(n) { return n && root ? root.querySelector(`.gu[data-gu="${CSS.escape(n)}"]`) : null; }
   const living = u => u && !u.classList.contains('down');
   function rel(el, fx, fy) { const a = el.querySelector('.gsp').getBoundingClientRect(), f = root.querySelector('.gscf').getBoundingClientRect(); return [a.left - f.left + a.width * fx, a.top - f.top + a.height * fy]; }
@@ -325,7 +425,9 @@
     const V = VFX(); if (!V) return null;
     const c = charOf(ctx, a.who), foe = isFoe(a.who);
     let weapon = ''; try { weapon = c ? ((ctx.weapon && ctx.weapon(c)) || c.wield || '') : ''; } catch (e) {}
-    try { return V.recipe({ text: a.text || '', spell: a.spell || '', weapon, cls: c ? c.cls : '', sub: c ? c.sub || '' : '', world: (last && last.world) || '', monster: foe ? a.who.replace(/\s+\d+$/, '') : '', foe, crit: !!a.crit }); } catch (e) { return null; }
+    let tech = null;
+    try { const F = window.gocFusion; if (F && a.spell && (a.tech || !foe)) { const id = a.spell.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); tech = (F.TECH || {})[id] || (c && c.fu ? Object.values(Object.assign({}, c.fu.fz || {})).find(t => t && t.n === a.spell) : null) || null; } } catch (e) {}
+    try { return V.recipe({ tech, text: a.text || '', spell: a.spell || '', weapon, cls: c ? c.cls : '', sub: c ? c.sub || '' : '', world: (last && last.world) || '', monster: foe ? a.who.replace(/\s+\d+$/, '') : '', foe, crit: !!a.crit }); } catch (e) { return null; }
   }
   function hitFx(el, hit, crit, dmg, foe) {
     if (!el) return;
@@ -357,48 +459,51 @@
     if (!A && a.spell === 'Spirit Guardians') { const pc = (last ? last.party : []).map(u => unit(u.n)).find(living); A = pc || null; }
     if (!targets.length && A && last) { const o = otherOf(a.who).map(u => unit(u.n)).find(living); if (o) targets = [{ el: o, dmg: a.dmg, n: o.dataset.gu }]; }
     if (!A || !targets.length) return;
-    const msg = root.querySelector('.gscmsg'), rec = recOf(ctx, a);
+    const msg = root.querySelector('.gscmsg'), rec = recOf(ctx, a), b = bigOf(a, targets), sl = slowOf(b);
+    bigOn(b);
     if (!fast) { msg.textContent = a.spell ? (a.who ? a.who + ': ' : '') + a.spell : a.who + ' → ' + (targets.length > 1 ? targets.length + ' foes' : targets[0].n || ''); msg.classList.add('on'); }
     const pa = launch(A, a.who, rec), pts = targets.map(t => centre(t.el)), dx = pts[0][0] - pa[0];
     // area spells hit every listed target; a single strike can miss
     const hits = targets.map(() => a.hit !== false);
     const fe = isFoe(targets[0].n);
     if (V && rec && canv()) {
-      let tm = null; try { tm = V.timing(rec, { from: pa, to: pts, speed: sp }); } catch (e) {}
+      let tm = null; try { tm = V.timing(rec, { from: pa, to: pts, speed: sp, slow: sl }); } catch (e) {}
       const first = tm && tm.hits && tm.hits.find(v => v != null);
       move(A, rec, dx, tm ? tm.ms : 500, first != null ? first : 260);
-      await V.play(canv(), { recipe: rec, from: pa, to: pts, hit: hits, crit: !!a.crit, speed: sp, dir: dx >= 0 ? 1 : -1,
+      await V.play(canv(), { recipe: rec, from: pa, to: pts, hit: hits, crit: !!a.crit, speed: sp, slow: sl, dir: dx >= 0 ? 1 : -1,
         onImpact: (i, h) => { const t = targets[i]; if (t) hitFx(t.el, h, a.crit, t.dmg, fe); } });
     } else {
-      move(A, { m: 'melee' }, dx, 420 / sp, 200 / sp); await wait(260 / sp); targets.forEach((t, i) => hitFx(t.el, hits[i], a.crit, t.dmg, fe));
+      move(A, { m: 'melee' }, dx, 420 * sl / sp, 200 * sl / sp); await wait(260 * sl / sp); targets.forEach((t, i) => hitFx(t.el, hits[i], a.crit, t.dmg, fe));
     }
-    for (const t of targets) if (t.drop) await dropFx(t.n);
-    await wait((fast ? 80 : 160) / sp);
-    msg.classList.remove('on');
+    for (const t of targets) if (t.drop || (a.kills === t.n && b)) await dropFx(t.n, b);
+    if (b && !b.skip) await wait(HOLD / sp);
+    await tw(fast ? 80 : 160, b);
+    bigOff(); msg.classList.remove('on');
   }
   function deathKind(n) {
     if (!isFoe(n)) return '';
     const p = (window.gocSprites && gocSprites.plan) ? gocSprites.plan(n.replace(/\s+\d+$/, '')) : famOf(n);
     return /robot|drone|vehicle|tower/.test(p) ? 'robot' : /ghost/.test(p) ? 'ghost' : /undead/.test(p) ? 'undead' : /ooze|blob/.test(p) ? 'blob' : /plant/.test(p) ? 'plant' : 'poof';
   }
-  async function dropFx(n) {
+  async function dropFx(n, b) {
     const u = unit(n); if (!u || u.classList.contains('down')) return;
     const V = VFX(), k = deathKind(n);
-    if (V && V.death && k && canv() && spd() < 4) { const p = centre(u); V.death(canv(), { kind: k, at: p, speed: spd() }); await wait(180 / spd()); }
-    u.classList.add('down'); await wait(220 / spd());
+    if (V && V.death && k && canv() && spd() < 4) { const p = centre(u); V.death(canv(), { kind: k, at: p, speed: spd(), slow: slowOf(b) }); await tw(180, b); }
+    u.classList.add('down'); await tw(220, b);
   }
   async function playHeal(v) {
     const T = unit(v.target || v.who), H = unit(v.who) || T, V = VFX(); if (!T) return;
     if (V && V.heal && canv() && spd() < 4) {
       if (H && H !== T) { const r = recOf({}, { who: v.who, spell: v.spell || 'Healing Word', text: '' }); if (r && r.m === 'cast') move(H, r, 0, 500, 200); }
-      await V.heal(canv(), { from: H ? centre(H) : centre(T), to: [centre(T)], speed: spd() });
+      await V.heal(canv(), { from: H ? centre(H) : centre(T), to: [centre(T)], speed: spd(), slow: slowOf(null) });
     }
-    pop(T, '+' + v.amt, 'heal'); T.classList.remove('down'); await wait(200 / spd());
+    pop(T, '+' + v.amt, 'heal'); T.classList.remove('down'); await tw(200, null);
   }
   async function playBuff(ctx, v) {
     const U = unit(v.who), V = VFX(); if (!U || !V || !V.buff || !canv() || spd() >= 4) return;
     const c = charOf(ctx, v.who), sin = c && /sinful/i.test(c.cls || '') ? ((String(c.sub || '').match(/wrath|gluttony|sloth|envy|pride|lust|greed/i) || [])[0] || '').toLowerCase() : '';
-    await V.buff(canv(), { kind: v.kind, at: centre(U), to: [centre(U)], sin: sin || undefined, speed: spd() });
+    await V.buff(canv(), { kind: v.kind, at: centre(U), to: [centre(U)], sin: sin || undefined, speed: spd(), slow: slowOf(null) });
+    badge(U, v.kind);
   }
   async function pump() { if (busy) return; busy = true; try { while (queue.length) { const j = queue.shift(); try { await j(); } catch (e) {} } } finally { busy = false; } }
   function push(j) { if (queue.length > 10) queue.splice(0, queue.length - 8); queue.push(j); pump(); }
@@ -415,11 +520,13 @@
         const names = last ? last.party.map(u => u.n).concat(last.foes.map(u => u.n)) : [];
         const evs = []; fresh.filter(e => e.k === 'dm').forEach(e => eventsOf(e.text, names).forEach(v => evs.push(v)));
         let prev = null;
+        // the blow just before a drop of its own target is the killing blow (for slow motion)
+        evs.forEach((v, i) => { const d = evs[i + 1]; if (v.k === 'atk' && d && d.k === 'drop' && (d.who === v.target || (v.targets || []).some(t => t.n === d.who && t.drop))) v.kills = d.who; });
         for (const v of evs.slice(-14)) {
           if (v.k === 'atk') { const p = prev; push(async () => { if (await ready()) await playAtk(ctx, v, p); }); prev = v; }
           else if (v.k === 'heal') push(async () => { await ready(); await playHeal(v); });
           else if (v.k === 'buff') push(async () => { if (await ready()) await playBuff(ctx, v); });
-          else if (v.k === 'drop') push(async () => { await ready(); await dropFx(v.who); });
+          else if (v.k === 'drop') push(async () => { await ready(); await dropEv(v.who); });
         }
       } catch (e) {}
     },

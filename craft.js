@@ -466,7 +466,7 @@
     return true;
   }
   // tell anything listening (the profile's Codex, when it is there) that a recipe was made, learned or invented
-  function recipeEvent(c, r, how) { try { W.dispatchEvent(new CustomEvent('goc:recipe', { detail: { hero: c && c.name, heroId: c && c.id, name: r.name, kind: r.kind, how } })); } catch (e) {} }
+  function recipeEvent(c, r, how) { try { W.dispatchEvent(new CustomEvent('goc:recipe', { detail: { hero: c && c.name, heroId: c && c.id, name: r.name, kind: r.kind, how, sig: r.sig, tier: r.tier, note: r.note, mats: r.mats } })); } catch (e) {} }
 
   /* ---------- the salvage effect (Claude Duet, 2026-12-19, Jonathan: "Salvage uses up the item. Make an animation for that from
      the hero and make the screen shake and the item disintegrate"): the item's icon breaks into its own pixels, which drift and
@@ -543,7 +543,7 @@
     const matsOf = n => { const r = byName[nn(n)]; return r ? r.mats.map(m => m.qty + ' ' + m.name).join(', ') : ''; };
     return `<h4>Made at the table</h4>${made.length ? `<div class="bnrecs">${made.slice(0, 60).map(n => `<div class="bnrec"><span class="bnrn">${icon(n, 20)} <b>${esc(n)}</b> <span class="bnhave">×${k.made[n]}</span></span><span class="bnmats">${esc(matsOf(n))}</span></div>`).join('')}</div>` : '<p class="muted">Nothing yet. Everything you make is counted here.</p>'}
       <h4>Recipes learned (${found.length})</h4>${found.length ? `<div class="bnrecs">${found.map(n => `<div class="bnrec"><span class="bnrn">${icon(n, 20)} <b>${esc(n)}</b> <span class="bntag">${byName[nn(n)] && byName[nn(n)].kind === 'hidden' ? 'found' : 'learned'}</span></span><span class="bnmats">${esc(matsOf(n))}</span></div>`).join('')}</div>` : '<p class="muted">None yet. Take a magic item apart on the Salvage tab, experiment with new mixes, or study a blueprint.</p>'}
-      ${(() => { const L = combosOf(c); return `<h4>My inventions (${L.length})</h4>${L.length ? `<div class="bnrecs">${L.slice().reverse().slice(0, 60).map(r => `<div class="bnrec"><span class="bnrn">${icon(r.name, 20)} <b>${esc(r.name)}</b> <span class="bntag">${esc(TIERN[r.tier || 0])}</span></span><span class="bnmats">${esc(r.mats.map(m => m.qty + ' ' + m.name).join(' + '))}</span><span class="bnnote">${esc(r.note || '')}</span></div>`).join('')}</div>` : '<p class="muted">None yet. Put any two or more things on the grid and press Combine.</p>'}`; })()}
+      ${(() => { const L = combosOf(c); return `<h4>My inventions (${L.length})</h4>${L.length ? `<div class="bnrecs">${L.slice().reverse().slice(0, 60).map(r => `<div class="bnrec"><span class="bnrn">${icon(r.name, 20)} <b>${esc(r.name)}</b> <span class="bntag">${esc(TIERN[r.tier || 0])}</span>${W.gocShare && r.sig ? ` <button class="chip bnshare" data-shcard="${esc(r.sig)}" data-shhero="${esc(c.id)}" aria-label="Share card for ${esc(r.name)}">📸</button>` : ''}</span><span class="bnmats">${esc(r.mats.map(m => m.qty + ' ' + m.name).join(' + '))}</span><span class="bnnote">${esc(r.note || '')}</span></div>`).join('')}</div>` : '<p class="muted">None yet. Put any two or more things on the grid and press Combine.</p>'}`; })()}
       <h4>Near misses</h4>${k.near.length ? `<div class="bnrecs">${k.near.slice().reverse().map(x => `<div class="bnrec"><span class="bnmats">${esc(x.mix)}</span><span class="bnnote">"${esc(x.hint)}"</span></div>`).join('')}</div>` : '<p class="muted">Mixes that came close show up here with the bench master\'s hint.</p>'}
       ${k.tips.length ? `<h4>The bench master's tips</h4>${k.tips.slice().reverse().map(t => `<p class="bnnote" style="margin:4px 0">💡 ${esc(t)}</p>`).join('')}` : `<p class="muted bnfoot">Fail three experiments in a row and the bench master names a material worth trying.${k.failRun ? ' (' + k.failRun + ' of 3 so far.)' : ''}</p>`}`;
   }
@@ -673,7 +673,7 @@
       <div class="bnsub muted">${k.lv >= MAXLV ? 'Master crafter' : (k.xp - lo) + ' / ' + (hi - lo) + ' XP to level ' + (k.lv + 1)}${ng ? ' · ' + gridOf(ng).cols + ' × ' + gridOf(ng).rows + ' grid at level ' + ng : ''}${W.gocGather ? ' · Scavenging level ' + W.gocGather.skill(c).lv : ''}</div>
       <div class="bnwhere ${where.ok ? '' : 'bad'}">${esc(where.ok ? where.where : where.why)}</div>
       <div class="bntabs bnviews" role="tablist">${views.map(([v, n]) => `<button class="chip ${view === v ? 'pri' : ''}" role="tab" aria-selected="${view === v}" data-bn="view" data-v="${v}">${n}</button>`).join('')}</div>
-      ${UI.msg ? `<div class="bnmsg">${esc(UI.msg)}</div>` : ''}`;
+      ${UI.msg ? `<div class="bnmsg">${esc(UI.msg)}${UI.shareSig && UI.shareFor === UI.msg && W.gocShare ? ` <button class="chip bnshare" data-shcard="${esc(UI.shareSig)}" data-shhero="${esc(UI.shareHero || '')}">📸 Share card</button>` : ''}</div>` : ''}`;
     if (view === 'salvage') return pop(head + await salvageHTML(g, c, where, list));
     if (view === 'journal') return pop(head + journalHTML(c, k, list));
     if (view === 'orders' && where.table) return pop(head + await ordersHTML(g, c, where, list));
@@ -757,8 +757,10 @@
           const res = await makeOnce(c, inv, where, { invent: true });
           if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
           UI.msg = res.stop || res.line.split('\n')[0];
+          if (res.made) { UI.shareSig = inv.sig; UI.shareHero = c.id; } // Claude Duet, 2026-12-22 (share cards, app/share.js)
           // a mix that was close to a real recipe still earns the bench master's word, kept in the journal
           if (h.near > 1) { const sig = mixSig(mix); k.near = k.near.filter(n => n.mix !== sig); k.near.push({ mix: sig, hint: h.t }); if (k.near.length > 12) k.near.shift(); await saveHero(c); UI.msg += ' The bench master: "' + h.t + '"'; }
+          if (res.made) UI.shareFor = UI.msg;
         }
       }
     } finally { busy = false; }
