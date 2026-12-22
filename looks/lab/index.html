@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Looks test bench</title>
 <style>body{font:13px system-ui;margin:6px;background:#eef2f4;color:#0d2a31}h4{margin:10px 0 4px}.row{display:flex;flex-wrap:wrap;gap:4px}.c{width:76px;text-align:center;font-size:10px;background:#f8fbfc;border:1px solid #c4d5dc;border-radius:8px;padding:2px}.c svg,.c img{width:64px;height:96px;image-rendering:pixelated}iframe{width:1px;height:1px;opacity:0;position:absolute}</style></head><body>
 <h3>More hero looks (test copy only)</h3><div id="out">Loading…</div>
-<iframe id="f" src="./index.html?bench=1"></iframe>
+<iframe id="f" src="../preview/index.html?bench=1"></iframe>
 <script>
 const f=document.getElementById('f');
 function go(){const w=f.contentWindow;let L,er='';try{L={fh:w.eval('PXFH'),hw:w.eval('PXHW'),bk:w.eval('PXBK')}}catch(e){er=e.message}if(!w||!w.pxSVG||!L){document.getElementById('out').textContent='Waiting: '+(w&&w.pxSVG?'pxSVG ok':'no pxSVG')+' '+er+' '+(++go.n);return setTimeout(go,700)}
