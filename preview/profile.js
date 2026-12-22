@@ -138,7 +138,8 @@
     const by = t => ev.filter(e => e.t === t), add = a => a.reduce((x, e) => x + (+e.v || 0), 0);
     const all = god ? (g.parties || []).flatMap(p => p.chars || []) : (g.chars || []);
     const mineC = god ? [] : all.filter(c => c.ctrl === u);
-    const heroes = (k === 'hero' ? all.filter(c => c.name === g.hero) : mineC).slice(0, 8);
+    const ret = god ? [] : (g.retired || []).filter(c => c && (c.ctrl === u || c.ctrl === 'ai' || k === 'hero')); // Claude Duet, 2026-12-21: retired heroes (app/legacy.js)
+    const heroes = (k === 'hero' ? all.filter(c => c.name === g.hero) : mineC).concat(ret).slice(0, 8);
     const team = god ? [] : all;
     const r = {
       id: g.id, title: String(g.title || 'Untitled').slice(0, 80), k, w: g.world === 'P' ? 'P' : 'T', m: modeOf(g),
@@ -152,7 +153,7 @@
       maps: Object.keys((g.explore && g.explore.maps) || {}).length, seen: Object.keys((g.explore && g.explore.seen) || {}).length,
       floor: modeOf(g) === 'DIVE' ? (+(g.dive && g.dive.floor) || 1) : 0,
       lv: (heroes.length ? heroes : team).reduce((x, c) => Math.max(x, +c.level || 0), 0),
-      heroes: heroes.map(c => ({ n: String(c.name || '').slice(0, 40), race: c.race || '', cls: c.cls || '', sub: c.sub || '', lv: +c.level || 1, dead: isDead(c), ach: (c.ach || []).slice(0, 30).map(a => String(a).slice(0, 60)), px: c.px || null }))
+      heroes: heroes.map(c => ({ n: String(c.name || '').slice(0, 40), race: c.race || '', cls: c.cls || '', sub: c.sub || '', lv: +c.level || 1, dead: isDead(c), ach: (c.ach || []).slice(0, 30).map(a => String(a).slice(0, 60)), px: c.px || null, ret: !!c.retired, sc: (c.scars || []).slice(0, 3), sk: (c.skills || []).slice(0, 2) }))
     };
     if (!god) Object.assign(r, foeStats(by('win'), idx), codexRun(by('win'), team, r.w, idx));
     if (god) Object.assign(r, {
@@ -170,7 +171,7 @@
     r.done = !!(old.done || nu.done);
     if ((+old.cr || 0) > (+nu.cr || 0)) r.foe = old.foe;
     const hs = new Map((old.heroes || []).map(h => [h.n, h]));
-    for (const h of nu.heroes || []) { const o = hs.get(h.n); hs.set(h.n, o ? Object.assign({}, h, { lv: Math.max(o.lv || 1, h.lv || 1), dead: h.dead, ach: h.ach.length >= (o.ach || []).length ? h.ach : o.ach }) : h); }
+    for (const h of nu.heroes || []) { const o = hs.get(h.n); hs.set(h.n, o ? Object.assign({}, h, { lv: Math.max(o.lv || 1, h.lv || 1), dead: h.dead, ach: h.ach.length >= (o.ach || []).length ? h.ach : o.ach, ret: !!(o.ret || h.ret), sc: (h.sc || []).length >= (o.sc || []).length ? h.sc : o.sc, sk: (h.sk || []).length ? h.sk : o.sk }) : h); }
     r.heroes = [...hs.values()].slice(0, 8);
     if (old.mon || nu.mon) {
       const m = Object.assign({}, old.mon || {});
@@ -519,7 +520,7 @@
     if (!L.length) return '<div class="card"><p class="muted" style="margin:0">Heroes you play show here with their own achievements. Start a Single Player or Party run.</p></div>';
     return L.slice(0, 60).map(({ h, r }) => {
       let px = null; try { px = H().pxCur({ name: h.n, race: h.race, cls: h.cls, px: h.px || undefined, inv: '' }); } catch (e) {}
-      return `<div class="card pfhero"><div class="pfhpic">${px && H().pxSVG ? `<svg class="pfav" viewBox="-2 -2 36 52" shape-rendering="crispEdges">${H().pxSVG(px, 3)}</svg>` : ''}</div><div><b>${esc(h.n)}</b>${h.dead ? ' <span class="tag">🕯️ fallen</span>' : ''}<div class="muted">${esc(h.race)} ${esc(h.cls)}${h.sub ? ' · ' + esc(h.sub) : ''} · level ${h.lv}</div><div class="muted pfsm">${esc(r.title)} · ${WN[r.w]} ${MN[r.m] || ''}</div>${(h.ach || []).length ? `<div class="pfhach">${h.ach.map(a => `<span class="tag">🏅 ${esc(a)}</span>`).join('')}</div>` : ''}</div></div>`;
+      return `<div class="card pfhero"><div class="pfhpic">${px && H().pxSVG ? `<svg class="pfav" viewBox="-2 -2 36 52" shape-rendering="crispEdges">${H().pxSVG(px, 3)}</svg>` : ''}</div><div><b>${esc(h.n)}</b>${h.dead ? ' <span class="tag">🕯️ fallen</span>' : ''}${h.ret ? ' <span class="tag">🏡 retired</span>' : ''}${h.ret || h.dead || (+h.lv || 1) >= 5 ? ' <span class="tag">🎓 can mentor</span>' : ''}<div class="muted">${esc(h.race)} ${esc(h.cls)}${h.sub ? ' · ' + esc(h.sub) : ''} · level ${h.lv}</div><div class="muted pfsm">${esc(r.title)} · ${WN[r.w]} ${MN[r.m] || ''}</div>${(h.sc || []).length ? `<div class="muted pfsm">🩹 ${h.sc.map(esc).join(' · ')}</div>` : ''}${(h.ach || []).length ? `<div class="pfhach">${h.ach.map(a => `<span class="tag">🏅 ${esc(a)}</span>`).join('')}</div>` : ''}</div></div>`;
     }).join('');
   }
   function runsHTML() {

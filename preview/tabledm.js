@@ -2893,6 +2893,9 @@ function words(s, n) {
     }
     const rageMax = c => { const lv = lvOf(c); return lv >= 17 ? 6 : lv >= 12 ? 5 : lv >= 6 ? 4 : lv >= 3 ? 3 : 2; };
     const indulgeMax = c => { const lv = lvOf(c); return lv < 2 ? 0 : lv >= 17 ? 5 : lv >= 11 ? 4 : lv >= 5 ? 3 : 2; };
+    /* Claude Duet, 2026-12-22 (class balance, for Grok): the Gorger chapter's Fading rule. After a long rest a Gorger's Essence
+       becomes their proficiency bonus, so a Gorger starts the day able to Gorge or Surge. Before, Essence came only from Devour. */
+    for (const c of chars) if (isK(c, /gorger/i) && lvOf(c) >= 2) { const es = st.essence || (st.essence = {}); if (es[c.name] == null) es[c.name] = prof(lvOf(c)); }
     const essenceFor = cr => { const v = String(cr || '0').includes('/') ? 0.5 : +cr || 0; return v <= 0.5 ? 1 : v <= 4 ? 2 : v <= 10 ? 3 : 4; };
     function inspireDie(c) { const lv = lvOf(c); return lv >= 15 ? 12 : lv >= 10 ? 10 : lv >= 5 ? 8 : 6; }
     // The levelled spell a caster opens a fight with, on their first hit (or, for an area spell, instead of attacking).
@@ -3764,7 +3767,7 @@ function words(s, n) {
            a map area all got "The party holds at ..." back, word for word, every time. */
         const foesHere = (here.enemies || []).map(x => x.name).filter(Boolean);
         if (/\b(bind|bandage|tend|patch|first aid|heal|rest|camp|catch (?:our|my) breath)\b/.test(said)) {
-          if (/\b(rest|camp)\b/.test(said)) st.healUse = {}; // Claude, 2026-12-12 (playtest): healing uses come back on a rest
+          if (/\b(rest|camp)\b/.test(said)) { st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back on a rest (Claude Duet, 2026-12-22: and Gorger Essence fades back to the proficiency bonus)
           const back = chars.filter(c => c.max && c.hp > 0 && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)) }));
           return geoSay({ narration: back.length ? 'The party takes a short rest at ' + here.name + ' and binds its wounds. Everyone standing gets back about half of what they lost. This is not a safe place to sleep; ' + st.town.name + ' is.' : 'The party catches its breath at ' + here.name + '. Nobody standing needs patching up.', scene: here.name, summary: 'Short rest at ' + here.name + '.', options: areaOpts(here), changes: back });
         }
@@ -4672,7 +4675,7 @@ function words(s, n) {
     }
 
     if (/\b(rest|sleep|camp|bind|heal|tend)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: \b ("nearest", "interest")
-      if (/\b(rest|sleep|camp)\b/.test(said)) st.healUse = {}; // Claude, 2026-12-12 (playtest): healing uses come back on a rest
+      if (/\b(rest|sleep|camp)\b/.test(said)) { st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back on a rest (Claude Duet, 2026-12-22: and Gorger Essence fades back to the proficiency bonus)
       const changes = chars.filter(c => c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
       st.phase = '';
       remember();
