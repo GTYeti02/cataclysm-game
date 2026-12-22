@@ -793,7 +793,7 @@
 .pftop{margin-left:auto;padding:2px 6px!important;min-height:36px;display:inline-flex;align-items:center}.pftop .pffr{padding:2px;border-radius:7px;display:inline-flex}.pftop .pfav{width:22px;height:33px}.pftopi{font-size:20px}
 #pfSheet,#pfSheetGone{position:fixed;inset:0;z-index:9000;background:var(--bg,#0b1020);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease}#pfSheet.pfin{transform:none}
 .pfsbar{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--panel)}.pfsbar .t{font-weight:700}
-#pfSheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 0 24px}html.pfopen,html.pfopen body{overflow:hidden}
+#pfSheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 0 24px}#pfSheetBody>.pfview{overflow:visible}/* Claude Duet, 2026-12-22: the sheet body is the one scroller here; a second (never-scrolling) one inside it stopped the pinned avatar preview from sticking */html.pfopen,html.pfopen body{overflow:hidden}
 @media(prefers-reduced-motion:reduce){#pfSheet,#pfSheetGone{transition:none}}
 .pfcxsw{display:flex;gap:6px;margin:0 0 10px}.pfcxg{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:620px){.pfcxg{grid-template-columns:1fr 1fr}}
 .pfcxm{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}.pfcxm.hard{border-color:#a16207;box-shadow:0 0 0 1px #a16207 inset}.pfcxm.locked{opacity:.7}
