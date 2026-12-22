@@ -567,6 +567,26 @@
   {
    "id": "2026-12-22-art-05",
    "text": "More looks for your heroes: facial hair (8 styles), headwear (11, it replaces a class hood or hat) and something on the back (7, like a cape, scarf or quiver), in hero creation and Change look."
+  },
+  {
+   "id": "2026-12-22-odds-02",
+   "text": "The odds beside a waiting roll now count everything that changes it: stress, the dark and hunger in the Dive, night and fog, scars, a mentor and a banked edge. For checks they also show how much more often you get it done at a cost (missing by 1 or 2)."
+  },
+  {
+   "id": "2026-12-22-fb-01",
+   "text": "Flashbacks: tap ⏪ Flashback (outside a fight, once per scene) to say what a hero did before this moment. Scouted the place: everyone +2 on their next check. Brought the right thing: +3 for that hero. Planned the way out: the danger clock goes back a step. Know someone here: +2 on their next check talking to people. The strain costs that hero some stress, and you can add a line of what they did for the story."
+  },
+  {
+   "id": "2026-12-22-tm-01",
+   "text": "Town moves: in town, tap 🏘️ Town moves and each hero gets a move that fits their class, once a day. Rogues pickpocket for coin (get caught and the watch remembers), fighters duel a local champion for a prize, spellcasters and priests ask around for rumors that help the whole party, and everyone else helps a townsperson for a tip and some peace of mind. Stealing leans a hero toward evil, helping toward good."
+  },
+  {
+   "id": "2026-12-22-sp-01",
+   "text": "The Spotlight ladder for the Dungeon Dive: win the Dive and the next Spotlight level unlocks, up to 8. Pick it with 🔦 Spotlight on floor 1. Each level adds a rule on top of the last: bigger fights, a leaner starter kit, stress that builds faster, no pushing failed checks, torches that burn faster on the way down, and at the top, -1 on every check."
+  },
+  {
+   "id": "2026-12-22-hc-01",
+   "text": "Hero cards: tap 📸 Card beside any hero in the Party tab for a picture of them to share or save: their pixel portrait, level, class, ability scores, scars and latest deeds, with your gamer tag."
   }
  ]
 }

@@ -87,6 +87,7 @@
         g.dkit.kit = true;
         for (const c of g.chars || []) { try { c.inv = H().invAdd(c.inv || '', 'Torch ×3; Rations ×3'); } catch (e) {} }
         lines.push('🎒 Every contestant gets a starter kit for the Dive: 3 torches and 3 days of rations each. Each watch burns a torch and each new floor costs a day of food, so craft or buy more before you run out.');
+        if (W.gocLadder && W.gocLadder.has(2)) lean(g);
         changed = true;
       }
       const k = g.dkit;
@@ -94,7 +95,7 @@
       // watches burned on this floor
       let burned = 0;
       if (floor === k.floor && Number.isFinite(left) && Number.isFinite(k.left) && left < k.left) burned = k.left - left;
-      if (floor !== k.floor) burned = 1; // the way down to a new floor takes a torch's worth of light
+      if (floor !== k.floor) burned = (W.gocLadder && W.gocLadder.has(6)) ? 2 : 1; // the way down to a new floor takes a torch's worth of light (2 at Spotlight 6, app/ladder.js)
       k.left = left;
       if (burned && !hasLasting(g)) {
         for (let i = 0; i < burned; i++) {
@@ -200,5 +201,17 @@
 .dkBad{border-color:#d1495b;font-weight:700}`;
   (document.head || document.documentElement).appendChild(css);
 
-  W.gocDiveKit = { mod, line, count: re => count(G() || {}, re), afterTurn };
+  // Spotlight 2 (app/ladder.js): the lean kit is one torch and one ration less each
+  function lean(g) {
+    g = g || G(); if (!g || !g.dkit || !g.dkit.kit || g.dkit.lean) return 0;
+    let n = 0; g.dkit.lean = true;
+    for (const c of g.chars || []) { if (takeOne(c, TORCH)) n++; if (takeOne(c, FOOD, NOTFOOD)) n++; }
+    return n;
+  }
+  function unlean(g) {
+    g = g || G(); if (!g || !g.dkit || !g.dkit.lean) return;
+    g.dkit.lean = false;
+    for (const c of g.chars || []) { try { c.inv = H().invAdd(c.inv || '', 'Torch; Rations'); } catch (e) {} }
+  }
+  W.gocDiveKit = { mod, line, count: re => count(G() || {}, re), afterTurn, lean, unlean };
 })();

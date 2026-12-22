@@ -33,6 +33,13 @@
   }
   const dangerClock = g => { try { return (W.gocClocks ? W.gocClocks.list() : []).find(c => c.kind === 'danger' && c.fill < c.size) || null; } catch (e) { return null; } };
 
+  // peek(p, c): the same modifier edge() adds, without spending the banked edge (for the odds badge, app/odds.js)
+  function peek(p, c) {
+    if (!c || !isCheck(p)) return 0;
+    const had = c.ckEdge, talk = c.fbTalk; let e = 0;
+    try { e = edge(p, c); } finally { c.ckEdge = had; c.fbTalk = talk; }
+    return e;
+  }
   function edge(p, c) {
     if (!c || !isCheck(p)) return 0;
     let e = 0;
@@ -41,6 +48,8 @@
     try { if (W.gocDiveKit) e += W.gocDiveKit.mod(c); } catch (x) {} // in the dark -2, hungry -1 (app/divekit.js)
     try { if (W.gocDayNight) e += W.gocDayNight.mod(c, p); } catch (x) {} // night and fog make seeing harder (app/daynight.js)
     try { if (W.gocLegacy) e += W.gocLegacy.mod(c, p); } catch (x) {} // scars, age and the run's mentor (app/legacy.js)
+    try { if (W.gocFlashback) e += W.gocFlashback.mod(c, p); } catch (x) {} // a flashback contact's talk bonus (app/flashback.js)
+    try { if (W.gocLadder) e += W.gocLadder.checkMod(); } catch (x) {} // Spotlight 8: the crowd turns (app/ladder.js)
     return e;
   }
 
@@ -74,6 +83,7 @@
     if (!c || !o || !o.show || o.show === 'auto' || o.isAtk || !isCheck(p)) return null;
     if (!/failure/.test(o.ok || '') || c.ctrl !== s.uid || (+c.hp || 0) <= 1) return null;
     try { if (W.gocAuto && W.gocAuto.running()) return null; } catch (e) {}
+    try { if (W.gocLadder && W.gocLadder.has(5)) return null; } catch (e) {} // Spotlight 5: no second takes (app/ladder.js)
     if (!(await ask(c, p, o.tot))) return null;
     const cost = Math.min(rnd(4), Math.max(0, (+c.hp || 0) - 1));
     c.hp = (+c.hp || 0) - cost;
@@ -155,5 +165,5 @@
 @keyframes ckIn{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion: reduce){#ckPush{animation:none}}`;
   (document.head || document.documentElement).appendChild(css);
 
-  W.gocChecks = { isCheck, edge, grade, push, after, WORD, RULE };
+  W.gocChecks = { peek, isCheck, edge, grade, push, after, WORD, RULE };
 })();
