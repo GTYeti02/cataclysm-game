@@ -535,6 +535,26 @@
   {
    "id": "2026-12-22-polish",
    "text": "Share cards fit long invention names on up to three lines instead of cutting them off, show your hero's pixel portrait beside your name, and on a computer you can copy the picture. Autoplay in a Dive Lobby heads out instead of looking around forever. When your quick run reaches Floor 2, the game tells you right away that every mode is open."
+  },
+  {
+   "id": "2026-12-22-art-01",
+   "text": "Fights take their time: every attack, spell and buff plays a little longer, and the party walks in from the left and the foes from the right when a fight starts. Big moments play in slow motion with a banner: a natural 20 or critical hit, a natural 1, the blow that drops a boss or the last foe, and a hero going down. Tap the fight to skip a slow moment. 2x speed shortens it, 4x skips it, and the animations switch in Settings still turns it all off."
+  },
+  {
+   "id": "2026-12-22-art-02",
+   "text": "Buffs have their own colors and a small icon on whoever has them: red for Rage, light blue for Shield, pink for Inspiration, gold for Spirit Guardians, purple for a Mark on a foe, and more."
+  },
+  {
+   "id": "2026-12-22-art-03",
+   "text": "Item rarity has a color, like other RPGs: grey junk, plain common, green uncommon, blue rare, purple very rare, orange legendary, and red with a gold glow for what only gods drop. You see it on your inventory tiles, the item sheet (which also names the rarity) and loot lines in the story."
+  },
+  {
+   "id": "2026-12-22-art-04",
+   "text": "Every technique has its own animation now: claws claw, palms strike, kicks and jabs punch, snares lash, shots fly and howls ring out, colored by their damage type."
+  },
+  {
+   "id": "2026-12-22-art-05",
+   "text": "More looks for your heroes: facial hair (8 styles), headwear (11, it replaces a class hood or hat) and something on the back (7, like a cape, scarf or quiver), in hero creation and Change look."
   }
  ]
 }
