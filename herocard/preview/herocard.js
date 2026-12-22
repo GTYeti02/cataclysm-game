@@ -22,8 +22,16 @@
   function portrait(c) {
     return new Promise(res => {
       try {
-        const h = H(), px = h.pxCur ? h.pxCur(c) : h.pxOf(c), url = h.pxURL && h.pxURL(px);
-        if (!url) return res(null);
+        // the same look the Party tab draws (pxOf), as the game's own PNG when it has one, or its SVG serialized whole
+        const h = H(), px = h.pxOf ? h.pxOf(c) : h.pxCur(c);
+        let url = null;
+        try { url = h.pxURL && h.pxURL(px); } catch (e) {}
+        if (!url) {
+          const d = document.createElement('div'); d.innerHTML = h.pxSVG(px, 6);
+          const sv = d.querySelector('svg'); if (!sv) return res(null);
+          sv.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); sv.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+          url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(sv));
+        }
         const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
         im.src = url;
       } catch (e) { res(null); }
