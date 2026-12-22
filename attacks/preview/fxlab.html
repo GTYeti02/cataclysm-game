@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fight feel test bench</title>
+<style>:root{color-scheme:light dark;--bg:light-dark(#eef2f4,#0c1a1f);--panel:light-dark(#f8fbfc,#122329);--ink:light-dark(#0d2a31,#dceef1);--mute:light-dark(#4f6c73,#8fb0b7);--line:light-dark(#c4d5dc,#24414a)}body{background:var(--bg);color:var(--ink);font:14px system-ui;margin:0;padding:8px}button{min-height:40px;margin:3px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 10px}
+.invgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.invt{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 6px;min-height:64px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}.invn{font-size:11px;text-align:center}</style></head><body>
+<h3>Fight feel test bench (test copy only)</h3>
+<div id="sc"></div>
+<div><button id="go">▶ Play a fight</button><button id="spd">Speed: 1x</button><button id="hc">High contrast</button><button id="th">Light/dark</button></div>
+<p id="st" style="font-size:12px;color:var(--mute)"></p>
+<h4>Rarity colours</h4><div id="key"></div><div class="invgrid" id="inv"></div><p id="loot"></p>
+<script src="fxdata.js"></script><script src="sprlooks.js"></script><script src="sprites.js"></script><script src="vfx.js"></script><script src="scene.js"></script><script src="rarity.js"></script>
+<script>
+let sp=1;window.gocSpeed=()=>sp;
+const hero=c=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 24" shape-rendering="crispEdges"><rect x="5" y="2" width="6" height="6" fill="#e8b48c"/><rect x="4" y="1" width="8" height="2" fill="#5a3a26"/><rect x="4" y="8" width="8" height="9" fill="${c}"/><rect x="5" y="17" width="2" height="6" fill="#333"/><rect x="9" y="17" width="2" height="6" fill="#333"/><rect x="12" y="9" width="2" height="8" fill="#ccc"/></svg>`);
+const chars=[{name:'Mira',cls:'Fighter',wield:'Longsword'},{name:'Juno',cls:'Wizard',wield:'Quarterstaff'},{name:'Tess',cls:'Bard',wield:'Rapier'}];
+const party=[{n:'Mira',hp:20,max:20,img:hero('#3b82f6')},{n:'Juno',hp:12,max:12,img:hero('#a855f7')},{n:'Tess',hp:14,max:14,img:hero('#22c55e')}];
+const foes=[{n:'Scrap Drone 1'},{n:'Rust Tyrant'}];
+let log=[],gid='lab'+Date.now();const ctx=()=>({gid,chars});
+function fill(){gocScene.fill(document.getElementById('sc'),{gid,turn:'Mira',party,foes,log,world:'T'})}
+function say(t){log.push({k:'dm',text:t,ts:Date.now()});fill();gocScene.log(log,ctx());document.getElementById('st').textContent=t}
+const steps=["Juno's Shield goes up. Juno casts Shield: +5 AC until her next turn.","Mira flies into a Rage!","Tess's Bardic Inspiration gives Mira +1d6.","Mira hits Scrap Drone 1 for 7 (17 vs AC 13).","Juno misses Rust Tyrant (19 vs AC 16).","Rust Tyrant strikes Tess for 14. Tess drops.","Mira critically hits Scrap Drone 1 for 16 (24 vs AC 13), and it drops.","Juno's Fire Bolt hits Rust Tyrant for 9 (18 vs AC 16).","Mira hits Rust Tyrant for 12 (20 vs AC 16), and it drops."];
+document.getElementById('go').onclick=async()=>{gid='lab'+Date.now();log=[{k:'dm',text:'The fight begins.',ts:Date.now()-5}];fill();gocScene.log(log,ctx());await new Promise(r=>setTimeout(r,2400));for(const s of steps){say(s);await new Promise(r=>setTimeout(r,4200/sp))}};
+document.getElementById('spd').onclick=e=>{sp=sp===1?2:sp===2?4:1;e.target.textContent='Speed: '+sp+'x'};
+document.getElementById('hc').onclick=()=>document.documentElement.classList.toggle('hc');
+document.getElementById('th').onclick=()=>{const r=document.documentElement.style;r.colorScheme=r.colorScheme==='light'?'dark':'light'};
+const items=['Rusty dagger','Rope (50 ft)','Longsword +1','Cloak of Elvenkind (uncommon)','Flame Tongue (rare)','Staff of Power (very rare)','Vorpal Sword (legendary)','Divine relic of the Ash God'];
+document.getElementById('key').innerHTML=gocRarity.key();
+document.getElementById('inv').innerHTML=items.map(t=>`<button class="invt ${gocRarity.cls(t)}${t.startsWith('Rusty')?' rar0':''}"><span class="invn">${t}</span></button>`).join('');
+document.getElementById('loot').innerHTML='💰 Loot: '+gocRarity.lootHTML('Mira gains Flame Tongue (rare). Juno gains Rations ×2. Tess gains Vorpal Sword (legendary).');
+fill();
+</script></body></html>
