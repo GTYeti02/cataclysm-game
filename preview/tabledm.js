@@ -4127,6 +4127,17 @@ function words(s, n) {
           const sub = String(c.sub || '');
           lines.push(n + ' Indulges their sin' + (/wrath/i.test(sub) ? ': +' + (lv >= 16 ? 4 : lv >= 9 ? 3 : 2) + ' damage with the Sin Weapon.' : /sloth|pride/i.test(sub) ? ': +1 AC.' : /envy/i.test(sub) ? ': each turn their first hit heals them.' : /gluttony/i.test(sub) ? ': each turn their first hit restores hit points.' : '.'));
         }
+        /* Claude Duet, 2026-12-22 (class balance, for Grok): Healing Word is a bonus action, so a Cleric, Druid or Bard who knows it
+           and drops to a third of their hit points or less heals themself with a slot and still attacks. Before, they only
+           healed when the player chose Help the wounded, and a level-1 Druid or Cleric alone won under half of its runs. */
+        if (isK(c, /cleric|druid|bard/i) && knowsSp(c, 'Healing Word') && c.hp > 0 && c.max && c.hp <= c.max / 2 && slotsLeft(c) >= 1 && !rnd[n + ':hw'] && !(fx[n + ':beast'] > 0)) {
+          rnd[n + ':hw'] = true; spendSlot(c);
+          const hw = await dice(tools, '1d4' + sg(mod(isK(c, /bard/i) ? s.cha : s.wis)), n + ' Healing Word');
+          const now = Math.min(c.max, c.hp + Math.max(1, hw.total));
+          changes.push({ who: n, hp: now - c.hp });
+          lines.push(n + ' casts Healing Word on themself and regains ' + (now - c.hp) + ' hit points (' + now + '/' + c.max + ').');
+          c.hp = now;
+        }
         if (isK(c, /gorger/i) && (st.essence || {})[n] > 0 && c.hp < c.max / 2) {
           const r = await dice(tools, '1d10' + sg(mod(s.con)), n + ' Gorge');
           const now = Math.min(c.max, c.hp + Math.max(1, r.total));
