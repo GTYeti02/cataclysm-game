@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scenery test bench</title>
 <style>body{font:13px system-ui;margin:6px;background:#888}h4{margin:10px 0 4px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}.c{border-radius:8px;overflow:hidden;background:#fff}.c div{height:150px}.c div svg{width:100%;height:100%;display:block}.c p{margin:0;padding:2px 6px;font-size:11px}.lt{color-scheme:light}.dk{color-scheme:dark;background:#111;color:#ddd}</style></head><body>
 <h3>Scenery backdrops (test copy only)</h3><div id="out"></div>
-<script src="../preview/scenery.js?v=1"></script><script>
+<script>window.gocSceneryOff=1</script><script src="../preview/scenery.js?v=2"></script><script>
 const G=window.gocScenery,o=document.getElementById('out');let h='';
 for(const [cls,lab] of [['lt','Light'],['dk','Dark']]){h+=`<h4>${lab} theme</h4><div class="g">`;for(const k of G.scenes)for(const n of [0,1]){if(k.endsWith('depths')||k.endsWith('cosmos')){if(n)continue}h+=`<div class="c ${cls}"><div>${G.svg(k,n)}</div><p>${k}${n?' night':''}</p></div>`}h+='</div>'}
 o.innerHTML=h;

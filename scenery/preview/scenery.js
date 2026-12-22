@@ -143,7 +143,7 @@
   }
 
   const css = D.createElement('style');
-  css.textContent = `#gocScenery{position:fixed;inset:0;pointer-events:none;overflow:hidden;opacity:.55}
+  css.textContent = `#gocScenery{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:.55}
 #gocScenery svg{width:100%;height:100%;display:block;image-rendering:pixelated}
 html.scn body::before{opacity:0}
 :root[data-theme=dark] #gocScenery{opacity:.7}
@@ -158,7 +158,7 @@ html.fxoff #gocScenery .tw,html.fxoff #gocScenery .dr{animation:none}`;
   D.head.appendChild(css);
 
   function fxSync() { try { R.classList.toggle('fxoff', localStorage.getItem('goc-fx') === 'off'); } catch (e) {} }
-  function tick() { fxSync(); draw(); }
+  function tick() { if (W.gocSceneryOff) { if (el) el.hidden = true; R.classList.remove('scn'); return; } fxSync(); draw(); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', tick); else tick();
   new MutationObserver(tick).observe(R, { attributes: true, attributeFilter: ['data-world', 'class'] });
   setInterval(tick, 2500);
