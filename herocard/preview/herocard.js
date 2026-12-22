@@ -19,23 +19,21 @@
   // the frame color follows the hero's level
   const frame = lv => lv >= 17 ? '#f59e0b' : lv >= 11 ? '#a855f7' : lv >= 5 ? '#3b82f6' : '#22c55e';
 
-  function portrait(c) {
-    return new Promise(res => {
-      try {
-        // the same look the Party tab draws (pxOf), as the game's own PNG when it has one, or its SVG serialized whole
-        const h = H(), px = h.pxOf ? h.pxOf(c) : h.pxCur(c);
-        let url = null;
-        try { url = h.pxURL && h.pxURL(px); } catch (e) {}
-        if (!url) {
-          const d = document.createElement('div'); d.innerHTML = h.pxSVG(px, 6);
-          const sv = d.querySelector('svg'); if (!sv) return res(null);
-          sv.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); sv.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
-          url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(sv));
-        }
-        const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
-        im.src = url;
-      } catch (e) { res(null); }
-    });
+  // the portrait as the page already draws it (the Party tab's own SVG), serialized whole; the game's own drawing if not shown
+  function svgURL(sv) {
+    const k = sv.cloneNode(true);
+    k.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); k.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+    k.setAttribute('width', '320'); k.setAttribute('height', '480');
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(k));
+  }
+  function load(url) { return new Promise(res => { if (!url) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; }); }
+  async function portrait(c) {
+    const tries = [];
+    try { for (const cd of document.querySelectorAll('.pc2')) { const n = cd.querySelector('.pc2h .n'); const sv = n && n.textContent === c.name && cd.querySelector('svg'); if (sv) tries.push(() => svgURL(sv)); } } catch (e) {}
+    tries.push(() => { const h = H(); return h.pxURL ? h.pxURL(h.pxOf(c)) : null; });
+    tries.push(() => { const h = H(), d = document.createElement('div'); d.innerHTML = h.pxSVG(h.pxOf(c), 6); const sv = d.querySelector('svg'); return sv ? svgURL(sv) : null; });
+    for (const t of tries) { let u = null; try { u = t(); } catch (e) { u = null; } const im = await load(u); if (im && im.width) return im; }
+    return null;
   }
   function wrap(x, text, maxW, maxLines) {
     const words = String(text || '').split(/\s+/).filter(Boolean), lines = []; let cur = '';
