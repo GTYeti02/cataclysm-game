@@ -129,7 +129,13 @@
     if (safe) return { act: safe };
     const free = o.find(x => !isFlagged(x));
     if (!free && flagged.length) return { pause: flagged[0][1], opts: flagged.map(f => f[0]) };   // only choices the player passed over are left: ask again
-    return { act: free || o[0] };
+    /* Claude Duet, 2026-12-22 (polish): in a Dive Lobby the only unflagged chip is "Look around the Lobby", so Autoplay
+       looked around forever. After the same free pick twice in a row, take a flagged way forward the player lets it take
+       (its switch is off, like "Head out" with Heading somewhere new off) instead. */
+    const pick = free || o[0];
+    run.same = run.lastPick === pick ? (run.same || 0) + 1 : 0; run.lastPick = pick;
+    if (run.same >= 2) { const go = flagged.find(f => !keyOn(f[1]) && /somewhere new/.test(f[1])) || flagged.find(f => !keyOn(f[1])); if (go) { run.same = 0; run.lastPick = go[0]; return { act: go[0] }; } }
+    return { act: pick };
   }
 
   /* ---------- the run ---------- */
