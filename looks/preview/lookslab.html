@@ -7,7 +7,7 @@ const f=document.getElementById('f');
 function go(){const w=f.contentWindow;let L;try{L={fh:w.eval('PXFH'),hw:w.eval('PXHW'),bk:w.eval('PXBK')}}catch(e){}if(!w||!w.pxSVG||!L){return setTimeout(go,500)}
  const base={race:'Human',cls:'Fighter',skin:'#e3b088',hair:'#5b3a1e',hs:0,eye:'#2563eb',rv:0,mk:0,bd:0,sx:'m'};
  const sec=(t,arr,k,extra)=>`<h4>${t}</h4><div class="row">${arr.map((n,i)=>`<div class="c">${w.pxSVG(Object.assign({},base,extra||{},{[k]:i}),2)}<br>${n}</div>`).join('')}</div>`;
- document.getElementById('out').innerHTML=sec('Facial hair',L.fh,'fh')+sec('Headwear',L.hw,'hw')+sec('On the back',L.bk,'bk')+sec('Headwear on a Wizard (replaces the class hat)',L.hw.slice(0,6),'hw',{cls:'Wizard',sx:'f',hs:1,hair:'#b91c1c'})+sec('Facial hair on a Dwarf-type race',L.fh,'fh',{race:'Ironborn'});
+ try{document.getElementById('out').innerHTML=sec('Facial hair',L.fh,'fh')+sec('Headwear',L.hw,'hw')+sec('On the back',L.bk,'bk')+sec('Headwear on a Wizard (replaces the class hat)',L.hw.slice(0,6),'hw',{cls:'Wizard',sx:'f',hs:1,hair:'#b91c1c'})+sec('Facial hair on a Dwarf-type race',L.fh,'fh',{race:'Ironborn'})}catch(e){document.getElementById('out').textContent='ERR '+e.message+' '+(e.stack||'').slice(0,400)}
 }
 f.onload=()=>setTimeout(go,800);
 </script></body></html>
