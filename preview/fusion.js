@@ -174,6 +174,40 @@ Firebrand Throw|B|fire ranged|hit:1d6:fire|*
 Venom Coat|B|venom blade|hit:1d6:poison|Rogue,Ranger,*
 Frost Grip|B|frost strike|hit:1d6:cold+slow|Sorcerer,Druid
 Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
+Arc Welder Slash|T|fire metal blade|hit:1d8:fire|Artificer,Fighter
+Signal Jam|T|tech sound trick|aoe:1d4:thunder+blind|Artificer,Bard,Rogue
+Magnet Boots|T|metal guard swift|ward:1d6+adv|Artificer,Fighter,*
+Hazmat Seal|T|tech guard heal|ward:1d8|Artificer,Cleric
+Stim Shot|T|tech heal swift|heal:1d6|Artificer,Player,*
+Chain Whip|T|metal blade shove|hit:1d6:slashing+push|Pit Fighter,Fighter,Rogue
+Neon Strobe|T|light sound trick|aoe:1d4:radiant+blind|Bard,Cleric
+Grave Signal|T|shadow tech spirit|hit:1d6:necrotic+fear|Warlock,Wizard
+Rad Fang|T|venom beast|hit:1d6:poison+slow|Splicekin,Druid,Ranger
+Static Cling|T|storm trick|hit:1d4:lightning+slow|Sorcerer,Artificer,*
+Dropkick|T|strike swift shove|hit:1d8:bludgeoning+push|Pit Fighter,Monk,Player
+Ash Storm|T|fire void|aoe:1d6:fire+blind|Sorcerer,Wizard
+Junkyard Dog|T|beast metal|hit:1d6:piercing+mark|Ranger,Druid
+Last Stand|T|guard rage|ward:1d8+fear|Fighter,Barbarian,Paladin
+Peach Blossom Palm|P|wild qi heal|heal:1d8|Monk,Cultivator,Druid
+Crimson Lotus Kick|P|fire strike qi|hit:1d8:fire+push|Monk,Cultivator
+Willow Sway|P|wind guard swift|ward:1d6+adv|Monk,Rogue,Bard
+Snow Crane Wing|P|frost wind beast|aoe:1d4:cold+slow|Monk,Druid,Cultivator
+Iron Sleeve|P|metal guard strike|hit:1d6:bludgeoning+stun|Monk,Fighter
+Bell of Clarity|P|sound holy mind|heal:1d6|Cleric,Bard,Monk
+Fox Illusion|P|spirit trick stealth|ward:1d4+blind|Rogue,Bard,Warlock
+Dragon Whisker Whip|P|water blade swift|hit:1d8:slashing+slow|Cultivator,Rogue,Ranger
+Golden Bell Shield|P|metal guard qi|ward:1d8|Monk,Cultivator,Paladin
+Earth Pulse|P|stone qi|aoe:1d6:thunder+slow|Cultivator,Druid
+Moon Reflection|P|water light spirit|hit:1d8:radiant+blind|Cleric,Sorcerer,Cultivator
+Venom Lotus|P|venom wild|aoe:1d4:poison+slow|Druid,Rogue,Alchemist
+Blood Oath Strike|P|blood blade|drain:1d8:necrotic|Sinful One,Paladin,Gorger
+Hundred Step Pursuit|P|swift qi|ward:1d4+adv|Monk,Cultivator,Ranger
+Riposte|B|blade guard swift|hit:1d6:piercing+adv|Fighter,Rogue,Bard
+Rally|B|sound heal guard|heal:1d6|Paladin,Bard,Fighter
+Shatter Strike|B|strike stone force|hit:1d10:bludgeoning|Barbarian,Fighter,Monk
+Poison Cloud Flask|B|venom trick ranged|aoe:1d4:poison+blind|Rogue,Alchemist,*
+Star Read|B|mind light|ward:1d4+mark|Cleric,Wizard,Druid
+Bloodletting|B|blood blade|drain:1d6:necrotic|Rogue,Warlock,*
 `;
   const KEYW = { T: 'T', P: 'P', B: 'B' };
   const TECH = {};
@@ -199,7 +233,36 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     ['rift-lash', 'rift-step', 'Rift Reaver', 'T'], ['gluttonous-bite', 'essence-gorge', 'Endless Maw', 'T'],
     ['junk-shield', 'scrap-swing', 'Dumpster Bulwark', 'T'], ['molotov-toss', 'chem-splash', 'Napalm Cocktail', 'T'],
     ['smite', 'lay-on-hands', 'Oath of Dawn', 'B'], ['cleave', 'reckless-swing', 'Red Harvest', 'B'],
-    ['quick-draw', 'feint', 'Thousand Cuts', 'B'], ['arcane-bolt', 'blink', 'Phase Bolt', 'B'], ['battle-hymn', 'inspiring-shout', 'Anthem of the Last Stand', 'B']
+    ['quick-draw', 'feint', 'Thousand Cuts', 'B'], ['arcane-bolt', 'blink', 'Phase Bolt', 'B'], ['battle-hymn', 'inspiring-shout', 'Anthem of the Last Stand', 'B'],
+    /* Claude Duet, 2026-12-22 (more content, batch 3): 31 more technique pairings and 20 named spell weaves for School of Fusion
+       (Jonathan: "more ... skill fusions, spell fusions"). A spell pairing keeps its name and counts as a known pairing. */
+    ['arc-welder-slash', 'scrap-swing', 'Hot Iron Haymaker', 'T'], ['signal-jam', 'brain-rot-riff', 'Dead Air', 'T'],
+    ['stim-shot', 'patch-job', 'Combat Medic Protocol', 'T'], ['chain-whip', 'dropkick', 'Cage Match Finisher', 'T'],
+    ['neon-strobe', 'floodlight', 'Rave of the Last City', 'T'], ['grave-signal', 'hollow-whisper', 'Voices on the Dead Line', 'T'],
+    ['rad-fang', 'splice-claw', 'Mutant Frenzy', 'T'], ['static-cling', 'spark-jab', 'Lightning Rod', 'T'],
+    ['magnet-boots', 'mag-pull', 'Lodestone Stride', 'T'], ['last-stand', 'respawn-grit', 'One More Life', 'T'],
+    ['junkyard-dog', 'drone-ping', 'Hunter-Killer Pack', 'T'], ['ash-storm', 'cataclysm-spark', 'Day of Two Fires', 'T'],
+    ['hazmat-seal', 'junk-shield', 'Clean Room Bulwark', 'T'],
+    ['peach-blossom-palm', 'river-flow', 'Spring of Peach Blossoms', 'P'], ['crimson-lotus-kick', 'cinder-palm', 'Burning Lotus Heaven Kick', 'P'],
+    ['willow-sway', 'drunken-sway', 'Drunken Willow', 'P'], ['snow-crane-wing', 'crane-kick', 'White Crane Spreads Winter', 'P'],
+    ['golden-bell-shield', 'iron-skin-art', 'Golden Bell Iron Body', 'P'], ['fox-illusion', 'mist-veil', 'Nine-Tailed Mirage', 'P'],
+    ['dragon-whisker-whip', 'tide-crash', "Dragon King's Lash", 'P'], ['moon-reflection', 'ghost-lantern', 'Moon over the Lantern Lake', 'P'],
+    ['earth-pulse', 'earth-dragon-stomp', 'Earth Dragon Awakens', 'P'], ['venom-lotus', 'serpent-fang', 'Five Poisons Lotus', 'P'],
+    ['hundred-step-pursuit', 'cloud-step', 'Hundred Clouds Step', 'P'], ['blood-oath-strike', 'blood-moon-edge', 'Oath of the Blood Moon', 'P'],
+    ['bell-of-clarity', 'zither-shield', 'Temple Bell at Dawn', 'P'], ['iron-sleeve', 'pressure-point', 'Hidden Iron Sleeve', 'P'],
+    ['riposte', 'deflect', 'Perfect Counter', 'B'], ['rally', 'battle-hymn', 'Banner of the Unbroken', 'B'],
+    ['shatter-strike', 'stunning-blow', 'Breaking Point', 'B'], ['poison-cloud-flask', 'venom-coat', "Plague Doctor's Gift", 'B'],
+    ['star-read', 'mind-spike', 'Read the Stars', 'B'], ['bloodletting', 'hex', 'Bleeding Curse', 'B'],
+    ['s:fire-bolt', 's:ray-of-frost', 'Kiss of Ice and Ember', 'B'], ['s:fire-bolt', 's:shocking-grasp', 'Plasma Lance', 'B'],
+    ['s:burning-hands', 's:thunderwave', 'Thunderclap Inferno', 'B'], ['s:magic-missile', 's:chromatic-orb', 'Prism Barrage', 'B'],
+    ['s:witch-bolt', 's:arcane-spark', 'Chain of Ruin', 'B'], ['s:acid-splash', 's:poison-spray', 'Rotting Rain', 'B'],
+    ['s:chill-touch', 's:ray-of-frost', 'Grave Frost', 'B'], ['s:shield', 's:mage-armor', 'Unbreakable Ward', 'B'],
+    ['s:false-life', 's:chill-touch', 'Stolen Breath', 'B'], ['s:sleep', 's:color-spray', 'Lullaby of Lights', 'B'],
+    ['s:fog-cloud', 's:grease', 'Swamp of Mist', 'B'], ['s:water-whip', 's:ray-of-frost', 'Glacier Lash', 'B'],
+    ['s:earthen-grasp', 's:grease', 'Quicksand Grip', 'B'], ['s:blazing-shield', 's:burning-hands', 'Phoenix Mantle', 'B'],
+    ['s:hideous-laughter', 's:thunderwave', 'Last Laugh', 'B'], ['s:magic-missile', 's:witch-bolt', 'Seeking Storm', 'B'],
+    ['s:static-touch', 's:holo-decoy', 'Ghost in the Machine', 'T'], ['s:static-touch', 's:arcane-spark', 'Overload Arc', 'T'],
+    ['s:qi-bolt', 's:paper-talisman', 'Talisman Thunderbolt', 'P'], ['s:qi-bolt', 's:water-whip', "Dragon's Pearl Strike", 'P']
   ];
   const pairKey = (a, b) => [a, b].sort().join('+');
   const LEG = {}; for (const [a, b, n, w] of LEGEND) LEG[pairKey(a, b)] = { n, w };
@@ -298,8 +361,9 @@ Storm Call|B|storm wild|aoe:1d6:lightning|Druid,Sorcerer
     const NS = { hit: ['Bolt', 'Ray', 'Lance', 'Spear'], aoe: ['Storm', 'Nova', 'Maelstrom', 'Cataclysm'], drain: ['Siphon', 'Hunger'], heal: ['Benediction', 'Renewal'], ward: ['Aegis', 'Ward', 'Bulwark'] };
     const elem = (f.type && (WORD[T2TAG[f.type] || f.type] || [])[0]) || 'Arcane', el2 = A.type && B.type && A.type !== B.type ? (WORD[T2TAG[B.type] || B.type] || [''])[0] : '';
     const ty = [A.type, B.type].filter(Boolean).sort().join('+'), MIX = { 'cold+fire': 'Frostfire', 'fire+lightning': 'Plasma', 'cold+lightning': 'Glacial Storm', 'acid+poison': 'Venomous', 'necrotic+radiant': 'Twilight', 'fire+force': 'Searing', 'force+lightning': 'Arc', 'cold+force': 'Shatterfrost', 'fire+thunder': 'Thunderflame', 'lightning+thunder': 'Tempest' };
-    f.n = (MIX[ty] || (el2 && el2 !== elem ? elem + ' ' + el2 : elem)) + ' ' + NS[f.kind][Math.floor(r() * NS[f.kind].length)];
-    f.id = 'x:s:' + pairKey(A.id, B.id); f.spell = true; f.legend = false;
+    const sleg = LEG[pairKey(A.id, B.id)]; // Claude Duet, 2026-12-22: a named spell weave keeps its name
+    f.n = sleg ? sleg.n : (MIX[ty] || (el2 && el2 !== elem ? elem + ' ' + el2 : elem)) + ' ' + NS[f.kind][Math.floor(r() * NS[f.kind].length)];
+    f.id = 'x:s:' + pairKey(A.id, B.id); f.spell = true; f.legend = !!sleg;
     f.lvl = Math.max(A.lvl || 0, B.lvl || 0) + 1;
     return f;
   }
