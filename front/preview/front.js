@@ -29,9 +29,9 @@
   }
   function locked() {
     const s = st();
+    if (/[?&]front=new\b/.test(location.search)) return true; /* preview a new player's Home menu on any device, whatever this device has done */
     if (s.open) return false;
     if (s.quick) { const why = runOver(s); if (why) { put({ open: 1, why, told: 0 }); return false; } return true; }
-    if (/[?&]front=new\b/.test(location.search)) return true; /* preview a new player's Home menu on a device that has games */
     const ss = S();
     if (!ss.gamesLoaded) return false;
     if ((ss.games || []).length || (H().tutDone && H().tutDone())) { put({ open: 1, why: 'had games' , told: 1 }); return false; }
