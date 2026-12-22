@@ -7,6 +7,7 @@
      (read by app/checks.js) and the AI DM is told. A torch in anyone's pack (found, bought or crafted) is lit at once.
    - Food: each new floor every hero eats one day of rations (any ration item, buns or jerky that counts as rations).
      A hero with nothing to eat is Hungry: -1 on checks and +8 stress (app/stress.js) until they eat on a later floor.
+   - Every party gets a starter kit the first time (3 torches and 3 days of rations a hero), once a game.
    - Packs count: a torch or a ration inside an Explorer's or Dungeoneer's pack is unpacked when it is used.
    - A small strip above the story choices shows 🔥 torches and 🍖 rations; tap it to read the rules.
    Torches and rations are craftable in both ages (Torch ×10, Rations (1 day) in the crafting books), which keeps
@@ -23,7 +24,7 @@
 
   const LASTING = /\b(lantern|flashlight|head ?lamp|spirit lamp|light ?stone|glow ?lamp|everburning)\b/i;
   const TORCH = /\btorch(es)?\b/i;
-  const FOOD = /\b(rations?|day'?s rations|trail food|spirit buns|glow jerky|crackers)\b/i;
+  const FOOD = /\b(rations?|day'?s rations|trail food|spirit buns|glow jerky|crackers|mres?|meal packs?)\b/i;
   const NOTFOOD = /\b(bag|box|case|pack)\b/i;
 
   function isDive(g) {
@@ -79,8 +80,16 @@
       await wait(150);
       afterP = null;
       const g = G(); if (!isDive(g)) return;
-      const k = g.dkit || (g.dkit = { floor: +g.dive.floor || 1, left: +g.dive.left, dark: false, hungry: [] });
       const lines = []; let changed = false;
+      if (!g.dkit) { g.dkit = { floor: +g.dive.floor || 1, left: +g.dive.left, dark: false, hungry: [] }; changed = true; }
+      if (!g.dkit.kit) {
+        // the show (or the shrine) hands every new contestant a small kit, once a game, so no party starts in the dark
+        g.dkit.kit = true;
+        for (const c of g.chars || []) { try { c.inv = H().invAdd(c.inv || '', 'Torch ×3; Rations ×3'); } catch (e) {} }
+        lines.push('🎒 Every contestant gets a starter kit for the Dive: 3 torches and 3 days of rations each. Each watch burns a torch and each new floor costs a day of food, so craft or buy more before you run out.');
+        changed = true;
+      }
+      const k = g.dkit;
       const floor = +g.dive.floor || 1, left = +g.dive.left;
       // watches burned on this floor
       let burned = 0;
