@@ -242,7 +242,7 @@
     const fuel = fuelCount(g), need = works(h, 'power') ? Math.ceil(h.pop / 2) : h.pop;
     return `<b>🏰 ${esc(h.name)}</b> <span class="muted">near ${esc(h.near)} · season ${h.season}</span>
       ${SC.map(bar).join('')}
-      <p>Next season: <b>${esc(untilNext(g))}</b>. Upkeep ${need} ${esc(need === 1 ? wd(g).fuel : wd(g).fuels)} (the party has ${fuel}). Party gold: ${Math.floor(partyCp(g) / 100)} gp.${h.builtAt === h.season ? ' This season\'s build is done.' : ' One build this season.'}</p>
+      <p>Next season: <b>${esc(untilNext(g))}</b>. Upkeep ${need} ${esc(need === 1 ? wd(g).fuel : wd(g).fuels)} (the party has ${fuel}). Party gold: ${Math.floor(partyCp(g) / 100)} gp.${h.builtAt === h.season ? ' This season\'s build is done.' : ' One build this season.'}${h.builtAt !== h.season && partyCp(g) < 30000 ? ' The cheapest build costs 300 gp.' : ''}${fuel < need ? ' Short on ' + esc(wd(g).fuels) + ': Supplies or Morale drops at the turn of the season.' : ''}</p>
       ${due(g) ? '<div class="hfBtns"><button class="pri" data-hf="season">🗓️ Run the season</button></div>' : ''}
       ${(h.log || []).length ? `<p class="muted">${esc(h.log[h.log.length - 1])}</p>` : ''}
       <div class="hfList">${FAC.map(fac).join('')}</div><div class="hfBtns"><button data-hf="close">Close</button></div>`;
@@ -274,7 +274,7 @@
 #hfPop .hfBox{width:min(480px,94vw);max-height:86vh;overflow:auto;margin:0 0 6vh;padding:14px 16px;border-radius:14px;background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#999);box-shadow:0 8px 30px rgba(0,0,0,.3)}
 #hfPop p{font-size:13.5px;margin:8px 0}.hfSc{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:4px 0}.hfSc span:first-child{width:110px}
 .hfBar{flex:1;height:8px;border-radius:4px;background:rgba(127,127,127,.25);overflow:hidden}.hfBar i{display:block;height:100%;background:#2e7d4f}
-.hfRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line,#ddd);font-size:13.5px}.hfRow .chip{min-height:40px;white-space:nowrap}
+.hfRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line,#ddd);font-size:13.5px}.hfRow>div{flex:1;min-width:0}.hfRow .chip{flex:none;min-height:40px;white-space:nowrap}
 .hfBad{color:#b3261e;font-weight:600}.hfBtns{display:flex;gap:8px;margin-top:10px}.hfBtns button{min-height:40px;padding:6px 14px}#hfPop input{min-height:40px;font-size:16px;margin-top:4px}`;
   (document.head || document.documentElement).appendChild(css);
 
