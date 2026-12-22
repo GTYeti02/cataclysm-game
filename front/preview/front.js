@@ -5,7 +5,7 @@
 
    What lives here (window.gocFront):
    - locked(): true only for a brand-new player on this device: games loaded, none saved, the Tutorial not done, and the
-     lock not opened. Anyone who already has a game never sees the lock. It opens by itself when the quick run reaches
+     lock not opened (or ?front=new in the address, to see it on a device that has games). Anyone who already has a game never sees the lock. It opens by itself when the quick run reaches
      Floor 2, when its hero falls, when that game is deleted, or with "Show everything now" (localStorage 'goc-front').
    - homeHTML(parts): the Home menu while locked. playHTML(): the smaller Play now button on the normal Home menu.
    - The run itself is quickRun() in index.html (it needs the page's party builder). After it, this file taps Begin and
@@ -31,6 +31,7 @@
     const s = st();
     if (s.open) return false;
     if (s.quick) { const why = runOver(s); if (why) { put({ open: 1, why, told: 0 }); return false; } return true; }
+    if (/[?&]front=new\b/.test(location.search)) return true; /* preview a new player's Home menu on a device that has games */
     const ss = S();
     if (!ss.gamesLoaded) return false;
     if ((ss.games || []).length || (H().tutDone && H().tutDone())) { put({ open: 1, why: 'had games' , told: 1 }); return false; }
