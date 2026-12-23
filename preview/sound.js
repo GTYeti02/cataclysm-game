@@ -526,7 +526,7 @@
       else if (/hit|success|crit/i.test(w)) sfx('good');
     }
   }
-  function craft(made, tier) { sfx(!made ? 'craftFail' : tier === 'Masterwork' ? 'masterwork' : 'craft'); }
+  function craft(made, tier) { sfx(!made ? 'craftFail' : (tier === 'Masterwork' || tier === 'Exquisite') ? 'masterwork' : 'craft'); }
 
   // a soft tick on buttons and chips (not while typing, not on the dice speed buttons)
   document.addEventListener('click', ev => {

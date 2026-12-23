@@ -611,7 +611,7 @@
       if (/paladin/i.test(cls) && crit) return dec('smite|radiant');
       if (/sinful/i.test(cls)) { const sin = (String(info.sub || '') + ' ' + text).toLowerCase().match(/wrath|gluttony|sloth|envy|pride|lust|greed/); const base = (w && pick(WK, w)) || 'cleave|steel'; const r2 = dec(base); r2.el = sin ? EAL[sin[0]] : 'blood'; return r2; }
       if (/cultivator/i.test(cls) && !w) return dec(crit || rnd() < .3 ? 'crescent|qi' : 'palm|qi');
-      if (w && !/wizard|sorcerer|warlock|cleric|druid|bard/i.test(cls)) { const I = (window.GOC_FX || {}).i || {}, key = w.replace(/^\+\d\s*/, '').replace(/^(fine|masterwork)\s+/, '').replace(/\s*\(.*$/, '').trim(); let ir = I[key] || I[key.replace(/s$/, '')]; let r2 = ir ? dec(ir) : (pick(WK, key) ? dec(pick(WK, key)) : null); if (r2) { if (/^\+\d/.test(w) && r2.el === 'steel') r2.el = info.world === 'P' ? 'jade' : 'force'; return r2; } }
+      if (w && !/wizard|sorcerer|warlock|cleric|druid|bard/i.test(cls)) { const I = (window.GOC_FX || {}).i || {}, key = w.replace(/^\+\d\s*/, '').replace(/^(fine|masterwork|exquisite)\s+/i, '').replace(/\s*\(.*$/, '').trim(); let ir = I[key] || I[key.replace(/s$/, '')]; let r2 = ir ? dec(ir) : (pick(WK, key) ? dec(pick(WK, key)) : null); if (r2) { if (/^\+\d/.test(w) && r2.el === 'steel') r2.el = info.world === 'P' ? 'jade' : 'force'; return r2; } }
       const c = pick(CLS, cls); if (c) return dec(c);
       return dec(info.world === 'T' && rnd() < .3 ? 'bullet|gold' : 'slash|steel');
     } catch (e) { return norm({ fx: 'slash', el: 'steel' }); }
