@@ -2319,10 +2319,20 @@ function words(s, n) {
   function wieldQ(c) {
     const w = String((c && c.wield) || '').replace(/\s*\(.*$/, '');
     if (!w || /wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) return { atk: 0, dmg: 0 };
-    const plus = +((w.match(/\+(\d)\b/) || [])[1] || 0);
-    return { atk: plus + (/^fine\b/i.test(w) ? 1 : 0), dmg: plus };
+    /* Claude Duet, 2026-12-23 (class balance, for Grok): the item's own text in brackets counts too. Before, a fused or loaded
+       weapon's "plus 2d6 fire, +2 to attack and damage" did nothing in a fight without the AI, so weapon and ammunition fusions
+       (Jonathan: "fuse weapons and ammunition together to get better damage output or more elemental") only changed the name.
+       The extra element dice are capped by rarity, so a big grid can't stack them past what a magic weapon gives: 1d6 for
+       uncommon or less, 2d6 rare (Flame Tongue), 3d6 very rare, 4d6 legendary. */
+    const nt = (String((c && c.wield) || '').match(/\((.*)$/) || [])[1] || '';
+    const plus = Math.max(+((w.match(/\+(\d)\b/) || [])[1] || 0), +((nt.match(/\+(\d) to attack and damage/) || [])[1] || 0));
+    const cap = /legendary|artifact/i.test(nt) ? 14 : /very rare/i.test(nt) ? 10.5 : /\brare\b/i.test(nt) ? 7 : /uncommon/i.test(nt) ? 3.5 : 7;
+    const ds = [...String((nt.match(/\bplus ([^;]*)/i) || [])[1] || '').matchAll(/(\d+)d(\d+)\s+(?:acid|cold|fire|force|lightning|necrotic|poison|psychic|radiant|thunder)\b/gi)].map(m => ({ n: +m[1], f: +m[2] })).sort((a, b) => b.n * (b.f + 1) - a.n * (a.f + 1));
+    let left = cap, extra = '';
+    for (const d of ds) { let n = d.n; while (n > 0 && n * (d.f + 1) / 2 > left) n--; if (n > 0) { extra += '+' + n + 'd' + d.f; left -= n * (d.f + 1) / 2; } }
+    return { atk: plus + (/^fine\b/i.test(w) ? 1 : 0), dmg: plus, extra };
   }
-  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c), du = (((c && c.rc) || {}).style === 'Dueling' && !/wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) ? 2 : 0, b = q.dmg + du; return b ? e + sg(b) : e; } // Claude Duet, 2026-12-16: Dueling style +2 damage
+  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c), du = (((c && c.rc) || {}).style === 'Dueling' && !/wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) ? 2 : 0, b = q.dmg + du; return (b ? e + sg(b) : e) + (q.extra || ''); } // Claude Duet, 2026-12-16: Dueling style +2 damage; 2026-12-23: plus the wielded item's element dice (wieldQ)
   /* end Claude Duet (crafting everything) */
   function strikeExpr0(c) {
     c = c || {};

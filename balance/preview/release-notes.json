@@ -655,6 +655,10 @@
   {
    "id": "2026-12-23-bal-04",
    "text": "Wizards and Sorcerers of 11th level now use their 6th-level slot once a rest: Chain Lightning against a group, or Disintegrate against a lone foe. Fighters catch a Second Wind on their own when they drop to half health, and still attack."
+  },
+  {
+   "id": "2026-12-23-bal-05",
+   "text": "A weapon's own magic now counts in every fight: the extra fire, lightning or other element dice and the +1 to +3 on a fused, loaded or crafted weapon hit for real, up to what its rarity allows (1d6 uncommon, 2d6 rare, 3d6 very rare, 4d6 legendary)."
   }
  ]
 }
