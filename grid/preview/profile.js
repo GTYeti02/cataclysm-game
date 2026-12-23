@@ -136,6 +136,9 @@
      Trophy Craft and Item Fusions recipes, the hunting quests). Names are matched without case or punctuation. */
   const nq = x => String(x || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const SETS = {
+    // Claude Duet, 2026-12-23: Trophy Pairings and Field Fusions (c_03g, c_03h, c_03i)
+    tpair: ["Mall marshal's kit", "Glitchlight lantern", "Mask of a hundred faces", "Reactor cradle", "Plague-proof breather", "Screamer's stack", "Ghost-signal ring", "Bargain-breaker's folio", "Skyrunner engine", "Showrunner's clipboard", "Warden's hunting visor", "Queen's war stinger", "Memory spike", "Studio rig", "Fate engine", "Titan battery", "Twin forge heart", "Null veil", "Dream loop collar", "Tyrant's twin crown", "General's ghost standard", "Tide-walker's mantle", "Fox court veil", "Plague crow banner", "Thorn garden heart", "Shadestalker shroud", "Clear mirror of the heart", "Phoenix lute", "Staff of a hundred springs", "Void-silk mantle", "Board of fate", "Heaven's weather fan", "Jiao King's regalia", "Colossus blade heart", "Hollow prism pearl"],
+    ffuse: ["Pathfinder's pole", "Camp in a sack", "Feast pot", "Trap-layer's kit", "Signal lantern", "Wasteland feast", "Grand traveller's pack", "Climber's rig", "Smuggler's lockbox", "Disguise trunk", "Busker's rig", "Firebomb cluster", "Artisan's grand case", "Master's tool roll", "Rad-proof field kit", "Field alchemy case", "Travelling library", "Scav's survey kit", "Medic's mixed draught", "Elixir of the deep", "Explorer's chart case", "Sect banquet", "Wanderer's guqin set", "Herb-gatherer's field case", "Breakthrough cauldron draught", "Talisman string"],
     // Claude Duet, 2026-12-23: the named Grand Fusions (books/src/c_03f_grand_fusions.md)
     gfuse: ['Flame-loaded shortbow', 'Shock-bolt crossbow', 'Twinned shortsword', 'Rad-shell pipe launcher', 'Three-in-one polearm', "Field surgeon's satchel", 'Storm-volley longbow', 'Prism arrows', 'Bristling rig armor', 'Railstorm rifle', "Bombardier's bandolier", 'Arsenal blade', 'Siege thrower', 'Paragon of the Wasteland',
       'Cinnabar-fire shortbow', 'Thunder-needle blowgun', 'Twin-dragon swords', 'Venom-rain sling', 'Nine-ring polearm', 'Herbal blade satchel', 'Thunder-cloud longbow', 'Five-element arrows', 'Thousand-blade armor', 'Heaven-thunder crossbow', 'Talisman bandolier', 'Arsenal of the sect', 'Mountain-splitting siege bow', 'Nine Heavens executioner'],
@@ -258,7 +261,7 @@
     { const cx = codexAll(p), mons = new Set(Object.entries(cx.mon).map(([k, v]) => nq((v && v.n) || k))), made = new Set(Object.entries(cx.rec).filter(([, v]) => (+(v && v.made) || 0) > 0).map(([k, v]) => nq((v && v.n) || k)));
       const cnt = (S, have) => [...S].filter(n => have.has(n)).length; // Claude Duet, 2026-12-22 (content round 2)
       T.roadT = cnt(SETN.roadT, mons); T.roadP = cnt(SETN.roadP, mons); T.seasT = cnt(SETN.seasT, mons); T.seasP = cnt(SETN.seasP, mons);
-      T.trophy = cnt(SETN.trophy, made); T.ifuse = cnt(SETN.ifuse, made); T.gfuse = cnt(SETN.gfuse, made); { const inv = Object.entries(cx.rec).filter(([, v]) => v && (+v.made || 0) > 0).map(([k, v]) => String((v && v.n) || k)).filter(n => !SETN.gfuse.has(nq(n))); T.inv9 = inv.filter(n => /^(Grand|Paragon) /.test(n)).length; T.inv16 = inv.filter(n => /^Paragon /.test(n)).length; } }
+      T.trophy = cnt(SETN.trophy, made); T.ifuse = cnt(SETN.ifuse, made); T.gfuse = cnt(SETN.gfuse, made); T.tpair = cnt(SETN.tpair, made); T.ffuse = cnt(SETN.ffuse, made); { const inv = Object.entries(cx.rec).filter(([, v]) => v && (+v.made || 0) > 0).map(([k, v]) => String((v && v.n) || k)).filter(n => !SETN.gfuse.has(nq(n))); T.inv9 = inv.filter(n => /^(Grand|Paragon) /.test(n)).length; T.inv16 = inv.filter(n => /^Paragon /.test(n)).length; } }
     { const F = Object.values(p.fu || {}); T.fus = F.length; T.fusS = F.filter(e => e && e.spell).length; T.fusL = new Set(F.filter(e => e && e.legend).map(e => e.n)).size; T.fusT = F.reduce((x, e) => Math.max(x, +(e && e.tier) || 0), 0); T.fus3 = F.filter(e => e && e.spell && +e.count >= 3).length; T.fus4 = F.filter(e => e && e.spell && +e.count >= 4).length; } // Claude Duet, 2026-12-22: fusion achievements
     T.tut = !!p.tut; T.avatar = !!p.av;
     return T;
@@ -380,6 +383,10 @@
     ['fuS4', '🪢', 'Four in One', 'Weave two woven spells together (School of Fusion, 14th level).', 'Fusions', T => [Math.min(T.fus4 || 0, 1), 1]],
     ['gf1', '🧩', 'Grand Fusion', 'Make one of the named Grand Fusions.', 'Fusions', T => [Math.min(T.gfuse || 0, 1), 1]],
     ['gf5', '🗜️', 'Master of the Big Grid', 'Make 5 different Grand Fusions.', 'Fusions', T => [Math.min(T.gfuse || 0, 5), 5]],
+    ['tp1', '🏆', 'Paired Trophies', 'Fuse magic trophies into one of the Trophy Pairings.', 'Fusions', T => [Math.min(T.tpair || 0, 1), 1]],
+    ['tp5', '👑', 'Hall of Pairings', 'Make 5 different Trophy Pairings.', 'Fusions', T => [Math.min(T.tpair || 0, 5), 5]],
+    ['ff3', '🎒', 'Packed It All', 'Make 3 different Field Fusions.', 'Fusions', T => [Math.min(T.ffuse || 0, 3), 3]],
+    ['ff10', '🧰', 'Quartermaster', 'Make 10 different Field Fusions.', 'Fusions', T => [Math.min(T.ffuse || 0, 10), 10]],
     ['inv9', '🔳', 'Grand Design', 'Invent something from 9 or more things on the grid.', 'Fusions', T => [Math.min(T.inv9 || 0, 1), 1]],
     ['inv16', '💠', 'Paragon', 'Invent something from 16 or more things on the grid.', 'Fusions', T => [Math.min(T.inv16 || 0, 1), 1]],
     ['rule50', '🏛️', 'Throne of Judgment', 'Rule on 50 judgments in God mode.', 'God mode', T => [Math.min(T.rulings, 50), 50]],

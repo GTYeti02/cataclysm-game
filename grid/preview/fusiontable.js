@@ -14,7 +14,7 @@
   const nn = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const UI = { w: 'T', q: '', open: { rules: true } };
   const PB = { T: ['TP', 'HH', 'GD'], P: ['PP', 'CC', 'TN'] };
-  const SECT = /^(grand fusions|item fusions|trophy craft|more trophy craft|trophy pairings)$/i;
+  const SECT = /^(grand fusions|item fusions|trophy craft|more trophy craft|trophy pairings|field fusions|sect fusions)$/i;
   const DATA = {};
   async function loadBook(k) {
     try { const h = W.gocHost; if (h && h.book) { const b = await h.book(k); if (b) return b; } } catch (e) {}
