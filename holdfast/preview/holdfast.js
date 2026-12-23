@@ -29,7 +29,7 @@
        Cultivator's Codex's "Founding Your Own Sect" (its own scores, facilities, upkeep of 10 low-grade spirit stones per
        point of Disciples and its own event table; a founder in the 4th realm). Dungeon Dive: the books give the party no
        home, so the show gives them one: a team suite off the Lobby (Machine) or a challengers' courtyard off the Gate Hall
-       (Primal), paid for in Dive Coins or Merit Coins (gold works too, 1 for 1, as at a Dive Shop), that moves up with them
+       (Primal), paid for in Dive Coins or Merit Coins (gold works too, 1 for 1, as at a Dive Shop), that follows them down
        and turns a season on each new floor. The gates use the game's own tiers (tierOf in index.html: a
        new tier every odd level), so C-Rank and Core Formation, the 4th realm, both come at level 7.
      Facility rows: [key, name, cost, max builds, what it does, score gains, flags]. Flags: guard1 (raids can't surprise),
@@ -71,8 +71,8 @@
     'P|CORE': { kind: 'hold', noun: 'holdfast', icon: '🏰', fac: HOLD_P, fuel: 'low-grade spirit stone', fuels: 'low-grade spirit stones', fuelRe: /spirit stone/i, per: 1, pitch: 'a home base the party can come back to: a palisade, a Workshop, a Market, people who count on you, and raids to hold off', city: 'a city of its own in the wilds' },
     'T|ASC': { kind: 'hold', guild: true, noun: 'guild', sc: ['Members', 'Defense', 'Supplies', 'Morale'], icon: '🏢', fac: rename(HOLD_T, ['Guild Wall', 'Rift Watch', 'Water Purifier', 'Mess Hall', 'Generator', 'Workshop', 'Clinic', 'Shrine', 'Market Stall', 'Barracks']), fuel: 'fuel cell', fuels: 'fuel cells', fuelRe: /fuel cell/i, per: 1, foundCost: 2000, minLv: 7, rank: 'C-Rank', need: 'a C-Rank founder and 2,000 gp in license fees', pitch: 'a Hunter guild with a name, a hall and a banner on the Scoreboard\'s guild rankings. It runs like a holdfast: members, defenses, supplies and morale', city: 'one of the great guilds on the Scoreboard' },
     'P|ASC': { kind: 'sect', noun: 'sect', icon: '⛩️', fac: SECT, fuel: 'low-grade spirit stone', fuels: 'low-grade spirit stones', fuelRe: /spirit stone/i, per: 10, minLv: 7, rank: 'Core Formation', need: 'a founder at Core Formation, the 4th realm', pitch: 'a sect of your own, with disciples, formations, a Pill Hall and rival sects to face' },
-    'T|DIVE': { kind: 'dive', noun: 'team suite', icon: '🛋️', fac: DIVE_T, fuel: 'Dive Coin', fuels: 'Dive Coins', fuelRe: /dive coins?/i, coinRe: /dive coins?/i, per: 10, pitch: 'a team suite off the Lobby that the show moves up with you each floor: fans, security, a snack bar and sponsors to keep happy' },
-    'P|DIVE': { kind: 'dive', noun: 'challengers\' courtyard', sc: ['Followers', 'Security', 'Pantry', 'Spirit'], icon: '🏮', fac: DIVE_P, fuel: 'Merit Coin', fuels: 'Merit Coins', fuelRe: /merit coins?/i, coinRe: /merit coins?/i, per: 10, pitch: 'a challengers\' courtyard off the Gate Hall that the Tower raises with you each floor: followers, wards, a rice kitchen and patrons to keep pleased' }
+    'T|DIVE': { kind: 'dive', noun: 'team suite', icon: '🛋️', fac: DIVE_T, fuel: 'Dive Coin', fuels: 'Dive Coins', fuelRe: /dive coins?/i, coinRe: /dive coins?/i, per: 10, pitch: 'a team suite off the Lobby that the show moves down with you each floor: fans, security, a snack bar and sponsors to keep happy' },
+    'P|DIVE': { kind: 'dive', noun: 'challengers\' courtyard', sc: ['Followers', 'Security', 'Pantry', 'Spirit'], icon: '🏮', fac: DIVE_P, fuel: 'Merit Coin', fuels: 'Merit Coins', fuelRe: /merit coins?/i, coinRe: /merit coins?/i, per: 10, pitch: 'a challengers\' courtyard off the Gate Hall that the Tower carries down with you each floor: followers, wards, a rice kitchen and patrons to keep pleased' }
   };
   const mo = g => { try { return H().gmode ? H().gmode(g) : 'CORE'; } catch (e) { return 'CORE'; } };
   const prof = g => PROF[(g && g.world === 'P' ? 'P' : 'T') + '|' + mo(g)] || PROF['T|CORE'];
