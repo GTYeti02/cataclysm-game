@@ -46,7 +46,10 @@
     try { p = run(w); } finally { Math.random = real; }
     try { await p; } catch (e) { note('Could not start the daily run: ' + (e && e.message || e)); }
     try { if (old) localStorage.setItem('goc-start-code', old); else localStorage.removeItem('goc-start-code'); } catch (e) {}
-    const g = G(); if (!g) return;
+    // the new game loads a moment after quickRun returns; wait for it
+    let g = null; const id = (H().S || {}).gid;
+    for (let i = 0; i < 40 && !(g = G()) ; i++) await new Promise(r => setTimeout(r, 150));
+    if (!g || (id && g.id !== id)) { if (id) put({ day: d, id, code, best: 1, alive: true }); return; }
     g.daily = d;
     try { await H().saveGame({ daily: d, title: 'Daily run ' + nice(d) }); g.title = 'Daily run ' + nice(d); } catch (e) {}
     const prev = st(), streak = prev.last === day(Date.now() - 864e5) ? (+prev.streak || 0) + 1 : prev.last === d ? (+prev.streak || 1) : 1;
