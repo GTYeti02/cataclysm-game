@@ -44,17 +44,25 @@
       const vh = innerHeight, first = L.find(el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < vh; }) || L[0];
       return focusEl(first);
     }
-    const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-    let best = null, bs = Infinity;
+    const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, hz = dir === 'left' || dir === 'right';
+    const C = [];
     for (const el of L) {
       if (el === cur) continue;
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-      const dx = x - ax, dy = y - ay;
-      const main = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy;
-      const side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
+      const main = dir === 'left' ? -dx(x) : dir === 'right' ? dx(x) : dir === 'up' ? -(y - ay) : y - ay;
       if (main <= 2) continue;
-      const s = main + side * 2.5;
-      if (s < bs) { bs = s; best = el; }
+      // same row (left/right) or the nearest row (up/down) wins, then the closest across
+      const overlap = hz ? Math.min(r.bottom, a.bottom) - Math.max(r.top, a.top) > 4 : true;
+      C.push({ el, main, side: hz ? Math.abs(y - ay) : Math.abs(x - ax), overlap, h: r.height });
+    }
+    function dx(x) { return x - ax; }
+    let best = null;
+    if (hz) {
+      const row = C.filter(c => c.overlap).sort((p, q) => p.main - q.main);
+      best = row.length ? row[0].el : (C.sort((p, q) => (p.main + p.side * 2.5) - (q.main + q.side * 2.5))[0] || {}).el;
+    } else if (C.length) {
+      const near = Math.min(...C.map(c => c.main));
+      best = C.filter(c => c.main <= near + Math.max(12, c.h * 0.6)).sort((p, q) => p.side - q.side)[0].el;
     }
     return best ? focusEl(best) : false;
   }
