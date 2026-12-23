@@ -389,7 +389,12 @@
     const box = () => { for (let a = 0; a < D.length; a++) for (let b = a + 1; b < D.length; b++) { const A = D[a], B = D[b], min = A.r + B.r + 3, dx = B.x - A.x, dy = B.y - A.y, ox = min - Math.abs(dx), oy = min - Math.abs(dy); if (ox <= 0 || oy <= 0) continue; if (ox < oy) { const s = (dx >= 0 ? 1 : -1) * ox / 2; A.x -= s; B.x += s; } else { const s = (dy >= 0 ? 1 : -1) * oy / 2; A.y -= s; B.y += s; } } };
     const spread = all => { for (let a = 0; a < D.length; a++) for (let b = a + 1; b < D.length; b++) { const A = D[a], B = D[b]; if (!all && Math.abs(A.z - B.z) > 8) continue; const dx = B.x - A.x, dy = B.y - A.y, dist = Math.hypot(dx, dy) || 0.01, min = A.r + B.r + 1; if (dist >= min) continue; const pa = all || !A.rest, pb = all || !B.rest; if (!pa && !pb) continue; const k2 = (min - dist) / (pa && pb ? 2 : 1), nx = dx / dist, ny = dy / dist; if (pa) { A.x -= nx * k2; A.y -= ny * k2; } if (pb) { B.x += nx * k2; B.y += ny * k2; } } };
     const clamp = d => { d.x = Math.max(FX0 + d.mx, Math.min(FX1 - d.mx, d.x)); d.y = Math.max(FY0 + d.mt, Math.min(FY1 - d.mb, d.y)); };
-    const SHAKE = o.quick ? 320 : 760, THROW = 160, MAXT = 2600, HOLD = o.quick ? 450 : 900;
+    /* Claude Duet, 2026-12-22 (Jonathan: "Make the table dm quicker. The decisions take too long"): a roll at 1x took about 3.5 to 4.5
+       seconds (shake, bounces, a long hold and a fade) and every fight round has one. It now takes about 2: a shorter shake, the
+       dice settle sooner and the result holds half as long. A natural 20 or natural 1 on a d20 keeps the old, slower roll, as he
+       asked for big moments. */
+    const big = dice.length <= 2 && dice.some(q => q.f === 20) && (o.keep === 20 || o.keep === 1);
+    const SHAKE = o.quick ? 320 : big ? 760 : 420, THROW = 160, MAXT = big ? 2600 : 1500, HOLD = o.quick ? 450 : big ? 900 : 450, FADE = big ? 650 : 300;
     let t0 = null, tick = 0, done = false, settledAt = 0, resolveP, last = 0;
     const P = new Promise(r => { resolveP = r; });
     const finish = (fast) => {
@@ -400,7 +405,7 @@
       draw(9999);
       showRes();
       const out = () => { el.style.transition = 'opacity .15s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 160); if (cur && cur.el === el) cur = null; resolveP(); };
-      if (fast) out(); else setTimeout(out, 650 / k);
+      if (fast) out(); else setTimeout(out, FADE / k);
     };
     cur = { el, finish };
     const snd = x => { try { if (window.gocSound) window.gocSound.dice(x); } catch (e) {} }; // Claude Duet, 2026-12-21 (sound): app/sound.js

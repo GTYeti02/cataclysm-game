@@ -1,6 +1,10 @@
 {
  "notes": [
   {
+   "id": "2026-12-22-11",
+   "text": "The 12 new hunting jobs are now on the town quest boards in Classic and Ascension, in both ages, and you can take them like any other board job. Monsters whose Multiattack says \"three attacks: one with its Bite and two with its Claws\" now make all three attacks. In a Dungeon Dive, the Lobby on Floor 2 and below is now described as that floor's Lobby instead of the starting area from Floor 1. When a scene says \"six Rift Goblins ambush\", goblins now show up, and if fewer of them join the fight the story says so."
+  },
+  {
    "id": "2026-12-10-01",
    "text": "Android and Samsung phones: an Install app button, setup tips for your phone, and the Back button steps back inside the game."
   },
@@ -619,6 +623,10 @@
   {
    "id": "2026-12-22-art-07",
    "text": "Loot you find now pops up in its rarity colour for a moment, and a legendary or god-made drop gets its own banner with sparks. Tap it to dismiss it, and it stays quiet when animations are off. Quivers and backpacks read more clearly on your hero, and the Dungeon Master's description of your hero now mentions facial hair, headwear and what's on their back."
+  },
+  {
+   "id": "2026-12-22-quickdm",
+   "text": "Quicker turns: a dice roll now takes about 2 seconds instead of about 4. A natural 20 or natural 1 still gets the full, slower roll."
   }
  ]
 }

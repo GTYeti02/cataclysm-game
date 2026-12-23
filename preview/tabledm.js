@@ -198,7 +198,9 @@ function words(s, n) {
     const lore = (x.match(/^LORE (.+)$/m) || [])[1] || '';
     const abil = x.match(/^ABIL\s+(\d+)\s+(\d+)/m);
     let attacks = 1;
-    const multi = x.match(/\*\*Multiattack\.\*\*[^\n]*\b(two|three|four|\d+)\b/i);
+    /* Grok (Builder), 2026-12-22: the first number word on the Multiattack line is the total ("makes three attacks: one with
+       its Bite and two with its Claws" is three). The old pattern took the last one, so those monsters lost an attack. */
+    const multi = x.match(/\*\*Multiattack\.\*\*[^\n]*?\b(two|three|four|\d+)\b/i);
     if (multi) {
       const w = multi[1].toLowerCase();
       attacks = { two: 2, three: 3, four: 4 }[w] || Math.min(4, +w || 2);
@@ -1348,6 +1350,15 @@ function words(s, n) {
         const q = hooks.quests.find(x => x.title === b.title) || null;
         return Object.assign({}, b, q ? { level: q.level, giver: q.giver, hook: q.hook, chapter: q.chapter } : {});
       });
+    }
+    /* Grok (Builder), 2026-12-22: the 12 hunting side quests (books/src/c_g06_hunt_quests.md, "Side Quests: Hunts on the Long
+       Road") go on every Classic and Ascension starter town board of their age, so starterTown(...).board, the Quests tab and
+       "Take the job: <title>" all find them. The Dive Lobbies keep their own boards. */
+    if (mode !== 'DIVE') {
+      const hunts = hooks.quests.filter(q => /Hunts on the Long Road/i.test(q.chapter || ''));
+      for (const tw of towns) for (const q of hunts) {
+        if (!tw.board.some(b => b.title === q.title)) tw.board.push({ title: q.title, pitch: q.hook, level: q.level, giver: q.giver, hook: q.hook, chapter: q.chapter, hunt: true });
+      }
     }
     const modeRumors = [];
     for (const k of gb.keys) {
@@ -3113,13 +3124,18 @@ function words(s, n) {
       const qcHard = !!(qcDangerNow && !opts.watch && !st.qcHard && !(!st.fought && level <= 2) && st.phase !== 'town');
       if (qcHard) tilt *= 1.25;
       const bud = encounterBudget(level, Math.max(1, chars.length), soloFight, tilt);
-      const nameIn = hay => mons.filter(m => {
+      /* Grok (Builder), 2026-12-22: a monster the current scene names stays in, even when one of it is over the budget (a lone
+         level 1 hero against "six Rift Goblins" got an E-Rank Hunter from the adventure's intro). The pack size is trimmed below. */
+      const nameIn = (hay, overBudget) => mons.filter(m => {
         const nm = String(m.name || '').toLowerCase();
-        return nm.length > 4 && hay.toLowerCase().includes(nm) && xpOf(m.eff != null ? m.eff : effCR(m)) <= bud;
+        return nm.length > 4 && hay.toLowerCase().includes(nm) && (overBudget || xpOf(m.eff != null ? m.eff : effCR(m)) <= bud);
       });
       /* Claude, 2026-12-12 (overnight playtest): "A talisman ghost in a paper lantern" started a fight with Choir Singers,
          picked from anywhere in the adventure. Monsters the current beat names come first. */
-      const hereNamed = beat && !beat.boss ? nameIn((beat.text || '') + ' ' + (bridge || '')) : [];
+      /* Grok (Builder), 2026-12-22: "A Rift Goblin Shaman" also contains "Rift Goblin"; keep only the longer name there. */
+      const hereHay = beat && !beat.boss ? (beat.text || '') + ' ' + (bridge || '') : '';
+      const wholeWord = (hay, nm) => new RegExp('(^|[^a-z])' + String(nm).toLowerCase().replace(/[^a-z0-9 '-]/g, '\\$&') + '(?:e?s)?([^a-z]|$)').test(String(hay).toLowerCase());
+      const hereNamed = (beat && !beat.boss ? nameIn(hereHay, false) : []).filter(m => wholeWord(hereHay, m.name)).filter((m, i, all) => !all.some(o => o !== m && String(o.name).length > String(m.name).length && String(o.name).toLowerCase().includes(String(m.name).toLowerCase())));
       const named = hereNamed.length ? hereNamed : nameIn(beatBlob);
       /* Grok, 2026-12-12 (Dive rooms): a Dive room fights the foe its row names (through ROOM_ALIAS), not a random monster
          from the floor. A named foe too strong for the party comes alone, its hit points cut like the floor boss's. */
@@ -3170,7 +3186,14 @@ function words(s, n) {
         return mm ? (NUM_W[mm[1].toLowerCase()] || +mm[1] || 0) : 0;
       };
       let wantedCount = 0, wantedBase = '';
+      /* Grok (Builder), 2026-12-22: a scene that counts its monsters ("six Rift Goblins") keeps them even when one is over the budget, so a lone level 1 hero
+         meets one goblin ("One breaks away from the rest.") instead of an unrelated foe named elsewhere in the adventure. */
+      if (beat && !beat.boss) for (const m of nameIn(hereHay, true)) {
+        if (!hereNamed.includes(m) && wholeWord(hereHay, m.name) && new RegExp('\\b(two|three|four|five|six|seven|eight|[2-8])\\s+' + String(m.name).replace(/[^a-z0-9 '-]/gi, '\\$&') + '(?:e?s)?\\b', 'i').test(hereHay)
+            && !hereNamed.some(o => String(o.name).length > String(m.name).length && String(o.name).toLowerCase().includes(String(m.name).toLowerCase()))) hereNamed.push(m);
+      }
       let enc = opts.pack && opts.pack.length ? opts.pack : roomEnc && roomEnc.length ? roomEnc : null;
+      let sceneOne = null;
       if (!enc && hereNamed.length) {
         const hitM = hereNamed.find(m => namedCountOf(m) >= 2);
         if (hitM) {
@@ -3182,6 +3205,19 @@ function words(s, n) {
           if (!soloFight && chars.length > 1 && wantedCount <= 6 && adj <= bud * 1.55 && okDpr) {
             enc = Array.from({ length: wantedCount }, (_, i) => Object.assign({}, hitM, { name: hitM.name + ' ' + (i + 1), base: hitM.name, eff }));
           }
+        }
+      }
+      /* Grok (Builder), 2026-12-22: when the scene names its monsters but no count fits, fight those monsters, not a stranger. */
+      if (!enc && hereNamed.length) {
+        const inBud = hereNamed.filter(m => xpOf(m.eff != null ? m.eff : effCR(m)) <= bud);
+        if (inBud.length) enc = pickEncounter(inBud, level, Math.max(1, chars.length), soloFight, tilt);
+        if (!(enc && enc.length)) {
+          const m0 = hereNamed.slice().sort((a, b) => xpOf(a.eff != null ? a.eff : effCR(a)) - xpOf(b.eff != null ? b.eff : effCR(b)))[0];
+          const e0 = Object.assign({}, m0, { eff: m0.eff != null ? m0.eff : effCR(m0), base: m0.name });
+          const full = xpOf(e0.eff), hard = bud * 1.5;
+          if (full > hard) { e0.hp = Math.max(Math.ceil(m0.hp * 0.4), Math.ceil(m0.hp * hard / full)); if ((e0.attacks || 1) > 1) e0.attacks = 1; }
+          if (soloFight) e0.hp = Math.min(e0.hp, soloHpCap(level));
+          enc = [e0]; sceneOne = e0;
         }
       }
       if (!enc) enc = pickEncounter(named.length ? named : mons, level, Math.max(1, chars.length), soloFight, tilt);
@@ -3294,7 +3330,7 @@ function words(s, n) {
     if (dive) {
       const fNow = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
       const fInfo = diveFloor(world, fNow);
-      curDive = { floor: fNow, total: fInfo.timer, lobby: st.town ? st.town.name : '' };
+      curDive = { floor: fNow, total: fInfo.timer, lobby: st.town ? st.town.name : '', lobbyDesc: st.town ? st.town.desc || '' : '', floorName: diveFloor(world, fNow).name }; // Grok (Builder), 2026-12-22: lobbyDesc/phase for the later-floor Lobby wording
       const onFloor = !st.combat && !opening && st.phase !== 'town' && st.phase !== 'check' && st.adv;
       const wantsDown = /\b(stair|stairs|stairwell|descend|next floor|go down|downstairs)\b/.test(said);
       const bossBeaten = !!st.adv && st.bossDown === st.adv; // Claude, 2026-12-12 (overnight playtest): beating the floor boss opens the stairwell early
@@ -4931,6 +4967,25 @@ function words(s, n) {
       body.options = body.options.map(x => /local map/i.test(x) ? (String(o.scene || '').startsWith(curDive.lobby || '\u0000') ? 'Look around the Lobby' : 'Search the area') : x).filter((x, i, a) => a.indexOf(x) === i);
     if (window.gocGather && o.dive && curDive && curDive.floor > 1 && !o.combatants && !body.requests.length && body.options.includes('Search the area') && !body.options.includes('Gather materials'))
       body.options.push('Gather materials'); // Claude Duet, 2026-12-14 (crafting everything): gathering on Dive floors below the first
+    /* Grok (Builder), 2026-12-22: past Floor 1 the Dive Lobby kept the starting area's name and read-aloud ("You walk The Loading Dock
+       again ... The freight lift drops the last few feet", "You rest in The Snow Gate Shrine"). In a later floor's Lobby the
+       place is now "the Lobby of Floor N, <floor name>", and the starting area's own description is left out. */
+    if (o.dive && curDive && curDive.floor > 1 && !o.combatants && curDive.lobby && String(body.scene || '').startsWith(curDive.lobby)) {
+      const lobbyName = 'the Lobby of Floor ' + curDive.floor + ', ' + curDive.floorName;
+      const tn = curDive.lobby, desc = String(curDive.lobbyDesc || '').trim();
+      const swap = t => {
+        t = String(t || '');
+        if (desc && t.includes(desc)) t = t.replace(desc, '').replace(/\s{2,}/g, ' ');
+        else if (desc) { const d1 = desc.split(/(?<=[.!?])\s+/)[0]; if (d1 && t.includes(d1)) t = t.replace(d1, '').replace(/\s{2,}/g, ' '); }
+        const re = new RegExp('(^|[.!?]\\s+|\\n)(the |The )?' + tn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+        t = t.replace(re, (m, pre, art, off) => pre + (off === 0 && !pre ? 'The' : 'the') + lobbyName.slice(3));
+        t = t.split(tn).join(lobbyName);
+        return t.replace(/\s+([.,!?])/g, '$1').replace(/\.\s*\./g, '.').trim();
+      };
+      body.narration = swap(body.narration);
+      body.summary = swap(body.summary);
+      body.scene = 'The' + lobbyName.slice(3);
+    }
     if (o.rows) body.rows = o.rows; if (o.intents) body.intents = o.intents; // Claude Duet, 2026-12-21 (rows): front and back rows and each foe's next move (app/rows.js)
     if (o.positions) body.positions = o.positions;
     else if ((o.chars || []).length && o.combatants) {
