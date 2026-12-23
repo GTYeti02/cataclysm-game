@@ -14,7 +14,7 @@
   const nn = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const UI = { w: 'T', q: '', open: { rules: true } };
   const PB = { T: ['TP', 'HH', 'GD'], P: ['PP', 'CC', 'TN'] };
-  const SECT = /^(grand fusions|item fusions|trophy craft|more trophy craft)$/i;
+  const SECT = /^(grand fusions|item fusions|trophy craft|more trophy craft|trophy pairings)$/i;
   const DATA = {};
   async function loadBook(k) {
     try { const h = W.gocHost; if (h && h.book) { const b = await h.book(k); if (b) return b; } } catch (e) {}
@@ -74,6 +74,7 @@
   const RULES = [
     ['Any mix makes something', 'Put two or more things on the crafting grid and combine them. A mix that matches a recipe makes that recipe; any other mix makes an invention, and the same mix always makes the same invention.'],
     ['What comes out', 'Weapons win when they are at least a third of the finished things on the grid, or when any ammunition goes in with them (a loaded weapon). Ammunition alone or mostly makes better ammunition. Otherwise the finished thing there is most of decides (a sword in a pile of potions makes a potion). Materials and odd stuff never decide; they add power. Only materials makes a charm.'],
+    ['Reforging', 'Two of the same finished thing, from a sword or a potion to a tool, a trophy piece or a lantern (plus any materials), fuse into one a quality step above the lower of the two: Fine, then Masterwork (crafting level 8), then Exquisite (14). Tools give +1 to +3 to checks, and anything with uses a day gets 1 to 3 more. Three or more of the same weapon forge together instead.'],
     ['Several weapons', 'The best weapon is the base. Two more weapons add one damage die (one at most).'],
     ['Elements', 'Each thing brings elements from its name (fire from fuel or embers, cold from frost, lightning from batteries and copper, and so on). Elements that count: 1 for 2 to 3 things, 2 for 4 to 7, 3 for 8 to 11, 4 for 12 or more, but no more than the tier allows (2 for odd and uncommon, 3 rare, 4 very rare and up). On a weapon or ammunition the extra elemental damage stays within 1d6 at odd and uncommon, 2d6 rare, 3d6 very rare and 4d6 legendary, shared among the elements. On armor, shields, gems and drinks each element is another resistance.'],
     ['Effects on a hit', 'A weapon or ammunition gets one effect for every 5 things on the grid, plus one when ammunition went in, at most 2: burning (fire), slowed (cold), no reactions (lightning), -1 AC (acid), poisoned (poison), glowing (radiant), no healing (necrotic), disadvantage (psychic), pushed (thunder), knocked prone (force).'],

@@ -245,23 +245,27 @@
     // Exquisite, by 15 or more at crafting level 14+ ("+2" on weapons and armor, heals or hurts 6 more). See app/quality.js.
     return { tier: by >= 15 && lv >= 14 ? 'Exquisite' : by >= 10 && lv >= 8 ? 'Masterwork' : by >= 5 ? 'Fine' : '', qk };
   }
-  const qualityName = (r, q) => !q.tier ? r.full : q.tier + ' ' + r.name + (q.qk !== 'use' ? (q.tier === 'Exquisite' ? ' +2' : q.tier === 'Masterwork' ? ' +1' : '') : '') + (r.note ? ' (' + r.note + ')' : '');
+  /* Claude Duet, 2026-12-23: gear (tools, trophies, trinkets, kits) only gets quality by reforging two of the same; what the
+     quality does is written into its description, since there is no +N to read */
+  const gearQ = (t, note) => { const n = QN.indexOf(t); return /\b(once (a|per) (day|long rest|week)|times (a|per) day|charges?|uses?\b)/i.test(note || '') ? (n === 1 ? 'one more use' : n + ' more uses') + ' each day or charge' : /\b(tools?|kit|supplies|set)\b/i.test(note || '') || /\b(tools?|kit|supplies)\b/i.test(t) ? '+' + n + ' to checks made with it' : 'it is well made and never breaks by accident' + (n >= 2 ? ', and gives +' + (n - 1) + ' to any check it helps with' : ''); };
+  const qualityName = (r, q) => !q.tier ? r.full : q.qk === 'gear' ? q.tier + ' ' + r.name + ' (' + (r.note ? r.note + '; ' : '') + q.tier + ': ' + gearQ(q.tier, r.note + ' ' + r.name) + ')' : q.tier + ' ' + r.name + (q.qk !== 'use' ? (q.tier === 'Exquisite' ? ' +2' : q.tier === 'Masterwork' ? ' +1' : '') : '') + (r.note ? ' (' + r.note + ')' : '');
   // one attempt at a known recipe (the table's Craft button, the queue and Auto all come here)
   async function makeOnce(c, r, where, opts) {
     opts = opts || {};
     const k = skill(c), grid = gridOf(k.lv);
     if (r.units > grid.n) return { stop: r.name + ' needs ' + r.units + ' squares; your grid has ' + grid.n + '. Crafting level ' + lvForUnits(r.units) + ' unlocks it.' };
     if (makeable(c, r) <= 0) return { stop: 'Out of materials for ' + r.name + ' (needs ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' };
+    if (r.refine && k.lv < QLV[r.qTier]) return { stop: 'Reforging into ' + QN[r.qTier] + ' quality needs crafting level ' + QLV[r.qTier] + '.' };
     const exp = !!opts.experiment, inv = !!opts.invent, R = roll(c, r, { experiment: exp, adv: (exp || inv) && isArt(c), dis: where && where.dis });
     let line, up = 0, made = false, batch = 1;
-    const Q = qualityOf(c, r, R);
+    const Q = r.refine ? { tier: R.ok ? QN[r.qTier] : '', qk: r.qk || qualityKind(r) || 'gear' } : qualityOf(c, r, R);
     if (R.ok) {
       takeMats(c, r); c.inv = invAdd(c.inv, qualityName(r, Q)); made = true;
       /* Claude Duet, 2026-12-22 (content batch 3; the balance thread's combination run found ~110 cheap items per age that cost
          more to make than to buy, like a 1 gp Lamp from 13 gp of parts): cheap gear (worth 50 gp or less) whose materials are
          worth more than it comes out as a batch, enough to match the materials' worth, at most 5. Never more than the parts are worth. */
       try {
-        if (r.gp > 0 && r.gp <= 50 && W.gocGather && G()) {
+        if (!r.refine && r.kind !== 'combo' && r.gp > 0 && r.gp <= 50 && W.gocGather && G()) {
           const D = await W.gocGather.data(G().world, gmode(G()));
           const parts = r.mats.reduce((s, m) => s + m.qty * (((D && D.matBy && D.matBy[matKey(m.name)]) || {}).gp || 0), 0);
           if (parts > r.gp * 1.5) batch = Math.max(1, Math.min(5, Math.floor(parts / r.gp)));
@@ -451,6 +455,25 @@
     const dice = ((raw + ' ' + (r ? r.note : '')).match(/\b(\d+d\d+)\s+(slashing|piercing|bludgeoning)\b/i) || []);
     return { name: baseOf(name), form, elems, gp, god, dice: dice[1] ? dice[1] + ' ' + dice[2].toLowerCase() : '', ac: +(((raw + ' ' + (r ? r.note : '')).match(/\bAC\s*(\d+)/i) || [])[1] || 0), r };
   }
+  /* Claude Duet, 2026-12-23 (Jonathan: "making sure everything has a fusion or something of the sort"): reforging. Two
+     copies of the same finished thing (weapon, armor, potion, tool, trophy piece, gear) on the grid, with any materials as polish, fuse into one copy a quality step
+     above the lowest copy: Fine, then Masterwork (crafting level 8), then Exquisite (14). So every craftable thing has a
+     fusion. Gear with no +N says what its quality does in its description (one more use a day, +N to checks with a tool). Worth at most 90% of what went in, so it is never a money maker. */
+  const QN = ['', 'Fine', 'Masterwork', 'Exquisite'], QLV = [0, 1, 8, 14];
+  const qTierOf = n => { const m = String(n || '').match(/^(fine|masterwork|exquisite)\s/i); return m ? QN.findIndex(q => q.toLowerCase() === m[1].toLowerCase()) : 0; };
+  function refineOf(parts, P) {
+    const fin = parts.filter(p => p.form !== 'material' && p.form !== 'stuff' || (p.r && p.form === 'stuff'));
+    if (!fin.length || fin.some(p => !p.r || nn(p.r.name) !== nn(fin[0].r.name))) return null;
+    const base = fin[0].r, copies = fin.reduce((s, p) => s + p.qty, 0); if (copies !== 2) return null; // three or more forge together instead (more dice)
+    if (fin.some(p => p.form === 'material') || /^(material|salvage)$/i.test(base.kind || '')) return null;
+    const rawOf = p => { const x = P.find(q => q.key === p.key); return x ? String(x.name || x.raw || '') : p.key; };
+    const low = Math.min(...fin.map(p => qTierOf(rawOf(p)))); if (low >= 3) return null;
+    const qTier = low + 1, units = parts.reduce((s, p) => s + p.qty, 0), worth = parts.reduce((s, p) => s + (p.gp || 0) * p.qty, 0);
+    const gp = Math.max(1, Math.round(Math.min(worth * .9, (base.gp || 1) * (1 + .5 * qTier))));
+    return { name: base.name, full: base.full, note: base.note, ability: base.ability, dc: Math.min(25, (+base.dc || 10) + 2 * qTier), hours: Math.max(1, (+base.hours || 1) + qTier),
+      value: gp.toLocaleString('en-US') + ' gp', gp, kind: 'combo', cat: 'My inventions', tier: 0, out: 'refine', refine: true, qTier, qk: qualityKind(base) || 'gear',
+      mats: parts.map(p => ({ qty: p.qty, name: p.key, key: p.key })), units };
+  }
   const dieOf2 = d => { const m = String(d || '').match(/(\d+)d(\d+)\s+(slashing|piercing|bludgeoning)/i); return m ? { n: +m[1], f: +m[2], t: m[3].toLowerCase() } : null; };
   // what a mix makes: a recipe-shaped object (kind 'combo'), or null when fewer than two things are on the grid
   function invent(g, mix, P, list, D) {
@@ -458,6 +481,7 @@
     const sig = mixSig(mix), rnd = seeded((g.world || 'T') + '|' + sig), pick = a => a[Math.floor(rnd() * a.length) % a.length];
     const parts = Object.keys(mix).map(k => { const x = P.find(p => p.key === k) || { key: k, name: k, raw: k }; return Object.assign(traitsOf(x, list, D), { key: k, qty: mix[k] }); });
     const forms = {}; for (const p of parts) forms[p.form] = (forms[p.form] || 0) + p.qty;
+    { const rf = refineOf(parts, P); if (rf) return Object.assign(rf, { sig }); }
     const order = ['weapon', 'ammo', 'shield', 'armor', 'drink', 'food', 'light', 'gem', 'tool', 'material', 'stuff'];
     /* Claude Duet, 2026-12-23 (Jonathan: "Weapons can also be fused with another weapon or multiple other weapons too. Or weapons
        and regular items to make another item or another weapon", "Need combinations up to combining 16 items", "Include weapons
@@ -534,7 +558,7 @@
     const k = skill(c); k.combos = k.combos && typeof k.combos === 'object' ? k.combos : {};
     if (k.combos[r.sig]) return false;
     const keys = Object.keys(k.combos); if (keys.length >= 200) delete k.combos[keys[0]];
-    k.combos[r.sig] = { name: r.name, full: r.full, note: r.note, ability: r.ability, dc: r.dc, hours: r.hours, value: r.value, gp: r.gp, sig: r.sig, tier: r.tier, mats: r.mats };
+    k.combos[r.sig] = { name: r.name, full: r.full, note: r.note, ability: r.ability, dc: r.dc, hours: r.hours, value: r.value, gp: r.gp, sig: r.sig, tier: r.tier, mats: r.mats, refine: !!r.refine, qTier: r.qTier || 0 };
     return true;
   }
   // tell anything listening (the profile's Codex, when it is there) that a recipe was made, learned or invented

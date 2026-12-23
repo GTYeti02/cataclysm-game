@@ -1,6 +1,14 @@
 {
  "notes": [
   {
+   "id": "2026-12-23-fx-06",
+   "text": "Trophy Pairings: 36 named fusions that join two to four magic trophies into one stronger piece, like a Fate engine from the Timeslip Hourglass and Loaded Dice, or a Board of fate from fate coins, a go stone and a jade brush."
+  },
+  {
+   "id": "2026-12-23-fx-05",
+   "text": "Reforging: put two of the same thing on the crafting grid, from a sword or a potion to a tool, a trophy piece or a lantern, and they fuse into one a quality step better: Fine, then Masterwork at crafting level 8, then Exquisite at 14. Now almost every craftable thing in both ages has a fusion."
+  },
+  {
    "id": "2026-12-23-fx-01",
    "text": "Fuse weapons and ammunition: put arrows, bolts, shells or bullets on the crafting grid with a weapon and it comes out loaded, with extra elemental damage and an effect on every hit. Ammunition with ammunition makes better ammunition, and several weapons forge into one with more damage dice."
   },
@@ -675,6 +683,10 @@
   {
    "id": "2026-12-22-quickdm",
    "text": "Quicker turns: a dice roll now takes about 2 seconds instead of about 4. A natural 20 or natural 1 still gets the full, slower roll."
+  },
+  {
+   "id": "2026-12-22-hf-01",
+   "text": "A home base in every mode: tap the base chip in Quick tools (Single Player and Party, outside a fight) to found and name one. In Classic it's a holdfast; in Ascension, a Hunter guild (Machine Age, once a hero reaches C-Rank, 2,000 gp to found) or your own sect (Primal Age, once a hero reaches Core Formation); in the Dungeon Dive, a team suite or a challengers' courtyard that follows you down each floor. Each has four scores, ten buildings to build one per season (one per floor in the Dive), upkeep in fuel cells, spirit stones or coins, and an event each season, like a raid, a rival's challenge or a camera crew snooping."
   }
  ]
 }
