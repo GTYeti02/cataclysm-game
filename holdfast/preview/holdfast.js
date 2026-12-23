@@ -30,9 +30,8 @@
        point of Disciples and its own event table; a founder in the 4th realm). Dungeon Dive: the books give the party no
        home, so the show gives them one: a team suite off the Lobby (Machine) or a challengers' courtyard off the Gate Hall
        (Primal), paid for in Dive Coins or Merit Coins (gold works too, 1 for 1, as at a Dive Shop), that moves up with them
-       and turns a season on each new floor. Level gates stand in for ranks and realms this game doesn't track: C-Rank as
-       level 5 (the books' "Guild of Our Own" adventure is for levels 5 to 8, ranks D to C), the 4th realm as level 7
-       (realm 9 is 17th level in the books).
+       and turns a season on each new floor. The gates use the game's own tiers (tierOf in index.html: a
+       new tier every odd level), so C-Rank and Core Formation, the 4th realm, both come at level 7.
      Facility rows: [key, name, cost, max builds, what it does, score gains, flags]. Flags: guard1 (raids can't surprise),
      guard2 (sickness can't take people), guard9 (event 9 does no harm), reroll (a bad event is rolled again once a
      season), income (2d6 x 10 each season), half (upkeep halved), craft (crafting there costs half). */
@@ -70,8 +69,8 @@
   const PROF = {
     'T|CORE': { kind: 'hold', noun: 'holdfast', icon: '🏰', fac: HOLD_T, fuel: 'fuel cell', fuels: 'fuel cells', fuelRe: /fuel cell/i, per: 1, pitch: 'a home base the party can come back to: walls, a Workshop, a Market, people who count on you, and raids to hold off', city: 'the second city in the wastes after Last Light' },
     'P|CORE': { kind: 'hold', noun: 'holdfast', icon: '🏰', fac: HOLD_P, fuel: 'low-grade spirit stone', fuels: 'low-grade spirit stones', fuelRe: /spirit stone/i, per: 1, pitch: 'a home base the party can come back to: a palisade, a Workshop, a Market, people who count on you, and raids to hold off', city: 'a city of its own in the wilds' },
-    'T|ASC': { kind: 'hold', guild: true, noun: 'guild', sc: ['Members', 'Defense', 'Supplies', 'Morale'], icon: '🏢', fac: rename(HOLD_T, ['Guild Wall', 'Rift Watch', 'Water Purifier', 'Mess Hall', 'Generator', 'Workshop', 'Clinic', 'Shrine', 'Market Stall', 'Barracks']), fuel: 'fuel cell', fuels: 'fuel cells', fuelRe: /fuel cell/i, per: 1, foundCost: 2000, minLv: 5, need: 'a C-Rank founder (level 5 or higher here) and 2,000 gp in license fees', pitch: 'a Hunter guild with a name, a hall and a banner on the Scoreboard\'s guild rankings. It runs like a holdfast: members, defenses, supplies and morale', city: 'one of the great guilds on the Scoreboard' },
-    'P|ASC': { kind: 'sect', noun: 'sect', icon: '⛩️', fac: SECT, fuel: 'low-grade spirit stone', fuels: 'low-grade spirit stones', fuelRe: /spirit stone/i, per: 10, minLv: 7, need: 'a founder in the 4th realm (level 7 or higher here)', pitch: 'a sect of your own, with disciples, formations, a Pill Hall and rival sects to face' },
+    'T|ASC': { kind: 'hold', guild: true, noun: 'guild', sc: ['Members', 'Defense', 'Supplies', 'Morale'], icon: '🏢', fac: rename(HOLD_T, ['Guild Wall', 'Rift Watch', 'Water Purifier', 'Mess Hall', 'Generator', 'Workshop', 'Clinic', 'Shrine', 'Market Stall', 'Barracks']), fuel: 'fuel cell', fuels: 'fuel cells', fuelRe: /fuel cell/i, per: 1, foundCost: 2000, minLv: 7, rank: 'C-Rank', need: 'a C-Rank founder and 2,000 gp in license fees', pitch: 'a Hunter guild with a name, a hall and a banner on the Scoreboard\'s guild rankings. It runs like a holdfast: members, defenses, supplies and morale', city: 'one of the great guilds on the Scoreboard' },
+    'P|ASC': { kind: 'sect', noun: 'sect', icon: '⛩️', fac: SECT, fuel: 'low-grade spirit stone', fuels: 'low-grade spirit stones', fuelRe: /spirit stone/i, per: 10, minLv: 7, rank: 'Core Formation', need: 'a founder at Core Formation, the 4th realm', pitch: 'a sect of your own, with disciples, formations, a Pill Hall and rival sects to face' },
     'T|DIVE': { kind: 'dive', noun: 'team suite', icon: '🛋️', fac: DIVE_T, fuel: 'Dive Coin', fuels: 'Dive Coins', fuelRe: /dive coins?/i, coinRe: /dive coins?/i, per: 10, pitch: 'a team suite off the Lobby that the show moves up with you each floor: fans, security, a snack bar and sponsors to keep happy' },
     'P|DIVE': { kind: 'dive', noun: 'challengers\' courtyard', sc: ['Followers', 'Security', 'Pantry', 'Spirit'], icon: '🏮', fac: DIVE_P, fuel: 'Merit Coin', fuels: 'Merit Coins', fuelRe: /merit coins?/i, coinRe: /merit coins?/i, per: 10, pitch: 'a challengers\' courtyard off the Gate Hall that the Tower raises with you each floor: followers, wards, a rice kitchen and patrons to keep pleased' }
   };
@@ -134,8 +133,9 @@
   function canFound(g) {
     const P = prof(g);
     if (!active(g) || fight(g) || g.hold) return 'Not now.';
-    if (P.minLv && topLv(g) < P.minLv) return `Founding a ${P.noun} needs ${P.need}.`;
-    if (P.foundCost && partyCp(g) < P.foundCost * 100) return `Founding a ${P.noun} needs ${P.need}.`;
+    if (P.minLv && topLv(g) < P.minLv) { const top = (g.chars || []).reduce((a, c) => (+c.level || 1) > (+a.level || 1) ? c : a, (g.chars || [])[0] || {});
+      return `Not yet: your strongest hero is ${top.tier ? 'at ' + top.tier : 'level ' + topLv(g)}, and the founder needs ${P.rank || 'level ' + P.minLv} (level ${P.minLv}).`; }
+    if (P.foundCost && partyCp(g) < P.foundCost * 100) return `Not yet: the party has ${Math.floor(partyCp(g) / 100)} gp of the ${P.foundCost.toLocaleString('en-US')} gp it needs.`;
     return '';
   }
   async function found(name) {
@@ -355,7 +355,7 @@
   function sheetHTML(g) {
     const h = g.hold, P = prof(g), sw = seasonWord(g);
     if (!h) { const why = canFound(g);
-      return `<b>${P.icon} Found a ${esc(P.noun)}</b><p>Build ${esc(P.pitch)}. ${P.foundCost ? 'It costs ' + P.foundCost + ' gp to found.' : P.kind === 'dive' ? 'The show sets it up for free.' : 'It costs nothing to found.'} Each ${sw} you build one facility, pay upkeep in ${esc(P.fuels)}, and something happens.${P.need ? ' Founding needs ' + esc(P.need) + '.' : ''}</p>
+      return `<b>${P.icon} Found a ${esc(P.noun)}</b><p>Build ${esc(P.pitch)}. ${P.foundCost ? '' : P.kind === 'dive' ? (g.world === 'P' ? 'The Tower sets it up for free.' : 'The show sets it up for free.') : 'It costs nothing to found.'} Each ${sw} you build one facility, pay upkeep in ${esc(P.fuels)}, and something happens.${P.need ? ' Founding needs ' + esc(P.need) + '.' : ''}</p>
       ${why ? `<p><b>${esc(why)}</b></p><div class="hfBtns"><button data-hf="close">Close</button></div>` : `<label for="hfName">Name</label><input id="hfName" maxlength="40" placeholder="Name it" style="width:100%"><div class="hfBtns"><button class="pri" data-hf="found">Found it${P.kind === 'dive' ? '' : ' here'}</button><button data-hf="close">Close</button></div>`}`; }
     const bar = s => `<div class="hfSc"><span>${s[2]} ${s[1]}</span><span class="hfBar"><i style="width:${h[s[0]] * 10}%"></i></span><b>${h[s[0]]}</b></div>`;
     const fac = f => { const k = f[0], n = built(h, k), br = (h.broken || {})[k], why = canBuild(g, k);
