@@ -253,10 +253,21 @@
     if (r.units > grid.n) return { stop: r.name + ' needs ' + r.units + ' squares; your grid has ' + grid.n + '. Crafting level ' + lvForUnits(r.units) + ' unlocks it.' };
     if (makeable(c, r) <= 0) return { stop: 'Out of materials for ' + r.name + ' (needs ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' };
     const exp = !!opts.experiment, inv = !!opts.invent, R = roll(c, r, { experiment: exp, adv: (exp || inv) && isArt(c), dis: where && where.dis });
-    let line, up = 0, made = false;
+    let line, up = 0, made = false, batch = 1;
     const Q = qualityOf(c, r, R);
     if (R.ok) {
       takeMats(c, r); c.inv = invAdd(c.inv, qualityName(r, Q)); made = true;
+      /* Claude Duet, 2026-12-22 (content batch 3; the balance thread's combination run found ~110 cheap items per age that cost
+         more to make than to buy, like a 1 gp Lamp from 13 gp of parts): cheap gear (worth 50 gp or less) whose materials are
+         worth more than it comes out as a batch, enough to match the materials' worth, at most 5. Never more than the parts are worth. */
+      try {
+        if (r.gp > 0 && r.gp <= 50 && W.gocGather && G()) {
+          const D = await W.gocGather.data(G().world, gmode(G()));
+          const parts = r.mats.reduce((s, m) => s + m.qty * (((D && D.matBy && D.matBy[matKey(m.name)]) || {}).gp || 0), 0);
+          if (parts > r.gp * 1.5) batch = Math.max(1, Math.min(5, Math.floor(parts / r.gp)));
+        }
+      } catch (e) {}
+      for (let i = 1; i < batch; i++) c.inv = invAdd(c.inv, qualityName(r, Q));
       k.made[r.name] = (k.made[r.name] || 0) + 1; k.failRun = 0;
       if (Q.tier) { k.qual = k.qual && typeof k.qual === 'object' ? k.qual : {}; k.qual[Q.tier] = (+k.qual[Q.tier] || 0) + 1; } // Claude Duet, 2026-12-22: quality count for achievements
       let xp = r.dc + 2 * Math.min(24, r.hours);
@@ -269,7 +280,7 @@
         ? c.name + ' combines ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' and makes ' + (fresh ? 'something new: ' : '') + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + '! (' + R.txt + ', ' + r.hours + ' h). ' + (fresh ? 'It is in the crafting list as one of ' + c.name + "'s inventions now. " : '') + '+' + xp + ' crafting XP.'
         : exp
         ? c.name + ' experiments at the table and it works: ' + r.name + '! A new recipe, learned for good (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.'
-        : c.name + ' makes ' + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
+        : c.name + ' makes ' + (batch > 1 ? 'a batch of ' + batch + ' ' + (Q.tier ? Q.tier.toLowerCase() + ' ' : '') : (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '')) + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
       if (Q.tier === 'Exquisite') line += ' 💎 Exquisite: ' + (Q.qk === 'weapon' ? '+2 to attack and damage.' : Q.qk === 'armor' ? '+2 to AC, and it fits like a glove.' : 'it heals or hurts 6 more.');
       else if (Q.tier) line += ' ' + (Q.tier === 'Masterwork' ? '✨ Masterwork: ' + (Q.qk === 'weapon' ? '+1 to attack and damage.' : Q.qk === 'armor' ? '+1 to AC, and it fits like a glove.' : 'it heals or hurts 4 more.') : '⭐ Fine work: ' + (Q.qk === 'weapon' ? '+1 to attack rolls.' : Q.qk === 'armor' ? 'fitted, so no Strength need and no Stealth disadvantage.' : 'it heals or hurts 2 more.'));
     } else {
@@ -285,7 +296,7 @@
     await saveHero(c);
     try { if (W.gocSound) W.gocSound.craft(made, Q.tier); } catch (e) {} // Claude Duet, 2026-12-21 (sound)
     try { await post('sys', '🛠️ Crafting', line); } catch (e) {}
-    return { made, line, up, tier: Q.tier };
+    return { made, line, up, tier: Q.tier, batch };
   }
   /* Claude Duet, 2026-12-22 (content batch 2, Jonathan: "Make xp bars for getting to the next tier of a skill as well and give hints
      on how to improve a skill"): under the crafting bar, the quality tiers this crafter can reach (star pills in rarity colours,

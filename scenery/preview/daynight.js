@@ -72,6 +72,9 @@
     if (o.travel && (o.travel.hours || o.travel.watches)) { p.hours += +o.travel.hours || 4 * (+o.travel.watches || 1); if (!o.travel.fast) p.hard++; }
     else { const g = G(); if (!(g && (g.init || []).length) && !o.endCombat) p.hours += 1; } // fight rounds don't pass the hours
     if (REST.test(t)) p.rest = true;
+    // Claude Duet, 2026-12-22 (playtest round 8): the story said "As night falls, ... gathers everyone in the food court" while the
+    // pill still showed noon. When the story itself says night is falling, the clock moves on to dusk.
+    if (/\b(as night falls|night falls|at nightfall|by nightfall|as the sun sets|at sunset|at dusk)\b/i.test(t)) p.dusk = true;
     pend = p;
     if (afterP) return;
     afterP = (async () => {
@@ -88,7 +91,7 @@
         advance(g, w.hour < 7 ? 7 - w.hour : to, lines);
       } else {
         const was = isNight(w.hour);
-        advance(g, q.hours, lines);
+        advance(g, q.hours + (q.dusk && w.hour >= 6 && w.hour + q.hours < 20 ? 20 - w.hour - q.hours : 0), lines);
         if (!was && isNight(w.hour)) lines.push(`🌙 Night falls (${hh(w.hour)}). It's harder to see: -1 on Perception, Investigation and Survival checks for heroes without darkvision.`);
         if (was && !isNight(w.hour)) lines.push(`🌅 Dawn (${hh(w.hour)}).`);
       }

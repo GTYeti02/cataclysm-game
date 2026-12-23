@@ -202,7 +202,7 @@
      The random start sets it (window.gocStartTag, see NOTES.md); with no tag the kit is the plain one. */
   const CLIMATE = {
     T: { cold: ['Fur wraps (blanket)', 'Thermal layers (traveler\u2019s clothes)'], hot: ['Canteen (waterskin)', 'Sun hood (common clothes)'], wet: ['Tarp (tent)', 'Rubber boots (common clothes)'], toxic: ['Gas mask', 'Anti-radiation pill'], dark: ['Working flashlight', 'Road flare (torch) ×2'] },
-    P: { cold: ['Padded coat (blanket)', 'Fur-lined robe (traveler\u2019s clothes)'], hot: ['Gourd canteen (waterskin)', 'Bamboo hat (common clothes)'], wet: ['Oiled-paper umbrella (tent)', 'Straw cape (common clothes)'], toxic: ['Purification tablet ×2', 'Antitoxin'], dark: ['Paper lantern (hooded lantern)', 'Pine torch (torch) ×2'] }
+    P: { cold: ['Quilted coat (blanket)', 'Fur-lined robe (traveler\u2019s clothes)'], hot: ['Gourd canteen (waterskin)', 'Bamboo hat (common clothes)'], wet: ['Oiled-paper umbrella (tent)', 'Straw cape (common clothes)'], toxic: ['Purification tablet ×2', 'Antitoxin'], dark: ['Paper lantern (hooded lantern)', 'Pine torch (torch) ×2'] }
   };
   const CLIMN = { cold: 'a cold start', hot: 'a hot, dry start', wet: 'a wet start', toxic: 'a poisoned or irradiated start', dark: 'a start underground' };
   function climateTag(t) { t = String(t || '').toLowerCase(); return /cold|snow|ice|frozen|frost|winter|tundra|mountain/.test(t) ? 'cold' : /hot|desert|sand|dune|ash|burn|dry/.test(t) ? 'hot' : /wet|swamp|marsh|bog|rain|river|coast|sea|lake|flood|tide/.test(t) ? 'wet' : /toxic|rad|poison|spore|plague|blight|chem/.test(t) ? 'toxic' : /dark|cave|under|tunnel|sewer|mine|deep|crypt/.test(t) ? 'dark' : ''; }

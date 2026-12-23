@@ -157,7 +157,7 @@
     /* Claude Duet, 2026-12-22 (playtest round 7): with "stop before heading somewhere new" off, Autoplay still never took
        "Head out: <the adventure>" in town, because the local map came first; it farmed the map areas and the story never
        started. When the player lets it travel, the adventure in town goes first. */
-    const goOn = !run.flags.travel && o.find(x => /^head out\b/i.test(x) && !(run.passed || []).includes(x));
+    const goOn = !run.flags.travel && o.find(x => /^(head out\b|take the stairwell)/i.test(x) && !(run.passed || []).includes(x)); // Claude Duet, 2026-12-23 (playtest round 8): in the Dive it pressed on past an open stairwell until the floor timer ran out and the torches burned down; it takes the stairs once they open
     if (goOn && !must.length) return { act: goOn };
     if (safe) return { act: safe };
     const free = o.find(x => !isFlagged(x));
