@@ -667,6 +667,10 @@
   {
    "id": "2026-12-23-bal-06",
    "text": "Sorcerers turn sorcery points into extra spell slots (Font of Magic). Hunter's Mark now lasts from fight to fight until a rest. A Monk at half health spends ki on Patient Defense, so foes attack them with disadvantage. Ranger subclasses hit harder: Know Your Prey, Gatebreaker in the Dungeon Dive, and Precision Shot at 11th level."
+  },
+  {
+   "id": "2026-12-23-art-08",
+   "text": "Every item has its own picture now: about 1,340 items, from a bedroll and cook's utensils to monster scales and god relics, each drawn differently. Item sheets say what a thing is (gear, cookware, a tool, an instrument, food), only real junk is marked junk, and descriptions read as plain sentences instead of recipe rows."
   }
  ]
 }
