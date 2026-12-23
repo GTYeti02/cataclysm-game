@@ -216,6 +216,7 @@
     const hd = head(n), last = hd.split(/\s+/).slice(-1)[0];
     let shape = null;
     for (const [k, re] of RULES) if (re.test(last)) { shape = k; break; }
+    if (!shape) for (const [k, re] of RULES) if (WEAPONLIKE.has(k) && re.test(hd)) { shape = k; break; }
     if (!shape) for (const [k, re] of GAMEKEY) if (re.test(last)) { own = k; break; }
     if (!shape && (generic || own === 'organ' || own === 'fang')) { for (const [k, re] of RULES) if (re.test(hd)) { shape = k; break; } }
     if (!shape && generic) shape = shapeOf(n);
