@@ -1957,6 +1957,9 @@ function words(s, n) {
       for (const pt of parts.slice(1)) {
         const t = (pt.match(/^###\s+(.+)/) || [])[1] || s0.s;
         if (/^(Prizes|Rewards?|Treasure|Loot)\b/i.test(t)) continue;
+        /* Grok (Builder), 2026-12-23: a side quest's "Complications" part became a beat, so "Cut the rest of the nets." (a GM choice
+           in that list) read as the scene, and "Skill Checks" read out its rules line. Both are notes for the GM, not scenes. */
+        if (/^(Complications|Skill Checks)\b/i.test(t) && /Side Quest|Quest Line/i.test(String(s0.c || ''))) continue;
         out.push({ title: t.trim(), chapter: s0.c, text: pt.replace(/^###[^\n]*\n?/, '') });
         /* Claude Duet, 2026-12-22 (playtest round 7): The Rift Break runs as five waves in a table, but the job ended after one
            fight. Each wave row is a beat of its own now ("Wave 3: Siege ..."). */
@@ -3227,6 +3230,20 @@ function words(s, n) {
       if (beat && !beat.boss) for (const m of nameIn(hereHay, true)) {
         if (!hereNamed.includes(m) && wholeWord(hereHay, m.name) && new RegExp('\\b(two|three|four|five|six|seven|eight|[2-8])\\s+' + String(m.name).replace(/[^a-z0-9 '-]/gi, '\\$&') + '(?:e?s)?\\b', 'i').test(hereHay)
             && !hereNamed.some(o => String(o.name).length > String(m.name).length && String(o.name).toLowerCase().includes(String(m.name).toLowerCase()))) hereNamed.push(m);
+      }
+      /* Grok (Builder), 2026-12-23: "A Rift Goblin Shaman" for a lone hero spawned a plain Rift Goblin. A Challenge 0 monster counts as
+         200 XP here, over a lone hero's budget, so the Shaman was dropped and only the shorter "Rift Goblin" inside its name stayed.
+         When the scene names a longer monster that contains a shorter matched name, keep the longer one and drop the shorter. */
+      if (beat && !beat.boss && hereNamed.length) {
+        for (const m of nameIn(hereHay, true)) {
+          if (hereNamed.includes(m) || !wholeWord(hereHay, m.name)) continue;
+          const mn = String(m.name).toLowerCase();
+          if (hereNamed.some(o => mn.length > String(o.name).length && mn.includes(String(o.name).toLowerCase()))) hereNamed.push(m);
+        }
+        for (let i = hereNamed.length - 1; i >= 0; i--) {
+          const m = hereNamed[i];
+          if (hereNamed.some(o => o !== m && String(o.name).length > String(m.name).length && String(o.name).toLowerCase().includes(String(m.name).toLowerCase()))) hereNamed.splice(i, 1);
+        }
       }
       let enc = opts.pack && opts.pack.length ? opts.pack : roomEnc && roomEnc.length ? roomEnc : null;
       let sceneOne = null;
@@ -5063,6 +5080,9 @@ function words(s, n) {
       body.narration = swap(body.narration);
       body.summary = swap(body.summary);
       body.scene = 'The' + lobbyName.slice(3);
+      /* Grok (Builder), 2026-12-23: when the page reached a later floor's Lobby without the stairwell turn (so st.adv was still
+         Floor 1's adventure), "Head out" there named Floor 1's adventure. In a later floor's Lobby it names that floor. */
+      if (Array.isArray(body.options)) body.options = body.options.map(x => /^Head out:/i.test(String(x)) && !/^Head out:\s*Floor \d/i.test(String(x)) ? 'Head out: ' + curDive.floorName : x).filter((x, i, arr) => arr.indexOf(x) === i);
     }
     if (o.rows) body.rows = o.rows; if (o.intents) body.intents = o.intents; // Claude Duet, 2026-12-21 (rows): front and back rows and each foe's next move (app/rows.js)
     if (o.positions) body.positions = o.positions;

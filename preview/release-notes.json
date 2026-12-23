@@ -1,6 +1,10 @@
 {
   "notes": [
     {
+      "id": "2026-12-23-b9",
+      "text": "Table DM fixes: in a Dungeon Dive Lobby on Floor 2 or later, Head out names that floor instead of Floor 1's adventure. A lone hero facing A Rift Goblin Shaman now fights the Shaman. Side quest choices and skill check notes for the GM, like Cut the rest of the nets, no longer read as scenes. Warden Corra Blackwater's Saltwind job no longer shows on the Frostline Depot quest board."
+    },
+    {
       "id": "2026-12-22-mc3-01",
       "text": "Every monster trophy now has a use: 159 new trophy recipes turn the older monsters' trophies into weapons, shields, masks, cloaks, wards and amulets, each worth a little more than the trophy sells for."
     },
