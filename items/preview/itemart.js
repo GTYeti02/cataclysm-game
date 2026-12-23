@@ -170,6 +170,7 @@
   ];
   Object.assign(A, {"greatsword": ["          mm", "         mMm", "        mMm ", "       mMm  ", "      mMm   ", "     mMm    ", "  g mMm     ", "   gMm      ", "   hgg      ", "  hh  g     ", " HH         "], "shortsword": ["            ", "            ", "         mm ", "        mMm ", "       mMm  ", "      mMm   ", "   g mMm    ", "    gMm     ", "    hgg     ", "   hh       ", "  HH        "], "rapier": ["           m", "          m ", "         m  ", "        m   ", "       m    ", "      m     ", "   gggm     ", "   g hg     ", "   ggh      ", "    h       ", "   H        "], "scimitar": ["            ", "      mmm   ", "        mm  ", "         mm ", "         mM ", "        mM  ", "   g  mMm   ", "    gmM     ", "    hgg     ", "   hh       ", "  HH        "], "katana": ["          m ", "         mm ", "        mM  ", "       mM   ", "      mM    ", "     mM     ", "    aaa     ", "    hh      ", "   ah       ", "  hh        ", " H          "], "cleaver": ["            ", "  mmmmmm    ", "  mMMMMMm   ", "  mmmmmmm   ", "   mmmmmm   ", "     mmmhh  ", "        hh  ", "         hh ", "          H ", "            ", "            "], "greataxe": ["  mmm  mmm  ", " mMMm  mMMm ", " mMMmhhmMMm ", " mMMm hmMMm ", "  mmm hmmm  ", "      h     ", "      h     ", "      h     ", "      h     ", "      h     ", "      H     "], "hatchet": ["            ", "            ", "   mmm      ", "  mMMmhh    ", "  mMMm hh   ", "   mmm  hh  ", "         hh ", "          hh", "           H", "            ", "            "], "warhammer": ["            ", "  mmmmmmm   ", "  mMMMMMmm  ", "  mmmmmmm   ", "     hh     ", "     hh     ", "     hh     ", "     hh     ", "     hh     ", "     aa     ", "     HH     "], "maul": [" mmmmmmmm   ", " mMMMMMMm   ", " mMMMMMMm   ", " mmmmmmmm   ", "    hh      ", "    hh      ", "    hh      ", "    hh      ", "    hh      ", "    hh      ", "    HH      "], "flail": ["            ", "  m m m     ", "   mmm      ", "  mmMmm     ", "   mmm  m   ", "    m  m    ", "     mm     ", "     hh     ", "     hh     ", "     hh     ", "     HH     "], "club": ["            ", "    hhhh    ", "   hhHhhh   ", "   hhhhHh   ", "    hhhh    ", "     hh     ", "     hh     ", "     hh     ", "     hh     ", "     HH     ", "            "], "trident": ["  m  m  m   ", "  m  m  m   ", "  mmmmmmm   ", "     m      ", "     h      ", "     h      ", "     h      ", "     h      ", "     h      ", "     h      ", "     H      "], "halberd": ["     m      ", "     mmmm   ", "    mmMMMm  ", "     mmmm   ", "  mm h      ", "     h      ", "     h      ", "     h      ", "     h      ", "     h      ", "     H      "], "javelin": ["           m", "          mm", "         h  ", "        h   ", "       h    ", "      h     ", "     h      ", "    h       ", "   h        ", "  a         ", " a          "], "knife": ["            ", "            ", "            ", "       mm   ", "      mMm   ", "     mMm    ", "    mMm     ", "   hgm      ", "  hh        ", " HH         ", "            "], "dart": ["            ", "           m", "          mm", "         m  ", "        m   ", "       m    ", "      m     ", "    aa      ", "   aaa      ", "  aa        ", "            "], "crossbow": ["            ", " mmmmmmmmmm ", "m    h     m", "     h      ", "   aahaa    ", "     h      ", "     h      ", "     hh     ", "     hhh    ", "     HH     ", "            "], "chainmail": ["            ", "  mm    mm  ", " mmmmmmmmmm ", " mMmMmMmMmm ", " mmMmMmMmMm ", " mMmMmMmMmm ", " mmMmMmMmMm ", "  mMmMmMmm  ", "  mmMmMmMm  ", "  MMMMMMMM  ", "            "], "plate": ["            ", "  mm    mm  ", " mmmmmmmmmm ", " mmmmmmmmmm ", " mMmmmmmmMm ", " mMmmaammMm ", " mmMmmmmMmm ", "  mmmmmmmm  ", "  mMmmmmMm  ", "  MMMMMMMM  ", "            "], "leatherarmor": ["            ", "  bb    bb  ", " bbbbbbbbbb ", " bbBbbbbBbb ", " bbbbbbbbbb ", " bbbaaabbbb ", " bbbbbbbbbb ", "  bBbbbbBb  ", "  bbbbbbbb  ", "  BBBBBBBB  ", "            "], "scalemail": ["            ", "  mm    mm  ", " mmmmmmmmmm ", " mMmmMmmMmm ", " mmMmmMmmMm ", " mMmmMmmMmm ", " mmMmmMmmMm ", "  mMmmMmmm  ", "  mmMmmMmm  ", "  MMMMMMMM  ", "            "], "breastplate": ["            ", "            ", "  mmmmmmmm  ", " mmmmmmmmmm ", " mMmmmmmmMm ", " mmMmaaMmmm ", " mmmMmmMmmm ", "  mmmmmmmm  ", "   mmmmmm   ", "            ", "            "]});
   Object.assign(A, {"talisman": ["            ", "   nnnnnn   ", "   nRRRRn   ", "   nnRnnn   ", "   nRRRRn   ", "   nnRnnn   ", "   nRnRnn   ", "   nRRRRn   ", "   nnnnnn   ", "    a  a    ", "    a  a    "], "skewer": ["            ", "           h", "          h ", "    mmm  h  ", "   mMMMmh   ", "    mmmh    ", "   mmmh     ", "  mMMMm     ", "   mmm      ", "  h         ", " h          "], "bun": ["            ", "            ", "     aa     ", "   mmmmmm   ", "  mmmmmmmm  ", " mmmMmmMmmm ", " mmmmmmmmmm ", " MMMMMMMMMM ", "  wwwwwwww  ", "            ", "            "], "sling": ["            ", " h        h ", "  h      h  ", "   h    h   ", "    hhhh    ", "    mmmm    ", "   mMMMMm   ", "    mmmm    ", "            ", "            ", "            "], "cart": ["            ", "            ", "      a     ", "  mmmmmmmm  ", " mmmmmmmmmm ", " mMmmmmmmMm ", " mmmmmmmmmm ", "  GG    GG  ", " GkkG  GkkG ", "  GG    GG  ", "            "], "bike": ["            ", "       mm   ", "  mmmmmm    ", "   m   m    ", "  m     m   ", " GGG   GGG  ", "G k G G k G ", "G   G G   G ", " GGG   GGG  ", "            ", "            "], "boat": ["            ", "     h      ", "     haa    ", "     haaa   ", "     haaaa  ", "     h      ", "mmmmmmmmmmmm", " mMMMMMMMMm ", "  mmmmmmmm  ", "  cc  cc  cc", "            "], "wing": ["            ", " m          ", " mm         ", " mam        ", " mmam  mm   ", " mmmamm mm  ", " mmmmamm m  ", "  mmmmmam   ", "   mmmmmm   ", "     MMM    ", "            "], "powder": ["            ", "            ", "            ", "     aa     ", "    aaAa    ", "   aaAaaa   ", "  aaAaaAaa  ", " aaaaaaaaaa ", " mmmmmmmmmm ", " MMMMMMMMMM ", "            "], "lighter": ["     v      ", "    vov     ", "     v      ", "   mmmm     ", "   mMMm     ", "   mmmmmm   ", "   maaaam   ", "   maaaam   ", "   maaaam   ", "   mmmmmm   ", "            "], "flashlight": ["            ", "            ", "yy          ", "yyymm       ", " yymMmmmmmm ", "yyymMmmaamm ", "yy mmmmmmmm ", "            ", "            ", "            ", "            "], "spraycan": ["    G       ", "   GaG      ", "    mm      ", "   mmmm     ", "   maam     ", "   mAAm     ", "   maam     ", "   mAAm     ", "   mmmm     ", "   MMMM     ", "            "], "sickle": ["            ", "   mmmm     ", "  m    m    ", "       m    ", "       m    ", "      m     ", "     mh     ", "       h    ", "        h   ", "         h  ", "          H "], "headphones": ["            ", "   mmmmmm   ", "  m      m  ", " m        m ", " m        m ", "MMM      MMM", "MaM      MaM", "MaM      MaM", "MMM      MMM", "            ", "            "], "tank": ["     mm     ", "    mMMm    ", "   mmmmmm   ", "   maaaam   ", "   mAAAAm   ", "   maaaam   ", "   mAAAAm   ", "   maaaam   ", "   mmmmmm   ", "   MMMMMM   ", "            "], "antenna": ["     a      ", "    aaa     ", "     m      ", "   m m m    ", "    mmm     ", "     m      ", "     m      ", "     m      ", "    mmm     ", "   MMMMM    ", "            "], "kite": ["     m      ", "    mam     ", "   maaam    ", "  maaaaam   ", "   maaam    ", "    mam     ", "     m      ", "      h     ", "     h      ", "      h     ", "            "], "wristwatch": ["    mmmm    ", "    mmmm    ", "   MMMMMM   ", "  Mwwwwww M ", "  Mww r wwM ", "  Mwww rwwM ", "  Mwwwwww M ", "   MMMMMM   ", "    mmmm    ", "    mmmm    ", "            "], "sheet": ["            ", "            ", " mmmmmmmmm  ", " mMmmmmmmmm ", " mmmmmmmMmm ", " mmmMmmmmmm ", " mmmmmmmmmm ", "  mmmmmMmmm ", "   MMMMMMMM ", "            ", "            "]}); A.pump = A.tank;
+  RULES.unshift(['drone', /\b(cameras?|camcorders?)\b/], ['brush', /\bbrooms?\b/], ['radio', /\b(counters?|geiger|scanners?|detectors?)\b/], ['tablet', /\b(slates?)\b/], ['pot', /\b(furnaces?|crucibles?)\b/], ['jar', /^tins?$/], ['pouch', /\bsacks?\b/]);
   RULES.unshift(['talisman', /\b(talismans?|ofuda|paper charms?)\b/], ['skewer', /\b(skewers?|kebabs?|jerky stick)\b/], ['bun', /\b(buns?|dumplings?|pancakes?|rice cakes?|cakes?|pies?|breads?|biscuits?|snacks?|mooncakes?)\b/],
     ['cup', /\b(tea|coffee|soup)\b/], ['bottle', /\b(soda|cocktail|drink|wine|ale|sake|ichor|essence|bile|venom sac|tincture|acid|alchemist'?s fire|basic poison|antitoxin|oil)\b/],
     ['sling', /\bslings?\b/], ['case', /\b(briefcases?|supplies|safe room|kits?)\b/], ['pill', /\b(painkillers?|aspirin|meds)\b/], ['robe', /\b(costumes?|disguises?)\b/], ['paper', /\b(slips|bamboo slips|blueprints?)\b/], ['pearl', /\b(bearings|marbles?)\b/], ['box', /\b(abacus|pavilion)\b/], ['blanket', /\b(saddles?|saddlecloth)\b/], ['orb', /\b(focus|storm-glass)\b/], ['boots', /\b(snowshoes|stilts)\b/], ['pouch', /\b(duffels?|bundles?|bindles?|kitbags?)\b/], ['lens', /\b(projectors?|holo-projectors?|prisms?|domes?)\b/], ['flute', /\b(blowguns?|blowpipes?)\b/], ['drone', /\b(turrets?|sentr(y|ies))\b/], ['seal', /\b(rubber seal|gaskets?|palm-seal|gate seal)\b/], ['bell', /\b(siren-head|sirens?)\b/], ['coil', /\b(mainsprings?|fuses?|knots?|bridles?|tapes?|reels?|face-reel)\b/], ['bottle', /\b(tears?|fuel|static|ectotube)\b/], ['cog', /\b(steering wheel|treads?|actuators?|drills?)\b/], ['crossbow', /\b(repeaters?|launchers?)\b/], ['cart', /\b(carts?|wagons?|war-rig|haulers?|trucks?|buggy|wheelbarrow)\b/], ['bike', /\b(bikes?|motorcycles?|scooters?)\b/],
@@ -178,7 +179,7 @@
     ['headphones', /\b(headphones|earpieces?|headsets?)\b/], ['tank', /\b(tanks?|canisters?|purifier|filter|still)\b/], ['antenna', /\b(antennas?|antennae|spires?|relays?|beacons?)\b/], ['kite', /\b(kites?|kite face)\b/],
     ['wristwatch', /\b(watch|wristwatch|stopwatch)\b/], ['sheet', /\b(cloth scraps|sheets?|weave|cloth|silk|scraps|hemp cloth|canvas|tarp|film|veil|lacquer)\b/],
     ['chip', /\b(lattice|sector|kernel|drive|block|jack|link|nanites?|cluster|implants?|socket|booster|module)\b/], ['charm', /\b(beads?|bead|sachets?|keepsakes?|tokens?|tie-pin|earrings?|crests?)\b/],
-    ['greatsword', /\b(avenger|showstopper|wyrmsplitter|splitter)\b/], ['javelin', /\b(piercer|ruinpiercer)\b/], ['gauntlet', /\b(hand|fist)\b/],
+    ['greatsword', /\b(avenger|showstopper|wyrmsplitter|splitter)\b/], ['javelin', /\b(piercer|ruinpiercer)\b/], ['gauntlet', /^(hands?|fists?)$/],
     ['pump', /\b(pumps?)\b/],
     ['greatsword', /\b(greatswords?|claymores?|zweihanders?|bigswords?|zanbato|two-handed sword)\b/], ['rapier', /\b(rapiers?|estocs?|foils?|smallswords?)\b/], ['scimitar', /\b(scimitars?|sabers?|sabres?|cutlass(es)?|dao|falchions?|khopesh)\b/],
     ['katana', /\b(katanas?|wakizashi|odachi|nodachi|tachi)\b/], ['shortsword', /\b(shortswords?|short swords?|gladius|jian|sidearm blade|scrapblade)\b/], ['cleaver', /\b(cleavers?|machetes?|chopper|butcher)\b/],
@@ -201,7 +202,7 @@
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function mix(a, b, t) { const p = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const A1 = p(a), B1 = p(b); return '#' + A1.map((v, i) => Math.round(v + (B1[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
   const clean = n => String(n || '').toLowerCase().replace(/\s*\(.*$/, '').replace(/[×x]\s*\d+$/, '').replace(/^(\d+|an?|the|some|a pair of|pair of)\s+/, '').trim();
-  function head(n) { const a = n.split(/\s+of\s+|\s*,\s*|\s+with\s+|\s+for\s+/)[0]; return a; }
+  function head(n) { const a = n.split(/\s+of\s+|\s*,\s*|\s+with\s+|\s+for\s+|\s+(?:that|which|from|bearing|covered|carved|loaded|shaped like|filled)\s+/)[0]; return a; }
   function shapeOf(n) {
     const h = head(n), last = h.split(/\s+/).slice(-1)[0];
     for (const [k, re] of RULES) if (re.test(last)) return k;
@@ -210,18 +211,35 @@
     return null;
   }
   /* own: the game's shape key from invPic (sword, potion...). Returns {key, art|null, base, pal} */
+  /* Claude Duet, 2026-12-23 (item comb, starting kits): a kit item's note names the plain item it stands for, "Fur wraps (blanket)",
+     "Lock picks (thieves' tools)". Gear notes win over the name; weapon notes win unless the name is a sharper weapon (a cleaver, a wrench);
+     clothes notes only fill in; a focus or holy symbol takes its shape from its note ("Arcane focus (jade orb)"). */
+  const NOTEGEAR = [['tent', /^(tent)$/], ['blanket', /^(blanket)$/], ['bedroll', /^(bedroll)$/], ['bowl', /^mess kit$/], ['pan', /^cook.s utensils$/], ['lock', /^thie(f|ve)s?.? tools$/], ['paper', /^paper$/], ['bottle', /^flask$/], ['lantern', /^(hooded |bullseye )?lantern$/], ['crowbar', /^crowbar$/], ['lighter', /^tinderbox$/]];
+  const NOTEWEAP = [['crossbow', /crossbow$/], ['dart', /^darts?$/], ['rapier', /^rapier$/], ['greatsword', /^greatsword$/], ['shortsword', /^shortsword$/], ['scimitar', /^scimitar$/], ['maul', /^maul$/], ['javelin', /^javelin$/]];
+  const NAMEKEEP = new Set(['cleaver', 'wrench', 'maul', 'hatchet', 'greataxe', 'knife', 'javelin', 'lighter']);
+  const FOCUS = /\b(arcane focus|druidic focus|holy symbol|spellbook|focus)\b/;
+  const WEAPWORD = /^(spears?|bows?|shortbows?|longbows?|staffs?|quarterstaffs?|maces?|axes?|battleaxes?|swords?|longswords?|daggers?)$/;
   function pick(name, own) {
+    const nm0 = String(name || ''), nt = (nm0.match(/\(([^()]*)\)\s*$/) || [])[1], note = nt ? nt.toLowerCase().replace(/\u2019/g, "'").trim() : '';
     const n = clean(name); if (!n) return null;
     const generic = !own || own === 'trinket' || own === 'tool' || own === 'pack' || own === 'cloth' || own === 'tech' || own === 'scroll' || own === 'gem' || own === 'belt';
     const hd = head(n), last = hd.split(/\s+/).slice(-1)[0];
-    let shape = null;
+    let shape = null, byNote = '';
     for (const [k, re] of RULES) if (re.test(last)) { shape = k; break; }
-    if (!shape) for (const [k, re] of RULES) if (WEAPONLIKE.has(k) && re.test(hd)) { shape = k; break; }
+    if (note) {
+      const g = NOTEGEAR.find(x => x[1].test(note)), w = NOTEWEAP.find(x => x[1].test(note));
+      if (g && !(g[0] === 'lighter' && shape)) { shape = g[0]; byNote = g[0]; }
+      else if (w && !(shape && NAMEKEEP.has(shape))) { shape = w[0]; byNote = w[0]; }
+      else if (FOCUS.test(hd)) { const f = shapeOf(note); if (f) { shape = f; byNote = f; } else if (/\bstaff\b/.test(note)) { shape = null; own = 'staff'; byNote = 'staff'; } }
+    }
+    if (!shape && !(WEAPWORD.test(last) && /^(sword|axe|mace|spear|staff|bow|dagger)$/.test(own))) for (const [k, re] of RULES) if (WEAPONLIKE.has(k) && re.test(hd)) { shape = k; break; }
     if (!shape) for (const [k, re] of GAMEKEY) if (re.test(last)) { own = k; break; }
     if (!shape && (generic || own === 'organ' || own === 'fang')) { for (const [k, re] of RULES) if (re.test(hd)) { shape = k; break; } }
     if (!shape && generic) shape = shapeOf(n);
+    if (!shape && note && /\bclothes\b|costume|vestments/.test(note)) shape = 'robe';
     if (!shape && own === 'trinket') shape = 'charm';
-    const hv = hash(n), mat = MAT.find(m => m[0].test(n)), el = EL.find(e => e[0].test(n));
+    const nk = note && FOCUS.test(hd) ? n + ' (' + note + ')' : n; /* two holy symbols with different notes look different */
+    const hv = hash(nk), mat = MAT.find(m => m[0].test(nk)), el = EL.find(e => e[0].test(nk));
     const acc = ACC[hv % ACC.length], acc2 = mix(acc, '#000000', .45);
     const pal = {};
     if (shape) {
@@ -230,7 +248,7 @@
       if (!mat) { const sh = ((hv >> 8) % 5 - 2) * .06; ml = sh > 0 ? mix(ml, '#ffffff', sh) : mix(ml, '#000000', -sh); md = sh > 0 ? mix(md, '#ffffff', sh) : mix(md, '#000000', -sh); }
       pal.m = ml; pal.M = md;
       pal.a = el ? el[2] : acc; pal.A = el ? el[3] : acc2; pal.v = el ? el[1] : mix(acc, '#ffffff', .4);
-      return { key: 'ia:' + n + '|' + (SALT[n] || 0), base: shape, art: A[shape], pal, mark: hv + (SALT[n] || 0) * 7919, tint: WEAPONLIKE.has(shape) };
+      return { key: 'ia:' + nk + '|' + (SALT[n] || 0) + (byNote ? '|' + byNote : ''), base: shape, art: A[shape], pal, mark: hv + (SALT[n] || 0) * 7919, tint: WEAPONLIKE.has(shape) };
     }
     /* a game shape: recolour its main letters by material/element, add its own mark */
     const L = OWN[own] || 'sS';
@@ -238,7 +256,7 @@
     else if (el) { pal[L[0]] = mix(BASE[L[0]] || '#cccccc', el[2], .45); if (L[1] !== L[0]) pal[L[1]] = mix(BASE[L[1]] || '#888888', el[3], .45); }
     else { const sh = ((hv >> 8) % 7 - 3) * .05; for (const ch of new Set(L)) { const b0 = BASE[ch] || '#999999'; pal[ch] = sh > 0 ? mix(b0, '#ffffff', sh) : mix(b0, '#000000', -sh); } }
     pal.v = el ? el[1] : acc;
-    return { key: 'ia:' + n + '|' + own + '|' + (SALT[n] || 0), base: own, art: null, pal, mark: hv + (SALT[n] || 0) * 7919, tint: true };
+    return { key: 'ia:' + nk + '|' + own + '|' + (SALT[n] || 0) + (byNote ? '|' + byNote : ''), base: own, art: null, pal, mark: hv + (SALT[n] || 0) * 7919, tint: true };
   }
   /* the mark: one or two pixels in the item's own colour on its body, so same-shape items still differ */
   function marked(art, info) {
@@ -259,6 +277,16 @@
     Armor: 'chainmail plate scalemail breastplate leatherarmor helm gauntlet', Junk: 'coupon photo sock toy globe candle' };
   const KOF = {}; for (const [k, v] of Object.entries(KIND)) for (const s of v.split(' ')) KOF[s] = k; KOF.candle = 'Light';
   const JUNKSHAPE = new Set(['coupon', 'photo', 'sock', 'toy', 'globe']);
-  function kind(name, own) { const p = pick(name, own || 'trinket'); if (!p || !p.art) return null; return { type: KOF[p.base] || 'Gear', junk: JUNKSHAPE.has(p.base), shape: p.base }; }
+  /* the game's own shapes have a kind too: flint and steel is a tool, not a keepsake */
+  const GAMEKIND = { flint: 'Tool', whistle: 'Tool', hook: 'Gear', rope: 'Gear', spike: 'Gear', torch: 'Light', key: 'Key', map: 'Map', waterskin: 'Container', pack: 'Container', food: 'Food', badge: 'Charm', book: 'Book', scroll: 'Scroll', potion: 'Potion', herb: 'Herb', gem: 'Gem', tool: 'Tool', tech: 'Tech', gear: 'Tool',
+    ore: 'Material', log: 'Material', bone: 'Material', hide: 'Material', fang: 'Material', organ: 'Material', scale: 'Material', feather: 'Material', egg: 'Material', tail: 'Material', thread: 'Material', ingot: 'Material', armor: 'Clothing', cloth: 'Clothing', belt: 'Trophy', staff: 'Spellcasting focus' };
+  function kind(name, own) {
+    const p = pick(name, own || 'trinket'); if (!p) return null;
+    const nm = String(name || '').toLowerCase();
+    if (/\b(arcane focus|druidic focus|holy symbol)\b/.test(nm)) return { type: 'Spellcasting focus', junk: false, shape: p.base };
+    if (/\bspellbook\b/.test(nm)) return { type: 'Book', junk: false, shape: p.base };
+    if (!p.art) return GAMEKIND[p.base] ? { type: GAMEKIND[p.base], junk: false, shape: p.base } : null;
+    return { type: KOF[p.base] || 'Gear', junk: JUNKSHAPE.has(p.base), shape: p.base };
+  }
   W.gocItemArt = { kind, pick, marked, shapes: Object.keys(A), A, shapeOf, clean, BASE };
 })();

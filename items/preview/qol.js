@@ -61,7 +61,7 @@
     if (/\brare\b|\+2\b/i.test(s)) return 3;
     if (/uncommon|\+1\b/i.test(s) || INVMAG.test(s)) return 2;
     if (JUNK.test(s)) return 0;
-    try { const k = W.gocItemArt && W.gocItemArt.kind(W.invParse(s).name, W.invCat(s)); if (k) return k.junk || (k.type === 'Charm' && !W.invParse(s).stats) || /rather not explain/i.test(s) ? 0 : 1; } catch (e) {} // Claude Duet, 2026-12-23 (item comb): a bedroll or cook's utensils is gear, not junk; plain keepsakes stay junk
+    try { const k = W.invKind ? W.invKind(s) : null; if (k) return k.junk || (k.type === 'Charm' && !W.invParse(s).stats) || /rather not explain/i.test(s) ? 0 : 1; } catch (e) {} // Claude Duet, 2026-12-23 (item comb): a bedroll or cook's utensils is gear, not junk; plain keepsakes stay junk
     if (['trinket', 'cloth', 'belt'].includes(W.invCat(s)) && !W.invParse(s).stats) return 0;
     return 1;
   }
