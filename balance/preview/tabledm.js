@@ -4178,6 +4178,16 @@ function words(s, n) {
           lines.push(n + ' casts Healing Word on themself and regains ' + (now - c.hp) + ' hit points (' + now + '/' + c.max + ').');
           c.hp = now;
         }
+        /* Claude Duet, 2026-12-23 (class balance, for Grok): Second Wind is a bonus action too. A Fighter at half hit points or
+           less uses it (1d10 + level, once a fight, the same use Help the wounded spends) and still attacks. */
+        if (isK(c, /fighter/i) && c.hp > 0 && c.max && c.hp <= c.max / 2 && !(foe.wind || {})[n]) {
+          (foe.wind || (foe.wind = {}))[n] = true;
+          const sw = await dice(tools, '1d10+' + lv, n + ' Second Wind');
+          const now = Math.min(c.max, c.hp + Math.max(1, sw.total));
+          changes.push({ who: n, hp: now - c.hp });
+          lines.push(n + ' catches a Second Wind and regains ' + (now - c.hp) + ' hit points (' + now + '/' + c.max + ').');
+          c.hp = now;
+        }
         if (isK(c, /gorger/i) && (st.essence || {})[n] > 0 && c.hp < c.max / 2) {
           const r = await dice(tools, '1d10' + sg(mod(s.con)), n + ' Gorge');
           const now = Math.min(c.max, c.hp + Math.max(1, r.total));
