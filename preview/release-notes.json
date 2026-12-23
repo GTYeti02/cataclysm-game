@@ -699,6 +699,10 @@
     {
       "id": "2026-12-23-bal-06",
       "text": "Sorcerers turn sorcery points into extra spell slots (Font of Magic). Hunter's Mark now lasts from fight to fight until a rest. A Monk at half health spends ki on Patient Defense, so foes attack them with disadvantage. Ranger subclasses hit harder: Know Your Prey, Gatebreaker in the Dungeon Dive, and Precision Shot at 11th level."
+    },
+    {
+      "id": "2026-12-23-art-09",
+      "text": "New backgrounds: every screen has a pixel landscape behind it that fits the age and where you are, by day and by night, and fights now show the land you're fighting on: rice paddies under a red moon, snowy peaks, caves, shrines, ruined cities and more."
     }
   ]
 }

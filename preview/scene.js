@@ -84,6 +84,7 @@
     st.textContent = `.gsc{margin:4px 8px 2px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at 50% 135%,#3a2a4a 0%,#141a26 62%,#0d111a 100%);overflow:hidden;position:relative}
 .gsch{display:flex;align-items:center;gap:6px;padding:2px 4px 0 10px;font-size:13px;color:#cbd5e1}.gsch b{color:#fff;font-weight:700}.gsch .gscl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gsch button{background:none;border:none;color:#cbd5e1;font-size:15px;min-width:36px;min-height:36px;border-radius:10px;padding:0 6px}.gsch button[aria-pressed=true]{color:#facc15}
+.gscbg{position:absolute;inset:0;pointer-events:none;opacity:.8}.gscbg svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}.gscbg::after{content:'';position:absolute;inset:0;background:linear-gradient(#0d111ae0 0,#0d111a40 34%,#0d111a26 70%,#0d111a80 100%)}.gsch{position:relative;z-index:1}html.hc .gscbg{display:none}
 .gscf{position:relative;height:clamp(118px,17vh,170px);display:flex;align-items:flex-end;justify-content:space-between;padding:0 8px 6px}
 .gscf::after{content:'';position:absolute;left:0;right:0;bottom:0;height:22px;background:repeating-linear-gradient(90deg,#ffffff08 0 6px,#0000 6px 12px),linear-gradient(#0000,#00000055);pointer-events:none}
 .gscs{display:flex;align-items:flex-end;gap:4px;max-width:47%;position:relative;z-index:1}.gscs.r{flex-direction:row-reverse}
@@ -191,7 +192,7 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
     css();
     const names = d.party.map(u => u.n).concat(['|'], d.foes.map(u => u.n)).join(',') + '|' + (d.gid || '');
     if (!root || !el.contains(root) || key !== names) {
-      el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gsch"><span class="gscl">⚔️ <span class="gsct"></span></span>${window.gocRows ? '<button data-rows="open" aria-label="Battle rows: who stands in front and what the foes will do" title="Battle rows">⇅</button>' : ''}<button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
+      el.innerHTML = `<div class="gsc${d.mini ? ' mini' : ''}" id="gscene" role="img" aria-label="Battle: ${esc(d.party.map(u => u.n).join(', '))} against ${esc(d.foes.map(u => u.n).join(', '))}"><div class="gscbg" aria-hidden="true"></div><div class="gsch"><span class="gscl">⚔️ <span class="gsct"></span></span>${window.gocRows ? '<button data-rows="open" aria-label="Battle rows: who stands in front and what the foes will do" title="Battle rows">⇅</button>' : ''}<button data-gscdice aria-label="Show dice rolls in the story" title="Show dice rolls in the story">🎲</button><button data-gscgrid aria-label="Show the battle grid" title="Show the battle grid">▦</button><button data-gscmini aria-label="Make the scene smaller" title="Make the scene smaller">▾</button></div><div class="gscf"><div class="gscs l"></div><canvas class="gscc"></canvas><div class="gscmsg"></div><div class="gscs r"></div></div></div>`;
       root = el.querySelector('.gsc'); key = names;
       root.addEventListener('click', e => { if (e.target.closest('button')) return; if (big) skipBig(); if (root && root.classList.contains('walkin')) { root.classList.remove('walkin'); walkUntil = 0; } });
       root.querySelector('.gscs.l').innerHTML = d.party.map(u => unitHTML(u, false, sizeFor(d.party.length, false))).join('');
@@ -207,6 +208,20 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
       }
     }
     root.classList.toggle('mini', !!d.mini);
+    /* Claude Duet, 2026-12-23 (Jonathan: "I want better backgrounds for every theme and interface"): the land behind the
+       fighters, from where the fight is (the scene's name first, then the DM's last lines, the weather, the start area); app/scenery.js draws it */
+    try {
+      const bg = root.querySelector('.gscbg'), S = window.gocScenery;
+      if (bg && S && S.stage && !window.gocSceneryOff) {
+        let g = null; try { g = window.gocHost && window.gocHost.G && window.gocHost.G(); } catch (e) {}
+        const sc = String((g && g.scene) || ''), dm = (d.log || []).filter(e => e.k === 'dm').slice(-3).map(e => e.text || '').join(' '), wx = String((g && g.wt && g.wt.weather) || ''), sa = (g && g.startArea) || {};
+        const kind = S.terrain(sc) || S.terrain(dm) || (/snow|blizzard|sleet/.test(wx) ? 'snow' : '') || S.terrain((sa.name || '') + ' ' + (sa.climate || '')) || (/cold/.test(sa.climate || '') ? 'snow' : 'fields');
+        let n = false; try { n = !!(g && g.wt && window.gocDayNight && window.gocDayNight.isNight(g.wt.hour)); } catch (e) {}
+        const w = (g && g.world) === 'P' || document.documentElement.dataset.world === 'P' ? 'P' : 'T', red = /\b(red|blood|crimson) moon\b/i.test(sc + ' ' + dm);
+        const bk = kind + w + (n ? 1 : 0) + (red ? 1 : 0);
+        if (bg.dataset.k !== bk) { bg.dataset.k = bk; bg.dataset.kind = kind; bg.innerHTML = S.stage(kind, w, n, red); }
+      }
+    } catch (e) {}
     const fh = Object.assign({}, logHP(d.foes.map(u => u.n), d.log), tdmHP(d.foes.map(u => u.n), d.party.map(u => u.n)));
     const set = (u, foe) => {
       const box = root.querySelector(`.gu[data-gu="${CSS.escape(u.n)}"]`); if (!box) return;
