@@ -494,15 +494,18 @@
     const dmg = ['1', '1d4', '1d6', '2d6', '3d6'][tier], plus = [0, 0, 1, 2, 3][tier], el = E1[3], el2 = E2 ? E2[3] : '';
     /* Claude Duet, 2026-12-23: bigger mixes stack more. Elements that count: 1 for 2–3 things on the grid, 2 for 4–7, 3 for 8–11,
        4 for 12 or more, but never more than the tier allows (2 for odd and uncommon, 3 rare, 4 very rare and up). Each extra element adds its own smaller die. Riders (debuffs) on a weapon or ammunition: 1 for every 5
-       things, +1 when ammunition went in, at most 3, taken from the elements in the mix. Extra weapons add dice: +1 die for every
-       two more weapons, at most +2. */
+       things, +1 when ammunition went in, at most 2, taken from the elements in the mix. Extra weapons add dice: +1 die for every
+       two more weapons, at most +1 (caps from the balance sim, 2026-12-23). */
     const nE = Math.min(4, 1 + Math.floor(units / 4), [2, 2, 3, 4, 4][tier]), EL = elems.slice(0, nE).map(k => ELEM.find(e => e[0] === k)[3]);
-    const DSTEP = ['1', '1d4', '1d6', '2d6', '3d6'], step = i => DSTEP[Math.max(1, tier - i + (aU && i === 0 ? 1 : 0))] || '3d6';
-    const elDice = EL.map((e, i) => (i === 0 ? (tier === 0 && !aU ? dmg : step(0)) : step(1)) + ' ' + e).join(', ');
+    /* Claude Duet, 2026-12-23 (balance sim: a full grid printed 67 average a hit): extra damage dice in all stay within the fight's
+       cap, 1d6 at odd and uncommon, 2d6 rare, 3d6 very rare, 4d6 legendary. The first element takes what the others leave; each
+       other element takes one smaller die. Resistances still count every element. */
+    const budget = [1, 1, 2, 3, 4][tier], ELd = EL.slice(0, Math.max(1, budget)), small = aU ? 'd6' : 'd4';
+    const elDice = ELd.map((e, i) => (i === 0 ? (tier === 0 && !aU ? dmg : Math.max(1, budget - (ELd.length - 1)) + 'd6') : '1' + small) + ' ' + e).join(', ');
     const RIDE = { fire: 'it catches fire (1d4 fire at the start of each of its turns until it spends an action to put it out)', cold: 'its speed is halved until your next turn', lightning: "it can't take reactions until its next turn", acid: 'its AC drops by 1 until it washes off (up to 3)', poison: 'it makes a DC 13 Constitution save or is poisoned until the end of its next turn', radiant: "it glows for 1 minute and can't turn invisible", necrotic: "it can't regain hit points until your next turn", psychic: 'it has disadvantage on its next attack roll', thunder: 'it is pushed 5 feet away', force: 'a Medium or smaller target makes a DC 13 Strength save or falls prone' };
-    const nR = Math.min(3, Math.floor(units / 5) + (aU ? 1 : 0)), riders = EL.slice(0, nR).map(e => RIDE[e]).filter(Boolean);
+    const nR = Math.min(2, Math.floor(units / 5) + (aU ? 1 : 0)), riders = EL.slice(0, nR).map(e => RIDE[e]).filter(Boolean);
     const rideTxt = riders.length ? '; on a hit ' + riders.join('; ') : '';
-    const bd = dieOf2(base.dice || '1d6 bludgeoning'), wDice = bd ? (bd.n + Math.min(2, Math.floor(Math.max(0, wU - 1) / 2))) + 'd' + bd.f + ' ' + bd.t : '1d6 bludgeoning, improvised';
+    const bd = dieOf2(base.dice || '1d6 bludgeoning'), wDice = bd ? (bd.n + Math.min(1, Math.floor(Math.max(0, wU - 1) / 2))) + 'd' + bd.f + ' ' + bd.t : '1d6 bludgeoning, improvised';
     let stat;
     if (out === 'weapon') stat = wDice + (aU ? ' (loaded with ' + parts.filter(p => p.form === 'ammo').map(p => p.name.toLowerCase()).join(' and ') + ')' : '') + ', plus ' + elDice + (plus ? ', +' + plus + ' to attack and damage' : '') + rideTxt;
     else if (out === 'ammo') stat = (aU >= 2 ? Math.min(40, aU * 10) : 10) + ' pieces of ammunition; each hit deals ' + elDice + ' more' + (plus ? ', +' + plus + ' to the attack' : '') + rideTxt;

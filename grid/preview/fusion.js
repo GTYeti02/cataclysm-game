@@ -433,6 +433,10 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
        woven with one more spell is a triple weave (10th level), two woven spells together a grand weave (14th). The cap grows
        with the spell level of the weave: a 2nd-level spell's 18 average, a 3rd-level spell's 27 (Fireball's 8d6 is 28), a
        4th-level spell's 33. */
+    /* Claude Duet, 2026-12-23 (balance sim: Acid Splash + (Acid Splash + Chill Touch) in 982 cases): a spell can't go into the same
+       weave twice, unless the result is a named weave. */
+    const leaves = t => Array.isArray(t.leaves) ? t.leaves : /^x:s:/.test(t.id || '') ? String(t.id).slice(4).split('+').map(x => x.replace(/^(x:s:)+/, '')) : [t.id];
+    if (leaves(A).some(x => leaves(B).includes(x)) && !LEG[pairKey(A.id, B.id)]) return null;
     const nSp = spellCount(A) + spellCount(B), capAvg = nSp >= 4 ? 33 : nSp === 3 ? 27 : 18;
     { const m = String(f.dice).match(/(\d*)d(\d+)/); if (m) { let n = +(m[1] || 1); const fc = +m[2]; while (n > 1 && avgDice(n + 'd' + fc) > capAvg) n--; f.dice = n + 'd' + fc; } }
     const r = rng(seeded('spell|' + f.id));
@@ -440,9 +444,14 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
     const EW = f.type && (WORD[T2TAG[f.type] || f.type] || []), elem = (EW && EW.length && EW[Math.floor(r() * EW.length)]) || 'Arcane' /* Claude Duet, 2026-12-22: any of the element's words, not always the first ("Shatter" named 204 weaves) */, el2 = A.type && B.type && A.type !== B.type ? (WORD[T2TAG[B.type] || B.type] || [''])[0] : '';
     const ty = [A.type, B.type].filter(Boolean).sort().join('+'), MIX = { 'cold+fire': 'Frostfire', 'fire+lightning': 'Plasma', 'cold+lightning': 'Glacial Storm', 'acid+poison': 'Venomous', 'necrotic+radiant': 'Twilight', 'fire+force': 'Searing', 'force+lightning': 'Arc', 'cold+force': 'Shatterfrost', 'fire+thunder': 'Thunderflame', 'lightning+thunder': 'Tempest' };
     const sleg = LEG[pairKey(A.id, B.id)]; // Claude Duet, 2026-12-22: a named spell weave keeps its name
-    f.n = sleg ? sleg.n : (MIX[ty] || (el2 && el2 !== elem ? elem + ' ' + el2 : elem)) + ' ' + NS[f.kind][Math.floor(r() * NS[f.kind].length)];
+    /* Claude Duet, 2026-12-23 (balance sim: "Shatter Lance" named 576 triple weaves): a triple weave is Greater and a grand weave
+       Grand, each with its own nouns */
+    const NS3 = { hit: ['Comet', 'Javelin', 'Spire', 'Meteor'], aoe: ['Tempest', 'Deluge', 'Inferno', 'Upheaval'], drain: ['Devourer', 'Famine', 'Maw'], heal: ['Rebirth', 'Sanctuary', 'Wellspring'], ward: ['Citadel', 'Rampart', 'Sanctum'] };
+    const NS4 = { hit: ['Annihilation', 'Starfall', 'Judgment', 'Skybreaker'], aoe: ['Apocalypse', 'Armageddon', 'Worldstorm', 'Ruin'], drain: ['Abyss', 'Eclipse', 'Oblivion'], heal: ['Resurrection', 'Genesis', 'Eternity'], ward: ['Fortress', 'Dominion', 'Bastille'] };
+    const NL = (nSp >= 4 ? NS4 : nSp === 3 ? NS3 : NS)[f.kind] || NS.hit;
+    f.n = sleg ? sleg.n : (nSp >= 4 ? 'Grand ' : nSp === 3 ? 'Greater ' : '') + (MIX[ty] || (el2 && el2 !== elem ? elem + ' ' + el2 : elem)) + ' ' + NL[Math.floor(r() * NL.length)];
     if (sleg && nSp >= 3 && (A.kind === 'ward' || B.kind === 'ward') && (A.dmgless || B.dmgless)) { const wd = dieOf((A.kind === 'ward' ? A : B).dice); f.kind = 'ward'; f.type = ''; f.dice = (wd.n + nSp - 2) + 'd' + wd.f; } // a named guarding triple stays a guard, one die stronger per extra spell
-    f.id = 'x:s:' + pairKey(A.id, B.id); f.spell = true; f.legend = !!sleg; f.count = nSp; f.dmgless = f.kind === 'heal' || f.kind === 'ward';
+    f.id = 'x:s:' + pairKey(A.id, B.id); f.leaves = [...leaves(A), ...leaves(B)]; f.spell = true; f.legend = !!sleg; f.count = nSp; f.dmgless = f.kind === 'heal' || f.kind === 'ward';
     f.lvl = Math.max(A.lvl || 0, B.lvl || 0) + 1;
     return f;
   }
@@ -702,7 +711,7 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
       ${k && !isSpell ? `${prev ? `<div class="fuPrev"><div class="muted fuSm">${k.ok ? 'This makes:' : 'Would make:'}</div>${prev}</div>` : ''}${k.ok ? `<button class="pri" data-fu="go">Fuse them${k.usesCatalyst ? ' (uses a ' + (g.world === 'P' ? 'Harmony pill' : 'Fusion catalyst') + ')' : ''}</button>` : `<p class="muted fuSm">${esc(k.why)}</p>`}` : ''}
       <div id="fuAnim"></div>
       ${fusionWizard(c) ? `<h4 class="fuH">🔮 School of Fusion: weave spells <span class="muted">${fs.length} of ${weaveMax(c)}</span></h4>
-        <p class="muted fuSm" style="margin:0 0 6px">Two spells you know that share a tag (an element, healing, an area) become one woven spell, cast once a fight with a spell slot (cantrips need none). At 10th level you can weave a third spell into a woven spell, and at 14th two woven spells into one: they hit harder (up to a 3rd- and 4th-level spell) and need a shrine or a ${g.world === 'P' ? 'Harmony pill' : 'Fusion catalyst'}.</p>
+        <p class="muted fuSm" style="margin:0 0 6px">Two spells you know that share a tag (an element, healing, an area) become one woven spell, cast once a fight with a spell slot one level above the higher of the two (two cantrips take a 1st-level slot). At 10th level you can weave a third spell into a woven spell, and at 14th two woven spells into one: they hit harder (up to a 3rd- and 4th-level spell) and need a shrine or a ${g.world === 'P' ? 'Harmony pill' : 'Fusion catalyst'}.</p>
         <div class="fuPick">${sel('fuSA', isSpell ? UI.a : '', spellAll)}<span class="fuPlus">+</span>${sel('fuSB', isSpell ? UI.b : '', spellAll)}</div>
         ${k && isSpell ? `${prev ? `<div class="fuPrev">${prev}</div>` : ''}${k.ok ? '<button class="pri" data-fu="go">Weave them</button>' : `<p class="muted fuSm">${esc(k.why)}</p>`}` : ''}
         ${fs.map(t => card(c, t, '<div class="muted fuSm">Ready in every fight; needs no technique slot.</div>')).join('')}` : ''}
