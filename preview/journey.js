@@ -105,7 +105,9 @@
 
   /* ---------- reading the DM's turns ---------- */
   const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
-  const TOWNREST = /\b(You rest in|at the inn|rent(s|ed)? a room)\b/i;
+  // Claude Duet, 2026-12-22 (playtest round 8): the Collapse line "You wake in the Lobby of Floor 2 ... with a long rest behind you" drew a
+  // camp-night event ("A clear sky full of stars") in a safe Lobby, mid-Dive. A Lobby is a safe haven like a town.
+  const TOWNREST = /\b(You rest in|at the inn|rent(s|ed)? a room|the Lobby|in the Lobby)\b/i;
   let pend = null, afterP = null;
   function saw(o) {
     if (!o || typeof o !== 'object') return;

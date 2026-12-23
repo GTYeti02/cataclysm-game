@@ -665,6 +665,10 @@
    "text": "A home base in every mode: tap the base chip in Quick tools (Single Player and Party, outside a fight) to found and name one. In Classic it's a holdfast; in Ascension, a Hunter guild (Machine Age, once a hero reaches C-Rank, 2,000 gp to found) or your own sect (Primal Age, once a hero reaches Core Formation); in the Dungeon Dive, a team suite or a challengers' courtyard that follows you down each floor. Each has four scores, ten buildings to build one per season (one per floor in the Dive), upkeep in fuel cells, spirit stones or coins, and an event each season, like a raid, a rival's challenge or a camera crew snooping."
   },
   {
+   "id": "2026-12-23-pt8",
+   "text": "Playtest fixes: Circle back returns to the foes you broke off from; Autoplay takes the Dive stairwell once it opens; the clock moves to dusk when the story says night falls; no camp night in a Dive Lobby; companions no longer share the hero's family name; magic item lines say what the item does."
+  },
+  {
    "id": "2026-12-23-bal-06",
    "text": "Sorcerers turn sorcery points into extra spell slots (Font of Magic). Hunter's Mark now lasts from fight to fight until a rest. A Monk at half health spends ki on Patient Defense, so foes attack them with disadvantage. Ranger subclasses hit harder: Know Your Prey, Gatebreaker in the Dungeon Dive, and Precision Shot at 11th level."
   },

@@ -124,6 +124,20 @@ function words(s, n) {
       for (const k of cuts) if (k <= max - 1) acc = s0.slice(0, k);
       if (acc.length >= 15 && acc.length < (sents[0] || t).length && (acc.match(/\(/g) || []).length === (acc.match(/\)/g) || []).length) out = acc.replace(/[,;:]+$/, '');
     }
+    /* Claude Duet, 2026-12-22 (playtest round 8): "Ember Hatchet (uncommon weapon)" lost "deals an extra 1d4 fire damage on a hit and
+       ignites..." because its one sentence has no comma to cut at. Cut at the last " and " that fits instead. */
+    if (!out) {
+      /* Round 8, later the same day: "Stormthread Whip (uncommon weapon: You have a +1 bonus to attack.)" lost "and damage rolls".
+         A cut at ", which" or ", when" comes first, and an "and" cut only before a verb ("and ignites"), never inside a list. */
+      const s0 = sents[0] || t, wh = s0.search(/,\s+(?:which|when|while|so that)\s/);
+      if (wh >= 20 && wh <= max - 1) { const a0 = s0.slice(0, wh); if ((a0.match(/\(/g) || []).length === (a0.match(/\)/g) || []).length) out = a0; }
+    }
+    if (!out) {
+      const s0 = sents[0] || t, cuts = [...s0.matchAll(/\s+and\s+(?=[a-z]+s\b)/g)].map(m => m.index);
+      let acc = '';
+      for (const k of cuts) if (k <= max - 1) acc = s0.slice(0, k);
+      if (acc.length >= 20 && (acc.match(/\(/g) || []).length === (acc.match(/\)/g) || []).length) out = acc.replace(/[,;:]+$/, '');
+    }
     if (!out) return '';
     return /[.!?]$/.test(out) ? out : out + '.';
   }
@@ -782,7 +796,9 @@ function words(s, n) {
     const forPlayers = s => !/^\s*(?:choose|pick|roll)(?: one)?(?: or (?:choose|pick|roll))?(?: (?:one|below|a result))?[.!:]?\s*$|\b(?:choose or roll|roll or choose|roll on (?:the|this) table)\b/i.test(s) && !/\b(let them|let the (?:players|characters|party)|threshold|(?:easy|medium|hard|deadly) encounter|\d+(?:st|nd|rd|th)-level characters|the players|if the (?:characters|party|players)|when the (?:characters|party|players)|unless the (?:characters|party)|should the (?:characters|party)|the GM|the DM|game master|statistics|hit points\)|for their own reasons|each location gives|a clue|award|experience points|XP\b|run this|this encounter|this adventure|this scene)\b/i.test(s);
     const toYou = s => s.replace(/\([^)]*\bstatistics\b[^)]*\)\s*/gi, '').replace(/\bthe characters'/gi, 'your').replace(/\bthe characters\b/gi, 'you').replace(/(^|[.!?]["”’)]?\s+)(you|your)\b/g, (m, a, w) => a + w[0].toUpperCase() + w.slice(1)) /* Claude Duet, 2026-12-14: "Saltwind. your crew takes the job" */.replace(/\byou (is|was|has)\b/g, (m, v) => 'you ' + ({ is: 'are', was: 'were', has: 'have' })[v]);
     const pool = sents.length ? sents : clean.split(/(?<=[.!?])\s+/);
-    const shown = pool.filter(forPlayers).map(toYou);
+    /* Claude Duet, 2026-12-22 (playtest round 8): "Wire is a frightened young man ... (use Collective Convert statistics, with 22 hit
+       points)." was dropped whole for its GM note, so the scene opened on "He isn't a villain" with nobody named. Drop only the note. */
+    const shown = pool.map(s => s.replace(/\s*\([^)]*\bstatistics\b[^)]*\)/gi, '')).filter(forPlayers).map(toYou);
     const take = (shown.length ? shown : pool.map(toYou).filter(s => !/\b(let them|if the|statistics)\b/i.test(s))).slice(0, n || 2).join(' ');
     // Claude, 2026-12-12 (playtest): taking only the first sentence of a quoted speech left it open ("Gate's open. Scrapjackal closes in.").
     let said1 = words(take, (n || 2) * 28);
@@ -855,7 +871,7 @@ function words(s, n) {
         const rar = rarityKey(m[2]);
         if (!rar) continue;
         const kind = /weapon/i.test(m[2]) ? 'weapon' : 'wondrous';
-        const stat = shortDesc(prose(m[3], 400), 150);
+        const stat = shortDesc(prose(m[3], 400), 400); // Claude Duet, 2026-12-22 (playtest round 8): 150 kept "Glowstick Mace"'s flavour line and lost the rules sentence after it; itemLine fits the line
         const row = { name: m[1].trim(), stat, rarity: rar, relic };
         if (relic) items.relic.push(row);
         else if (items[kind][rar]) items[kind][rar].push(row);
@@ -1885,7 +1901,9 @@ function words(s, n) {
           let roomMons = [];
           try { roomMons = await bestiary(world, 'DIVE'); } catch (e) {}
           for (let k = 0; k < Math.min(3, rows.length); k++) {
-            const tx = rows[(fl * 3 + k * 3) % rows.length].replace(/[.]?$/, '.');
+            /* Claude Duet, 2026-12-22 (playtest round 8): "Rival challengers fighting a monster; help, watch, or loot." read like a note to the
+               GM. A row that ends in a list of choices after a semicolon tells the party what they can do instead. */
+            const tx = rows[(fl * 3 + k * 3) % rows.length].replace(/;\s*help, watch, or loot\.?$/i, '. You can help them, watch, or pick over what they leave.').replace(/[.]?$/, '.');
             out.push(Object.assign({ title: fs.s, chapter: fs.c, text: tx }, diveRoom(tx, roomMons, fl))); // Grok, 2026-12-12 (Dive rooms)
           }
           if (bm) out.push({ title: bs.s, chapter: fs.c, text: 'The floor boss waits ahead: ' + bs.s + '. ' + (String(bs.x || '').match(/^LORE (.+)$/m) || [])[1], boss: bs.s });
@@ -4048,6 +4066,7 @@ function words(s, n) {
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r) && (!/^[^:]{1,40}: /.test(r) || (fleeMe && r.startsWith(fleeMe + ': '))))) {
       const gn = (st.combat.pack || []).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
       const fgeo = st.combat.geo;
+      st.fled = { pack: (st.combat.pack || []).filter(m => m.hp > 0).map(m => Object.assign({}, m)), geo: fgeo || null, scene: sceneName }; // Claude Duet, 2026-12-22 (playtest round 8): "Circle back" finds them again
       st.combat = null;
       st.phase = '';
       if (fgeo && st.geo) { st.geo.dest = null; st.phase = st.geo.at === 'town' ? 'town' : 'area'; }
@@ -4059,6 +4078,14 @@ function words(s, n) {
         endCombat: true, chars, hero, dive, watches
       });
     }
+
+    /* Claude Duet, 2026-12-22 (playtest round 8): after breaking off from a Rift Goblin, "Circle back" started a fight with three
+       Mutant Rats instead. It goes back to the foes you left, as hurt as you left them. Any other step lets them go. */
+    if (!st.combat && st.fled && /\bcircle back\b/.test(said) && st.fled.pack.length) {
+      const fp = st.fled; delete st.fled; remember();
+      return startFight('You circle back to where you broke off.', { pack: fp.pack, scene: fp.scene, geo: fp.geo || undefined });
+    }
+    if (st.fled && !st.combat && !/\bcircle back\b/.test(said)) { delete st.fled; remember(); }
 
     if (st.combat && chars.length && chars.every(downNow)) {
       const foe0 = st.combat;
