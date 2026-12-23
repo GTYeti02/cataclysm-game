@@ -68,8 +68,8 @@
     }
     return s;
   }
-  let SKN = 0;
-  const sky = (id, a, b) => (id = 'scnSky' + (++SKN), `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${VW}" height="${VH}" fill="url(#${id})"/>`);
+  let SKN = 0, TOP = '#000';
+  const sky = (id, a, b) => (id = 'scnSky' + (++SKN), TOP = a, `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${VW}" height="${VH}" fill="url(#${id})"/>`);
   const L = (l, d) => `light-dark(${l},${d})`;
 
   /* ---------- the scenes ---------- */
@@ -139,12 +139,13 @@
     const f = SC[w + '-' + s] || SC[w + '-home'];
     el.hidden = false; el.dataset.k = k;
     el.innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${f(n)}</svg>`;
+    el.style.background = TOP; /* on a tall phone screen the land sits in the lower half and its sky colour fills the top */
     R.classList.add('scn');
   }
 
   const css = D.createElement('style');
   css.textContent = `#gocScenery{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:.55}
-#gocScenery svg{width:100%;height:100%;display:block;image-rendering:pixelated}
+#gocScenery svg{position:absolute;left:0;bottom:0;width:100%;height:max(48vh,66.7vw);display:block;image-rendering:pixelated}
 html.scn body::before{opacity:0}
 :root[data-theme=dark] #gocScenery{opacity:.7}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #gocScenery{opacity:.7}}
@@ -162,5 +163,5 @@ html.fxoff #gocScenery .tw,html.fxoff #gocScenery .dr{animation:none}`;
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', tick); else tick();
   new MutationObserver(tick).observe(R, { attributes: true, attributeFilter: ['data-world', 'class'] });
   setInterval(tick, 2500);
-  W.gocScenery = { draw: () => { key = ''; draw(); }, scenes: Object.keys(SC), now, svg: (k, n) => `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${(SC[k] || SC['T-home'])(!!n)}</svg>` };
+  W.gocScenery = { draw: () => { key = ''; draw(); }, scenes: Object.keys(SC), now, top: (k, n) => { (SC[k] || SC['T-home'])(!!n); return TOP; }, svg: (k, n) => `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${(SC[k] || SC['T-home'])(!!n)}</svg>` };
 })();
