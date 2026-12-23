@@ -1,6 +1,14 @@
 {
  "notes": [
   {
+   "id": "2026-12-22-mc3-01",
+   "text": "Every monster trophy now has a use: 159 new trophy recipes turn the older monsters' trophies into weapons, shields, masks, cloaks, wards and amulets, each worth a little more than the trophy sells for."
+  },
+  {
+   "id": "2026-12-22-mc3-02",
+   "text": "Cheap gear comes in batches: when a simple item (worth 50 gp or less) needs parts worth more than it, the crafting table makes up to 5 at once, so making it is never a loss."
+  },
+  {
    "id": "2026-12-22-mc2-01",
    "text": "Better-made gear: skilled crafters can now make an Exquisite version of the same item (+2 weapons and armor, stronger potions) on top of Fine and Masterwork. Each quality shows as its own coloured star tag, apart from the item's rarity."
   },
