@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const W = window, D = document, R = D.documentElement;
-  const VW = 240, VH = 160; // drawn small and scaled up, so every block reads as a pixel
+  const VW = 240; let VH = 160; // drawn small and scaled up, so every block reads as a pixel
 
   /* a small seeded random, so a scene looks the same every time */
   function rnd(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -117,6 +117,71 @@
       + `<path d="M30 110 q30 -40 60 -10 t60 -20 t60 10" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity=".55"/><circle cx="185" cy="50" r="14" fill="#fef3c7" opacity=".85"/>` + clouds(77, 4, '#4c1d95', 110, 150)
   };
 
+  /* ---------- battle backdrops (Claude Duet, 2026-12-23) ----------
+     The battle scene (app/scene.js) draws a strip of land behind the fighters, picked from where the fight is:
+     the scene's name, the Dungeon Master's last lines and the weather. 240 x 90, dark and quiet so the fighters stay clear. */
+  const TERR = [
+    ['sky', /\b(sky|skies|cloud sea|clouds|heaven|heavens|void|astral|cosmos|star ?field|floating)\b/i],
+    ['cave', /\b(caves?|cavern|tunnels?|mines?|underground|crypts?|tombs?|catacombs?|dungeon|vaults?|bunkers?|sewers?|depths|grotto|lair|burrow|pit)\b/i],
+    ['snow', /\b(snow|snowy|ice|icy|frozen|frost|glacier|tundra|winter|blizzard|sleet)\b/i],
+    ['water', /\b(swamps?|marsh|bog|fen|river|lake|coast|shore|sea|ocean|harbou?r|docks?|beach|flood(ed)?|waterfall|lagoon|delta|wharf|pier|canal)\b/i],
+    ['fields', /\b(padd(y|ies)|rice|terraces?|terraced|fields?|farms?|farmland|meadows?|grass(land)?|plains?|steppe|pasture|orchard)\b/i],
+    ['forest', /\b(forests?|woods?|woodland|grove|jungle|bamboo|thicket|wilds|trees)\b/i],
+    ['desert', /\b(deserts?|sand|sands|dunes?|wasteland|waste|badlands?|ash|scar|salt flats?|scrubland|crater)\b/i],
+    ['temple', /\b(temples?|shrines?|monaster(y|ies)|pagoda|palace|sect|courtyard|hall|cathedral|chapel|church|altar|arena|tower)\b/i],
+    ['city', /\b(city|cities|street|streets|alley|ruins?|market|town|village|rooftops?|factory|plant|station|highway|mall|suburb|camp|outpost|depot|gate|walls?)\b/i],
+    ['mountain', /\b(mountains?|peaks?|cliffs?|pass|ridge|summit|crags?|hills?|canyon|gorge|valley|slopes?)\b/i]];
+  function terrain(text) { const t = String(text || ''); for (const [k, re] of TERR) if (re.test(t)) return k; return null; }
+  const SG = (a, b) => sky('sg', a, b);
+  function moonOf(n, red, x, y) { return n || red ? `<circle cx="${x}" cy="${y}" r="7" fill="${red ? '#ef4444' : '#e5e7eb'}" opacity="${red ? .8 : .7}"/>` + (red ? `<circle cx="${x}" cy="${y}" r="11" fill="#ef4444" opacity=".15"/>` : '') : `<circle cx="${x}" cy="${y}" r="7" fill="#fcd34d" opacity=".45"/>`; }
+  const ST = {
+    fields: (w, n, red) => SG(n ? '#0b1020' : '#2b3550', n ? '#2a1f33' : '#5b4a4a') + (n ? stars(81, 30, '#e5e7eb', 40) : '') + moonOf(n, red, 196, 18)
+      + (w === 'P' ? peaks(83, 52, 22, 5, '#2b3a3a') + (() => { let s = ''; for (let i = 0; i < 5; i++) { const y = 54 + i * 7; s += ridge(85 + i, y, 3, 8, i % 2 ? '#284022' : '#2f4a27', .3) + rect(0, y + 1, VW, 1, red ? '#7f1d1d' : '#64748b', .55); } return s; })()
+        + (() => { let s = ''; const r = rnd(87); for (let i = 0; i < 4; i++) { const x = 20 + R2(r() * 200), y = 60 + R2(r() * 14); s += rect(x, y, 1, 9, '#3f2d1d') + rect(x - 4, y + 2, 9, 1, '#3f2d1d') + rect(x - 1, y - 2, 3, 2, '#a16207'); } return s; })()
+        : ridge(83, 54, 10, 6, '#2b3540', .6) + skyline(89, 56, 4, 14, '#232c36', '#fbbf24', n ? .2 : 0) + ridge(85, 66, 6, 6, '#34402a', .5)
+        + (() => { let s = ''; for (let x = 14; x < VW; x += 52) s += rect(x, 40, 2, 30, '#1f2933') + rect(x - 6, 41, 14, 1, '#1f2933'); return s; })() + rect(0, 68, VW, 22, '#2a3322')),
+    forest: (w, n) => SG(n ? '#081018' : '#1f3a3a', n ? '#14261e' : '#3f5a48') + (n ? stars(91, 25, '#d1fae5', 30) : '') + moonOf(n, 0, 40, 16)
+      + pines(93, 52, 18, '#163027', 22) + pines(95, 66, 14, '#0f2219', 28)
+      + (w === 'P' ? (() => { let s = ''; const r = rnd(97); for (let i = 0; i < 12; i++) { const x = R2(r() * VW); s += rect(x, 10, 2, 70, '#1d3b24'); for (let y = 14; y < 78; y += 9) s += rect(x, y, 2, 1, '#2f5a35') + rect(x + 2, y - 1, 4, 1, '#2f5a35'); } return s; })()
+        : (() => { let s = ''; const r = rnd(97); for (let i = 0; i < 5; i++) { const x = R2(r() * VW); s += rect(x, 30, 2, 46, '#2a1f17') + rect(x - 5, 38, 5, 1, '#2a1f17') + rect(x + 2, 34, 6, 1, '#2a1f17'); } return s + rect(150, 64, 22, 8, '#3b2f2a') + rect(154, 60, 12, 4, '#3b2f2a') + rect(152, 72, 4, 3, '#111') + rect(166, 72, 4, 3, '#111'); })())
+      + rect(0, 76, VW, 14, '#0f1d14'),
+    snow: (w, n) => SG(n ? '#0b1424' : '#4a5a72', n ? '#1f2a3d' : '#8ba0b8') + (n ? stars(101, 30, '#f8fafc', 40) : '') + moonOf(n, 0, 200, 16)
+      + peaks(103, 56, 40, 5, '#b9c6d6') + peaks(105, 66, 24, 7, '#d6dee8')
+      + (w === 'P' ? rect(30, 50, 2, 20, '#7c2d12') + rect(44, 50, 2, 20, '#7c2d12') + rect(26, 48, 24, 2, '#991b1b') + rect(28, 52, 20, 1, '#991b1b') : skyline(107, 70, 4, 12, '#5b6878', '#fde68a', n ? .2 : 0))
+      + rect(0, 70, VW, 20, '#e2e8f0') + (() => { let s = ''; const r = rnd(109); for (let i = 0; i < 40; i++) s += `<rect class="sn" style="animation-delay:${(r() * 6).toFixed(1)}s" x="${R2(r() * VW)}" y="${R2(r() * 60)}" width="1" height="1" fill="#fff"/>`; return s; })(),
+    mountain: (w, n) => SG(n ? '#0b1020' : '#36455c', n ? '#1f1b2e' : '#7a6a62') + (n ? stars(111, 30, '#e5e7eb', 40) : '') + moonOf(n, 0, 60, 14)
+      + peaks(113, 50, 40, 4, '#3d4656') + peaks(115, 64, 30, 6, '#2c3340') + ridge(117, 80, 8, 4, '#232831', .8)
+      + (w === 'P' ? clouds(119, 3, '#94a3b8', 40, 52) : rect(170, 28, 2, 26, '#1f2937') + rect(166, 28, 10, 2, '#1f2937') + rect(170, 26, 2, 2, '#ef4444')),
+    desert: (w, n) => SG(n ? '#120d1f' : '#6b3f2a', n ? '#3a2214' : '#c58a4a') + (n ? stars(121, 30, '#fde68a', 40) : '') + `<circle cx="180" cy="22" r="10" fill="${n ? '#e5e7eb' : '#fde68a'}" opacity=".6"/>`
+      + ridge(123, 58, 12, 8, '#8a5a32', .5) + ridge(125, 70, 10, 6, '#a86f3c', .4)
+      + (w === 'P' ? rect(40, 40, 6, 30, '#6b4226') + rect(70, 44, 6, 26, '#6b4226') + rect(40, 38, 36, 6, '#6b4226') : rect(30, 60, 26, 8, '#3f3a36') + rect(36, 55, 14, 5, '#3f3a36') + rect(140, 50, 2, 22, '#2a2522') + rect(136, 51, 10, 1, '#2a2522'))
+      + rect(0, 78, VW, 12, '#7a4f2c'),
+    water: (w, n) => SG(n ? '#071320' : '#284456', n ? '#10263a' : '#5c7d8a') + (n ? stars(131, 30, '#e0f2fe', 34) : '') + moonOf(n, 0, 70, 14)
+      + (w === 'P' ? peaks(133, 52, 24, 5, '#294250') + rect(150, 40, 3, 22, '#3b2a20') + rect(140, 38, 24, 3, '#5b3a24') : skyline(133, 58, 8, 26, '#1f3442', '#93c5fd', n ? .2 : .05))
+      + rect(0, 58, VW, 32, '#1c4152') + (() => { let s = ''; const r = rnd(135); for (let i = 0; i < 26; i++) s += `<rect class="tw" style="animation-delay:${(r() * 4).toFixed(1)}s" x="${R2(r() * VW)}" y="${60 + R2(r() * 26)}" width="${3 + R2(r() * 6)}" height="1" fill="#7dd3fc" opacity=".5"/>`; for (let i = 0; i < 10; i++) { const x = R2(r() * VW); s += rect(x, 70, 1, 12, '#2f5233') + rect(x + 2, 72, 1, 10, '#2f5233'); } return s; })(),
+    cave: (w, n, red) => SG('#0a0a10', '#1a1520') + (() => { let s = ''; const r = rnd(141), c = w === 'P' ? '#2a221c' : '#1e2328';
+        for (let x = 0; x < VW; x += 6) { const h = 4 + R2(r() * 18); for (let y = 0; y < h; y += 2) s += rect(x + R2(y / 6), y, Math.max(1, 6 - R2(y / 4)), 2, c); }
+        s += ridge(143, 60, 20, 6, w === 'P' ? '#231b16' : '#191d22', .8);
+        for (let i = 0; i < 6; i++) { const x = 10 + R2(r() * 220), y = 46 + R2(r() * 24), cc = w === 'P' ? (red ? '#ef4444' : '#a78bfa') : '#22d3ee'; s += `<g class="tw" style="animation-delay:${(i * .7).toFixed(1)}s">${rect(x, y, 2, 4, cc)}${rect(x + 2, y + 1, 2, 3, cc, .7)}</g>`; }
+        if (w === 'T') for (let k = 0; k < 4; k++) s += rect(0, 12 + k * 3, VW, 1, '#2b3238') + rect(30 + k * 60, 14, 2, 2, '#f59e0b');
+        else for (let i = 0; i < 3; i++) { const x = 40 + i * 80; s += `<g class="tw" style="animation-delay:${i}s">${rect(x, 36, 3, 5, '#fb923c')}${rect(x + 1, 34, 1, 2, '#fde68a')}</g>` + rect(x + 1, 41, 1, 10, '#3b2a20'); }
+        return s; })() + rect(0, 78, VW, 12, '#120f12'),
+    temple: (w, n, red) => SG(n ? '#0b0f1e' : '#3a3a52', n ? '#2a1a2a' : '#7a5a5a') + (n ? stars(151, 30, '#fde68a', 40) : '') + moonOf(n, red, 200, 16)
+      + (w === 'P' ? (() => { let s = ''; const c = '#3a1f1f'; s += rect(20, 30, 2, 44, c) + rect(56, 30, 2, 44, c) + rect(14, 28, 50, 3, '#7f1d1d') + rect(18, 34, 42, 2, '#7f1d1d');
+          const x = 150, b = 74; s += rect(x - 3, b - 40, 6, 40, '#2a2030'); for (let i = 0; i < 5; i++) { const ww = 34 - i * 6, y = b - 8 - i * 9; s += rect(x - ww / 2, y, ww, 2, '#4a2a2a') + rect(x - ww / 2 - 2, y + 1, 2, 1, '#4a2a2a') + rect(x + ww / 2, y + 1, 2, 1, '#4a2a2a'); }
+          for (let i = 0; i < 4; i++) s += `<g class="tw" style="animation-delay:${i * .8}s">${rect(90 + i * 14, 50, 3, 4, '#f97316')}</g>`; return s; })()
+        : (() => { let s = ''; const c = '#262b36'; s += rect(70, 22, 100, 54, c) + rect(110, 8, 20, 14, c) + rect(119, 2, 2, 6, c);
+          for (let i = 0; i < 5; i++) s += rect(78 + i * 18, 34, 6, 14, '#f59e0b', .35) + rect(80 + i * 18, 36, 2, 10, '#fde68a', .4);
+          s += `<circle cx="120" cy="16" r="4" fill="none" stroke="#f59e0b" stroke-width="1.5" opacity=".7"/>`; return s; })())
+      + rect(0, 76, VW, 14, '#1d1a22') + rect(0, 76, VW, 1, '#3a3442'),
+    city: (w, n, red) => SG(n ? '#090d1a' : '#303a4c', n ? '#261a2c' : '#6a5a5a') + (n ? stars(161, 26, '#e5e7eb', 30) : '') + moonOf(n, red, 30, 14)
+      + (w === 'P' ? (() => { let s = ''; const r = rnd(163); for (let x = -4; x < VW; x += 30) { const h = 16 + R2(r() * 14), b = 74; s += rect(x + 3, b - h, 24, h, '#2a2228') + rect(x, b - h - 3, 30, 3, '#3a2a2a') + rect(x + 2, b - h - 5, 26, 2, '#3a2a2a'); if (r() < .6) s += `<g class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s">${rect(x + 12, b - h + 4, 4, 5, '#f97316')}</g>`; } return s; })()
+        : skyline(163, 60, 18, 46, '#1f2630', '#fbbf24', n ? .35 : .08) + skyline(165, 74, 8, 22, '#171c24', '#60a5fa', n ? .25 : .05) + rect(100, 50, 30, 3, '#3f3f46') + rect(104, 53, 2, 20, '#3f3f46'))
+      + rect(0, 74, VW, 16, '#16181d'),
+    sky: (w, n) => SG('#070614', '#241240') + stars(171, 70, '#f5f3ff', 90) + clouds(173, 5, '#4c1d95', 50, 80) + `<circle cx="190" cy="24" r="12" fill="${w === 'P' ? '#fef3c7' : '#22d3ee'}" opacity=".6"/>`
+  };
+  function stage(kind, w, n, red) { const o = VH; VH = 90; try { return `<svg viewBox="0 0 ${VW} 90" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${(ST[kind] || ST.fields)(w === 'P' ? 'P' : 'T', !!n, !!red)}</svg>`; } finally { VH = o; } }
+
   /* ---------- where are we? ---------- */
   function now() {
     const H = W.gocHost; let g = null; try { g = H && H.G && H.G(); } catch (e) {}
@@ -153,6 +218,10 @@ html.scn body::before{opacity:0}
 #gocScenery .dr{animation:scnDr 80s linear infinite alternate}
 @keyframes scnTw{50%{opacity:.25}}
 @keyframes scnDr{to{transform:translateX(24px)}}
+.gscbg .tw{animation:scnTw 4s steps(2) infinite}.gscbg .sn{animation:scnSn 6s linear infinite}
+@keyframes scnSn{from{transform:translateY(-10px)}to{transform:translateY(70px)}}
+@media (prefers-reduced-motion:reduce){.gscbg .tw,.gscbg .sn{animation:none}}
+html.fxoff .gscbg .tw,html.fxoff .gscbg .sn{animation:none}
 html.hc #gocScenery{display:none}
 @media (prefers-reduced-motion:reduce){#gocScenery .tw,#gocScenery .dr{animation:none}}
 html.fxoff #gocScenery .tw,html.fxoff #gocScenery .dr{animation:none}`;
@@ -163,5 +232,5 @@ html.fxoff #gocScenery .tw,html.fxoff #gocScenery .dr{animation:none}`;
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', tick); else tick();
   new MutationObserver(tick).observe(R, { attributes: true, attributeFilter: ['data-world', 'class'] });
   setInterval(tick, 2500);
-  W.gocScenery = { draw: () => { key = ''; draw(); }, scenes: Object.keys(SC), now, top: (k, n) => { (SC[k] || SC['T-home'])(!!n); return TOP; }, svg: (k, n) => `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${(SC[k] || SC['T-home'])(!!n)}</svg>` };
+  W.gocScenery = { terrain, stage, kinds: Object.keys(ST), draw: () => { key = ''; draw(); }, scenes: Object.keys(SC), now, top: (k, n) => { (SC[k] || SC['T-home'])(!!n); return TOP; }, svg: (k, n) => `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${(SC[k] || SC['T-home'])(!!n)}</svg>` };
 })();
