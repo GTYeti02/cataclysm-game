@@ -248,5 +248,16 @@
     for (let i = 0; i < n; i++) { const [x, y] = body[(h >>> 3) % body.length]; rows[y][x] = 'v'; h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0; }
     return rows.map(r => r.join(''));
   }
-  W.gocItemArt = { pick, marked, shapes: Object.keys(A), A, shapeOf, clean, BASE };
+
+  /* what kind of thing it is, for the item sheet's type line; junk is only what really is junk */
+  const KIND = { Gear: 'bedroll blanket tent net rodfish trap', Cookware: 'pot pan cup goblet bowl', Container: 'jar bottle chest box case bucket pouch gourd tank pump',
+    Tool: 'hammer crowbar shovel pick saw needle lock wrench lens spyglass compass hourglass scales quill brush lighter flashlight spraycan wristwatch', Instrument: 'lute harp flute drum horn bell',
+    Game: 'dice cards kite', Jewellery: 'ring amulet crown circlet pearl', Charm: 'charm talisman idol symbol incense seal banner', Clothing: 'hat gloves boots robe cloak goggles mask headphones',
+    'Spellcasting focus': 'wand orb rod', Medicine: 'syringe pill bandage salve', Tech: 'battery chip drone radio tablet antenna core', Explosive: 'grenade bomb', Food: 'skewer bun',
+    Document: 'paper ticket', Vehicle: 'cart bike boat', Material: 'powder plank coil cog shard sheet shell egg2 wing capsule', Weapon: 'greatsword shortsword rapier scimitar katana cleaver greataxe hatchet warhammer maul flail club trident halberd javelin knife dart crossbow sling sickle whip',
+    Armor: 'chainmail plate scalemail breastplate leatherarmor helm gauntlet', Junk: 'coupon photo sock toy globe candle' };
+  const KOF = {}; for (const [k, v] of Object.entries(KIND)) for (const s of v.split(' ')) KOF[s] = k; KOF.candle = 'Light';
+  const JUNKSHAPE = new Set(['coupon', 'photo', 'sock', 'toy', 'globe']);
+  function kind(name, own) { const p = pick(name, own || 'trinket'); if (!p || !p.art) return null; return { type: KOF[p.base] || 'Gear', junk: JUNKSHAPE.has(p.base), shape: p.base }; }
+  W.gocItemArt = { kind, pick, marked, shapes: Object.keys(A), A, shapeOf, clean, BASE };
 })();
