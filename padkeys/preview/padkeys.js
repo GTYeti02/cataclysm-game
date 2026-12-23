@@ -78,14 +78,14 @@
     return press(b);
   }
   function tabs(step) {
-    const sets = [[...D.querySelectorAll('.mbar [data-mt]')], [...D.querySelectorAll('#tabs button')]];
+    const sets = [[...D.querySelectorAll('.mbar [data-mt]')], [...D.querySelectorAll('#tabs button')], [...D.querySelectorAll('main [role="tablist"] [role="tab"]')]];
     const L = (sets.find(x => x.some(vis)) || []).filter(vis);
     if (!L.length) return false;
-    let i = L.findIndex(b => b.getAttribute('aria-current') === 'true' || b.classList.contains('on') || b.classList.contains('active'));
+    let i = L.findIndex(b => b.getAttribute('aria-current') === 'true' || b.getAttribute('aria-selected') === 'true' || b.classList.contains('on') || b.classList.contains('active'));
     if (i < 0) i = 0;
     const b = L[(i + step + L.length) % L.length];
     press(b);
-    setTimeout(() => { const nb = [...D.querySelectorAll('.mbar [data-mt],#tabs button')].find(x => vis(x) && x.textContent === b.textContent); if (nb && pad) focusEl(nb); }, 60);
+    setTimeout(() => { const nb = [...D.querySelectorAll('.mbar [data-mt],#tabs button,main [role="tablist"] [role="tab"]')].find(x => vis(x) && x.textContent === b.textContent); if (nb && pad) focusEl(nb); }, 60);
     return true;
   }
   function toSay() { const t = D.getElementById('say'); return vis(t) ? (t.focus(), true) : false; }
@@ -159,7 +159,7 @@
     else if (k === ']') done = tabs(1);
     else if (k === '?') { help(); done = true; }
     else if (/^Arrow/.test(k) && t !== D.body && t !== D.documentElement && t.matches && t.matches(FOCUS)) done = move(k.slice(5).toLowerCase());
-    if (done) { ev.preventDefault(); used(); tip('⌨️ Keys work here. Press ? to see them.'); }
+    if (done) { ev.preventDefault(); used(); if (k !== '?') tip('⌨️ Keys work here. Press ? to see them.'); }
   }, true);
 
   /* ---------- controller ---------- */
