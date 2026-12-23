@@ -402,7 +402,10 @@
     if (!gp) { const m = raw.match(/(\d[\d,]*)\s*gp/i); gp = m ? +m[1].replace(/,/g, '') : /legendary/i.test(raw) ? 30000 : /very rare/i.test(raw) ? 8000 : /\brare\b/i.test(raw) ? 1500 : /uncommon|magic/i.test(raw) ? 300 : 5; }
     if (god) gp = Math.min(gp || 20000, 20000);
     const elems = {}; for (const [k, re] of ELEM) if (re.test(t) || (mat && re.test(mat.type || ''))) elems[k] = 1;
-    let form = 'stuff'; for (const [f, test] of FORM) if (test(t)) { form = f; break; }
+    /* Claude Duet, 2026-12-22 (combination simulation): the name decides the form first, so a Servo-arm backpack whose text
+       mentions a shield is no longer read as a shield; the description is the fallback. */
+    let form = 'stuff'; for (const [f, test] of FORM) if (test(name)) { form = f; break; }
+    if (form === 'stuff') for (const [f, test] of FORM) if (test(t) && ((f !== 'shield' && f !== 'armor') || /\bAC\b/.test(t))) { form = f; break; } // a description that only mentions a shield ("a shield's worth of scrap") doesn't make one
     if (mat && form === 'stuff') form = 'material';
     const dice = ((raw + ' ' + (r ? r.note : '')).match(/\b(\d+d\d+)\s+(slashing|piercing|bludgeoning)\b/i) || []);
     return { name: baseOf(name), form, elems, gp, god, dice: dice[1] ? dice[1] + ' ' + dice[2].toLowerCase() : '', ac: +(((raw + ' ' + (r ? r.note : '')).match(/\bAC\s*(\d+)/i) || [])[1] || 0), r };
@@ -429,10 +432,13 @@
     // the name: adjective from the main element, a part from the second thing, the base item's noun
     const GENERIC = /^(bundles?|sheets?|spools?|jars?|tins?|planks?|cords?|shards?|packs?|scraps?|chunks?|vials?|pieces?|bits?|lumps?|bags?|bottles?)$/i;
     const wordOf = n => { const w = String(n).split(/\s+of\s+/i)[0].split(/\s+/).filter(Boolean); const last = w[w.length - 1] || n; return cap1((GENERIC.test(last) && w.length > 1 ? w[0] : last).replace(/s$/, '')); };
-    const adj = pick(E1[2]), part = others.length ? wordOf(others.sort((a, b) => b.qty - a.qty)[0].name) : '';
+    const adj = pick(E1[2]); let part = others.length ? wordOf(others.sort((a, b) => b.qty - a.qty)[0].name) : '';
+    /* Claude Duet, 2026-12-22 (combination simulation): two pills made "Qi-Bright Pill" for 26 different mixes; when the second
+       thing's word is the base's own noun, use its first word instead ("Spirit-gathering"). */
+    if (others.length && nn(part) === nn(wordOf(base.name))) { const fw = cap1(String(others[0].name).split(/\s+/)[0]); if (nn(fw) !== nn(part)) part = fw; }
     const JOIN = { weapon: ['Hilted', 'Bound', 'Studded', 'Wrapped'], armor: ['Lined', 'Plated', 'Stitched', 'Studded'], shield: ['Faced', 'Rimmed', 'Studded'], drink: ['Infused', 'Steeped', 'Laced'], food: ['Stuffed', 'Glazed', 'Crusted'] };
-    const noun = out === 'charm' ? pick(['Charm', 'Trinket', 'Contraption', 'Doohickey', 'Fetish', 'Gizmo', 'Bauble', 'Knickknack']) : out === 'drink' ? (/pill/i.test(base.name) ? 'Pill' : pick(['Tonic', 'Brew', 'Draught', 'Concoction'])) : out === 'food' ? pick(['Snack', 'Stew', 'Ration', 'Bite', 'Loaf']) : base.name;
-    const name = (silly ? pick(SILLY) + ' ' : '') + adj + ' ' + (part && out !== 'charm' && nn(part) !== nn(noun) ? part + '-' + pick(JOIN[out] || ['Bound', 'Fused', 'Wired', 'Laced']) + ' ' : part && out === 'charm' ? part + ' ' : '') + noun;
+    const noun = out === 'charm' ? pick(['Charm', 'Trinket', 'Contraption', 'Doohickey', 'Fetish', 'Gizmo', 'Bauble', 'Totem', 'Widget', 'Curio', 'Whatsit', 'Thingamajig', 'Oddment', 'Gadget', 'Knickknack']) : out === 'drink' ? (/pill/i.test(base.name) ? 'Pill' : pick(['Tonic', 'Brew', 'Draught', 'Concoction'])) : out === 'food' ? pick(['Snack', 'Stew', 'Ration', 'Bite', 'Loaf']) : base.name;
+    const name = (silly ? pick(SILLY) + ' ' : '') + adj + ' ' + (part && out !== 'charm' && nn(part) !== nn(noun) ? part + '-' + pick(JOIN[out] || ['Bound', 'Fused', 'Wired', 'Laced']) + ' ' : part && out === 'charm' ? (nn(wordOf(base.name)) !== nn(part) ? wordOf(base.name) + '-and-' : '') + part + ' ' : '') + noun; // Claude Duet, 2026-12-22: a charm names both main parts ("Staring Eye Gizmo" came from 31 different mixes)
     // what it does, by form and tier (bonuses stay small: +1 at rare, +2 at very rare, +3 legendary)
     const dmg = ['1', '1d4', '1d6', '2d6', '3d6'][tier], plus = [0, 0, 1, 2, 3][tier], el = E1[3], el2 = E2 ? E2[3] : '';
     let stat;

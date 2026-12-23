@@ -353,13 +353,22 @@ Bloodletting|B|blood blade|drain:1d6:necrotic|Rogue,Warlock,*
     const m = txt.match(/(\d+)d(\d+)/), dice = m ? m[1] + 'd' + m[2] : '1d6';
     const kind = tags.includes('heal') && !type ? 'heal' : tags.includes('area') && type ? 'aoe' : type ? 'hit' : tags.includes('guard') ? 'ward' : 'hit';
     const rider = tags.includes('slow') ? ['slow'] : tags.includes('trick') ? ['adv'] : [];
-    return { id: 's:' + slug(name), n: name, w: 'B', tags: [...new Set(tags)], kind, dice, type: type || (kind === 'hit' || kind === 'aoe' ? 'force' : ''), rider, tier: 1, spell: true };
+    const dmgless = !m && !type; // Claude Duet, 2026-12-22 (combination simulation): Dancing Lights, Guidance and the like deal no damage
+    return { id: 's:' + slug(name), n: name, w: 'B', tags: [...new Set(tags)], kind, dice, type: type || (kind === 'hit' || kind === 'aoe' ? 'force' : ''), rider, tier: 1, spell: true, dmgless };
   }
+  /* Claude Duet, 2026-12-22 (combination simulation, Jonathan: "Simulate every combination in the game"): 638 of the 905 weaves
+     were 2d6 force "Shatter" bolts made from two spells that deal no damage (Dancing Lights + Druidcraft), and three weaves
+     dealt 5d10 at weave level 2. Now two damage-free spells weave only into a heal or a ward, a damage-free spell adds its
+     tags and riders but no dice, and a weave's dice are trimmed to a 2nd-level spell's (at most 18 on average, like 4d8). */
+  const avgDice = d => { const m = String(d || '').match(/(\d*)d(\d+)/); return m ? (+(m[1] || 1)) * (+m[2] + 1) / 2 : 0; };
   function fuseSpell(A, B, world) {
     const f = fuseTech(A, B, world); if (!f) return null;
+    if (A.dmgless && B.dmgless && f.kind !== 'heal' && f.kind !== 'ward') return null;
+    if (A.dmgless !== B.dmgless) { const dm = A.dmgless ? B : A; f.dice = dm.dice; if (f.kind !== 'heal' && f.kind !== 'ward') { f.type = dm.type || f.type; if (KIND[dm.kind] < KIND[f.kind]) f.kind = dm.kind; } }
+    { const m = String(f.dice).match(/(\d*)d(\d+)/); if (m) { let n = +(m[1] || 1); const fc = +m[2]; while (n > 1 && avgDice(n + 'd' + fc) > 18) n--; f.dice = n + 'd' + fc; } }
     const r = rng(seeded('spell|' + f.id));
     const NS = { hit: ['Bolt', 'Ray', 'Lance', 'Spear'], aoe: ['Storm', 'Nova', 'Maelstrom', 'Cataclysm'], drain: ['Siphon', 'Hunger'], heal: ['Benediction', 'Renewal'], ward: ['Aegis', 'Ward', 'Bulwark'] };
-    const elem = (f.type && (WORD[T2TAG[f.type] || f.type] || [])[0]) || 'Arcane', el2 = A.type && B.type && A.type !== B.type ? (WORD[T2TAG[B.type] || B.type] || [''])[0] : '';
+    const EW = f.type && (WORD[T2TAG[f.type] || f.type] || []), elem = (EW && EW.length && EW[Math.floor(r() * EW.length)]) || 'Arcane' /* Claude Duet, 2026-12-22: any of the element's words, not always the first ("Shatter" named 204 weaves) */, el2 = A.type && B.type && A.type !== B.type ? (WORD[T2TAG[B.type] || B.type] || [''])[0] : '';
     const ty = [A.type, B.type].filter(Boolean).sort().join('+'), MIX = { 'cold+fire': 'Frostfire', 'fire+lightning': 'Plasma', 'cold+lightning': 'Glacial Storm', 'acid+poison': 'Venomous', 'necrotic+radiant': 'Twilight', 'fire+force': 'Searing', 'force+lightning': 'Arc', 'cold+force': 'Shatterfrost', 'fire+thunder': 'Thunderflame', 'lightning+thunder': 'Tempest' };
     const sleg = LEG[pairKey(A.id, B.id)]; // Claude Duet, 2026-12-22: a named spell weave keeps its name
     f.n = sleg ? sleg.n : (MIX[ty] || (el2 && el2 !== elem ? elem + ' ' + el2 : elem)) + ' ' + NS[f.kind][Math.floor(r() * NS[f.kind].length)];

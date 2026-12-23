@@ -625,6 +625,10 @@
    "text": "Loot you find now pops up in its rarity colour for a moment, and a legendary or god-made drop gets its own banner with sparks. Tap it to dismiss it, and it stays quiet when animations are off. Quivers and backpacks read more clearly on your hero, and the Dungeon Master's description of your hero now mentions facial hair, headwear and what's on their back."
   },
   {
+   "id": "2026-12-22-cmb-01",
+   "text": "Inventions and woven spells make more sense. Combine names both main parts of a charm, so two mixes rarely share a name, and an item's own name decides what it turns into (a backpack no longer comes out as a shield). School of Fusion: two spells that deal no damage no longer weave into an attack, and a woven spell hits no harder than a 2nd-level spell."
+  },
+  {
    "id": "2026-12-22-quickdm",
    "text": "Quicker turns: a dice roll now takes about 2 seconds instead of about 4. A natural 20 or natural 1 still gets the full, slower roll."
   }
