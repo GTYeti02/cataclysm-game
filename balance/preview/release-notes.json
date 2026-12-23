@@ -1,8 +1,24 @@
 {
  "notes": [
   {
-   "id": "2026-12-22-art-06",
-   "text": "Changing your look on a phone keeps your hero in view at the top while you scroll the options, and the colour picker folds away when you change something else."
+   "id": "2026-12-22-mc2-01",
+   "text": "Better-made gear: skilled crafters can now make an Exquisite version of the same item (+2 weapons and armor, stronger potions) on top of Fine and Masterwork. Each quality shows as its own coloured star tag, apart from the item's rarity."
+  },
+  {
+   "id": "2026-12-22-mc2-02",
+   "text": "Skill bars: your hero sheet shows a bar to the next Crafting and Scavenging level, what the next level brings, and tips for raising each. The crafting table and the techniques screen have them too."
+  },
+  {
+   "id": "2026-12-22-mc2-03",
+   "text": "More from every monster: machines can drop batteries and nano-paste, spirits leave pearl dust, beasts leave cores, and any creature can leave a Sealed blueprint that teaches a new recipe. 28 new recipes use them."
+  },
+  {
+   "id": "2026-12-22-mc2-04",
+   "text": "12 new monsters (Beasts of the Broken Seasons) with 12 hunting quests, 12 trophy crafts, 8 item fusions, 20 new techniques, 30 new fusions, 14 achievements and 14 cosmetics."
+  },
+  {
+   "id": "2026-12-22-11",
+   "text": "The 12 new hunting jobs are now on the town quest boards in Classic and Ascension, in both ages, and you can take them like any other board job. Monsters whose Multiattack says \"three attacks: one with its Bite and two with its Claws\" now make all three attacks. In a Dungeon Dive, the Lobby on Floor 2 and below is now described as that floor's Lobby instead of the starting area from Floor 1. When a scene says \"six Rift Goblins ambush\", goblins now show up, and if fewer of them join the fight the story says so."
   },
   {
    "id": "2026-12-10-01",
@@ -617,8 +633,28 @@
    "text": "Healers look after themselves: a Cleric, Druid or Bard who knows Healing Word and drops to half health or less casts it on themself as a bonus action, and still attacks that turn."
   },
   {
+   "id": "2026-12-22-art-06",
+   "text": "Changing your look on a phone keeps your hero in view at the top while you scroll the options, and the colour picker folds away when you change something else."
+  },
+  {
+   "id": "2026-12-22-art-07",
+   "text": "Loot you find now pops up in its rarity colour for a moment, and a legendary or god-made drop gets its own banner with sparks. Tap it to dismiss it, and it stays quiet when animations are off. Quivers and backpacks read more clearly on your hero, and the Dungeon Master's description of your hero now mentions facial hair, headwear and what's on their back."
+  },
+  {
+   "id": "2026-12-22-mus-01",
+   "text": "More music: 48 pieces now, up from 14. Each mood has two or three tunes that take turns, and there is new music for night, resting at camp, dungeons and the Dive, storms, and World and Pantheon. Open 🔊 Sound and the 🎵 Music room to hear any piece."
+  },
+  {
    "id": "2026-12-22-cmb-01",
    "text": "Inventions and woven spells make more sense. Combine names both main parts of a charm, so two mixes rarely share a name, and an item's own name decides what it turns into (a backpack no longer comes out as a shield). School of Fusion: two spells that deal no damage no longer weave into an attack, and a woven spell hits no harder than a 2nd-level spell."
+  },
+  {
+   "id": "2026-12-22-quickdm",
+   "text": "Quicker turns: a dice roll now takes about 2 seconds instead of about 4. A natural 20 or natural 1 still gets the full, slower roll."
+  },
+  {
+   "id": "2026-12-23-bal-04",
+   "text": "Wizards and Sorcerers of 11th level now use their 6th-level slot once a rest: Chain Lightning against a group, or Disintegrate against a lone foe."
   }
  ]
 }

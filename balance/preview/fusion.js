@@ -208,6 +208,26 @@ Shatter Strike|B|strike stone force|hit:1d10:bludgeoning|Barbarian,Fighter,Monk
 Poison Cloud Flask|B|venom trick ranged|aoe:1d4:poison+blind|Rogue,Alchemist,*
 Star Read|B|mind light|ward:1d4+mark|Cleric,Wizard,Druid
 Bloodletting|B|blood blade|drain:1d6:necrotic|Rogue,Warlock,*
+Overcharge Slam|T|storm strike metal|hit:1d10:lightning+push|Fighter,Barbarian,Artificer
+Riot Line|T|guard shove metal|ward:1d6+stun|Fighter,Paladin
+Organ Drone|T|sound shadow|aoe:1d6:thunder+fear|Bard,Warlock
+Tusk Charge|T|beast strike shove|hit:1d8:piercing+push|Barbarian,Splicekin,Druid
+Traffic Jam|T|tech trick shove|aoe:1d4:bludgeoning+slow|Artificer,Rogue
+Backup Restore|T|tech heal mind|heal:1d8|Artificer,Cleric,Wizard
+Pigeon Swarm Call|T|beast ranged trick|aoe:1d4:piercing+blind|Ranger,Druid
+Data Siphon|T|tech shadow mind|drain:1d6:necrotic|Warlock,Wizard
+Kite String Cut|P|wind blade trick|hit:1d6:slashing+adv|Rogue,Ranger,Monk
+Stone Lion Roar|P|stone sound holy|aoe:1d4:thunder+fear|Paladin,Cleric,Monk
+Ink Brush Strike|P|shadow blade swift|hit:1d8:slashing+blind|Monk,Rogue,Cultivator
+Hundred Fists|P|strike qi swift|hit:1d10:bludgeoning|Monk,Cultivator
+Banyan Root Grip|P|wild stone|hit:1d6:bludgeoning+slow|Druid,Cultivator
+Black Sun Flame|P|fire shadow qi|aoe:1d6:fire|Sorcerer,Cultivator,Warlock
+Rebirth Ember|P|fire heal holy|heal:1d8|Cleric,Cultivator,Paladin
+Temple Guardian Stance|P|stone guard holy|ward:1d8|Paladin,Monk,Cultivator
+Pommel Strike|B|strike blade|hit:1d6:bludgeoning+stun|Fighter,Paladin
+Smoke Bomb|B|stealth trick|ward:1d4+blind|Rogue,*
+Second Wind Shout|B|sound heal rage|heal:1d6|Barbarian,Fighter
+Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
 `;
   const KEYW = { T: 'T', P: 'P', B: 'B' };
   const TECH = {};
@@ -258,11 +278,27 @@ Bloodletting|B|blood blade|drain:1d6:necrotic|Rogue,Warlock,*
     ['s:witch-bolt', 's:arcane-spark', 'Chain of Ruin', 'B'], ['s:acid-splash', 's:poison-spray', 'Rotting Rain', 'B'],
     ['s:chill-touch', 's:ray-of-frost', 'Grave Frost', 'B'], ['s:shield', 's:mage-armor', 'Unbreakable Ward', 'B'],
     ['s:false-life', 's:chill-touch', 'Stolen Breath', 'B'], ['s:sleep', 's:color-spray', 'Lullaby of Lights', 'B'],
-    ['s:fog-cloud', 's:grease', 'Swamp of Mist', 'B'], ['s:water-whip', 's:ray-of-frost', 'Glacier Lash', 'B'],
+    ['s:poison-spray', 's:grease', 'Swamp of Mist', 'B'], ['s:water-whip', 's:ray-of-frost', 'Glacier Lash', 'B'],
     ['s:earthen-grasp', 's:grease', 'Quicksand Grip', 'B'], ['s:blazing-shield', 's:burning-hands', 'Phoenix Mantle', 'B'],
     ['s:hideous-laughter', 's:thunderwave', 'Last Laugh', 'B'], ['s:magic-missile', 's:witch-bolt', 'Seeking Storm', 'B'],
     ['s:static-touch', 's:holo-decoy', 'Ghost in the Machine', 'T'], ['s:static-touch', 's:arcane-spark', 'Overload Arc', 'T'],
-    ['s:qi-bolt', 's:paper-talisman', 'Talisman Thunderbolt', 'P'], ['s:qi-bolt', 's:water-whip', "Dragon's Pearl Strike", 'P']
+    ['s:qi-bolt', 's:paper-talisman', 'Talisman Thunderbolt', 'P'], ['s:qi-bolt', 's:water-whip', "Dragon's Pearl Strike", 'P'],
+    /* Claude Duet, 2026-12-22 (content round 2): 20 more technique pairings and 10 more spell weaves */
+    ['overcharge-slam', 'tempest-charge', 'Thunder Rush', 'T'], ['riot-line', 'junk-shield', 'Hold the Line', 'T'],
+    ['organ-drone', 'feedback-howl', 'Requiem in Static', 'T'], ['tusk-charge', 'splice-claw', 'Mammoth Rampage', 'T'],
+    ['traffic-jam', 'wire-snare', 'Gridlock', 'T'], ['backup-restore', 'glow-mend', 'System Restore', 'T'],
+    ['pigeon-swarm-call', 'drone-ping', 'Eyes in the Sky', 'T'], ['data-siphon', 'code-cant', 'Corrupted Archive', 'T'],
+    ['kite-string-cut', 'wind-blade', 'Severed Kite String', 'P'], ['stone-lion-roar', 'spirit-beast-roar', 'Guardian Lions Roar', 'P'],
+    ['ink-brush-strike', 'shadow-step', 'Brushstroke Assassin', 'P'], ['hundred-fists', 'thunder-fist', 'Hundred Thunder Fists', 'P'],
+    ['banyan-root-grip', 'root-bind', 'Thousand Roots Bind', 'P'], ['black-sun-flame', 'cinder-palm', 'Eclipse Palm', 'P'],
+    ['rebirth-ember', 'phoenix-ember', 'Phoenix Reborn', 'P'], ['temple-guardian-stance', 'mountain-stance', 'Gate of the Unmoving Temple', 'P'],
+    ['pommel-strike', 'shield-bash', 'Ringing Blow', 'B'], ['smoke-bomb', 'hide-in-plain-sight', 'Vanishing Act', 'B'],
+    ['second-wind-shout', 'rage-roar', 'Unbroken Roar', 'B'], ['rain-of-arrows', 'volley', 'Sky Full of Arrows', 'B'],
+    ['s:fire-bolt', 's:magic-missile', 'Burning Darts', 'B'], ['s:shocking-grasp', 's:thunderwave', 'Storm Palm', 'B'],
+    ['s:ray-of-frost', 's:thunderwave', 'Shattering Cold', 'B'], ['s:acid-splash', 's:grease', 'Acid Slick', 'B'],
+    ['s:chromatic-orb', 's:witch-bolt', 'Prismatic Tether', 'B'], ['s:color-spray', 's:chromatic-orb', 'Rainbow Fog', 'B'],
+    ['s:false-life', 's:shield', 'Iron Will', 'B'], ['s:poison-spray', 's:fog-cloud', 'Choking Mist', 'B'],
+    ['s:earthen-grasp', 's:water-whip', 'Mudslide Grip', 'B'], ['s:sleep', 's:hideous-laughter', 'Laughing Dreams', 'B']
   ];
   const pairKey = (a, b) => [a, b].sort().join('+');
   const LEG = {}; for (const [a, b, n, w] of LEGEND) LEG[pairKey(a, b)] = { n, w };
@@ -599,7 +635,7 @@ Bloodletting|B|blood blade|drain:1d6:necrotic|Rogue,Warlock,*
   const chip = t => `<span class="fuTag">${esc(t)}</span>`;
   function card(c, t, extra) {
     const u = c.fu.u[t.id] || 0, m = t.tier > 1 || t.spell || u >= MASTER;
-    return `<div class="fuCard${t.tier > 1 ? ' fuX' : ''}${t.legend ? ' fuL' : ''}" data-fuid="${esc(t.id)}"><div class="fuTop"><b>${t.tier > 1 ? '✨ ' : t.spell ? '🔮 ' : ''}${esc(t.n)}</b>${t.tier > 1 ? ` <span class="tag">tier ${t.tier}</span>` : ''}<span class="fuU muted">${t.tier > 1 ? '' : m ? '★ mastered' : u + '/' + MASTER + ' uses'}</span></div>
+    return `<div class="fuCard${t.tier > 1 ? ' fuX' : ''}${t.legend ? ' fuL' : ''}" data-fuid="${esc(t.id)}"><div class="fuTop"><b>${t.tier > 1 ? '✨ ' : t.spell ? '🔮 ' : ''}${esc(t.n)}</b>${t.tier > 1 ? ` <span class="tag">tier ${t.tier}</span>` : ''}<span class="fuU muted">${t.tier > 1 ? '' : m ? '★ mastered' : u + '/' + MASTER + ' uses'}</span></div>${!m ? `<div class="fuMb" role="progressbar" aria-valuenow="${u}" aria-valuemin="0" aria-valuemax="${MASTER}" aria-label="Uses toward mastery"><i style="width:${Math.round(100 * u / MASTER)}%"></i></div>` : ''}
       <div class="fuE">${esc(effText(t, c))}</div><div class="fuTags">${t.tags.map(chip).join('')}${t.from ? `<span class="muted fuFrom">from ${esc(t.from.map(id => (get(c, id) || { n: id }).n).join(' + '))}</span>` : ''}</div>${extra || ''}</div>`;
   }
   function html() {
@@ -620,6 +656,7 @@ Bloodletting|B|blood blade|drain:1d6:necrotic|Rogue,Warlock,*
     const eqHTML = F.eq.map(id => get(c, id)).filter(Boolean).map(t => card(c, t, `<button class="chip" data-fu="un" data-v="${esc(t.id)}">Take out</button>`)).join('') || '<p class="muted">Nothing slotted.</p>';
     return `<h3 style="margin:0 0 2px">✨ Techniques: ${esc(c.name)}</h3>
       <p class="muted fuSm" style="margin:0 0 8px">Slotted techniques are used in fights, each once a fight. Use one ${MASTER} times to master it; two mastered techniques that share a tag can be fused. A fused technique takes two slots.</p>
+      <details class="skhint fuSm" style="margin:0 0 8px"><summary><b>💡 How to master techniques faster</b></summary><ul><li>Only slotted techniques get used in fights, so slot the ones you are still learning and swap mastered ones out.</li><li>A slotted technique is used at most once a fight, so many short fights master them as fast as long ones.</li><li>Two mastered techniques that share a tag can be fused; the preview shows ✨ ??? until you have mastered both.</li><li>Fusing two fused techniques away from a shrine uses a ${g.world === 'P' ? 'Harmony pill' : 'Fusion catalyst'}, which you can craft.</li></ul></details>
       ${fresh.length ? `<div class="card fuNew">New: ${fresh.map(t => '<b>' + esc(t.n) + '</b>').join(', ')}</div>` : ''}
       ${UI.msg ? `<div class="card fuNew">${UI.msg}</div>` : ''}
       <h4 class="fuH">Slotted <span class="muted">${used(c)} of ${cap} slots</span></h4>${eqHTML}
@@ -705,7 +742,7 @@ Bloodletting|B|blood blade|drain:1d6:necrotic|Rogue,Warlock,*
 
   const css = document.createElement('style');
   css.textContent = `.fuSm{font-size:12.5px}.fuH{margin:12px 0 4px}.fuCard{border:1px solid var(--line,#2c3a40);border-radius:10px;padding:8px 10px;margin:6px 0;background:rgba(255,255,255,.02)}
-  .fuCard.fuX{border-color:#c9a2ff;box-shadow:0 0 0 1px rgba(201,162,255,.25) inset}.fuCard.fuL{border-color:#f4c76a}.fuTop{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.fuU{margin-left:auto;font-size:12px}
+  .fuCard.fuX{border-color:#c9a2ff;box-shadow:0 0 0 1px rgba(201,162,255,.25) inset}.fuCard.fuL{border-color:#f4c76a}.fuTop{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.fuU{margin-left:auto;font-size:12px}.fuMb{height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 2px}.fuMb i{display:block;height:100%;background:#c9a2ff}
   .fuE{font-size:13px;margin:3px 0}.fuTags{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.fuTag{font-size:11px;padding:1px 7px;border-radius:9px;background:rgba(90,150,210,.16);border:1px solid rgba(90,150,210,.35)}
   .fuFrom{font-size:11.5px}.fuCard .chip{margin-top:6px}.fuPick{display:flex;gap:6px;align-items:center}.fuPick select{flex:1;min-width:0}.fuPlus{font-weight:700}.fuPrev{margin:6px 0}.fuNew{border-color:#c9a2ff}
   .fuStage{position:relative;height:74px;margin:8px 0;overflow:hidden}.fuMini{position:absolute;top:22px;padding:6px 10px;border-radius:9px;border:1px solid #9fd3ff;background:#13232b;color:#eaf6ff;font-size:13px;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}

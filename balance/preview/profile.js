@@ -132,6 +132,19 @@
     if (g.type === 'god') return !g.owner || g.owner === u;
     return g.owner === u || (g.chars || []).some(c => c.ctrl === u) || !!(g.dm && g.dm.uid === u);
   }
+  /* Claude Duet, 2026-12-22 (content round 2): named sets for achievements (the Long Road and Broken Seasons monsters,
+     Trophy Craft and Item Fusions recipes, the hunting quests). Names are matched without case or punctuation. */
+  const nq = x => String(x || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const SETS = {
+    roadT: ['Wire Wraith', 'Tollgate Sentry', 'Smog Hulk', 'Chrome Jackal Packlord', 'Billboard Siren', 'Furnace Crawler', 'Satellite Wreck Wyrm', 'Grid Leviathan'],
+    roadP: ['Moss-Tail Fox Spirit', 'Bamboo Viper Brood', 'Lotus Pond Toad', 'Ironfeather Hawk', 'Paper Lantern General', 'Thunder-Hoof Ox King', 'Nine-Coil River Serpent', 'Cloud-Swallowing Whale'],
+    seasT: ['Scrap Pigeon Flock', 'Riot Shield Husk', 'Cathedral Pipe Wraith', 'Rust Mammoth', 'Highway Juggernaut', 'Archive Lich'],
+    seasP: ['Paper Kite Imp', 'Stone Lion Guardian', 'Ink-Wash Tiger', 'Hundred-Arm Mountain Ape', 'Thousand-Year Banyan Spirit', 'Eclipse Firebird'],
+    trophy: ['Dial-tone charm', 'Toll-punch knuckles', 'Smog-lung rebreather', 'Grille-jaw gauntlet', 'Slogan visor', 'Crucible-heart hammer', 'Solar-wing glider', 'Substation-heart core', 'Moss fox-tail brush', 'Green-venom needles', 'Toad-pearl charm', 'Knife-plume fan', 'Funeral-lantern staff', 'Thunder-horn warhorn', 'Ninth-coil scale armor', 'Drifting-mountain moss cloak', 'Tin-beak sling', 'Riot-shield buckler', 'Organ-pipe flute', 'Tusk-cap maul', 'Juggernaut wheel shield', 'Backup-drive circlet', 'Kite-face mask', 'Stone-pearl amulet', 'Ink-stone brush', 'Bell-stone gauntlets', 'Heartwood staff', 'Black-sun ash pill'],
+    ifuse: ['Shock flail', 'Riot hubcap shield', 'Flamer glaive', 'Fire-and-smoke grenade', 'Camp sentry drone', 'Geiger goggles', 'Tire-scale armor', 'Grapple drone', 'Meteor rope dart', 'Peach-wood fan sword', 'Talisman ink bomb', 'Whistling storm repeater', 'Wok-and-cleaver set', 'Banner of the calm sect', 'Flame-crow chain whip', "Pilgrim's lantern compass", 'Lead-lined poncho', 'Flashlight helmet', 'Static grapple', 'Patch drone', 'Calm-mind meditation mat', 'Lucky cat compass', 'Lantern raft', 'Door-ward bell']
+  };
+  const SETN = Object.fromEntries(Object.entries(SETS).map(([k, L]) => [k, new Set(L.map(nq))]));
+  const HUNTQ = new Set(["The Toll Road Home", "Smoke Over the Refinery", "Don't Look at the Billboard", "Slag Road", "The Wyrm in the Dish", "Lights Out, City Wide", "Foxfire on the Shrine Road", "The Toad Who Ate the Ferryman", "The General's Last Muster", "Thunder on the Steppe", "Where the River Bends Nine Times", "The Drifting Mountain Is Sinking", "Pigeons Over the Overpass", "The Riot That Never Ended", "The Organ Plays at Midnight", "Tracks in the Snow", "Stop the Truck", "The Library Remembers", "The Kite Thief", "The Lion Wakes", "The Tiger Left the Painting", "The Ape on the Pagoda", "The Village in the Tree", "Under a Black Sun"].map(nq));
   const isDead = c => (c.conds || []).some(x => /^dead$/i.test(String(x)));
   function summarize(g, u, idx) {
     const god = g.type === 'god', k = kindOf(g), ev = (g.stats && g.stats.ev) || [];
@@ -150,8 +163,13 @@
       hach: god ? by('ach').length : team.reduce((x, c) => x + (c.ach || []).length, 0),
       crafted: team.reduce((x, c) => x + Object.values((c.craft && c.craft.made) || {}).reduce((a, b) => a + (+b || 0), 0), 0),
       clv: team.reduce((x, c) => Math.max(x, +(c.craft && c.craft.lv) || 0), 0),
+      qfine: team.reduce((x, c) => { const q = (c.craft && c.craft.qual) || {}; return x + (+q.Fine || 0) + (+q.Masterwork || 0) + (+q.Exquisite || 0); }, 0), // Claude Duet, 2026-12-22: Fine or better made
+      qmw: team.reduce((x, c) => { const q = (c.craft && c.craft.qual) || {}; return x + (+q.Masterwork || 0) + (+q.Exquisite || 0); }, 0),
+      qex: team.reduce((x, c) => x + (+((c.craft && c.craft.qual) || {}).Exquisite || 0), 0),
       maps: Object.keys((g.explore && g.explore.maps) || {}).length, seen: Object.keys((g.explore && g.explore.seen) || {}).length,
       floor: modeOf(g) === 'DIVE' ? (+(g.dive && g.dive.floor) || 1) : 0,
+      qdone: (Array.isArray(g.quests) ? g.quests : []).filter(q => q && q.state === 'done').length, // Claude Duet, 2026-12-22 (content round 2): quests finished
+      qhunt: (Array.isArray(g.quests) ? g.quests : []).filter(q => q && q.state === 'done' && (/Hunts on the Long Road/i.test(q.chapter || '') || HUNTQ.has(nq(q.title)))).length,
       lv: (heroes.length ? heroes : team).reduce((x, c) => Math.max(x, +c.level || 0), 0),
       heroes: heroes.map(c => ({ n: String(c.name || '').slice(0, 40), race: c.race || '', cls: c.cls || '', sub: c.sub || '', lv: +c.level || 1, dead: isDead(c), ach: (c.ach || []).slice(0, 30).map(a => String(a).slice(0, 60)), px: c.px || null, ret: !!c.retired, sc: (c.scars || []).slice(0, 3), sk: (c.skills || []).slice(0, 2) }))
     };
@@ -163,7 +181,7 @@
     });
     return r;
   }
-  const MAXK = ['seen', 'cr', 'gods', 'star', 'fb', 'fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'clv', 'maps', 'floor', 'lv', 'turns', 'parties', 'fallen', 'majors', 'rulings', 'powers', 'tpk', 'deals'];
+  const MAXK = ['qdone', 'qhunt', 'qfine', 'qmw', 'qex', 'seen', 'cr', 'gods', 'star', 'fb', 'fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'clv', 'maps', 'floor', 'lv', 'turns', 'parties', 'fallen', 'majors', 'rulings', 'powers', 'tpk', 'deals'];
   function merge(old, nu) {
     if (!old) return nu;
     const r = Object.assign({}, old, nu);
@@ -217,7 +235,7 @@
   /* ---------- totals over every run ---------- */
   function totals(p) {
     const R = Object.values(p.runs || {}), T = { runs: R.length, kind: {}, world: {}, wm: {}, floorW: { T: 0, P: 0 }, lvW: { T: 0, P: 0 }, lvM: {}, worlds: 0 };
-    for (const k of ['fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'maps', 'majors', 'rulings', 'powers', 'tpk', 'deals', 'turns']) T[k] = R.reduce((x, r) => x + (+r[k] || 0), 0);
+    for (const k of ['fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'maps', 'majors', 'rulings', 'powers', 'tpk', 'deals', 'turns', 'qdone', 'qhunt', 'qfine', 'qmw', 'qex']) T[k] = R.reduce((x, r) => x + (+r[k] || 0), 0);
     T.lv = R.reduce((x, r) => Math.max(x, +r.lv || 0), 0); T.clv = R.reduce((x, r) => Math.max(x, +r.clv || 0), 0);
     T.godDone = R.filter(r => r.k === 'god' && r.done).length; T.heroDead = R.reduce((x, r) => x + (r.heroes || []).filter(h => h.dead).length, 0);
     for (const r of R) {
@@ -234,6 +252,10 @@
     }
     { const cx = codexAll(p); T.kinds_slain = Object.keys(cx.mon).length; T.recipes = Object.keys(cx.rec).length; }
     T.combos = Object.keys(T.wm).length; T.kinds = Object.keys(T.kind).length;
+    { const cx = codexAll(p), mons = new Set(Object.entries(cx.mon).map(([k, v]) => nq((v && v.n) || k))), made = new Set(Object.entries(cx.rec).filter(([, v]) => (+(v && v.made) || 0) > 0).map(([k, v]) => nq((v && v.n) || k)));
+      const cnt = (S, have) => [...S].filter(n => have.has(n)).length; // Claude Duet, 2026-12-22 (content round 2)
+      T.roadT = cnt(SETN.roadT, mons); T.roadP = cnt(SETN.roadP, mons); T.seasT = cnt(SETN.seasT, mons); T.seasP = cnt(SETN.seasP, mons);
+      T.trophy = cnt(SETN.trophy, made); T.ifuse = cnt(SETN.ifuse, made); }
     { const F = Object.values(p.fu || {}); T.fus = F.length; T.fusS = F.filter(e => e && e.spell).length; T.fusL = new Set(F.filter(e => e && e.legend).map(e => e.n)).size; T.fusT = F.reduce((x, e) => Math.max(x, +(e && e.tier) || 0), 0); } // Claude Duet, 2026-12-22: fusion achievements
     T.tut = !!p.tut; T.avatar = !!p.av;
     return T;
@@ -332,6 +354,10 @@
     ['craft10', '🔨', 'Apprentice of the Bench', 'Craft 10 items.', 'Loot and crafting', T => [Math.min(T.crafted, 10), 10]],
     ['craft150', '🏭', 'Forge-Born', 'Craft 150 items.', 'Loot and crafting', T => [Math.min(T.crafted, 150), 150]],
     ['craft500', '♨️', 'Thousand Hammers', 'Craft 500 items.', 'Loot and crafting', T => [Math.min(T.crafted, 500), 500]],
+    ['qfine1', '⭐', 'Fine Work', 'Craft a Fine item (beat the DC by 5).', 'Loot and crafting', T => [Math.min(T.qfine || 0, 1), 1]],
+    ['qmw1', '✨', "Maker's Mark", 'Craft a Masterwork item (crafting level 8).', 'Loot and crafting', T => [Math.min(T.qmw || 0, 1), 1]],
+    ['qmw10', '🏅', 'Workshop Pride', 'Craft 10 Masterwork or Exquisite items.', 'Loot and crafting', T => [Math.min(T.qmw || 0, 10), 10]],
+    ['qex1', '💎', 'Exquisite', 'Craft an Exquisite item (crafting level 14).', 'Loot and crafting', T => [Math.min(T.qex || 0, 1), 1]],
     ['clv10', '🧰', 'Journeyman Crafter', 'Raise a hero\'s crafting to level 10.', 'Loot and crafting', T => [Math.min(T.clv, 10), 10]],
     ['clv20', '💎', 'Grandmaster of the Bench', 'Raise a hero\'s crafting to level 20.', 'Loot and crafting', T => [Math.min(T.clv, 20), 20]],
     ['map10', '📍', 'Atlas of the Lost', 'Hold 10 hidden maps.', 'Loot and crafting', T => [Math.min(T.maps, 10), 10]],
@@ -354,7 +380,22 @@
     ['tpk1', '🥀', 'Grim Harvest', 'See a whole party fall in one of your worlds.', 'God mode', T => [Math.min(T.tpk, 1), 1]],
     ['deals10', '🤝', 'Broker of Fates', 'See 10 contracts finished in your worlds.', 'God mode', T => [Math.min(T.deals, 10), 10]],
     ['runs50', '♾️', 'Lifer', 'Play 50 runs.', 'Dedication', T => [Math.min(T.runs, 50), 50]],
-    ['runs100', '🌞', 'Eternal Return', 'Play 100 runs.', 'Dedication', T => [Math.min(T.runs, 100), 100]]
+    ['runs100', '🌞', 'Eternal Return', 'Play 100 runs.', 'Dedication', T => [Math.min(T.runs, 100), 100]],
+    /* Claude Duet, 2026-12-22 (content round 2): hunts, trophies, item fusions and quests */
+    ['roadT8', '🛣️', 'Warden of the Long Road', 'Slay all 8 Long Road monsters of the Machine Age.', 'Hunts and trophies', T => [Math.min(T.roadT, 8), 8]],
+    ['roadP8', '🏮', 'Walker of the Long Road', 'Slay all 8 Long Road monsters of the Primal Age.', 'Hunts and trophies', T => [Math.min(T.roadP, 8), 8]],
+    ['road16', '🗺️', 'Every Beast of the Road', 'Slay all 16 Long Road monsters, in both ages.', 'Hunts and trophies', T => [Math.min(T.roadT + T.roadP, 16), 16]],
+    ['seasT6', '🍂', 'Season Breaker', 'Slay all 6 Broken Seasons monsters of the Machine Age.', 'Hunts and trophies', T => [Math.min(T.seasT, 6), 6]],
+    ['seasP6', '🌸', 'Keeper of the Seasons', 'Slay all 6 Broken Seasons monsters of the Primal Age.', 'Hunts and trophies', T => [Math.min(T.seasP, 6), 6]],
+    ['trophy1', '🏺', 'First Trophy', 'Make a piece of Trophy Craft gear.', 'Hunts and trophies', T => [Math.min(T.trophy, 1), 1]],
+    ['trophy10', '🗿', 'Trophy Hall', 'Make 10 different pieces of Trophy Craft gear.', 'Hunts and trophies', T => [Math.min(T.trophy, 10), 10]],
+    ['ifuse1', '🔗', 'Better Together', 'Make an Item Fusion.', 'Hunts and trophies', T => [Math.min(T.ifuse, 1), 1]],
+    ['ifuse8', '⛓️', 'Master Joiner', 'Make 8 different Item Fusions.', 'Hunts and trophies', T => [Math.min(T.ifuse, 8), 8]],
+    ['q1', '📌', 'Job Done', 'Finish a quest.', 'Hunts and trophies', T => [Math.min(T.qdone, 1), 1]],
+    ['q10', '🧾', 'Fixer', 'Finish 10 quests.', 'Hunts and trophies', T => [Math.min(T.qdone, 10), 10]],
+    ['q30', '📋', 'Name on Every Board', 'Finish 30 quests.', 'Hunts and trophies', T => [Math.min(T.qdone, 30), 30]],
+    ['qh1', '🎯', 'Hunter for Hire', 'Finish a hunting quest.', 'Hunts and trophies', T => [Math.min(T.qhunt, 1), 1]],
+    ['qh6', '🪓', 'Bounty Legend', 'Finish 6 hunting quests.', 'Hunts and trophies', T => [Math.min(T.qhunt, 6), 6]]
   ];
   const ACHBY = Object.fromEntries(ACH.map(a => [a[0], a]));
   /* collectibles (Jonathan, 2026-12-18: "some achievements unlock different backgrounds based on what you've explored or
@@ -442,6 +483,24 @@
     ['ncGrave', 'nc', 'Grave Ash', 'grave', 'tpk1'],
     ['ncBroker', 'nc', 'Broker Jade', 'broker', 'deals10'],
     ['ncLifer', 'nc', 'Lifer Crimson', 'lifer', 'runs50'],
+    /* Claude Duet, 2026-12-22 (content round 2) */
+    ['bgRing', 'bg', 'The Ring Above the Rift Fields', 'MG-032', 'roadT8'],
+    ['bgSwords', 'bg', 'The Valley of Ten Thousand Swords', 'PG-158', 'roadP8'],
+    ['bgVault', 'bg', 'The Sunken Vault', 'PG-157', 'road16'],
+    ['bgNull', 'bg', 'The Null Citadel', 'MG-229', 'seasT6'],
+    ['bgFox', 'bg', 'The Fox Spirit\'s Pavilion', 'PG-154', 'seasP6'],
+    ['frTrophy', 'fr', 'Trophy Gold', 'trophy', 'trophy10'],
+    ['frChain', 'fr', 'Chainlink', 'chain', 'ifuse8'],
+    ['frBoard', 'fr', 'Notice Board', 'board', 'q30'],
+    ['frBounty', 'fr', 'Bounty', 'bounty', 'qh6'],
+    ['ncBone2', 'nc', 'Trophy Ivory', 'ivory', 'trophy1'],
+    ['ncSolder', 'nc', 'Solder Silver', 'solder', 'ifuse1'],
+    ['ncPaper', 'nc', 'Job Paper', 'paper', 'q1'],
+    ['ncFixer', 'nc', 'Fixer Teal', 'fixer', 'q10'],
+    ['ncHunt', 'nc', 'Hunter Red', 'huntred', 'qh1'],
+    ['ncMark', 'nc', "Maker's Blue", 'makerblue', 'qmw1'],
+    ['ncGem', 'nc', 'Exquisite Violet', 'gemviolet', 'qex1'],
+    ['frStars', 'fr', 'Three Stars', 'stars', 'qmw10'],
   ];
   const KINDN = { bg: 'background', fr: 'frame', nc: 'name colour' };
   const REWBY = Object.fromEntries(REW.map(r => [r[0], r])), REWOF = Object.fromEntries(REW.filter(r => r[4]).map(r => [r[4], r]));
@@ -789,6 +848,14 @@
 .pfn-weaver{color:#c084fc}.pfn-starloom{background:linear-gradient(90deg,#818cf8,#e0e7ff,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pfn-oldgold{color:#ca8a04}.pfn-throne{color:#a855f7;text-shadow:0 0 6px rgba(168,85,247,.55)}.pfn-wrathmercy{background:linear-gradient(90deg,#ef4444,#f8fafc,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pfn-sepia{color:#d6b98c}.pfn-grave{color:#a8a29e}.pfn-broker{color:#34d399}.pfn-lifer{color:#f43f5e}
+.pff-trophy{background:linear-gradient(160deg,#78350f,#fbbf24 35%,#fef3c7 50%,#b45309 70%,#78350f);box-shadow:0 0 10px rgba(251,191,36,.5)}
+.pff-chain{background:repeating-linear-gradient(90deg,#9ca3af 0 6px,#374151 6px 8px,#d1d5db 8px 14px,#374151 14px 16px)}
+.pff-board{background:repeating-linear-gradient(0deg,#a16207 0 7px,#78350f 7px 8px);box-shadow:inset 0 0 0 2px #fef3c7}
+.pff-bounty{background:radial-gradient(circle,#fef2f2 0 18%,#dc2626 20% 34%,#fef2f2 36% 50%,#dc2626 52%);box-shadow:0 0 10px rgba(220,38,38,.5)}
+.pfn-ivory{color:#f5f0dc;text-shadow:0 0 4px rgba(120,113,108,.8)}.pfn-solder{background:linear-gradient(90deg,#cbd5e1,#64748b,#f8fafc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pfn-paper{color:#d6c7a1}.pfn-fixer{color:#14b8a6}.pfn-huntred{color:#dc2626;text-shadow:0 0 5px rgba(220,38,38,.5)}
+.pfn-makerblue{color:#3b82f6;text-shadow:0 0 5px rgba(59,130,246,.45)}.pfn-gemviolet{color:#a855f7;text-shadow:0 0 6px rgba(168,85,247,.6)}
+.pff-stars{background:conic-gradient(from 0deg,#22c55e,#3b82f6,#a855f7,#22c55e);box-shadow:0 0 10px rgba(168,85,247,.5)}
 .pfsw{display:block;font-size:1.05em;padding:10px 4px;background:#0b1020;border-radius:6px;text-align:center;color:#f8fafc}
 .pftop{margin-left:auto;padding:2px 6px!important;min-height:36px;display:inline-flex;align-items:center}.pftop .pffr{padding:2px;border-radius:7px;display:inline-flex}.pftop .pfav{width:22px;height:33px}.pftopi{font-size:20px}
 #pfSheet,#pfSheetGone{position:fixed;inset:0;z-index:9000;background:var(--bg,#0b1020);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease}#pfSheet.pfin{transform:none}
