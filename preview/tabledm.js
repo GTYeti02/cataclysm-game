@@ -2319,10 +2319,20 @@ function words(s, n) {
   function wieldQ(c) {
     const w = String((c && c.wield) || '').replace(/\s*\(.*$/, '');
     if (!w || /wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) return { atk: 0, dmg: 0 };
-    const plus = +((w.match(/\+(\d)\b/) || [])[1] || 0);
-    return { atk: plus + (/^fine\b/i.test(w) ? 1 : 0), dmg: plus };
+    /* Claude Duet, 2026-12-23 (class balance, for Grok): the item's own text in brackets counts too. Before, a fused or loaded
+       weapon's "plus 2d6 fire, +2 to attack and damage" did nothing in a fight without the AI, so weapon and ammunition fusions
+       (Jonathan: "fuse weapons and ammunition together to get better damage output or more elemental") only changed the name.
+       The extra element dice are capped by rarity, so a big grid can't stack them past what a magic weapon gives: 1d6 for
+       uncommon or less, 2d6 rare (Flame Tongue), 3d6 very rare, 4d6 legendary. */
+    const nt = (String((c && c.wield) || '').match(/\((.*)$/) || [])[1] || '';
+    const plus = Math.max(+((w.match(/\+(\d)\b/) || [])[1] || 0), +((nt.match(/\+(\d) to attack and damage/) || [])[1] || 0));
+    const cap = /legendary|artifact/i.test(nt) ? 14 : /very rare/i.test(nt) ? 10.5 : /\brare\b/i.test(nt) ? 7 : /uncommon/i.test(nt) ? 3.5 : 7;
+    const ds = [...String((nt.match(/\bplus ([^;]*)/i) || [])[1] || '').matchAll(/(\d+)d(\d+)\s+(?:acid|cold|fire|force|lightning|necrotic|poison|psychic|radiant|thunder)\b/gi)].map(m => ({ n: +m[1], f: +m[2] })).sort((a, b) => b.n * (b.f + 1) - a.n * (a.f + 1));
+    let left = cap, extra = '';
+    for (const d of ds) { let n = d.n; while (n > 0 && n * (d.f + 1) / 2 > left) n--; if (n > 0) { extra += '+' + n + 'd' + d.f; left -= n * (d.f + 1) / 2; } }
+    return { atk: plus + (/^fine\b/i.test(w) ? 1 : 0), dmg: plus, extra };
   }
-  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c), du = (((c && c.rc) || {}).style === 'Dueling' && !/wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) ? 2 : 0, b = q.dmg + du; return b ? e + sg(b) : e; } // Claude Duet, 2026-12-16: Dueling style +2 damage
+  function strikeExpr(c) { const e = strikeExpr0(c), q = wieldQ(c), du = (((c && c.rc) || {}).style === 'Dueling' && !/wizard|sorcerer|cleric|druid|warlock|bard/i.test(String((c && c.cls) || ''))) ? 2 : 0, b = q.dmg + du; return (b ? e + sg(b) : e) + (q.extra || ''); } // Claude Duet, 2026-12-16: Dueling style +2 damage; 2026-12-23: plus the wielded item's element dice (wieldQ)
   /* end Claude Duet (crafting everything) */
   function strikeExpr0(c) {
     c = c || {};
@@ -2912,6 +2922,10 @@ function words(s, n) {
     function slotMax(c) {
       const lv = lvOf(c);
       if (isK(c, /warlock/i)) return lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 2 ? 2 : 1; // Pact Magic
+      /* Claude Duet, 2026-12-23 (class balance, for Grok): Font of Magic. A Sorcerer of 2nd level and up has sorcery points equal
+         to their level and turns them into spell slots (2 points a 1st-level slot, 3 a 2nd), so about one more slot for every
+         two levels. Before, a Sorcerer played exactly like a Wizard with Charisma and won the fewest runs of any class (65%). */
+      if (isK(c, /sorcerer/i)) return (lv >= 5 ? lv + 4 : lv >= 3 ? lv + 3 : lv + 1) + (lv >= 2 ? Math.floor(lv / 2) : 0);
       if (isK(c, /wizard|sorcerer|cleric|druid|bard/i)) return lv >= 5 ? lv + 4 : lv >= 3 ? lv + 3 : lv + 1; // Grok (Builder), 2026-12-19: full casters gain two 2nd-level slots at 3rd level and a third at 4th (5e 2014: 6 slots at 3rd, 7 at 4th)
       // Grok, 2026-12-12 (class powers): half casters, total slots by level (PHB Paladin table; the Artificer rounds up, so it has 2 at 1st).
       const HALF = [0, 0, 2, 3, 3, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15];
@@ -2949,6 +2963,10 @@ function words(s, n) {
       const lv0 = lvOf(c), hiOK = useCount(c, 'big') < Math.min(6, lv0 - 3);
       const lv = lv0 >= 5 && !hiOK ? 4 : lv0;
       if (isK(c, /wizard|sorcerer/i)) {
+        /* Claude Duet, 2026-12-23 (class balance, for Grok): at 11th level a Wizard or Sorcerer has one 6th-level slot (PHB table).
+           Spent once a rest: Chain Lightning (10d8 to up to four foes, Dexterity save for half) or, on a lone foe, Disintegrate
+           (10d6 + 40). Before, their best was still Fireball, and both classes won about 60% of runs at 11th against 90%+ for others. */
+        if (lv0 >= 11 && useCount(c, 'six') < 1 && slotsLeft(c) >= 2) return living >= 2 ? { name: 'Chain Lightning', dice: '10d8', area: 'dex', big: 1, six: 1 } : { name: 'Disintegrate', dice: '10d6+40', big: 1, six: 1 };
         if (lv >= 5 && living >= 2) return { name: 'Fireball', dice: (lv >= 9 ? 10 : lv >= 7 ? 9 : 8) + 'd6', area: 'dex', big: 1 };
         // Grok, 2026-12-12 (class powers): Scorching Ray is three rays at 2nd level, one more for each slot level above (PHB).
         if (lv >= 3) return { name: 'Scorching Ray', dice: '2d6', rays: lv >= 9 ? 6 : lv >= 7 ? 5 : lv >= 5 ? 4 : 3, big: lv >= 5 ? 1 : 0 };
@@ -4174,6 +4192,16 @@ function words(s, n) {
           lines.push(n + ' casts Healing Word on themself and regains ' + (now - c.hp) + ' hit points (' + now + '/' + c.max + ').');
           c.hp = now;
         }
+        /* Claude Duet, 2026-12-23 (class balance, for Grok): Second Wind is a bonus action too. A Fighter at half hit points or
+           less uses it (1d10 + level, once a fight, the same use Help the wounded spends) and still attacks. */
+        if (isK(c, /fighter/i) && c.hp > 0 && c.max && c.hp <= c.max / 2 && !(foe.wind || {})[n]) {
+          (foe.wind || (foe.wind = {}))[n] = true;
+          const sw = await dice(tools, '1d10+' + lv, n + ' Second Wind');
+          const now = Math.min(c.max, c.hp + Math.max(1, sw.total));
+          changes.push({ who: n, hp: now - c.hp });
+          lines.push(n + ' catches a Second Wind and regains ' + (now - c.hp) + ' hit points (' + now + '/' + c.max + ').');
+          c.hp = now;
+        }
         if (isK(c, /gorger/i) && (st.essence || {})[n] > 0 && c.hp < c.max / 2) {
           const r = await dice(tools, '1d10' + sg(mod(s.con)), n + ' Gorge');
           const now = Math.min(c.max, c.hp + Math.max(1, r.total));
@@ -4223,7 +4251,7 @@ function words(s, n) {
         // Claude (helper), 2026-12-12 (balance): a levelled spell once a round (was once a fight), keeping a slot in reserve.
         const sp = !rnd[n + ':spell'] && canCast(c) && bigSpell(c, living().length);
         if (sp && sp.area) {
-          rnd[n + ':spell'] = true; spendSlot(c); useOne(c, 'big');
+          rnd[n + ':spell'] = true; spendSlot(c); useOne(c, 'big'); if (sp.six) useOne(c, 'six');
           for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
           if (sp.area === 'aura') { fx[n + ':aura'] = sp.dice; lines.push(n + ' calls down Spirit Guardians: spirits whirl around the party and tear at every foe.'); }
           else {
@@ -4265,7 +4293,13 @@ function words(s, n) {
           lines.push(n + ' uses Action Surge and attacks again.');
           await extra('Action Surge', strikeCount(c));
         }
-        if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv) {
+        /* Claude Duet, 2026-12-23 (class balance, for Grok): Patient Defense. A Monk at half hit points or less spends the ki on
+           the Dodge instead of Flurry of Blows: foes attack them with disadvantage until their next turn. Monks had the most
+           deaths of the regular classes in the replay (8, 4 of them at 8th level). */
+        if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv && c.max && c.hp <= c.max / 2) {
+          useOne(c, 'ki'); (rnd.patient || (rnd.patient = {}))[n] = true;
+          lines.push(n + ' spends 1 ki on Patient Defense and gets hard to hit.');
+        } else if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv) {
           useOne(c, 'ki');
           lines.push(n + ' spends 1 ki on Flurry of Blows.');
           await extra('Flurry of Blows', 1);
@@ -4300,7 +4334,7 @@ function words(s, n) {
           // Claude, 2026-12-12 (class powers): a caster's first hit in a fight can be a levelled spell instead of the cantrip.
           const sp1 = c && !r.power && !rnd[c.name + ':spell'] && canCast(c) && bigSpell(c, pack.filter(m => m.hp > 0).length);
           const useSp = sp1 && !sp1.area ? sp1 : null;
-          if (useSp) { rnd[c.name + ':spell'] = true; spendSlot(c); if (useSp.big) useOne(c, 'big'); if (useSp.conc) fx[c.name + ':conc'] = { name: useSp.name, dice: useSp.dice, save: useSp.conc }; }
+          if (useSp) { rnd[c.name + ':spell'] = true; spendSlot(c); if (useSp.big) useOne(c, 'big'); if (useSp.six) useOne(c, 'six'); if (useSp.conc) fx[c.name + ':conc'] = { name: useSp.name, dice: useSp.dice, save: useSp.conc }; }
           const beastLv = c && fx[c.name + ':beast'] > 0 ? lvOf(c) : 0; // Grok, 2026-12-12: a Druid in beast form bites
           const spellName = useSp ? useSp.name : cantripOf(c);
           /* Grok (Builder), 2026-12-20: saving-throw and auto-hit spells cannot score critical hits in 5e 2014. */
@@ -4318,8 +4352,24 @@ function words(s, n) {
             bonus += sm.total; bonusTxt += ', with ' + sm.total + ' from Divine Smite'; fx[c.name + ':smite'] = true; hu[c.name + ':smite'] = (hu[c.name + ':smite'] || 0) + 1;
           }
           if (c && /ranger/i.test(c.cls) && lvC >= 2) {
+            /* Claude Duet, 2026-12-23 (class balance, for Grok): Hunter's Mark lasts an hour and moves to a new quarry, like Hex,
+               so once cast it carries into the next fights until a rest. Before, it cost a use every fight and ran out by the third. */
+            if (!fx[c.name + ':mark'] && (hu[c.name + ':mark'] || 0) > 0) fx[c.name + ':mark'] = true;
             if (!fx[c.name + ':mark'] && (hu[c.name + ':mark'] || 0) < (lvC >= 5 ? 4 : lvC >= 3 ? 3 : 2)) { fx[c.name + ':mark'] = true; hu[c.name + ':mark'] = (hu[c.name + ':mark'] || 0) + 1; }
             if (fx[c.name + ':mark']) { const hm = await dice(tools, (r.crit ? '2d6' : '1d6'), r.who + " Hunter's Mark"); bonus += hm.total; bonusTxt += ', with ' + hm.total + " from Hunter's Mark"; }
+            /* Claude Duet, 2026-12-23 (class balance, for Grok): the ranger subclasses' damage, once a turn on a weapon hit, from the
+               books (01_martial.md, t_02_zwastes.md, p_02_zwastes.md). Wasteland Stalker: Know Your Prey, +1d8 (2d8 at 11th), Wisdom
+               modifier times a rest. Rift Hunter: Gatebreaker, +1d8 force (2d8 at 11th) in a Dungeon Dive, where every foe is from a
+               Rift. Way of the Apprentice (11th): Precision Shot, +10 when the roll would still hit at -5. */
+            const rs = String(c.sub || ''), rT = !useSp && !rnd[c.name + ':rsub'];
+            if (rT && lvC >= 3 && /wasteland stalker/i.test(rs) && (fx[c.name + ':prey'] || useCount(c, 'prey') < Math.max(1, mod((c.stats || {}).wis)))) {
+              if (!fx[c.name + ':prey']) { fx[c.name + ':prey'] = true; useOne(c, 'prey'); }
+              rnd[c.name + ':rsub'] = true; const kp = await dice(tools, (lvC >= 11 ? 2 : 1) * (r.crit ? 2 : 1) + 'd8', r.who + ' Know Your Prey'); bonus += kp.total; bonusTxt += ', with ' + kp.total + ' from Know Your Prey';
+            } else if (rT && lvC >= 3 && /rift hunter/i.test(rs) && /dive/i.test(String(mode || ''))) {
+              rnd[c.name + ':rsub'] = true; const gb = await dice(tools, (lvC >= 11 ? 2 : 1) * (r.crit ? 2 : 1) + 'd8', r.who + ' Gatebreaker'); bonus += gb.total; bonusTxt += ', with ' + gb.total + ' force from Gatebreaker';
+            } else if (rT && lvC >= 11 && /apprentice/i.test(rs) && !r.crit && r.total - 5 >= tgt.ac) {
+              rnd[c.name + ':rsub'] = true; bonus += 10; bonusTxt += ', with 10 from Precision Shot';
+            }
           }
           /* Claude, 2026-12-12 (class powers): Hex (Warlock, a pact slot, +1d6 on every hit this fight), Wrath's Indulgence
              (+2/+3/+4), Envy and Gluttony Indulgence (first hit each turn heals the Sin Die), Player Die (1 Mana, once a turn,
@@ -4424,6 +4474,7 @@ function words(s, n) {
             /* Claude, 2026-12-12 (class powers): the hero's AC with Mage Armor, Qi Body, Defense style, Enhanced Defense or a
                sin's Indulgence; Shield (a reaction and a slot: +5 AC against a blow that would land); Rage halves the blow;
                Uncanny Dodge (Rogue 5th+, a reaction) halves it. One reaction a round. */
+            if ((rnd.patient || {})[tgt.name]) { const a2 = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack (disadvantage: Patient Defense)'); if (a2.total < atk.total) atk.total = a2.total; } // Claude Duet, 2026-12-23
             const tac = heroAC(tgt, fx);
             let shielded = false;
             if (atk.total >= tac && atk.total < tac + 5 && isK(tgt, /wizard|sorcerer/i) && tgt.hp > 0 && !rnd[tgt.name + ':react'] && slotsLeft(tgt) >= 1) {
