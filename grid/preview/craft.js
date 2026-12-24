@@ -278,6 +278,10 @@
       if (exp) { k.known.push(r.name); xp += 2 * r.dc; }
       let fresh = false;
       if (inv) { fresh = remember(c, r); if (fresh) xp += r.dc; }
+      /* Claude Duet, 2026-12-24 (Firstforged mark): the first hero on this device to make a mix that isn't a reforge gets their name
+         on it, in the crafting line and the hero's journal of inventions */
+      let ff = '';
+      if (inv && !r.refine && r.sig) { try { const kk = 'gocFF:inv:' + (G() && G().world || 'T') + ':' + r.sig; ff = localStorage.getItem(kk) || ''; if (!ff) { localStorage.setItem(kk, c.name); ff = c.name + '*'; } } catch (e) {} if (ff && k.combos && k.combos[r.sig]) k.combos[r.sig].ff = ff.replace(/\*$/, ''); }
       up = addXP(c, xp);
       recipeEvent(c, r, inv ? (fresh ? 'invented' : 'made') : exp ? 'discovered' : 'made');
       line = inv
@@ -285,6 +289,7 @@
         : exp
         ? c.name + ' experiments at the table and it works: ' + r.name + '! A new recipe, learned for good (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.'
         : c.name + ' makes ' + (batch > 1 ? 'a batch of ' + batch + ' ' + (Q.tier ? Q.tier.toLowerCase() + ' ' : '') : (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '')) + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
+      if (ff && /\*$/.test(ff)) line += ' ✦ Firstforged: ' + c.name + ' is the first to make this mix.';
       if (Q.tier === 'Exquisite') line += ' 💎 Exquisite: ' + (Q.qk === 'weapon' ? '+2 to attack and damage.' : Q.qk === 'armor' ? '+2 to AC, and it fits like a glove.' : 'it heals or hurts 6 more.');
       else if (Q.tier) line += ' ' + (Q.tier === 'Masterwork' ? '✨ Masterwork: ' + (Q.qk === 'weapon' ? '+1 to attack and damage.' : Q.qk === 'armor' ? '+1 to AC, and it fits like a glove.' : 'it heals or hurts 4 more.') : '⭐ Fine work: ' + (Q.qk === 'weapon' ? '+1 to attack rolls.' : Q.qk === 'armor' ? 'fitted, so no Strength need and no Stealth disadvantage.' : 'it heals or hurts 2 more.'));
     } else {
