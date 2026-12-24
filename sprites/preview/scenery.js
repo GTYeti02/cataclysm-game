@@ -86,13 +86,13 @@
       + ridge(37, 122, 18, 6, L('#c9a77a', '#3a2c24'), .6) + ridge(41, 138, 10, 4, L('#a8865c', '#271d17'), .7)
       + (() => { let s = ''; for (let x = 8; x < VW; x += 46) s += rect(x, 96, 2, 42, L('#5b4b3e', '#120d0a')) + rect(x - 6, 96, 14, 2, L('#5b4b3e', '#120d0a')); return s + `<path d="M0 98 Q23 106 46 98 T92 98 T138 98 T184 98 T230 98" stroke="${L('#5b4b3e', '#120d0a')}" stroke-width="1" fill="none"/>`; })()
       + rect(0, 146, VW, 14, L('#7a5f43', '#140f0c')) + rect(0, 150, VW, 1, L('#e9d38a', '#584622')),
-    'T-depths': () => sky('sk', L('#4a5961', '#05080b'), L('#2d383d', '#0b1418'))
-      + (() => { let s = ''; const c = L('#6b7d86', '#14232b'), g = L('#89f0ff', '#2ee6ff');
+    'T-depths': () => sky('sk', L('#e3eaec', '#05080b'), L('#c9d4d8', '#0b1418'))
+      + (() => { let s = ''; const c = L('#a8b7be', '#14232b'), g = L('#3fb6c9', '#2ee6ff');
         for (let i = 0; i < 5; i++) { const w = 220 - i * 40, h = 150 - i * 26, x = (VW - w) / 2, y = 160 - h; s += `<path fill="none" stroke="${c}" stroke-width="${6 - i}" d="M${x} 160V${y + 20}Q${x} ${y} ${x + 20} ${y}H${x + w - 20}Q${x + w} ${y} ${x + w} ${y + 20}V160"/>`; s += `<rect class="tw" style="animation-delay:${i * .7}s" x="${x + 6}" y="${y + 28}" width="3" height="2" fill="${g}"/><rect class="tw" style="animation-delay:${i * .5 + .3}s" x="${x + w - 9}" y="${y + 28}" width="3" height="2" fill="${g}"/>`; }
-        for (let k = 0; k < 6; k++) s += `<path fill="none" stroke="${L('#3b4a52', '#0e1a20')}" stroke-width="1" d="M${20 + k * 40} 0Q${30 + k * 40} 24 ${16 + k * 40} 40"/>`;
-        return s; })() + rect(0, 150, VW, 10, L('#26323a', '#03070a')),
-    'T-cosmos': () => sky('sk', '#05060f', '#160a2a') + stars(51, 110, '#e8f1ff', VH)
-      + `<ellipse cx="170" cy="60" rx="70" ry="16" fill="none" stroke="#7c3aed" stroke-width="2" opacity=".5"/><circle cx="170" cy="60" r="18" fill="#1e1b4b"/><circle cx="170" cy="60" r="18" fill="none" stroke="#22d3ee" stroke-width="1.5" opacity=".8"/><ellipse class="dr" style="animation-duration:90s" cx="60" cy="110" rx="50" ry="10" fill="#be185d" opacity=".18"/>`,
+        for (let k = 0; k < 6; k++) s += `<path fill="none" stroke="${L('#b3c0c6', '#0e1a20')}" stroke-width="1" d="M${20 + k * 40} 0Q${30 + k * 40} 24 ${16 + k * 40} 40"/>`;
+        return s; })() + rect(0, 150, VW, 10, L('#9fadb3', '#03070a')),
+    'T-cosmos': () => sky('sk', L('#e8e6f6', '#05060f'), L('#d4cdee', '#160a2a')) + stars(51, 110, L('#a5a0d8', '#e8f1ff'), VH)
+      + `<ellipse cx="170" cy="60" rx="70" ry="16" fill="none" stroke="#7c3aed" stroke-width="2" opacity=".5"/><circle cx="170" cy="60" r="18" fill="${L('#b9b2e6', '#1e1b4b')}"/><circle cx="170" cy="60" r="18" fill="none" stroke="#22d3ee" stroke-width="1.5" opacity=".8"/><ellipse class="dr" style="animation-duration:90s" cx="60" cy="110" rx="50" ry="10" fill="#be185d" opacity=".18"/>`,
     'P-home': n => sky('sk', n ? '#0c1020' : L('#d9eef0', '#122236'), n ? '#26203a' : L('#fbe3c8', '#3a2b3f'))
       + (n ? stars(9, 60, '#fdf6e3') : '') + `<circle cx="178" cy="36" r="13" fill="${n ? '#f8f1d8' : L('#f97316', '#fca5a5')}" opacity="${n ? .95 : .55}"/>`
       + clouds(13, 5, L('#ffffff', '#3b3550'), 30, 70)
@@ -107,14 +107,14 @@
       + (() => { let s = ''; for (let i = 0; i < 5; i++) { const y = 108 + i * 8; s += ridge(40 + i, y, 4, 8, i % 2 ? L('#8fb46f', '#1c2b16') : L('#a7c785', '#22331b'), .3) + rect(0, y + 1, VW, 1, L('#c8e0ef', '#2a4a5c'), .6); } return s; })()
       + (() => { let s = ''; const r = rnd(47); for (let i = 0; i < 10; i++) { const x = R2(r() * VW), h = 30 + R2(r() * 20); s += rect(x, 150 - h, 2, h, L('#4f7a3e', '#0d1a0b')); for (let y = 150 - h; y < 150; y += 7) s += rect(x - 3, y, 3, 1, L('#4f7a3e', '#0d1a0b')) + rect(x + 2, y + 3, 3, 1, L('#4f7a3e', '#0d1a0b')); } return s; })()
       + rect(0, 150, VW, 10, L('#5a6e3d', '#0a1307')),
-    'P-depths': () => sky('sk', L('#5a5048', '#07060a'), L('#3a332c', '#120d0c'))
-      + (() => { let s = ''; const r = rnd(61), c = L('#7a6c5e', '#1d1712');
+    'P-depths': () => sky('sk', L('#ece5dc', '#07060a'), L('#d6cbbd', '#120d0c'))
+      + (() => { let s = ''; const r = rnd(61), c = L('#c2b29f', '#1d1712');
         for (let x = 0; x < VW; x += 6) { const h = 6 + R2(r() * 22); for (let y = 0; y < h; y += 2) s += rect(x + R2(y / 6), y, Math.max(1, 6 - R2(y / 4)), 2, c); }
         for (let i = 0; i < 6; i++) { const x = 20 + R2(r() * 200), y = 40 + R2(r() * 60); s += `<g class="tw" style="animation-delay:${(i * .6).toFixed(1)}s">${rect(x, y, 3, 4, '#fb923c')}${rect(x + 1, y - 2, 1, 2, '#7c2d12')}${rect(x - 1, y + 4, 5, 1, '#fde68a', .6)}</g>`; }
-        for (let i = 0; i < 4; i++) s += `<path fill="none" stroke="${L('#5b4636', '#2a1d14')}" stroke-width="1.5" d="M${30 + i * 55} 0q-6 30 4 52"/>`;
-        return s; })() + ridge(67, 152, 14, 4, L('#4a3f36', '#0b0807'), .8),
-    'P-cosmos': () => sky('sk', '#070614', '#1d1030') + stars(71, 100, '#fdf6e3', VH)
-      + `<path d="M30 110 q30 -40 60 -10 t60 -20 t60 10" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity=".55"/><circle cx="185" cy="50" r="14" fill="#fef3c7" opacity=".85"/>` + clouds(77, 4, '#4c1d95', 110, 150)
+        for (let i = 0; i < 4; i++) s += `<path fill="none" stroke="${L('#b8a28c', '#2a1d14')}" stroke-width="1.5" d="M${30 + i * 55} 0q-6 30 4 52"/>`;
+        return s; })() + ridge(67, 152, 14, 4, L('#ad9a86', '#0b0807'), .8),
+    'P-cosmos': () => sky('sk', L('#f2ecf6', '#070614'), L('#e0d2ea', '#1d1030')) + stars(71, 100, L('#c9a96a', '#fdf6e3'), VH)
+      + `<path d="M30 110 q30 -40 60 -10 t60 -20 t60 10" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity=".55"/><circle cx="185" cy="50" r="14" fill="#fef3c7" opacity=".85"/>` + clouds(77, 4, L('#d8ccf5', '#4c1d95'), 110, 150)
   };
 
   /* ---------- battle backdrops (Claude Duet, 2026-12-23) ----------
@@ -183,6 +183,7 @@
   function stage(kind, w, n, red) { const o = VH; VH = 90; try { return `<svg viewBox="0 0 ${VW} 90" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${(ST[kind] || ST.fields)(w === 'P' ? 'P' : 'T', !!n, !!red)}</svg>`; } finally { VH = o; } }
 
   /* ---------- where are we? ---------- */
+  function dark() { const t = R.dataset.theme; if (t === 'dark') return true; if (t === 'light') return false; try { return !!(W.matchMedia && W.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; } }
   function now() {
     const H = W.gocHost; let g = null; try { g = H && H.G && H.G(); } catch (e) {}
     const w = R.dataset.world === 'P' ? 'P' : 'T';
@@ -190,6 +191,8 @@
     if (g) s = g.type === 'god' ? 'cosmos' : (g.dive ? 'depths' : 'road');
     let n = false; try { n = !!(g && g.wt && W.gocDayNight && W.gocDayNight.isNight && W.gocDayNight.isNight(g.wt.hour)); } catch (e) {}
     if (!g) { const h = new Date().getHours(); n = h >= 20 || h < 6; }
+    /* Claude Duet, 2026-12-24: a night sky under the light theme made the home menu's grey text hard to read; night shows in the dark theme only */
+    if (n && !dark()) n = false;
     return { w, s, n };
   }
   let el = null, key = '';
@@ -230,7 +233,7 @@ html.fxoff #gocScenery .tw,html.fxoff #gocScenery .dr{animation:none}`;
   function fxSync() { try { R.classList.toggle('fxoff', localStorage.getItem('goc-fx') === 'off'); } catch (e) {} }
   function tick() { if (W.gocSceneryOff) { if (el) el.hidden = true; R.classList.remove('scn'); return; } fxSync(); draw(); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', tick); else tick();
-  new MutationObserver(tick).observe(R, { attributes: true, attributeFilter: ['data-world', 'class'] });
+  new MutationObserver(tick).observe(R, { attributes: true, attributeFilter: ['data-world', 'data-theme', 'class'] });
   setInterval(tick, 2500);
   W.gocScenery = { terrain, stage, kinds: Object.keys(ST), draw: () => { key = ''; draw(); }, scenes: Object.keys(SC), now, top: (k, n) => { (SC[k] || SC['T-home'])(!!n); return TOP; }, svg: (k, n) => `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${(SC[k] || SC['T-home'])(!!n)}</svg>` };
 })();
