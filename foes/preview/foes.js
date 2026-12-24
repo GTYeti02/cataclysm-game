@@ -55,7 +55,7 @@
       <div style="font-size:.9em;display:flex;flex-wrap:wrap;gap:4px 14px">
         ${m.ac != null ? `<span>🛡️ AC ${+m.ac}</span>` : ''}${atk ? `<span>⚔️ ${atk}</span>` : ''}${dmg ? `<span>💥 ${dmg}</span>` : ''}${row ? `<span>📍 ${row === 'back' ? 'Back row' : 'Front row'}</span>` : ''}
       </div>
-      ${it && it.t ? `<div style="font-size:.9em;margin-top:4px">Next: ${esc(it.t)}</div>` : ''}
+      ${it && it.t ? `<div style="font-size:.9em;margin-top:4px">Next: ${esc(((window.gocRows && gocRows.VERB && gocRows.VERB[it.k]) || 'goes for') + ' ' + it.t)}${it.d ? ' (about ' + esc(it.d) + ')' : ''}</div>` : ''}
       <div class="muted" style="font-size:.8em;margin-top:4px">${k.seen ? `Met ${k.seen} time${k.seen === 1 ? '' : 's'}, beaten ${k.won || 0}` : 'First time you meet this kind'}</div>
     </div>`;
   }
@@ -65,7 +65,7 @@
     const d = document.createElement('div');
     d.id = 'foePop'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Foe sheets');
     d.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0008;display:flex;align-items:flex-end;justify-content:center';
-    d.innerHTML = `<div class="modal" style="background:var(--card,#fff);color:inherit;max-width:520px;width:100%;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px">
+    d.innerHTML = `<div class="fsBox" style="display:block;position:relative;box-sizing:border-box;background:var(--panel,var(--bg,#fff));color:var(--ink,inherit);max-width:520px;width:100%;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px;text-align:left">
       <div style="display:flex;justify-content:space-between;align-items:center"><b>📜 Foe sheets</b><button type="button" class="chip" data-foe="close">Close</button></div>
       ${p.length ? p.map(m => card(g, m, b)).join('') : '<p class="muted">No foes in this fight.</p>'}
       <p class="muted" style="font-size:.8em">What the Table DM knows about each foe right now. A foe's next move can change if the fight does.</p></div>`;
