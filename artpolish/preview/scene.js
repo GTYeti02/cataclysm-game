@@ -105,7 +105,7 @@
 @keyframes gscbob{50%{transform:translateY(3px)}}
 .gu.down{opacity:.45;filter:grayscale(1)}.gu.down .gsp{transform:scale(.8) rotate(-90deg);transform-origin:50% 75%}.gu.foe.down{opacity:.22}.gu.foe.down .gsp{transform:scale(.8) rotate(90deg)}.gu.down::before{display:none}
 .gu .gfl{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:900 15px/1 ui-monospace,Menlo,Consolas,monospace;color:#ff6b6b;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;pointer-events:none;white-space:nowrap;z-index:4;animation:gscfl 1.4s ease-out forwards}
-.gscs.r .gu .gint{max-width:calc(var(--uw,48px) + 14px)}.gscs.r .gu:nth-child(even) .gint{top:-20px}/* Claude Duet, 2026-12-24: side-by-side foes' intent badges no longer cover each other */
+.gscs.r{gap:8px}.gscs.r .gu .gint{max-width:calc(var(--uw,48px) + 22px)}.gscs.r .gu .gnm{max-width:calc(var(--uw,48px) + 18px)}.gscs.r .gu:nth-child(even) .gint{top:-20px}/* Claude Duet, 2026-12-24: side-by-side foes' intent badges no longer cover each other */
 .gu .gfl.miss{color:#9fb4ff}.gu .gfl.crit{color:#ffd23f;font-size:18px}.gu .gfl.heal{color:#4ade80}
 @keyframes gscfl{0%{opacity:0;transform:translate(-50%,6px) scale(1.6)}15%{opacity:1;transform:translate(-50%,0) scale(1)}70%{opacity:1;transform:translate(-50%,-18px)}100%{opacity:0;transform:translate(-50%,-26px)}}
 .gu.flash .gsp{animation:gscflash .32s steps(2)}@keyframes gscflash{50%{filter:brightness(3) saturate(0)}}
