@@ -91,15 +91,18 @@
       const g = G(), names = foeNames(g);
       if (names.length) {
         const key = (g.id || '') + '|' + names.join(',');
-        if (key !== lastKey) { // a new fight: count each kind once as met
+        if (key !== lastKey) { // a new fight: count each kind once as met (not again when the page reloads mid-fight)
+          let seenKey = ''; try { seenKey = localStorage.getItem('goc-foes-last') || ''; } catch (e) {}
+          if (seenKey === key) { lastKey = key; } else {
+          try { localStorage.setItem('goc-foes-last', key); } catch (e) {}
           const b = book(); const kinds = new Set(names.map(n => n.replace(/\s+\d+$/, '')));
           kinds.forEach(k => { b[k] = b[k] || { seen: 0, won: 0 }; b[k].seen++; }); saveBook(b); lastKey = key;
-        }
+        } }
         const p = pack(g); if (p.some(m => m.hp != null)) lastPack = p;
       } else if (lastKey) {
         const up = (g && g.chars || []).some(c => c && !c.dead && (+c.hp || 0) > 0);
         if (up && lastPack.length) { const b = book(); new Set(lastPack.map(baseOf)).forEach(k => { b[k] = b[k] || { seen: 1, won: 0 }; b[k].won++; }); saveBook(b); }
-        lastKey = ''; lastPack = []; close();
+        lastKey = ''; lastPack = []; close(); try { localStorage.removeItem('goc-foes-last'); } catch (e) {}
       }
       chip();
       const pop = document.getElementById('foePop'); // keep an open sheet current
