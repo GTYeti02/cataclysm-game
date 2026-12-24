@@ -26,8 +26,17 @@
   function tierOf(cr) { for (const t of TIERS) if (cr <= t.max) return t; return TIERS[TIERS.length - 1]; }
   function best() { try { return +localStorage.getItem('goc-rift-best') || 0; } catch (e) { return 0; } }
   const books = {};
+  // The Table DM names the tier when a fight opens ("…feels like an Iron-tier rift."; Builder, 2026-12-23). In the live game
+  // window.gocBalance is only set by the balance harness, so the tier comes from the DM's words and the difficulty is left out.
+  const SAID = /\b(Ember|Ash|Iron|Storm|Star|Cataclysm)-tier rift\b/g;
+  function saidTier() {
+    const txt = (document.querySelector('main') || document.body || {}).textContent || '';
+    let m, last = null; SAID.lastIndex = 0; while ((m = SAID.exec(txt))) last = m[1];
+    return last ? TIERS.find(t => t.n === last) : null;
+  }
   async function rate(g) {
-    const B = window.gocBalance; if (!g || !B) return null;
+    const B = window.gocBalance; if (!g) return null;
+    if (!B) { const t = saidTier(); return t ? { tier: t, diff: '', top: null } : null; }
     const pcs = new Set((g.chars || []).map(c => c.name));
     const foes = (g.init || []).filter(x => x && !x.pc && !pcs.has(x.name));
     if (!foes.length) return null;
@@ -55,7 +64,7 @@
     const t = cur.tier, b = best();
     return `<div id="rfBadge" class="rar${t.r}" role="status" title="Rift tiers, weakest to strongest: ${TIERS.map(x => x.n).join(', ')}"
       style="margin:6px 0;padding:6px 10px;border-radius:10px;border:2px solid var(--rc);font-weight:600">
-      <span style="color:var(--rc)">🌀 ${esc(t.n)} rift</span> · ${esc(DIFF[cur.diff] || cur.diff)}
+      <span style="color:var(--rc)">🌀 ${esc(t.n)} rift</span>${cur.diff ? ' · ' + esc(DIFF[cur.diff] || cur.diff) : ''}
       <div class="muted" style="font-weight:400;font-size:.85em">${esc(t.d)}${b ? ' · your best clear: ' + esc(TIERS[b - 1].n) : ''}</div></div>`;
   }
   function place() {
@@ -85,7 +94,7 @@
       }
       inFight = true;
       const key = g.id + '|' + (g.init || []).map(x => x && x.name).join(',');
-      if (key !== curKey) { cur = await rate(g); curKey = key; }
+      if (key !== curKey || !cur || !window.gocBalance) { cur = await rate(g); curKey = key + (cur ? '|' + cur.tier.n : ''); }
       place();
     } catch (e) { } finally { busy = false; }
   }
