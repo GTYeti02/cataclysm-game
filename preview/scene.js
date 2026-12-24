@@ -181,9 +181,12 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
   }
   function sizeFor(n, foe) { const w = (root && root.clientWidth) || 360, side = w * 0.46; return Math.max(22, Math.min(foe ? 58 : 54, Math.floor(side / Math.max(1, n)) - 4)); }
   // foes scale with their size class (Tiny 20 art px up to Gargantuan 56; Medium 32 is the base), then shrink to fit their half
+  const FOEUP = { humanoid: 1.55, undead: 1.55, fiend: 1.3, ape: 1.2, ghost: 1.2, robot: 1.15 };
   function foeSizes(foes) {
     const w = (root && root.clientWidth) || 360, side = w * 0.47, base = Math.min(46, Math.max(26, w / 9));
-    let ws = foes.map(u => { const sp = foeSpr(u.n); return Math.round(base * Math.min(1.75, Math.max(.7, sp && sp.w ? sp.w / 32 : 1))); });
+    /* Claude Duet, 2026-12-24 (Jonathan: "Want higher quality pixel sprites"): a person-shaped foe fills about two thirds of its
+       square box while a hero fills a 2:3 box, so bandits and ghouls stood half a hero's height. Upright plans now scale up to match. */
+    let ws = foes.map(u => { const sp = foeSpr(u.n), pf = sp && FOEUP[sp.plan] || 1; return Math.round(base * Math.min(1.9, Math.max(.7, (sp && sp.w ? sp.w / 32 : 1) * pf))); });
     const tot = ws.reduce((a, b) => a + b + 4, 0); if (tot > side) ws = ws.map(x => Math.max(20, Math.floor(x * side / tot)));
     return ws;
   }
