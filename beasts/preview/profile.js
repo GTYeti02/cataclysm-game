@@ -169,6 +169,7 @@
       maps: Object.keys((g.explore && g.explore.maps) || {}).length, seen: Object.keys((g.explore && g.explore.seen) || {}).length,
       floor: modeOf(g) === 'DIVE' ? (+(g.dive && g.dive.floor) || 1) : 0,
       qdone: (Array.isArray(g.quests) ? g.quests : []).filter(q => q && q.state === 'done').length, // Claude Duet, 2026-12-22 (content round 2): quests finished
+      bb: +((g.beasts || {}).nb) || 0, bf: +((g.beasts || {}).nf) || 0, bff: +((g.beasts || {}).nff) || 0, bbond: +((g.beasts || {}).mb) || 0, // Claude Duet, 2026-12-24: Beastbinding (app/beasts.js)
       qhunt: (Array.isArray(g.quests) ? g.quests : []).filter(q => q && q.state === 'done' && (/Hunts on the Long Road/i.test(q.chapter || '') || HUNTQ.has(nq(q.title)))).length,
       lv: (heroes.length ? heroes : team).reduce((x, c) => Math.max(x, +c.level || 0), 0),
       heroes: heroes.map(c => ({ n: String(c.name || '').slice(0, 40), race: c.race || '', cls: c.cls || '', sub: c.sub || '', lv: +c.level || 1, dead: isDead(c), ach: (c.ach || []).slice(0, 30).map(a => String(a).slice(0, 60)), px: c.px || null, ret: !!c.retired, sc: (c.scars || []).slice(0, 3), sk: (c.skills || []).slice(0, 2) }))
@@ -181,7 +182,7 @@
     });
     return r;
   }
-  const MAXK = ['qdone', 'qhunt', 'qfine', 'qmw', 'qex', 'seen', 'cr', 'gods', 'star', 'fb', 'fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'clv', 'maps', 'floor', 'lv', 'turns', 'parties', 'fallen', 'majors', 'rulings', 'powers', 'tpk', 'deals'];
+  const MAXK = ['bb', 'bf', 'bff', 'bbond', 'qdone', 'qhunt', 'qfine', 'qmw', 'qex', 'seen', 'cr', 'gods', 'star', 'fb', 'fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'clv', 'maps', 'floor', 'lv', 'turns', 'parties', 'fallen', 'majors', 'rulings', 'powers', 'tpk', 'deals'];
   function merge(old, nu) {
     if (!old) return nu;
     const r = Object.assign({}, old, nu);
@@ -235,7 +236,8 @@
   /* ---------- totals over every run ---------- */
   function totals(p) {
     const R = Object.values(p.runs || {}), T = { runs: R.length, kind: {}, world: {}, wm: {}, floorW: { T: 0, P: 0 }, lvW: { T: 0, P: 0 }, lvM: {}, worlds: 0 };
-    for (const k of ['fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'maps', 'majors', 'rulings', 'powers', 'tpk', 'deals', 'turns', 'qdone', 'qhunt', 'qfine', 'qmw', 'qex']) T[k] = R.reduce((x, r) => x + (+r[k] || 0), 0);
+    for (const k of ['fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'maps', 'majors', 'rulings', 'powers', 'tpk', 'deals', 'turns', 'qdone', 'qhunt', 'qfine', 'qmw', 'qex', 'bb', 'bf', 'bff']) T[k] = R.reduce((x, r) => x + (+r[k] || 0), 0);
+    T.bbond = R.reduce((x, r) => Math.max(x, +r.bbond || 0), 0); // Claude Duet, 2026-12-24: Beastbinding
     T.lv = R.reduce((x, r) => Math.max(x, +r.lv || 0), 0); T.clv = R.reduce((x, r) => Math.max(x, +r.clv || 0), 0);
     T.godDone = R.filter(r => r.k === 'god' && r.done).length; T.heroDead = R.reduce((x, r) => x + (r.heroes || []).filter(h => h.dead).length, 0);
     for (const r of R) {
@@ -391,6 +393,11 @@
     ['trophy10', '🗿', 'Trophy Hall', 'Make 10 different pieces of Trophy Craft gear.', 'Hunts and trophies', T => [Math.min(T.trophy, 10), 10]],
     ['ifuse1', '🔗', 'Better Together', 'Make an Item Fusion.', 'Hunts and trophies', T => [Math.min(T.ifuse, 1), 1]],
     ['ifuse8', '⛓️', 'Master Joiner', 'Make 8 different Item Fusions.', 'Hunts and trophies', T => [Math.min(T.ifuse, 8), 8]],
+    ['bb1', '🐾', 'First Bond', 'Bind a beast you beat in a fight.', 'Hunts and trophies', T => [Math.min(T.bb || 0, 1), 1]],
+    ['bb6', '🎒', 'Full Pouch', 'Bind 6 beasts.', 'Hunts and trophies', T => [Math.min(T.bb || 0, 6), 6]],
+    ['bf1', '🧬', 'Beastfuser', 'Fuse two bound beasts into one.', 'Hunts and trophies', T => [Math.min(T.bf || 0, 1), 1]],
+    ['bff1', '✦', 'Firstforged', 'Be the first on this device to fuse a pair of beasts.', 'Hunts and trophies', T => [Math.min(T.bff || 0, 1), 1]],
+    ['bbond5', '💞', 'Bound for Life', 'Raise a beast to Bond 5.', 'Hunts and trophies', T => [Math.min(T.bbond || 0, 5), 5]],
     ['q1', '📌', 'Job Done', 'Finish a quest.', 'Hunts and trophies', T => [Math.min(T.qdone, 1), 1]],
     ['q10', '🧾', 'Fixer', 'Finish 10 quests.', 'Hunts and trophies', T => [Math.min(T.qdone, 10), 10]],
     ['q30', '📋', 'Name on Every Board', 'Finish 30 quests.', 'Hunts and trophies', T => [Math.min(T.qdone, 30), 30]],

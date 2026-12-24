@@ -85,8 +85,8 @@
     if (m.cr > crCap(c)) return c.name + ' can bind up to challenge ' + crTxt(crCap(c)) + ' (half their level).';
     return '';
   }
-  function bondStats(b) { return { atk: b.atk + (b.bond || 0), hp: b.hp + 5 * (b.bond || 0) }; }
-  const stat = b => { const s = bondStats(b); return `challenge ${crTxt(b.cr)}, AC ${b.ac}, ${s.hp} hit points, ${b.an} +${s.atk} to hit, ${b.dmg} ${b.dt}${b.el ? ' plus 1d6 ' + b.el : ''}${b.move ? ', ' + b.move : ''}${b.imm ? ', immune to ' + b.imm : ''}`; };
+  function bondStats(b) { return { atk: b.atk + (b.bond || 0), hp: b.hp + 5 * (b.bond || 0), ac: b.ac + (b.bard ? 2 : 0) }; }
+  const stat = b => { const s = bondStats(b); return `challenge ${crTxt(b.cr)}, AC ${s.ac}${b.bard ? ' (barding)' : ''}, ${s.hp} hit points, ${b.an} +${s.atk} to hit, ${b.dmg} ${b.dt}${b.el ? ' plus 1d6 ' + b.el : ''}${b.move ? ', ' + b.move : ''}${b.imm ? ', immune to ' + b.imm : ''}`; };
   // two bound beasts make one: a name from both, the better of each, one challenge step up (never above half the hero's level)
   function fuse(a, b, c) {
     const A = a.cr >= b.cr ? a : b, B = A === a ? b : a;
@@ -113,11 +113,14 @@
   const lastWin = g => { const w = wins(g); return w[w.length - 1] || null; };
   const heroes = g => (g.chars || []).filter(c => c && !c.dead && !(+c.hp <= 0 && c.hp !== undefined && c.dead));
   const itemOf = (g, c) => { try { return (H().gItems(c) || []).find(t => /^binding (chip|talisman)\b/i.test(String(t).replace(/^\d+\s+/, ''))) || ''; } catch (e) { return ''; } };
+  // beast gear from c_03j: a lure gives advantage on one binding (used up), barding gives the hero's beast +2 AC while the hero carries it
+  const gearOf = (c, re) => { try { return (H().gItems(c) || []).find(t => re.test(String(t).replace(/^\d+\s+/, ''))) || ''; } catch (e) { return ''; } };
+  const LURE = /^(rift lure|beast-calling incense)\b/i, BARD = /^(riveted|lacquered) beast barding\b/i;
   function take(g, c) { const t = itemOf(g, c); if (!t) return false; try { return !!H().invTake1(c, t); } catch (e) { return false; } }
   // bond growth: fights won since we last looked, for each beast at a hero's side
   function grow(g) {
     const bs = B(g), L = wins(g), from = +bs.seen || 0; let msg = [];
-    for (const e of L) if ((+e.ts || 0) > from) for (const b of bs.r) if (b.side && b.bond < MAXBOND) { b.bx = (b.bx || 0) + 1; if (b.bx >= 3) { b.bx = 0; b.bond++; msg.push(b.n + ' reaches Bond ' + b.bond); } }
+    for (const e of L) if ((+e.ts || 0) > from) for (const b of bs.r) if (b.side && b.bond < MAXBOND) { b.bx = (b.bx || 0) + 1; if (b.bx >= 3) { b.bx = 0; b.bond++; bs.mb = Math.max(+bs.mb || 0, b.bond); msg.push(b.n + ' reaches Bond ' + b.bond); } }
     if (L.length) bs.seen = Math.max(from, +L[L.length - 1].ts || 0);
     return msg;
   }
@@ -130,15 +133,16 @@
     const why = canBind(c, m); if (why) return why;
     if (bs.r.length >= MAXR) return 'The ' + wd(g).place + ' is full (6 beasts). Release one first.';
     if (!take(g, c)) return c.name + ' needs a ' + wd(g).item + ' (craft one at the bench).';
-    const dc = bindDC(m), adv = tamer(c), r1 = rnd(20), r2 = adv ? rnd(20) : 0, d = Math.max(r1, r2), tot = d + handling(c), ok = d === 20 || (d !== 1 && tot >= dc);
+    const lure = gearOf(c, LURE); if (lure) { try { H().invTake1(c, lure); } catch (e) {} }
+    const dc = bindDC(m), adv = tamer(c) || !!lure, r1 = rnd(20), r2 = adv ? rnd(20) : 0, d = Math.max(r1, r2), tot = d + handling(c), ok = d === 20 || (d !== 1 && tot >= dc);
     bs.done[key] = 1;
-    const rl = `Animal Handling ${adv ? '(advantage) ' : ''}${d}${handling(c) >= 0 ? '+' : ''}${handling(c)} = ${tot} vs DC ${dc}`;
+    const rl = `Animal Handling ${adv ? '(advantage' + (lure ? ', lure' : '') + ') ' : ''}${d}${handling(c) >= 0 ? '+' : ''}${handling(c)} = ${tot} vs DC ${dc}`;
     let t;
     if (ok) {
       const b = Object.assign({ id: 'b' + Date.now().toString(36) + rnd(999), base: [m.n], bond: 0, bx: 0, fused: 0, owner: c.id, el: '' }, m);
       delete b.god; delete b.floor;
       if (!bs.r.some(x => x.side && x.owner === c.id)) b.side = true;
-      bs.r.push(b);
+      bs.r.push(b); bs.nb = (+bs.nb || 0) + 1;
       t = `${c.name} ${wd(g).verb} the ${m.n} (${rl}). It joins the ${wd(g).place}${b.side ? ' and stays at ' + c.name + '\'s side' : ''}.`;
     } else t = `${c.name} tries to bind the ${m.n}, but it breaks free (${rl}). The ${wd(g).item.toLowerCase()} is spent.`;
     try { await H().post('sys', wd(g).icon + ' Beastbinding', t); } catch (e) {}
@@ -153,7 +157,7 @@
     const f = fuse(a, b, c), sig = pairSig(a, b);
     let ff = ''; try { const k = 'gocFF:' + g.world + ':' + sig; ff = localStorage.getItem(k) || ''; if (!ff) { ff = c.name; localStorage.setItem(k, ff); f.first = true; } } catch (e) {}
     f.ff = ff; f.side = !!(a.side || b.side);
-    bs.r = bs.r.filter(x => x !== a && x !== b); bs.r.push(f);
+    bs.r = bs.r.filter(x => x !== a && x !== b); bs.r.push(f); bs.nf = (+bs.nf || 0) + 1; if (f.first) bs.nff = (+bs.nff || 0) + 1;
     const t = `${c.name} ${wd(g).fuse} the ${a.n} and the ${b.n} into one beast: the ${f.n} (${stat(f)}).${f.first ? ' Firstforged by ' + c.name + '.' : ''}`;
     try { await H().post('sys', wd(g).icon + ' Beastfusing', t); } catch (e) {}
     try { W.dispatchEvent(new CustomEvent('goc:beast', { detail: { kind: 'fuse', name: f.n, first: !!f.first } })); } catch (e) {}
@@ -164,8 +168,9 @@
   async function give(id, heroId) { const g = G(), bs = B(g), b = bs.r.find(x => x.id === id); if (!b) return; b.owner = heroId; b.side = false; await save(g); }
 
   /* ---------- the DM's prompt ---------- */
+  const barded = g => { for (const b of ((g && g.beasts && g.beasts.r) || [])) { const c = (g.chars || []).find(x => x.id === b.owner); b.bard = !!(b.side && c && gearOf(c, BARD)); } };
   function line(g) {
-    const bs = g && g.beasts; if (!bs || !(bs.r || []).length) return '';
+    const bs = g && g.beasts; if (!bs || !(bs.r || []).length) return ''; barded(g);
     const who = id => ((g.chars || []).find(c => c.id === id) || {}).name || 'the party';
     const at = bs.r.filter(b => b.side).map(b => `${who(b.owner)}'s ${b.n} (${stat(b)}, Bond ${b.bond || 0})`);
     const rest = bs.r.filter(b => !b.side).map(b => b.n);
@@ -210,7 +215,7 @@
     bar.appendChild(b);
   }
   async function sheetHTML(g) {
-    const bs = B(g), msgs = grow(g); if (msgs.length) await save(g);
+    const bs = B(g), msgs = grow(g); if (msgs.length) await save(g); barded(g);
     const idx = await index(g.world), lw = lastWin(g), key = lw ? (lw.ts || 0) + '' : '', hs = heroes(g);
     const hOpt = (sel) => hs.map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)} (Animal Handling ${handling(c) >= 0 ? '+' : ''}${handling(c)}${tamer(c) ? ', tamer' : ''}${itemOf(g, c) ? '' : ', no ' + wd(g).item.toLowerCase()})</option>`).join('');
     const best = [...hs].sort((a, b) => (!!itemOf(g, b) - !!itemOf(g, a)) || (handling(b) + (tamer(b) ? 4 : 0)) - (handling(a) + (tamer(a) ? 4 : 0)))[0];
@@ -227,7 +232,7 @@
 ${lw && !bs.done[key] ? `<h4>Beasts from the last fight</h4>${foes || '<p class="muted">Nothing there can be bound.</p>'}` : `<p class="muted bbSm">${lw ? 'The party has tried a binding from the last fight. Win another fight to bind again.' : 'Win a fight to bind a beast.'}</p>`}
 <h4>The ${esc(wd(g).place)} (${bs.r.length}/${MAXR})</h4>${roster}${fuseBox}
 ${msgs.length ? `<p class="bbSm">🎉 ${esc(msgs.join('. '))}.</p>` : ''}
-<p class="muted bbSm">A ${esc(wd(g).item.toLowerCase())} is made at the crafting bench. A tamer (Spirit Beast Tamer, the Beast Tamer feat or Job, Myriad Beast Valley, or a Ranger) binds with advantage.</p></div>`;
+<p class="muted bbSm">A ${esc(wd(g).item.toLowerCase())} is made at the crafting bench, and so are a ${g.world === 'P' ? 'beast-calling incense' : 'Rift lure'} (advantage on one binding) and ${g.world === 'P' ? 'lacquered' : 'riveted'} beast barding (+2 AC for your beast while you carry it). A tamer (Spirit Beast Tamer, the Beast Tamer feat or Job, Myriad Beast Valley, or a Ranger) binds with advantage.</p></div>`;
   }
   async function sheet(msg) {
     const g = G(); if (!active(g)) return;
