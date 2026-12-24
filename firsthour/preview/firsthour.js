@@ -166,13 +166,12 @@
     tick();
   }, true);
 
+  /* ?first=dbg: the guide's state in the tab title (the title is outside the page body, so it adds no work for the page) */
   const DBG = /[?&]first=dbg\b/.test(location.search);
-  function why() { const o = st(); const g = G(); return JSON.stringify({ o, g: g ? { id: g.id, type: g.type, chars: Array.isArray(g.chars) ? g.chars.length : typeof g.chars, gid: S().gid } : null, tb: !!q('[role=toolbar][aria-label="Quick tools"]'), cur: !!current() }); }
   function tick() {
-    try { watch(); bar(); tuck(); inner(); } catch (e) { if (DBG) dbg('ERR ' + (e && e.stack || e)); }
-    if (DBG) dbg(why());
+    try { watch(); bar(); tuck(); inner(); } catch (e) { if (DBG) document.title = 'FH ERR ' + (e && e.message || e); return; }
+    if (DBG) { const o = st() || {}, g = G(); document.title = 'FH ' + JSON.stringify({ el: o.elig, gid: o.gid, d: Object.keys(o.done || {}), fin: !!o.fin, off: !!o.off, g: g ? g.id : null, tb: !!q('[role=toolbar][aria-label="Quick tools"]'), cur: !!current() }); }
   }
-  function dbg(t) { let d = document.getElementById('fhDbg'); if (!d) { d = document.createElement('pre'); d.id = 'fhDbg'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:60px;z-index:99;background:#000;color:#0f0;font-size:10px;white-space:pre-wrap;max-height:30vh;overflow:auto;margin:0'; document.body.appendChild(d); } d.textContent = t; }
   let tmr = 0;
   const mo = new MutationObserver(() => { if (tmr) return; tmr = setTimeout(() => { tmr = 0; tick(); }, 250); });
   function start() { if (document.body) { mo.observe(document.body, { childList: true, subtree: true }); setInterval(tick, 1500); } else setTimeout(start, 100); }
