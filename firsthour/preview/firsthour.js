@@ -6,12 +6,13 @@
    - Four steps, in a small strip above Quick tools: meet your hero, win your first fight, craft something, take a quest.
      Each has one line on how and a "Show me" button that opens or lights up the right place. Steps can be done in any
      order; the strip shows the one that fits the moment (the fight step during a fight). All four done: everything opens.
-   - While the guide runs, Quick tools shows only Foes, battle speed, Loot & gear and Crafting, plus 🧰 More tools for the
-     rest (Techniques, Companions, Rows, Mentor, Flashback, Beasts, Tales and the Auto and Autoplay row). Nothing is removed.
+   - Quick tools shows the everyday chips (Foes, speed, Loot & gear, Crafting, Techniques, Companions) and 🧰 More tools for
+     the rest, for every player; while the guide runs only the first four show and the Auto row waits behind More tools too.
+     Nothing is removed.
    - Who gets it: a device with no saved games the first time this file sees the games list, in its first game that is not a
      god game. Anyone who already has a game never sees it. ?first=new in the address starts it again on this device, for
      testing. localStorage 'goc-first' { elig, gid, done: {hero, fight, craft, quest}, base, off, fin }.
-   - Nothing here changes the rules. It reads the game, taps buttons that are already there, and hides chips with a class. */
+   - Nothing here changes the rules. It reads the game, taps buttons that are already there, and hides chips with CSS. */
 (function () {
   'use strict';
   const W = window, KEY = 'goc-first';
@@ -42,6 +43,7 @@
   function current() {
     const o = decide(); if (!o || !o.elig || o.off || o.fin) return null;
     const g = G(); if (!g || isGod(g) || !Array.isArray(g.chars) || !g.chars.length) return null;
+    if (!o.gid && !q('[role=toolbar][aria-label="Quick tools"]')) return null; /* attach only on a game's story screen, never to a game left open behind the Home menu */
     if (!o.gid) { o.gid = g.id; o.done = o.done || {}; o.base = { made: made(g), quests: quests(g) }; o.saw = 0; put(o); }
     if (o.gid !== g.id) return null;
     return { o, g };
@@ -65,10 +67,8 @@
   function finish(c) {
     c.o.fin = Date.now(); put(c.o);
     try { const f = JSON.parse(localStorage.getItem('goc-front') || '{}') || {}; if (!f.open) localStorage.setItem('goc-front', JSON.stringify(Object.assign(f, { open: 1, why: 'guide', told: 1 }))); } catch (e) {}
-    try { if (H().note) H().note('🧭 That\'s the first hour done: you met your hero, won a fight, crafted something and took a quest. Every tool and mode is open now. Have fun!'); } catch (e) {}
+    try { if (H().note) H().note('🧭 That\'s the first hour done: you met your hero, won a fight, crafted something and took a quest. Every mode is open now, and 🧰 More tools has the rest of the tools. Have fun!'); } catch (e) {}
     const b = document.getElementById('fhBar'); if (b) b.remove();
-    document.querySelectorAll('.fhTuck').forEach(x => x.classList.remove('fhTuck'));
-    const m = document.getElementById('fhMore'); if (m) m.remove();
   }
   function mark(c, id) {
     if (c.o.done[id]) return;
@@ -88,7 +88,7 @@
   }
 
   /* the strip */
-  let tools = false, wide = false;
+  let wide = false;
   function bar() {
     const tb = q('[role=toolbar][aria-label="Quick tools"]');
     const c = current();
@@ -106,21 +106,32 @@
     if (el.nextElementSibling !== tb) tb.parentNode.insertBefore(el, tb);
   }
 
-  /* calmer Quick tools while the guide runs */
-  const KEEP = /^\s*(📜 Foes|⏩|🎒|🛠️)/;
+  /* Calmer Quick tools (polish pass, 2026-12-24). Other files add their chips a moment after each redraw, so on a phone the row
+     grew from 6 to 13 buttons under the player's thumb (fresh-eyes play-through, "Story screen, phone"). Now the row shows the
+     everyday tools and 🧰 More tools holds the rest. The hiding is a CSS rule on <body>, so a chip added later is hidden the
+     moment it appears and nothing jumps. The choice is kept on this device ('goc-tools'). During the first hour guide even
+     fewer show: Foes, speed, Loot & gear and Crafting, and the Auto row waits behind More tools too. */
+  const TOOLS = 'goc-tools';
+  let tools = (() => { try { return localStorage.getItem(TOOLS) === 'open'; } catch (e) { return false; } })();
+  function setTools(v) { tools = v; try { localStorage.setItem(TOOLS, v ? 'open' : 'calm'); } catch (e) {} }
   function tuck() {
-    const tb = q('[role=toolbar][aria-label="Quick tools"]'); if (!tb) return;
-    const on = active() && !tools;
+    const B = document.body; if (!B) return;
+    const tb = q('[role=toolbar][aria-label="Quick tools"]');
+    const g = G(), game = !!(tb && g && !isGod(g)), guide = game && active();
+    B.classList.toggle('fhCalm', game && !tools);
+    B.classList.toggle('fhGuide', guide && !tools);
     let more = document.getElementById('fhMore');
-    [...tb.children].forEach(b => { if (b.id === 'fhMore') return; const hide = on && !KEEP.test(b.textContent || ''); b.classList.toggle('fhTuck', hide); });
-    const row = [...document.querySelectorAll('button')].find(b => /^Act, wait for others$/.test((b.textContent || '').trim()));
-    if (row && row.parentElement) row.parentElement.classList.toggle('fhTuck', on);
-    if (!active()) { if (more) more.remove(); return; }
-    if (!more) { more = document.createElement('button'); more.id = 'fhMore'; more.className = 'chip'; more.dataset.fh = 'tools'; }
+    if (!game) { if (more) more.remove(); return; }
+    const sel = guide ? HIDE_G : HIDE;
+    const n = [...tb.children].filter(b => b.id !== 'fhMore' && b.matches(sel)).length + (guide && q('#queue') ? 1 : 0);
+    if (!n && !tools) { if (more) more.remove(); return; }
+    if (!more) { more = document.createElement('button'); more.id = 'fhMore'; more.type = 'button'; more.className = 'chip'; more.dataset.fh = 'tools'; }
     const lab = tools ? '🧰 Fewer tools' : '🧰 More tools';
     if (more.textContent !== lab) { more.textContent = lab; more.setAttribute('aria-expanded', String(tools)); }
     if (more.parentNode !== tb || more !== tb.lastElementChild) tb.appendChild(more);
   }
+  const KEEP_ALL = ':not(#fhMore):not(#foeChip):not([data-qolspeed]):not([data-qolsheet="gear"]):not([data-qolsheet="craft"])';
+  const HIDE = KEEP_ALL + ':not([data-fu="open"]):not([data-bd="open"])', HIDE_G = KEEP_ALL;
 
   /* hints inside the sheets a step opens */
   function inner() {
@@ -161,8 +172,8 @@
     const k = t.dataset.fh;
     if (k === 'wide') wide = !wide;
     else if (k === 'show') show(t.dataset.fs);
-    else if (k === 'tools') tools = !tools;
-    else if (k === 'off') { const o = st(); if (o) { o.off = Date.now(); put(o); } const b = document.getElementById('fhBar'); if (b) b.remove(); try { if (H().note) H().note('🧭 Guide hidden. Every tool is back in Quick tools.'); } catch (err) {} }
+    else if (k === 'tools') setTools(!tools);
+    else if (k === 'off') { const o = st(); if (o) { o.off = Date.now(); put(o); } const b = document.getElementById('fhBar'); if (b) b.remove(); try { if (H().note) H().note('🧭 Guide hidden. The rest of the tools are under 🧰 More tools.'); } catch (err) {} }
     tick();
   }, true);
 
@@ -182,7 +193,7 @@
 .fhTop{display:flex;align-items:center;gap:6px}.fhHead{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fhN{opacity:.75;font-size:.9em}.fhShow,.fhX{min-height:36px}.fhHow{font-size:13.5px;line-height:1.35;margin-top:2px;opacity:.9}
 .fhFlash{font-weight:600;color:#15803d;font-size:13.5px;margin-top:2px}.fhList{margin:6px 0 0;padding-left:4px;list-style:none;font-size:13.5px}.fhList li{margin:2px 0}.fhList li.ok{opacity:.6}.fhList li.now{font-weight:600}
-.fhTuck{display:none!important}.fhIn{margin:0 0 8px;padding:8px 10px;border:2px solid var(--acc,#0b5563);border-radius:10px;font-size:14px;line-height:1.4}`;
+body.fhCalm [role=toolbar][aria-label="Quick tools"]>${HIDE}{display:none!important}body.fhGuide [role=toolbar][aria-label="Quick tools"]>${HIDE_G},body.fhGuide .subacts{display:none!important}.fhIn{margin:0 0 8px;padding:8px 10px;border:2px solid var(--acc,#0b5563);border-radius:10px;font-size:14px;line-height:1.4}`;
   document.head.appendChild(css);
 
   W.gocFirst = { active, state: st, quiet: id => active() && /^(mats|tech|bond)$/.test(id), reset: () => put({ elig: 1, done: {} }), STEPS };
