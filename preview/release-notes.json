@@ -1,6 +1,18 @@
 {
   "notes": [
     {
+      "id": "2026-12-24-tc-01",
+      "text": "Tale codes: write your own short adventure for a friend. Tap 🔖 Tales in Quick tools, give it a title, a hook, a few steps and a reward, and copy the code. Your friend pastes it into their game, the hook joins the story, and the tale becomes a quest on their Quests tab."
+    },
+    {
+      "id": "2026-12-24-bt-01",
+      "text": "Bond tales: each companion now has a story of their own, six per age. Open 💞 Companions to see it. As your bond grows from Friendly to Sworn, a new scene unlocks; tap Play and it joins the story with a question for you to answer. From Trusted you can choose to open a romance route too, only if you want it."
+    },
+    {
+      "id": "2026-12-24-fs-01",
+      "text": "Foe sheets: in a fight, tap 📜 Foes in Quick tools to see every foe's hit points, armour, attack and damage, which row it stands in, what it means to do next, and its Rift tier. Each sheet also says how many times you've met and beaten that kind of foe."
+    },
+    {
       "id": "2026-12-24-pt9",
       "text": "Playtest fixes: board jobs now finish and leave the quest board, quest steps tick off part by part, the Dive's rival room lets you help, watch or pick over the leftovers, Autoplay helps downed allies first, gets a knocked-out hero back up after a won fight and heads for the floor boss before the stairwell, and Turn the Dead only frightens undead and fiends."
     },
