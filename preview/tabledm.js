@@ -258,8 +258,10 @@ function words(s, n) {
           const m = parseMon(s);
           if (!m) continue;
           if (titles.has(normName(m.name))) continue;
-          if (crNum(m.cr) >= 21) continue;
-          if (/ascendant|sovereign|heavenly lord|star-eater/i.test(s.c || '')) continue;
+          /* Grok (Builder), 2026-12-24 (polish): CR 21+ foes, the Ascendants, Sovereigns, Heavenly Lords and the Star-Eater stay in
+             the bestiary, marked endgame, so a scene or a hunt that names one can find it and high-level parties can meet them.
+             pickEncounter keeps them out of random fights unless the party is near the end of its climb (level 15+). */
+          if (crNum(m.cr) >= 21 || /ascendant|sovereign|heavenly lord|star-eater/i.test(s.c || '')) m.endgame = true;
           m.eff = effCR(m);
           out.push(m);
         }
@@ -277,7 +279,8 @@ function words(s, n) {
         ];
   }
   function pickFoe(mons, level, solo) {
-    const target = Math.max(0.125, solo ? Math.max(0.125, level / 4) : Math.min(level, 1 + level / 2));
+    // Grok (Builder), 2026-12-24 (polish): from 12th level the cap grows with level (was capped at CR 11.6); lower levels unchanged.
+    const target = Math.max(0.125, solo ? Math.max(0.125, level / 4) : Math.min(level, 1 + level / 2 + Math.max(0, level - 11) * 0.8));
     let pool = mons.filter(m => {
       const c = crNum(m.cr);
       return c <= target + 0.6 && c + 0.15 >= Math.min(target, 0.25) && m.hp <= (solo ? 18 + level * 6 : 14 + level * 10);
@@ -613,7 +616,7 @@ function words(s, n) {
     const bud = encounterBudget(level, count, solo, tilt);
     const capN = solo || count <= 1 ? 1 : Math.min(6, Math.max(2, count | 0));
     const alone = !!(solo || count <= 1);
-    const list = (mons || []).filter(m => m && m.hp > 0);
+    const list = (mons || []).filter(m => m && m.hp > 0 && !(m.endgame && (level | 0) < 15)); /* Grok (Builder), 2026-12-24 (polish): endgame foes only from 15th level */
     if (!list.length) return [];
     let cands = [];
     for (const m of list) {
@@ -621,7 +624,7 @@ function words(s, n) {
       const xp = xpOf(eff);
       /* Grok (Builder), 2026-12-20: solo fights already cap chosen HP at soloHpCap(level) below; filtering on raw HP dropped level-14 Machine solo fights to CR 4. */
       if (alone && onHit(m) > soloCeiling(level)) continue;
-      if (eff > Math.max(1, level) + 3) continue;
+      if (eff > Math.max(1, level) + ((level | 0) >= 15 ? 8 : 3)) continue; /* Grok (Builder), 2026-12-24 (polish): from 15th level, foes up to level + 8 (Broken Seasons CR 12-15, CR 20+ endgame) */
       const maxN = xp > bud * 1.2 ? 1 : capN;
       for (let n = 1; n <= maxN; n++) {
         const raw = xp * n;
@@ -752,7 +755,7 @@ function words(s, n) {
     return start ? out.replace(/^\w/, c => c.toUpperCase()) : out;
   }
   function shopNamed(town, said) {
-    const stop = new Set(['the', 'and', 'old', 'man', 'shop', 'shops', 'store', 'stall', 'market', 'cart', 'keeper', 'clerk', 'hall', 'house', 'steward', 'apprentice', 'visit', 'with', 'from', 'local']);
+    const stop = new Set(['the', 'and', 'old', 'man', 'shop', 'shops', 'store', 'stall', 'market', 'cart', 'keeper', 'clerk', 'hall', 'house', 'steward', 'apprentice', 'visit', 'with', 'from', 'local', 'lobby', 'return']); /* Grok (Builder), 2026-12-24 (polish): "return to lobby" opened The Lobby Clinic */
     const t = ' ' + normName(said).replace(/\b(\w+?)s\b/g, '$1') + ' ';
     let best = null, score = 0;
     for (const sh of (town && town.shops) || []) {
@@ -1380,7 +1383,7 @@ function words(s, n) {
        Road") go on every Classic and Ascension starter town board of their age, so starterTown(...).board, the Quests tab and
        "Take the job: <title>" all find them. The Dive Lobbies keep their own boards. */
     if (mode !== 'DIVE') {
-      const hunts = hooks.quests.filter(q => /Hunts on the Long Road/i.test(q.chapter || ''));
+      const hunts = hooks.quests.filter(q => /Hunts (?:on the Long Road|of the Broken Seasons)/i.test(q.chapter || '')); /* Grok (Builder), 2026-12-24 (polish): the 12 Broken Seasons hunts too */
       for (const tw of towns) for (const q of hunts) {
         if (!tw.board.some(b => b.title === q.title)) tw.board.push({ title: q.title, pitch: q.hook, level: q.level, giver: q.giver, hook: q.hook, chapter: q.chapter, hunt: true });
       }
@@ -2895,6 +2898,7 @@ function words(s, n) {
     const world = worldOf(prompt);
     try { useTown(world, modeOf(prompt), startAreaOf(prompt)); } catch (e) {} /* Claude Duet, 2026-12-19: starting areas */
     const mode = modeOf(prompt);
+    curMode = mode;
     const opening = /Open the campaign with this adventure:/.test(prompt);
     const advName = opening ? ((prompt.match(/Open the campaign with this adventure: ([^.]+)/) || [])[1] || 'the road') : '';
     /* Claude Duet, 2026-12-13 (merged-main playtest): a companion who failed three death saves came back after the next
@@ -2921,7 +2925,14 @@ function words(s, n) {
     const tail = lastDm >= 0 ? recent.slice(lastDm) : recent;
     const actions = [...tail.matchAll(/^(?!DM:|ROLL:|NOTE:|ACHIEVEMENT:)([^:\n]{1,40}): ([^\n]+)/gm)].map(m => ({ who: m[1], text: m[2] }));
     const rolls = [...tail.matchAll(/^ROLL: ([^\n]+)/gm)].map(m => m[1]);
-    const said = ((actions[0] && actions[0].text) || '').toLowerCase();
+    /* Grok (Builder), 2026-12-24 (polish, Party mode): when an AI companion spoke before the human in the same turn,
+       actions[0] was the AI's idle line and the human's command ("Head out: Floor 2: Rave Tunnel") was ignored.
+       Prefer the human player's latest action when one is present, falling back to actions[0]. */
+    const partySec = section(prompt, 'PARTY:\n', '\n\nRECENT');
+    const humanNames = new Set([...partySec.matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the )?human\b/gmi)].map(m => m[1].trim()));
+    const humanActs = actions.filter(a => humanNames.has(a.who));
+    const leadAct = humanActs.length ? humanActs[humanActs.length - 1] : actions[0];
+    const said = ((leadAct && leadAct.text) || '').toLowerCase();
     const dive = mode === 'DIVE';
     let watches = st.watches != null ? st.watches : 6;
     const sceneName = placeFrom((beat && beat.text) + ' ' + (beats[0] && beats[0].text), (beat.title || 'the scene').replace(/^Part \d+:\s*/, '').replace(/^Starter Adventure:\s*/, '').slice(0, 42));
@@ -3388,7 +3399,7 @@ function words(s, n) {
         if (god) return 'Cataclysm';
         return top <= 1 ? 'Ember' : top <= 4 ? 'Ash' : top <= 8 ? 'Iron' : top <= 13 ? 'Storm' : top <= 19 ? 'Star' : 'Cataclysm';
       })();
-      const riftLine = ' The air ahead feels like ' + (/^[AEIOU]/.test(riftTier) ? 'an ' : 'a ') + riftTier + '-tier rift.';
+      const riftLine = mode === 'CORE' ? '' : ' The air ahead feels like ' + (/^[AEIOU]/.test(riftTier) ? 'an ' : 'a ') + riftTier + '-tier rift.'; /* Grok (Builder), 2026-12-24 (polish): rift tiers are Ascension terms, not Classic */
       return finishTable({
         narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours.' + riftLine + ' Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '.' + riftLine + ' Roll to hit.') + (holdL.length ? ' ' + holdL.join(' ') : ''), // Claude Duet, 2026-12-21 (rows): who holds back
         scene: scn,
@@ -3429,14 +3440,18 @@ function words(s, n) {
       const fNow = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
       const fInfo = diveFloor(world, fNow);
       curDive = { floor: fNow, total: fInfo.timer, lobby: st.town ? st.town.name : '', lobbyDesc: st.town ? st.town.desc || '' : '', floorName: diveFloor(world, fNow).name }; // Grok (Builder), 2026-12-22: lobbyDesc/phase for the later-floor Lobby wording
-      const onFloor = !st.combat && !opening && st.phase !== 'town' && st.phase !== 'check' && st.adv;
-      const wantsDown = /\b(stair|stairs|stairwell|descend|next floor|go down|downstairs)\b/.test(said);
+      /* Grok (Builder), 2026-12-24 (polish, Party Dive): "Take the stairwell to Floor 2" did nothing while a check was pending
+         (a trap or contest room), or when another party member's line came first, since only actions[0] was read. Any party
+         member's stairwell line now counts, and it works from a pending check too. */
+      const wantsDown = /\b(stair|stairs|stairwell|descend|next floor|go down|downstairs)\b/.test(said) || actions.some(a => /\b(stair|stairs|stairwell|descend|next floor|go down|downstairs)\b/.test(String(a.text || '').toLowerCase()));
+      const onFloor = !st.combat && !opening && st.phase !== 'town' && (st.phase !== 'check' || wantsDown) && st.adv;
       const bossBeaten = !!st.adv && st.bossDown === st.adv; // Claude, 2026-12-12 (overnight playtest): beating the floor boss opens the stairwell early
       curDive.open = bossBeaten;
       if (onFloor && fNow < 9 && ((wantsDown && (watches <= fInfo.timer / 2 || bossBeaten)) || watches <= 0)) {
         const nx = diveFloor(world, fNow + 1);
         const collapse = watches <= 0 && !wantsDown;
         st.adv = 'Floor ' + nx.n + ': ' + nx.name; st.beat = 0; st.watches = nx.timer; st.fought = true; st.combat = null;
+        if (st.phase === 'check') st.check = null;
         st.phase = st.town ? 'town' : '';
         if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
         remember();
@@ -3481,6 +3496,9 @@ function words(s, n) {
         const row = c => c.name + ': level ' + c.level + ' ' + c.cls + ', ' + Math.max(0, c.hp) + '/' + c.max + ' hit points, AC ' + c.ac;
         return finishTable({ narration: chars.map(row).join('. ') + '.', scene: here0, summary: 'Checked the party.', options: st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
       }
+      /* Grok (Builder), 2026-12-24 (polish): "craft" in town got idle town chatter. Point to the Crafting bench, as gear points to Inventory. */
+      if (/^\s*(?:i |we )?(?:want to |would like to |let'?s |can (?:i|we) )?(?:craft|crafting|reforge|salvage)\b|\b(?:crafting bench|craft (?:something|an item|gear|a weapon))\b/.test(said) && !/\b(?:attack|strike)\b/.test(said))
+        return finishTable({ narration: 'Crafting happens at the 🛠️ Crafting bench, beside your character sheet. Open it to see the recipes you can make with what you carry, and to reforge or salvage.', scene: here0, summary: 'Asked about crafting.', options: st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
       if (/\b(inventory|my (?:pack|bag|gear|items)|what (?:do|am) (?:i|we) (?:have|carry|carrying)|(?:use|drink|quaff|eat|take|swallow|apply) (?:a|an|my|the|one of my|some) (?:[\w'-]+ ){0,2}(?:stim-?packs?|potions?|items?|pills?|grenades?|scrolls?|salves?|elixirs?|tonics?))\b/.test(said)) // Claude Duet, 2026-12-14: "I use a healing potion" moved the adventure on
         return finishTable({ narration: 'Your gear is on your character sheet, under 🎒 Inventory. Tap an item there to see it or use it.', scene: here0, summary: 'Asked about gear.', options: st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
     }
@@ -3700,6 +3718,11 @@ function words(s, n) {
       /* Claude, 2026-12-12 (playtest): "Head out: Floor 3: The Department Store" matched "store" and listed the shops, so a
          Dive party could never leave for Floor 3. A head-out line is never a shopping trip unless it says buy or sell. */
       const headingOut = /^\s*(head out|set out|take the job|travel|go to)\b/.test(said) && !/\b(buy|purchase|sell)\b/.test(said);
+    /* Grok (Builder), 2026-12-24 (polish): "return to lobby" in The Lobby opened The Lobby Clinic. Answer it as a place, not a shop. */
+    if (dive && /^\s*(?:i |we )?(?:return|go back|head back|back|walk back|go|head)(?: to)? (?:the )?lobby\b/.test(said)) {
+      const inLob = st.phase === 'town' || st.phase === 'area' || !st.phase && false;
+      return say({ narration: inLob ? 'You are already in the Lobby. It is a safe place to rest, trade and visit the healer.' : 'The Lobby is back up the stairwell, and the stairwell only goes down. Finish the floor, or take the stairwell down once it opens.', scene: st.town ? st.town.name : sceneName, summary: 'Asked about the Lobby.', options: inLob ? ['Visit the shops', 'Check the quest board', 'Rest in the Lobby'] : ['Press on', 'Search the area', 'Bind wounds'] });
+    }
       // Claude Duet, 2026-12-18 (tester bug): sneaking or hiding in town got "goes about its day".
       if (!headingOut && SNEAK_RE.test(said) && !/\b(buy|purchase|sell)\b/.test(said))
         return say({ narration: 'You keep to the shadows of ' + st.town.name + ' for a while. Nobody here is hunting you: it is a safe haven. Out on the road, sneaking lets you strike first or slip past trouble.', scene: st.town.name, summary: 'Kept out of sight in ' + st.town.name + '.', options: ['Look at the local map', 'Visit the shops', 'Head out: ' + advChip(st.adv)] });
@@ -4135,6 +4158,19 @@ function words(s, n) {
        companions' attacks before the DM's turn, and any attack roll at all kept the fight going, so the party fought on
        and the danger clock still counted a retreat. Only the leader's own attack or save keeps them in the fight now.
        Also: the narration read st.combat.pack after st.combat was cleared, which threw. */
+    /* Grok (Builder), 2026-12-24 (polish): "I check the quest board" in the middle of a fight was played as an attack. A town
+       errand said during a fight now gets an answer and costs no turn. */
+    if (st.combat && said && /\b(?:quest board|job board|notice board|board|shops?|merchants?|market|inn|tavern|craft|crafting|inventory|blacksmith)\b/.test(said)
+        && !/\b(?:attack|strike|hit|shoot|stab|slash|swing|smash|charge|fight|cast|fire)\b/.test(said) ) {
+      remember();
+      return finishTable({
+        narration: 'Not now: you are in the middle of a fight. ' + (dive ? 'There are no shops or boards out on the floor; they wait in the Lobby.' : 'Deal with the foes first, or fall back.'),
+        scene: sceneName, summary: 'Asked about a town errand during a fight.',
+        options: ['Press the attack', 'Fall back', 'Protect an ally'],
+        combatants: (st.combat.pack || []).filter(m => m.hp > 0).map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac })),
+        chars, hero, dive, watches
+      });
+    }
     const fleeMe = actions[0] && actions[0].who;
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r) && (!/^[^:]{1,40}: /.test(r) || (fleeMe && r.startsWith(fleeMe + ': '))))) {
       const gn = (st.combat.pack || []).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
@@ -4510,13 +4546,6 @@ function words(s, n) {
             rnd[c.name + ':pd'] = true; useOne(c, 'mana');
             const pd = await dice(tools, '1d' + (lvC >= 17 ? 12 : lvC >= 11 ? 10 : lvC >= 5 ? 8 : 6), r.who + ' Player Die');
             bonus += pd.total; bonusTxt += ', with ' + pd.total + ' from the Player Die (1 Mana)';
-          }
-          /* Claude Duet, 2026-12-24 (polish pass, for Grok): the Player's Weak Point Analysis (9th level, t_02c2_player.md): the
-             first hit each turn on an appraised foe adds the Player Die again, with no Mana. Taken as appraised once the fight is on. */
-          if (c && isK(c, /^player$/i) && lvC >= 9 && !rnd[c.name + ':wpa']) {
-            rnd[c.name + ':wpa'] = true;
-            const wp = await dice(tools, '1d' + (lvC >= 17 ? 12 : lvC >= 11 ? 10 : 8), r.who + ' Weak Point Analysis');
-            bonus += wp.total; bonusTxt += ', with ' + wp.total + ' from Weak Point Analysis';
           }
           if (useSp && useSp.rays) {
             for (let k = 1; k < useSp.rays; k++) {
@@ -4981,7 +5010,7 @@ function words(s, n) {
     // Claude, 2026-12-12 (playtest): town errands out on a job ("I check the job board", "I ask around town for rumors",
     // "I visit the merchant and look at their wares") asked for a skill check and then started a fight.
     if (st.town && !st.phase && !st.combat && /\b(job board|quest board|around town|the shops?|wares|the inn|tavern)\b/.test(said))
-      return finishTable({ narration: dive ? 'The shops and the board wait in the Lobby at the bottom of the stairwell. Up here, the floor timer is running.' : 'That is back in ' + st.town.name + '. Out here, the job is still waiting.', scene: sceneName, summary: 'Town errand while out on the job.', options: dive ? ['Press on', 'Search the area', 'Bind wounds'] : ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
+      return finishTable({ narration: dive ? (/\b(quest board|job board|board)\b/.test(said) ? 'There is no quest board on a Dungeon Dive floor. The board, the shops and the healer are in the Lobby, and the way there is down the stairwell once it opens.' : 'The shops and the board wait in the Lobby at the bottom of the stairwell. Up here, the floor timer is running.') /* Grok (Builder), 2026-12-24 (polish): say plainly that a floor has no quest board */ : 'That is back in ' + st.town.name + '. Out here, the job is still waiting.', scene: sceneName, summary: 'Town errand while out on the job.', options: dive ? ['Press on', 'Search the area', 'Bind wounds'] : ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
     // Claude, 2026-12-12 (playtest): "Search the bodies", offered after every win, asked for a Perception check and on a
     // failure said "That does not land". The loot was already handed out when the fight ended.
     if (/\b(search|loot|check|go through) (?:the )?(bodies|body|corpses?|fallen|dead)\b/.test(said) && !st.combat)
@@ -5113,6 +5142,7 @@ function words(s, n) {
   const DIVE_FLOORS = [null, ['The Mall at Midnight', 'The Paddies of the Blood Moon', 6], ['Rave Tunnel', 'The Drum Festival', 6], ['The Department Store', 'The Paper Wedding', 9], ['The Drowned Line', 'The Flooded Gorge', 9], ['Kitchen Stadium', 'The Imperial Banquet', 9], ['The Board Game', 'The Go Board of Heaven', 12], ['The Last Concert', 'The Phoenix Opera', 12], ['Backstage', 'The Ledger Archive', 12], ['The Finale', 'The Ninth Heaven', 6]];
   const diveFloor = (world, n) => { const f = DIVE_FLOORS[Math.max(1, Math.min(9, n || 1))]; return { n: Math.max(1, Math.min(9, n || 1)), name: world === 'P' ? f[1] : f[0], timer: f[2] }; };
   let curDive = null;
+  let curMode = null; // Grok (Builder), 2026-12-24 (polish): the mode of the turn being played, for Classic wording in finishTable
   const GATHER_RE = /^\s*(?:i |we )?(?:gather|forage|scavenge|collect|harvest)(?: for| some)? (?:materials?|herbs?|parts|scrap|resources|ingredients|supplies)\b|^\s*gather materials\b/; // Claude Duet, 2026-12-14 (crafting everything)
   function finishTable(o) {
     const names = (o.chars || []).map(c => c.name).join(', ');
@@ -5156,9 +5186,14 @@ function words(s, n) {
         t = String(t || '');
         if (desc && t.includes(desc)) t = t.replace(desc, '').replace(/\s{2,}/g, ' ');
         else if (desc) { const d1 = desc.split(/(?<=[.!?])\s+/)[0]; if (d1 && t.includes(d1)) t = t.replace(d1, '').replace(/\s{2,}/g, ' '); }
-        const re = new RegExp('(^|[.!?]\\s+|\\n)(the |The )?' + tn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
-        t = t.replace(re, (m, pre, art, off) => pre + (off === 0 && !pre ? 'The' : 'the') + lobbyName.slice(3));
-        t = t.split(tn).join(lobbyName);
+        /* Grok (Builder), 2026-12-24 (polish): single-pass replace so "The Lobby" -> "The Lobby of Floor 2, Rave Tunnel"
+           never gets replaced a second time into "the Lobby of Floor 2, Rave Tunnel of Floor 2, Rave Tunnel". */
+        const re = new RegExp('(^|[.!?]\\s+|\\n)?(?:the |The )?' + tn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?! of Floor \\d)', 'g');
+        t = t.replace(re, (m, pre, off) => {
+          const p = pre || '';
+          const cap = (off === 0 && !p) || /[.!?]\s+$|\n$/.test(p);
+          return p + (cap ? 'The' : 'the') + lobbyName.slice(3);
+        });
         return t.replace(/\s+([.,!?])/g, '$1').replace(/\.\s*\./g, '.').trim();
       };
       body.narration = swap(body.narration);
