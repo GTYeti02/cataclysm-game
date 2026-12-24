@@ -136,6 +136,13 @@
      Trophy Craft and Item Fusions recipes, the hunting quests). Names are matched without case or punctuation. */
   const nq = x => String(x || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const SETS = {
+    // Claude Duet, 2026-12-23: Trophy Pairings and Field Fusions (c_03g, c_03h, c_03i)
+    tpair: ["Mall marshal's kit", "Glitchlight lantern", "Mask of a hundred faces", "Reactor cradle", "Plague-proof breather", "Screamer's stack", "Ghost-signal ring", "Bargain-breaker's folio", "Skyrunner engine", "Showrunner's clipboard", "Warden's hunting visor", "Queen's war stinger", "Memory spike", "Studio rig", "Fate engine", "Titan battery", "Twin forge heart", "Null veil", "Dream loop collar", "Tyrant's twin crown", "General's ghost standard", "Tide-walker's mantle", "Fox court veil", "Plague crow banner", "Thorn garden heart", "Shadestalker shroud", "Clear mirror of the heart", "Phoenix lute", "Staff of a hundred springs", "Void-silk mantle", "Board of fate", "Heaven's weather fan", "Jiao King's regalia", "Colossus blade heart", "Hollow prism pearl"],
+    ffuse: ["Pathfinder's pole", "Camp in a sack", "Feast pot", "Trap-layer's kit", "Signal lantern", "Wasteland feast", "Grand traveller's pack", "Climber's rig", "Smuggler's lockbox", "Disguise trunk", "Busker's rig", "Firebomb cluster", "Artisan's grand case", "Master's tool roll", "Rad-proof field kit", "Field alchemy case", "Travelling library", "Scav's survey kit", "Medic's mixed draught", "Elixir of the deep", "Explorer's chart case", "Sect banquet", "Wanderer's guqin set", "Herb-gatherer's field case", "Breakthrough cauldron draught", "Talisman string"],
+    // Claude Duet, 2026-12-23: the named Grand Fusions (books/src/c_03f_grand_fusions.md)
+    gfuse: ['Flame-loaded shortbow', 'Shock-bolt crossbow', 'Twinned shortsword', 'Rad-shell pipe launcher', 'Three-in-one polearm', "Field surgeon's satchel", 'Storm-volley longbow', 'Prism arrows', 'Bristling rig armor', 'Railstorm rifle', "Bombardier's bandolier", 'Arsenal blade', 'Siege thrower', 'Paragon of the Wasteland',
+      'Cinnabar-fire shortbow', 'Thunder-needle blowgun', 'Twin-dragon swords', 'Venom-rain sling', 'Nine-ring polearm', 'Herbal blade satchel', 'Thunder-cloud longbow', 'Five-element arrows', 'Thousand-blade armor', 'Heaven-thunder crossbow', 'Talisman bandolier', 'Arsenal of the sect', 'Mountain-splitting siege bow', 'Nine Heavens executioner',
+      "Scrapstorm reaver", "Gridbreaker maul", "Overcharge halberd", "Wreckyard warbow", "Dreadnought cleaver", "Fallout pike", "Hellforge siege crossbow", "Iron tempest", "Cataclysm engine blade", "Starfall greatbow", "Primeval codebreaker", "Last light of the Old World", "Titan's verdict", "Rift-eater glaive", "Sundered-sky hammer", "Ten-ton thunder", "Ironclad apocalypse", "Ashen crown blade", "Worldline severer", "Omega arsenal", "Thousand-li reaver", "Mountain-cleaving maul", "Nine-dragon halberd", "Cloud-piercing warbow", "Heaven-shaking cleaver", "Venom-sea pike", "Five-thunder crossbow", "Iron typhoon", "Star-forged blade", "Falling-star greatbow", "Primordial chaos blade", "Last light of the Primal Age", "Heaven's verdict", "Void-devouring glaive", "Sky-sundering hammer", "Ten-thousand-catty thunder", "Celestial ruin", "Ashen lotus blade", "Fate-severing sword", "Arsenal of the Nine Heavens"],
     roadT: ['Wire Wraith', 'Tollgate Sentry', 'Smog Hulk', 'Chrome Jackal Packlord', 'Billboard Siren', 'Furnace Crawler', 'Satellite Wreck Wyrm', 'Grid Leviathan'],
     roadP: ['Moss-Tail Fox Spirit', 'Bamboo Viper Brood', 'Lotus Pond Toad', 'Ironfeather Hawk', 'Paper Lantern General', 'Thunder-Hoof Ox King', 'Nine-Coil River Serpent', 'Cloud-Swallowing Whale'],
     seasT: ['Scrap Pigeon Flock', 'Riot Shield Husk', 'Cathedral Pipe Wraith', 'Rust Mammoth', 'Highway Juggernaut', 'Archive Lich'],
@@ -169,6 +176,7 @@
       maps: Object.keys((g.explore && g.explore.maps) || {}).length, seen: Object.keys((g.explore && g.explore.seen) || {}).length,
       floor: modeOf(g) === 'DIVE' ? (+(g.dive && g.dive.floor) || 1) : 0,
       qdone: (Array.isArray(g.quests) ? g.quests : []).filter(q => q && q.state === 'done').length, // Claude Duet, 2026-12-22 (content round 2): quests finished
+      bb: +((g.beasts || {}).nb) || 0, bf: +((g.beasts || {}).nf) || 0, bff: +((g.beasts || {}).nff) || 0, bbond: +((g.beasts || {}).mb) || 0, // Claude Duet, 2026-12-24: Beastbinding (app/beasts.js)
       qhunt: (Array.isArray(g.quests) ? g.quests : []).filter(q => q && q.state === 'done' && (/Hunts on the Long Road/i.test(q.chapter || '') || HUNTQ.has(nq(q.title)))).length,
       lv: (heroes.length ? heroes : team).reduce((x, c) => Math.max(x, +c.level || 0), 0),
       heroes: heroes.map(c => ({ n: String(c.name || '').slice(0, 40), race: c.race || '', cls: c.cls || '', sub: c.sub || '', lv: +c.level || 1, dead: isDead(c), ach: (c.ach || []).slice(0, 30).map(a => String(a).slice(0, 60)), px: c.px || null, ret: !!c.retired, sc: (c.scars || []).slice(0, 3), sk: (c.skills || []).slice(0, 2) }))
@@ -181,7 +189,7 @@
     });
     return r;
   }
-  const MAXK = ['qdone', 'qhunt', 'qfine', 'qmw', 'qex', 'seen', 'cr', 'gods', 'star', 'fb', 'fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'clv', 'maps', 'floor', 'lv', 'turns', 'parties', 'fallen', 'majors', 'rulings', 'powers', 'tpk', 'deals'];
+  const MAXK = ['bb', 'bf', 'bff', 'bbond', 'qdone', 'qhunt', 'qfine', 'qmw', 'qex', 'seen', 'cr', 'gods', 'star', 'fb', 'fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'clv', 'maps', 'floor', 'lv', 'turns', 'parties', 'fallen', 'majors', 'rulings', 'powers', 'tpk', 'deals'];
   function merge(old, nu) {
     if (!old) return nu;
     const r = Object.assign({}, old, nu);
@@ -229,13 +237,14 @@
       check(false); save(); if (document.getElementById('pfSheetBody')) draw();
     }).catch(() => {});
   }
-  try { W.addEventListener('goc:recipe', e => { const d = (e && e.detail) || {}; recordRecipe(d.name, d); }); } catch (e) {}
+  try { W.addEventListener('goc:recipe', e => { const d = (e && e.detail) || {}; recordRecipe(d.name, Object.assign({}, d, { how: d.how === 'invented' ? 'combine' : d.how === 'discovered' ? 'learned' : d.how })); }); } catch (e) {} // Claude Duet, 2026-12-23: the bench says 'invented' and 'discovered'
   try { W.addEventListener('goc:fusion', () => { load().then(() => { check(false); save(); }).catch(() => {}); }); } catch (e) {} // Claude Duet, 2026-12-22: fusion achievements unlock when found
 
   /* ---------- totals over every run ---------- */
   function totals(p) {
     const R = Object.values(p.runs || {}), T = { runs: R.length, kind: {}, world: {}, wm: {}, floorW: { T: 0, P: 0 }, lvW: { T: 0, P: 0 }, lvM: {}, worlds: 0 };
-    for (const k of ['fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'maps', 'majors', 'rulings', 'powers', 'tpk', 'deals', 'turns', 'qdone', 'qhunt', 'qfine', 'qmw', 'qex']) T[k] = R.reduce((x, r) => x + (+r[k] || 0), 0);
+    for (const k of ['fights', 'foes', 'lost', 'dmg', 'heal', 'downs', 'deaths', 'loot', 'hach', 'crafted', 'maps', 'majors', 'rulings', 'powers', 'tpk', 'deals', 'turns', 'qdone', 'qhunt', 'qfine', 'qmw', 'qex', 'bb', 'bf', 'bff']) T[k] = R.reduce((x, r) => x + (+r[k] || 0), 0);
+    T.bbond = R.reduce((x, r) => Math.max(x, +r.bbond || 0), 0); // Claude Duet, 2026-12-24: Beastbinding
     T.lv = R.reduce((x, r) => Math.max(x, +r.lv || 0), 0); T.clv = R.reduce((x, r) => Math.max(x, +r.clv || 0), 0);
     T.godDone = R.filter(r => r.k === 'god' && r.done).length; T.heroDead = R.reduce((x, r) => x + (r.heroes || []).filter(h => h.dead).length, 0);
     for (const r of R) {
@@ -255,8 +264,8 @@
     { const cx = codexAll(p), mons = new Set(Object.entries(cx.mon).map(([k, v]) => nq((v && v.n) || k))), made = new Set(Object.entries(cx.rec).filter(([, v]) => (+(v && v.made) || 0) > 0).map(([k, v]) => nq((v && v.n) || k)));
       const cnt = (S, have) => [...S].filter(n => have.has(n)).length; // Claude Duet, 2026-12-22 (content round 2)
       T.roadT = cnt(SETN.roadT, mons); T.roadP = cnt(SETN.roadP, mons); T.seasT = cnt(SETN.seasT, mons); T.seasP = cnt(SETN.seasP, mons);
-      T.trophy = cnt(SETN.trophy, made); T.ifuse = cnt(SETN.ifuse, made); }
-    { const F = Object.values(p.fu || {}); T.fus = F.length; T.fusS = F.filter(e => e && e.spell).length; T.fusL = new Set(F.filter(e => e && e.legend).map(e => e.n)).size; T.fusT = F.reduce((x, e) => Math.max(x, +(e && e.tier) || 0), 0); } // Claude Duet, 2026-12-22: fusion achievements
+      T.trophy = cnt(SETN.trophy, made); T.ifuse = cnt(SETN.ifuse, made); T.gfuse = cnt(SETN.gfuse, made); T.tpair = cnt(SETN.tpair, made); T.ffuse = cnt(SETN.ffuse, made); { const inv = Object.entries(cx.rec).filter(([, v]) => v && (+v.made || 0) > 0).map(([k, v]) => String((v && v.n) || k)).filter(n => !SETN.gfuse.has(nq(n))); T.inv9 = inv.filter(n => /^(Grand|Paragon) /.test(n)).length; T.inv16 = inv.filter(n => /^Paragon /.test(n)).length; } }
+    { const F = Object.values(p.fu || {}); T.fus = F.length; T.fusS = F.filter(e => e && e.spell).length; T.fusL = new Set(F.filter(e => e && e.legend).map(e => e.n)).size; T.fusT = F.reduce((x, e) => Math.max(x, +(e && e.tier) || 0), 0); T.fus3 = F.filter(e => e && e.spell && +e.count >= 3).length; T.fus4 = F.filter(e => e && e.spell && +e.count >= 4).length; } // Claude Duet, 2026-12-22: fusion achievements
     T.tut = !!p.tut; T.avatar = !!p.av;
     return T;
   }
@@ -373,6 +382,16 @@
     ['fuL1', '🌟', 'The Old Pairing', 'Find one of the known legendary pairings.', 'Fusions', T => [Math.min(T.fusL, 1), 1]],
     ['fuL10', '📿', 'Keeper of Pairings', 'Find 10 of the known legendary pairings.', 'Fusions', T => [Math.min(T.fusL, 10), 10]],
     ['fuT3', '🔺', 'Third Form', 'Make a fusion of a fusion (tier 3 or higher).', 'Fusions', T => [Math.min(T.fusT, 3), 3]],
+    ['fuS3', '🧵', 'Third Thread', 'Weave three spells into one (School of Fusion, 10th level).', 'Fusions', T => [Math.min(T.fus3 || 0, 1), 1]],
+    ['fuS4', '🪢', 'Four in One', 'Weave two woven spells together (School of Fusion, 14th level).', 'Fusions', T => [Math.min(T.fus4 || 0, 1), 1]],
+    ['gf1', '🧩', 'Grand Fusion', 'Make one of the named Grand Fusions.', 'Fusions', T => [Math.min(T.gfuse || 0, 1), 1]],
+    ['gf5', '🗜️', 'Master of the Big Grid', 'Make 5 different Grand Fusions.', 'Fusions', T => [Math.min(T.gfuse || 0, 5), 5]],
+    ['tp1', '🏆', 'Paired Trophies', 'Fuse magic trophies into one of the Trophy Pairings.', 'Fusions', T => [Math.min(T.tpair || 0, 1), 1]],
+    ['tp5', '👑', 'Hall of Pairings', 'Make 5 different Trophy Pairings.', 'Fusions', T => [Math.min(T.tpair || 0, 5), 5]],
+    ['ff3', '🎒', 'Packed It All', 'Make 3 different Field Fusions.', 'Fusions', T => [Math.min(T.ffuse || 0, 3), 3]],
+    ['ff10', '🧰', 'Quartermaster', 'Make 10 different Field Fusions.', 'Fusions', T => [Math.min(T.ffuse || 0, 10), 10]],
+    ['inv9', '🔳', 'Grand Design', 'Invent something from 9 or more things on the grid.', 'Fusions', T => [Math.min(T.inv9 || 0, 1), 1]],
+    ['inv16', '💠', 'Paragon', 'Invent something from 16 or more things on the grid.', 'Fusions', T => [Math.min(T.inv16 || 0, 1), 1]],
     ['rule50', '🏛️', 'Throne of Judgment', 'Rule on 50 judgments in God mode.', 'God mode', T => [Math.min(T.rulings, 50), 50]],
     ['pow50', '☄️', 'Wrath and Mercy', 'Use your powers 50 times in God mode.', 'God mode', T => [Math.min(T.powers, 50), 50]],
     ['major25', '🖋️', 'Chronicler of Ages', 'See 25 major moments in your worlds.', 'God mode', T => [Math.min(T.majors, 25), 25]],
@@ -391,6 +410,11 @@
     ['trophy10', '🗿', 'Trophy Hall', 'Make 10 different pieces of Trophy Craft gear.', 'Hunts and trophies', T => [Math.min(T.trophy, 10), 10]],
     ['ifuse1', '🔗', 'Better Together', 'Make an Item Fusion.', 'Hunts and trophies', T => [Math.min(T.ifuse, 1), 1]],
     ['ifuse8', '⛓️', 'Master Joiner', 'Make 8 different Item Fusions.', 'Hunts and trophies', T => [Math.min(T.ifuse, 8), 8]],
+    ['bb1', '🐾', 'First Bond', 'Bind a beast you beat in a fight.', 'Hunts and trophies', T => [Math.min(T.bb || 0, 1), 1]],
+    ['bb6', '🎒', 'Full Pouch', 'Bind 6 beasts.', 'Hunts and trophies', T => [Math.min(T.bb || 0, 6), 6]],
+    ['bf1', '🧬', 'Beastfuser', 'Fuse two bound beasts into one.', 'Hunts and trophies', T => [Math.min(T.bf || 0, 1), 1]],
+    ['bff1', '✦', 'Firstforged', 'Be the first on this device to fuse a pair of beasts.', 'Hunts and trophies', T => [Math.min(T.bff || 0, 1), 1]],
+    ['bbond5', '💞', 'Bound for Life', 'Raise a beast to Bond 5.', 'Hunts and trophies', T => [Math.min(T.bbond || 0, 5), 5]],
     ['q1', '📌', 'Job Done', 'Finish a quest.', 'Hunts and trophies', T => [Math.min(T.qdone, 1), 1]],
     ['q10', '🧾', 'Fixer', 'Finish 10 quests.', 'Hunts and trophies', T => [Math.min(T.qdone, 10), 10]],
     ['q30', '📋', 'Name on Every Board', 'Finish 30 quests.', 'Hunts and trophies', T => [Math.min(T.qdone, 30), 30]],
@@ -501,6 +525,9 @@
     ['ncMark', 'nc', "Maker's Blue", 'makerblue', 'qmw1'],
     ['ncGem', 'nc', 'Exquisite Violet', 'gemviolet', 'qex1'],
     ['frStars', 'fr', 'Three Stars', 'stars', 'qmw10'],
+    ['frLoom', 'fr', 'Three Threads', 'loom', 'fuS3'],
+    ['ncParagon', 'nc', 'Paragon Prism', 'paragon', 'inv16'],
+    ['ncGrid', 'nc', 'Grid Gold', 'gridgold', 'gf5'],
   ];
   const KINDN = { bg: 'background', fr: 'frame', nc: 'name colour' };
   const REWBY = Object.fromEntries(REW.map(r => [r[0], r])), REWOF = Object.fromEntries(REW.filter(r => r[4]).map(r => [r[4], r]));
@@ -644,8 +671,9 @@
   }
   function codexHTML() {
     const cx = codexAll(P), v = UI.cxv || 'mon';
-    const sw = `<div class="pfcxsw" role="tablist"><button class="chip${v === 'mon' ? ' pri' : ''}" role="tab" aria-selected="${v === 'mon'}" data-pf="cxv" data-v="mon">💀 Monsters</button><button class="chip${v === 'rec' ? ' pri' : ''}" role="tab" aria-selected="${v === 'rec'}" data-pf="cxv" data-v="rec">🛠️ Recipes</button>${W.gocFusion ? `<button class="chip${v === 'fus' ? ' pri' : ''}" role="tab" aria-selected="${v === 'fus'}" data-pf="cxv" data-v="fus">✨ Fusions</button>` : ''}</div>`;
+    const sw = `<div class="pfcxsw" role="tablist"><button class="chip${v === 'mon' ? ' pri' : ''}" role="tab" aria-selected="${v === 'mon'}" data-pf="cxv" data-v="mon">💀 Monsters</button><button class="chip${v === 'rec' ? ' pri' : ''}" role="tab" aria-selected="${v === 'rec'}" data-pf="cxv" data-v="rec">🛠️ Recipes</button>${W.gocFusion ? `<button class="chip${v === 'fus' ? ' pri' : ''}" role="tab" aria-selected="${v === 'fus'}" data-pf="cxv" data-v="fus">✨ Fusions</button>` : ''}${W.gocFusionTable ? `<button class="chip${v === 'tab' ? ' pri' : ''}" role="tab" aria-selected="${v === 'tab'}" data-pf="cxv" data-v="tab">📋 Fusion table</button>` : ''}</div>`;
     if (v === 'fus' && W.gocFusion) return sw + W.gocFusion.codexHTML(P); // Claude Duet, 2026-12-20: skill fusion
+    if (v === 'tab' && W.gocFusionTable) return sw + W.gocFusionTable.html(); // Claude Duet, 2026-12-23: the fusion table (app/fusiontable.js)
     if (v === 'rec') {
       const L = Object.values(cx.rec).sort((a, b) => (b.made - a.made) || a.n.localeCompare(b.n));
       const made = L.filter(r => r.made), learned = L.filter(r => !r.made);
@@ -855,6 +883,7 @@
 .pfn-ivory{color:#f5f0dc;text-shadow:0 0 4px rgba(120,113,108,.8)}.pfn-solder{background:linear-gradient(90deg,#cbd5e1,#64748b,#f8fafc);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pfn-paper{color:#d6c7a1}.pfn-fixer{color:#14b8a6}.pfn-huntred{color:#dc2626;text-shadow:0 0 5px rgba(220,38,38,.5)}
 .pfn-makerblue{color:#3b82f6;text-shadow:0 0 5px rgba(59,130,246,.45)}.pfn-gemviolet{color:#a855f7;text-shadow:0 0 6px rgba(168,85,247,.6)}
+.pff-loom{background:conic-gradient(#f43f5e 0 33%,#38bdf8 0 66%,#facc15 0);box-shadow:0 0 10px rgba(56,189,248,.5)}.pfn-paragon{background:linear-gradient(90deg,#f43f5e,#facc15,#22c55e,#38bdf8,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}.pfn-gridgold{color:#eab308;text-shadow:0 0 6px rgba(234,179,8,.55)}
 .pff-stars{background:conic-gradient(from 0deg,#22c55e,#3b82f6,#a855f7,#22c55e);box-shadow:0 0 10px rgba(168,85,247,.5)}
 .pfsw{display:block;font-size:1.05em;padding:10px 4px;background:#0b1020;border-radius:6px;text-align:center;color:#f8fafc}
 .pftop{margin-left:auto;padding:2px 6px!important;min-height:36px;display:inline-flex;align-items:center}.pftop .pffr{padding:2px;border-radius:7px;display:inline-flex}.pftop .pfav{width:22px;height:33px}.pftopi{font-size:20px}

@@ -672,7 +672,16 @@ function words(s, n) {
     }
     cands.sort((a, b) => a.score - b.score);
     const best = cands[0].score;
-    const band = cands.filter(c => c.score <= best + Math.max(30, bud * 0.12)).slice(0, 8);
+    let band = cands.filter(c => c.score <= best + Math.max(30, bud * 0.12)).slice(0, 8);
+    /* Claude Duet, 2026-12-24 (class balance, for Grok): the same idea as your 3rd-level fix, for 4th to 7th level. The medium
+       budget doubles at 5th level (250 to 500 XP a hero), so a pair's fights went from about 14 damage a round at 4th to 28 at
+       5th and 6th and 33 at 7th, and every class dipped there (about 40-70% of runs won, against 85-95% at 3rd and 8th). Among
+       the packs that fit the XP best, drop the hardest hitters: keep those under about (level + 6) a round per hero, or the
+       three gentlest when fewer fit, so the fights keep their variety and stay 5e medium fights by XP. */
+    if (!alone && (level | 0) >= 4 && (level | 0) <= 7 && band.length > 3) {
+      const dcap = (count || 1) * ((level | 0) + 6), fair = band.filter(c => onHit(c.m) * c.n <= dcap);
+      band = fair.length >= 3 ? fair : band.slice().sort((x, y) => onHit(x.m) * x.n - onHit(y.m) * y.n).slice(0, 3);
+    }
     const choice = pick(band.length ? band : cands.slice(0, 1));
     const out = [];
     for (let i = 0; i < choice.n; i++) {
@@ -3344,8 +3353,25 @@ function words(s, n) {
       /* Claude Duet, 2026-12-20 (playtest): "worth a fortune… Spirit Rabbit 1 and 2 close in". End the lead-in on a whole sentence when one fits. */
       const whole = x => { if (!/…$/.test(x)) return x; const cut = x.slice(0, -1).match(/^.*[.!?]["”’)]?(?=\s)/); return cut && cut[0].length >= 15 ? cut[0] : x; };
       const hook = bridge ? whole(words(bridge, 40)) : (loreNew ? whole(words(enc[0].lore, 16)) : '');
+      /* Grok (Builder), 2026-12-23 (Rift tiers, job 7): a fight opens as a rift of a tier, named by the strongest foe's challenge
+         rating, the same tiers and thresholds as Claude Duet's app/rifts.js badge: Ember (CR up to 1), Ash (up to 4), Iron (up to 8),
+         Storm (up to 13), Star (up to 19), Cataclysm (20 and up, or a god). */
+      const riftTier = (() => {
+        const GOD = /\b(god|goddess|deity|avatar of)\b/i;
+        let top = 0, god = false;
+        for (const m of pack) {
+          const base = String(m.base || m.name || '').replace(/\s+\d+$/, '');
+          if (GOD.test(base)) god = true;
+          let cr = m.cr != null ? crNum(m.cr) : NaN;
+          if (!isFinite(cr)) cr = m.eff != null ? +m.eff : NaN;
+          if (isFinite(cr)) top = Math.max(top, cr);
+        }
+        if (god) return 'Cataclysm';
+        return top <= 1 ? 'Ember' : top <= 4 ? 'Ash' : top <= 8 ? 'Iron' : top <= 13 ? 'Storm' : top <= 19 ? 'Star' : 'Cataclysm';
+      })();
+      const riftLine = ' The air ahead feels like ' + (/^[AEIOU]/.test(riftTier) ? 'an ' : 'a ') + riftTier + '-tier rift.';
       return finishTable({
-        narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours. Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '. Roll to hit.') + (holdL.length ? ' ' + holdL.join(' ') : ''), // Claude Duet, 2026-12-21 (rows): who holds back
+        narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours.' + riftLine + ' Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '.' + riftLine + ' Roll to hit.') + (holdL.length ? ' ' + holdL.join(' ') : ''), // Claude Duet, 2026-12-21 (rows): who holds back
         scene: scn,
         summary: 'Fighting ' + (enc[0].base || enc[0].name) + ' at ' + scn + '.',
         options: ['Press the attack', 'Fall back', 'Protect an ally'],
@@ -3933,8 +3959,15 @@ function words(s, n) {
           return geoSay({ narration: 'Nobody in ' + st.town.name + ' knows the way to ' + goTo.replace(/\b\w/g, x => x.toUpperCase()) + '. The local map shows: ' + mapTxt() + '.', scene: st.town.name, summary: 'Asked the way somewhere not on the map.', options: mapOpts() });
         if (wantsMap && !/\bquest\b/.test(said)) return sayMap();
         { const shopBody = await townShopTurn(tn, geoSay); if (shopBody) return shopBody; }
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && tn.board.length) {
-          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + tn.board.map(b => b.title + ' (' + words(b.pitch || '', 12).replace(/\.$/, '') + ')').join('; ') + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(tn.board[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: tn.board.map(b => ({ title: b.title, level: b.level })) } });
+        /* Claude Duet, 2026-12-23 (playtest round 9): after "Salt and Oil, Part 1: Nets" was finished, the board still offered
+           it first, and taking it again did nothing, so Autoplay asked about the same job over and over. Finished jobs come off
+           the board; with nothing new posted, the board says so. */
+        const doneJobs = (st.doneJobs || []).concat(st.done && st.adv ? [st.adv] : []);
+        const fresh = tn.board.filter(b => !doneJobs.includes(b.title));
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && tn.board.length && !fresh.length)
+          return geoSay({ narration: 'The quest board in ' + st.town.name + ' has nothing new on it. Every job posted here is one you already finished. New work may come in after a night\'s rest, or you can try the roads on the local map.', scene: st.town.name, summary: 'Read the quest board: nothing new.', options: ['Look at the local map', 'Rest for the night', 'Visit the shops'] });
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && fresh.length) {
+          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + fresh.map(b => b.title + ' (' + words(b.pitch || '', 12).replace(/\.$/, '') + ')').join('; ') + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(fresh[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
         }
         if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
           const ru = await townRumor(world, mode);
@@ -4051,7 +4084,11 @@ function words(s, n) {
     if (jobPick && G && G.town && (G.town.board || []).length && !st.jobTry) {
       const want = jobPick.replace(/…$/, '').trim();
       const job = G.town.board.find(b => b.title.toLowerCase().startsWith(want.slice(0, 24)) || want.startsWith(b.title.toLowerCase().slice(0, 24)));
+      if (job && job.title === st.adv && st.done) {
+        return finishTable({ narration: 'You already finished ' + job.title + '. The board has nothing more to pay you for it.', scene: st.town.name, summary: 'That job is already done.', options: ['Check the quest board', 'Look at the local map', 'Rest for the night'], chars, hero, dive, watches });
+      }
       if (job && job.title !== st.adv) {
+        if (st.done && st.adv) { st.doneJobs = (st.doneJobs || []).filter(t => t !== st.adv).concat(st.adv).slice(-30); }
         st.adv = job.title; st.beat = 0; st.done = false; st.jobTry = true; remember();
         return tableDM(prompt, tools);
       }
@@ -4103,6 +4140,22 @@ function words(s, n) {
       return startFight('You circle back to where you broke off.', { pack: fp.pack, scene: fp.scene, geo: fp.geo || undefined });
     }
     if (st.fled && !st.combat && !/\bcircle back\b/.test(said)) { delete st.fled; remember(); }
+    /* Claude Duet, 2026-12-23 (playtest round 9): the rival contestants' room (see the Dive scene rooms): help them, watch, or
+       pick over what they leave. Helping is a fight beside them; watching costs nothing and gains nothing; picking over the
+       leftovers pays a little coin and costs the crowd's goodwill. Any other step walks past. */
+    if (st.rivals && !st.combat && !rolls.length) {
+      const rv = st.rivals; delete st.rivals; remember();
+      if (/\b(help|join|fight|assist|attack)\b/.test(said))
+        return startFight('You throw in with the rival contestants. They hold the monster\'s flank while you take its front.', { scene: rv.scene });
+      if (/\b(watch|wait|hide|cover|observe)\b/.test(said))
+        return finishTable({ narration: pick(['You keep to cover and watch. The rivals win, barely, and limp off without seeing you. You learned how this floor\'s monsters move, and it cost you nothing.', 'You watch from cover. The monster drives the rivals off and slinks away hurt. Nobody saw you, and the way ahead is clear.']), scene: rv.scene, summary: 'Watched the rivals fight.', options: ['Press on', 'Look around', 'Bind wounds'], chars, hero, dive, watches });
+      if (/\b(pick|loot|scaveng|leftover|take what)\b/.test(said)) {
+        const fl0 = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
+        const coins = Math.max(5, Math.round((5 + Math.random() * 15) * fl0));
+        const who = (chars.find(c => c.human && c.hp > 0) || chars.find(c => c.hp > 0) || chars[0] || {}).name;
+        return finishTable({ narration: 'You wait until the noise stops, then pick through what the rivals dropped: ' + coins + ' gp in loose coin and nothing else worth carrying. ' + (world === 'P' ? 'Somewhere above, a watcher\'s lantern turns your way.' : 'Somewhere a camera drone hums, and the crowd boos.') + ' The rivals will remember your faces.', scene: rv.scene, summary: 'Picked over what the rivals left.', options: ['Press on', 'Look around', 'Bind wounds'], loot: who ? [{ who, item: coins + ' gp' }] : [], chars, hero, dive, watches });
+      }
+    }
 
     if (st.combat && chars.length && chars.every(downNow)) {
       const foe0 = st.combat;
@@ -4933,10 +4986,15 @@ function words(s, n) {
       if (beat.rewind) { watches = Math.max(0, watches - 1); st.watches = watches; }
       remember();
       const offer = /\b(offers?|selling|sells|recruit|alliance)\b/i.test(beat.text || '');
+      /* Claude Duet, 2026-12-23 (playtest round 9): "Rival contestants fighting a monster. You can help them, watch, or pick over
+         what they leave." came with Look around / Press on / Attack, so none of the three things it named could be done. The room
+         now offers them, and the next step plays out the one picked. */
+      const rivals = /\bfighting a monster\b/i.test(beat.text || '');
+      if (rivals) { st.rivals = { scene: sceneName }; remember(); }
       return finishTable({
         narration: plain + (beat.rewind ? ' The floor jerks, and the last stretch happens again. The timer loses a watch.' : ''),
         scene: sceneName, summary: words(sceneName + ': ' + plain, 20),
-        options: offer ? ['Hear them out', 'Press on', 'Attack'] : ['Look around', 'Press on', 'Attack'],
+        options: rivals ? ['Help them fight', 'Watch from cover', 'Pick over what they leave'] : offer ? ['Hear them out', 'Press on', 'Attack'] : ['Look around', 'Press on', 'Attack'],
         chars, hero, dive, watches
       });
     }
@@ -5183,12 +5241,20 @@ function words(s, n) {
       const trackedAdv = !!(st && st.qcAdv && advTitle && qcSame(st.qcAdv, advTitle));
       const live = advTitle && trackedAdv ? (quests.find(x => x.state === 'active' && qcSame(x.title, advTitle)) || (quests.length ? null : { title: advTitle, next: '' })) : null;
       if (st && live && !tookJob) {
-        if (st.done && !was.done) {
+        /* Claude Duet, 2026-12-23 (playtest round 9): the board job "Salt and Oil, Part 1: Nets" ended ("The job is finished") but
+           the quest stayed in progress, and the board offered the finished job again. The turn that ended it was not the turn the
+           hook compared (st.done was already set by then), so any turn that says the job is finished closes the quest too. */
+        if (st.done && live.title && live.next !== undefined && /^(Finished |Looked around after the job)/.test(String(obj.summary || '')) && quests.some(x => x.state === 'active' && qcSame(x.title, live.title))) {
+          q.done = live.title;
+        } else if (st.done && !was.done) {
           q.done = live.title;
         } else if ((st.beat | 0) > (was.beat | 0) && !st.done && st.phase !== 'town') {
+          /* Claude Duet, 2026-12-23 (playtest round 9): the first beat ticked "See Salt and Oil, Part 1: Nets through" (the step for
+             finishing the job) and added "Press on with Salt and Oil, Part 1: Nets (part 3)". The finishing step now waits for the end,
+             and each beat adds one ticked line: "Part 2 done". */
           const step = { quest: live.title };
-          if (live.next) step.done = live.next; else step.done = 0;
-          step.next = 'Press on with ' + live.title + ' (part ' + ((st.beat | 0) + 1) + ')';
+          if (live.next && !/^See .* through$/i.test(live.next) && !/^Press on with /i.test(live.next)) step.done = live.next;
+          else step.done = 'Part ' + (st.beat | 0) + ' done';
           q.step = step;
         }
       }

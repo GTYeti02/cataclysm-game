@@ -61,6 +61,7 @@
       mapLeft: !!has(/^search the hidden map$/i),
       down: (g.chars || []).some(c => c && c.hp <= 0 && !isDead(c)),   // Claude Duet, 2026-12-22 (playtest round 7)
       hurt: (g.chars || []).some(c => c && c.hp > 0 && (+c.maxhp || +c.max || 0) > c.hp),   // Claude Duet, 2026-12-22 (playtest round 7)
+      dive: g.dive && g.dive.total ? { left: +g.dive.left, total: +g.dive.total } : null,   // Claude Duet, 2026-12-23 (playtest round 9)
       hero: hero(g)
     };
   }
@@ -153,11 +154,15 @@
        "Press on" forever and never took "Return to <town>". Binding wounds is only worth it when someone is hurt, and with
        nothing left ahead (no Press on, hunt, boss or hidden map) it heads back to town. */
     const home = o.find(x => /^return to /i.test(x) && !isFlagged(x));
-    if (home && !v.inCombat && !o.some(x => /^(press on|hunt the local|face the boss|search the hidden map|search the bodies)/i.test(x)) && !v.hurt) return { act: home };
+    if (home && !v.inCombat && !o.some(x => /^(press on|hunt the local|face the boss|search the hidden map|search the bodies)/i.test(x))) return { act: home };   // Claude Duet, 2026-12-23 (round 9): hurt too, since the town heals fully (it bound wounds and pressed on into "The job is finished" three times)
     /* Claude Duet, 2026-12-22 (playtest round 7): with "stop before heading somewhere new" off, Autoplay still never took
        "Head out: <the adventure>" in town, because the local map came first; it farmed the map areas and the story never
        started. When the player lets it travel, the adventure in town goes first. */
-    const goOn = !run.flags.travel && o.find(x => /^(head out\b|take the stairwell)/i.test(x) && !(run.passed || []).includes(x)); // Claude Duet, 2026-12-23 (playtest round 8): in the Dive it pressed on past an open stairwell until the floor timer ran out and the torches burned down; it takes the stairs once they open
+    /* Claude Duet, 2026-12-23 (playtest round 9): the round 8 rule took the stairwell the moment it opened, and it opens when half
+       the floor's watches are gone, so Autoplay walked past every floor boss from Floor 2 on. With the boss still ahead it now
+       presses on until one watch is left. A stairwell open with more than half the watches left means the boss is already down. */
+    const stairsNow = x => !/^take the stairwell/i.test(x) || !v.dive || v.dive.left <= 1 || v.dive.left > v.dive.total / 2 || !o.some(y => /^press on\b/i.test(y));
+    const goOn = !run.flags.travel && o.find(x => /^(head out\b|take the stairwell)/i.test(x) && stairsNow(x) && !(run.passed || []).includes(x)); // Claude Duet, 2026-12-23 (playtest round 8): in the Dive it pressed on past an open stairwell until the floor timer ran out and the torches burned down; it takes the stairs once they open
     if (goOn && !must.length) return { act: goOn };
     if (safe) return { act: safe };
     const free = o.find(x => !isFlagged(x));
@@ -324,6 +329,14 @@
       if (me.paused) { await wait(400); if (me.paused && me.userMoved && !S.busy) { me.paused = null; me.userMoved = false; render(); } continue; }
       const v = view(g);
       /* Claude Duet, 2026-12-16 (Jonathan: "It should pause and give you the option to start a new hero or the option to take over a companion until you reach a point they can revive you"): a knocked-out hero pauses Autoplay on that choice (the box under the story, in index.html). Playing on as a companion, Autoplay heads back to town and prays at the shrine there (free), then hands the hero back. A revive item is the player's to use. */
+      /* Claude Duet, 2026-12-24 (playtest round 9): a fight was won with the hero knocked out and two companions still standing, and
+         Autoplay stopped at once ("take over a companion or start a new hero"). Out of a fight, the companions first try to get the
+         hero back up with Bind wounds (twice at most), and Autoplay stops only if that doesn't work. */
+      if (hero(g) && hero(g).hp <= 0 && me.mode === 'auto' && !v.inCombat && !isDead(hero(g)) && (me.upTries || 0) < 2 && g.chars.some(c => c !== hero(g) && c.hp > 0)) {
+        const up = v.options.find(x => /^(bind wounds|help the wounded)$/i.test(x)) || 'Bind wounds';
+        me.upTries = (me.upTries || 0) + 1; S.who = hero(g).name; await post('act', hero(g).name, up); await dmTurn(); await wait(900); continue;
+      }
+      if (hero(g) && hero(g).hp > 0) me.upTries = 0;
       if (hero(g) && hero(g).hp <= 0) { const h = hero(g); if (me.mode === 'auto') S.koBox = h.name; return stop(h.name + (isDead(h) ? ' has died.' : ' is knocked out.') + (me.mode === 'auto' ? ' Autoplay is paused: take over a companion or start a new hero.' : '')); }
       const RV = window.gocHost || {}, isDownC = RV.isDownC, heroBack = RV.heroBack, shrineHere = RV.shrineHere, reviveAct = RV.reviveAct;   // the revive helpers live in index.html
       if (!v.inCombat && g.waitHero && typeof isDownC === 'function') {
@@ -336,6 +349,17 @@
       }
       if (!v.inCombat) { const why = stopCheck(g); if (why) return stop(why); }
       const pend = (g.pending || []).filter(p => g.chars.some(c => c.name === p.who && c.ctrl !== 'ai'));
+      /* Claude Duet, 2026-12-23 (playtest round 9): the round 7 rule (help a downed ally first) never ran, because every fight round
+         opens with the hero's attack roll and Autoplay rolled it before looking at the chips. Two companions died rolling death saves
+         beside a hero who swung at a Glitchfiend six times. With an ally down, Autoplay now takes "Help the wounded" in place of the
+         attack roll (twice in a row at most, then it attacks). */
+      if (!v.inCombat || !v.down) me.helps = 0;
+      const helpC = me.mode === 'auto' && v.inCombat && v.down && (me.helps || 0) < 2 && v.options.find(x => /^help the wounded$/i.test(x));
+      if (pend.length && helpC && pend.every(p => /attack/i.test(String(p.roll || '')))) {
+        me.helps = (me.helps || 0) + 1;
+        await saveGame({ pending: (g.pending || []).filter(p => !pend.includes(p)) });
+        await act(helpC); await wait(900); continue;
+      }
       if (pend.length) { for (const p of pend) { if (!me.on) return; await doRoll(p, p.adv); } if (!me.on) return; await dmTurn(); await wait(me.mode === 'auto' ? 900 : 350); continue; }
       /* Claude Duet, 2026-12-14 (merged-main playtest): Auto and Autoplay never pressed Level up, so a hero ran whole sessions
          at level 1 with enough XP for level 3. Out of a fight, a hero with the XP now levels up the way the Me tab's button does.
