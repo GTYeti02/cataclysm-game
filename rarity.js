@@ -15,7 +15,8 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const DIV = /\bartifact\b|divine relic|god-?forged|godslay|dropped by (?:a |the )?god|slain god/i;
   function of(t) {
-    const s = String(t || ''); if (!s) return 1;
+    let s = String(t || ''); if (!s) return 1;
+    try { if (window.gocQuality) s = gocQuality.base(s); } catch (e) {} // Claude Duet, 2026-12-22 (content batch 2): crafting quality isn't rarity; a Masterwork common sword stays Common in colour (its star pill shows the quality)
     try { if (window.gocBench && gocBench.isGodItem && gocBench.isGodItem(s)) return 6; } catch (e) {}
     if (DIV.test(s)) return 6;
     try { if (window.gocQoL && gocQoL.rarity) return Math.max(0, Math.min(5, gocQoL.rarity(s) | 0)); } catch (e) {}

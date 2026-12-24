@@ -101,7 +101,7 @@
   /* ---------- the hero's materials ---------- */
   // gear the books name plainly, but the Machine Age kit renames (a dagger is a Shiv, a shield a Stop-sign shield)
   const ALIAS = { dagger: /\b(dagger|shiv)\b/, shield: /\bshield\b/, 'leather armor': /\b(leather armor|biker leathers)\b/, spear: /\bspear\b/ };
-  const unQ = ik => ik.replace(/^(fine|masterwork) /, '').replace(/ \d+$/, '');   // a Fine or Masterwork item still counts as the plain one
+  const unQ = ik => ik.replace(/^(fine|masterwork|exquisite) /, '').replace(/ \d+$/, '');   // a Fine or Masterwork item still counts as the plain one
   const fits = (mk, ik, name) => ik === mk || ik.startsWith(mk + ' ') || unQ(ik) === mk || unQ(ik).startsWith(mk + ' ') || (ALIAS[mk] ? ALIAS[mk].test(String(name || '').toLowerCase()) : false);
   // what the hero can put on the table: every item but coins, less one of each thing equipped
   function pantry(c) {
@@ -240,9 +240,12 @@
   function qualityOf(c, r, R) {
     const qk = qualityKind(r); if (!qk || !R.ok) return { tier: '', qk };
     const by = R.tot - R.dc;
-    return { tier: by >= 10 && skill(c).lv >= 8 ? 'Masterwork' : by >= 5 ? 'Fine' : '', qk };
+    const lv = skill(c).lv;
+    // Claude Duet, 2026-12-22 (content batch 2, Jonathan: "At a higher crafting skill you can make a better quality of the same item"):
+    // Exquisite, by 15 or more at crafting level 14+ ("+2" on weapons and armor, heals or hurts 6 more). See app/quality.js.
+    return { tier: by >= 15 && lv >= 14 ? 'Exquisite' : by >= 10 && lv >= 8 ? 'Masterwork' : by >= 5 ? 'Fine' : '', qk };
   }
-  const qualityName = (r, q) => !q.tier ? r.full : q.tier + ' ' + r.name + (q.tier === 'Masterwork' && q.qk !== 'use' ? ' +1' : '') + (r.note ? ' (' + r.note + ')' : '');
+  const qualityName = (r, q) => !q.tier ? r.full : q.tier + ' ' + r.name + (q.qk !== 'use' ? (q.tier === 'Exquisite' ? ' +2' : q.tier === 'Masterwork' ? ' +1' : '') : '') + (r.note ? ' (' + r.note + ')' : '');
   // one attempt at a known recipe (the table's Craft button, the queue and Auto all come here)
   async function makeOnce(c, r, where, opts) {
     opts = opts || {};
@@ -250,11 +253,23 @@
     if (r.units > grid.n) return { stop: r.name + ' needs ' + r.units + ' squares; your grid has ' + grid.n + '. Crafting level ' + lvForUnits(r.units) + ' unlocks it.' };
     if (makeable(c, r) <= 0) return { stop: 'Out of materials for ' + r.name + ' (needs ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' };
     const exp = !!opts.experiment, inv = !!opts.invent, R = roll(c, r, { experiment: exp, adv: (exp || inv) && isArt(c), dis: where && where.dis });
-    let line, up = 0, made = false;
+    let line, up = 0, made = false, batch = 1;
     const Q = qualityOf(c, r, R);
     if (R.ok) {
       takeMats(c, r); c.inv = invAdd(c.inv, qualityName(r, Q)); made = true;
+      /* Claude Duet, 2026-12-22 (content batch 3; the balance thread's combination run found ~110 cheap items per age that cost
+         more to make than to buy, like a 1 gp Lamp from 13 gp of parts): cheap gear (worth 50 gp or less) whose materials are
+         worth more than it comes out as a batch, enough to match the materials' worth, at most 5. Never more than the parts are worth. */
+      try {
+        if (r.gp > 0 && r.gp <= 50 && W.gocGather && G()) {
+          const D = await W.gocGather.data(G().world, gmode(G()));
+          const parts = r.mats.reduce((s, m) => s + m.qty * (((D && D.matBy && D.matBy[matKey(m.name)]) || {}).gp || 0), 0);
+          if (parts > r.gp * 1.5) batch = Math.max(1, Math.min(5, Math.floor(parts / r.gp)));
+        }
+      } catch (e) {}
+      for (let i = 1; i < batch; i++) c.inv = invAdd(c.inv, qualityName(r, Q));
       k.made[r.name] = (k.made[r.name] || 0) + 1; k.failRun = 0;
+      if (Q.tier) { k.qual = k.qual && typeof k.qual === 'object' ? k.qual : {}; k.qual[Q.tier] = (+k.qual[Q.tier] || 0) + 1; } // Claude Duet, 2026-12-22: quality count for achievements
       let xp = r.dc + 2 * Math.min(24, r.hours);
       if (exp) { k.known.push(r.name); xp += 2 * r.dc; }
       let fresh = false;
@@ -265,8 +280,9 @@
         ? c.name + ' combines ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' and makes ' + (fresh ? 'something new: ' : '') + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + '! (' + R.txt + ', ' + r.hours + ' h). ' + (fresh ? 'It is in the crafting list as one of ' + c.name + "'s inventions now. " : '') + '+' + xp + ' crafting XP.'
         : exp
         ? c.name + ' experiments at the table and it works: ' + r.name + '! A new recipe, learned for good (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.'
-        : c.name + ' makes ' + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
-      if (Q.tier) line += ' ' + (Q.tier === 'Masterwork' ? '✨ Masterwork: ' + (Q.qk === 'weapon' ? '+1 to attack and damage.' : Q.qk === 'armor' ? '+1 to AC, and it fits like a glove.' : 'it heals or hurts 4 more.') : '⭐ Fine work: ' + (Q.qk === 'weapon' ? '+1 to attack rolls.' : Q.qk === 'armor' ? 'fitted, so no Strength need and no Stealth disadvantage.' : 'it heals or hurts 2 more.'));
+        : c.name + ' makes ' + (batch > 1 ? 'a batch of ' + batch + ' ' + (Q.tier ? Q.tier.toLowerCase() + ' ' : '') : (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '')) + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
+      if (Q.tier === 'Exquisite') line += ' 💎 Exquisite: ' + (Q.qk === 'weapon' ? '+2 to attack and damage.' : Q.qk === 'armor' ? '+2 to AC, and it fits like a glove.' : 'it heals or hurts 6 more.');
+      else if (Q.tier) line += ' ' + (Q.tier === 'Masterwork' ? '✨ Masterwork: ' + (Q.qk === 'weapon' ? '+1 to attack and damage.' : Q.qk === 'armor' ? '+1 to AC, and it fits like a glove.' : 'it heals or hurts 4 more.') : '⭐ Fine work: ' + (Q.qk === 'weapon' ? '+1 to attack rolls.' : Q.qk === 'armor' ? 'fitted, so no Strength need and no Stealth disadvantage.' : 'it heals or hurts 2 more.'));
     } else {
       if (exp) { k.near.push({ mix: r.mats.map(m => m.qty + ' ' + m.name).join('; '), hint: 'This mix is a real recipe. The check failed; try it again.' }); if (k.near.length > 12) k.near.shift(); }
       up = addXP(c, 2);
@@ -280,7 +296,29 @@
     await saveHero(c);
     try { if (W.gocSound) W.gocSound.craft(made, Q.tier); } catch (e) {} // Claude Duet, 2026-12-21 (sound)
     try { await post('sys', '🛠️ Crafting', line); } catch (e) {}
-    return { made, line, up, tier: Q.tier };
+    return { made, line, up, tier: Q.tier, batch };
+  }
+  /* Claude Duet, 2026-12-22 (content batch 2, Jonathan: "Make xp bars for getting to the next tier of a skill as well and give hints
+     on how to improve a skill"): under the crafting bar, the quality tiers this crafter can reach (star pills in rarity colours,
+     greyed until their level) and a fold-out of ways to earn crafting XP, with how many of the best ready recipe reach the next level. */
+  function skillHints(c, k, ready) {
+    const Qy = W.gocQuality; if (!Qy) return '';
+    const tiers = [1, 2, 3].map(q => `<span class="qpill q${q} ${k.lv >= Qy.LV[q] ? '' : 'off'}">${Qy.STARS[q]} ${Qy.NAMES[q]}${k.lv >= Qy.LV[q] ? '' : ' · level ' + Qy.LV[q]}</span>`).join('');
+    const need = k.lv >= MAXLV ? 0 : xpAt(k.lv + 1) - k.xp;
+    const best = (ready || []).map(x => ({ r: x.r, xp: x.r.dc + 2 * Math.min(24, x.r.hours) })).sort((a, b) => b.xp - a.xp)[0];
+    let nb = 0; for (let l = k.lv + 1; l <= MAXLV; l++) if (checkBonus(l) > checkBonus(l - 1)) { nb = l; break; }
+    const ng = nextGridLv(k.lv);
+    const tips = [
+      'Each item you make gives crafting XP equal to its DC plus 2 for every hour of work (up to 24). Harder, longer recipes level you fastest.',
+      'Experimenting (🧪 on a mix close to a recipe) adds twice the DC when it works, and the recipe is yours for good.',
+      'Combining your own mix into something new adds its DC again the first time.',
+      'A try that fails still gives 2 XP, and you keep the materials.',
+      'Monster trophies and fusions are high-DC recipes: good XP once you have the parts.',
+    ];
+    if (need > 0) tips.unshift('Next level in ' + need + ' XP' + (best ? ', about ' + Math.ceil(need / best.xp) + ' × ' + esc(best.r.name) + ' (' + best.xp + ' XP each)' : '') + '.');
+    const gets = [ng ? 'a ' + gridOf(ng).cols + ' × ' + gridOf(ng).rows + ' grid at level ' + ng : '', nb ? '+' + checkBonus(nb) + ' to checks at level ' + nb : '', k.lv < 8 ? 'Masterwork at level 8' : k.lv < 14 ? 'Exquisite at level 14' : ''].filter(Boolean);
+    return `<div class="bnqual"><span class="muted">Quality:</span> ${tiers}</div><div class="bnsub muted">${esc(Qy.nextHint(k.lv))}</div>
+      <details class="skhint"><summary><b>💡 How to raise crafting</b>${gets.length ? ' <span class="muted">· next: ' + esc(gets.join(', ')) + '</span>' : ''}</summary><ul>${tips.map(t => '<li>' + t + '</li>').join('')}</ul></details>`;
   }
   async function studyBlueprint(c, item, list) {
     const k = skill(c), grid = gridOf(k.lv), p = invParse(item);
@@ -329,7 +367,7 @@
   // Material tag and recipe for one item, for the item sheet: { god, recipe, known, uses:[names], n }
   const GODRE = /divine relic|\bgod'?s?\s+(relic|drop)|godslay|dropped by (?:a |the )?god|slain god/i;
   const isGodItem = t => GODRE.test(String(t || ''));
-  const baseOf = n => String(n || '').replace(/^(fine|masterwork)\s+/i, '').replace(/\s*\+\d+\s*$/, '').trim();
+  const baseOf = n => String(n || '').replace(/^(fine|masterwork|exquisite)\s+/i, '').replace(/\s*\+\d+\s*$/, '').trim();
   async function itemInfo(g, c, item) {
     const p = invParse(item), name = p.name, list = withCombos(await allRecipes(g), c);
     if (isGodItem(item)) return { god: true, recipe: null, known: false, uses: [], n: 0 };
@@ -402,7 +440,10 @@
     if (!gp) { const m = raw.match(/(\d[\d,]*)\s*gp/i); gp = m ? +m[1].replace(/,/g, '') : /legendary/i.test(raw) ? 30000 : /very rare/i.test(raw) ? 8000 : /\brare\b/i.test(raw) ? 1500 : /uncommon|magic/i.test(raw) ? 300 : 5; }
     if (god) gp = Math.min(gp || 20000, 20000);
     const elems = {}; for (const [k, re] of ELEM) if (re.test(t) || (mat && re.test(mat.type || ''))) elems[k] = 1;
-    let form = 'stuff'; for (const [f, test] of FORM) if (test(t)) { form = f; break; }
+    /* Claude Duet, 2026-12-22 (combination simulation): the name decides the form first, so a Servo-arm backpack whose text
+       mentions a shield is no longer read as a shield; the description is the fallback. */
+    let form = 'stuff'; for (const [f, test] of FORM) if (test(name)) { form = f; break; }
+    if (form === 'stuff') for (const [f, test] of FORM) if (test(t) && ((f !== 'shield' && f !== 'armor') || /\bAC\b/.test(t))) { form = f; break; } // a description that only mentions a shield ("a shield's worth of scrap") doesn't make one
     if (mat && form === 'stuff') form = 'material';
     const dice = ((raw + ' ' + (r ? r.note : '')).match(/\b(\d+d\d+)\s+(slashing|piercing|bludgeoning)\b/i) || []);
     return { name: baseOf(name), form, elems, gp, god, dice: dice[1] ? dice[1] + ' ' + dice[2].toLowerCase() : '', ac: +(((raw + ' ' + (r ? r.note : '')).match(/\bAC\s*(\d+)/i) || [])[1] || 0), r };
@@ -429,10 +470,13 @@
     // the name: adjective from the main element, a part from the second thing, the base item's noun
     const GENERIC = /^(bundles?|sheets?|spools?|jars?|tins?|planks?|cords?|shards?|packs?|scraps?|chunks?|vials?|pieces?|bits?|lumps?|bags?|bottles?)$/i;
     const wordOf = n => { const w = String(n).split(/\s+of\s+/i)[0].split(/\s+/).filter(Boolean); const last = w[w.length - 1] || n; return cap1((GENERIC.test(last) && w.length > 1 ? w[0] : last).replace(/s$/, '')); };
-    const adj = pick(E1[2]), part = others.length ? wordOf(others.sort((a, b) => b.qty - a.qty)[0].name) : '';
+    const adj = pick(E1[2]); let part = others.length ? wordOf(others.sort((a, b) => b.qty - a.qty)[0].name) : '';
+    /* Claude Duet, 2026-12-22 (combination simulation): two pills made "Qi-Bright Pill" for 26 different mixes; when the second
+       thing's word is the base's own noun, use its first word instead ("Spirit-gathering"). */
+    if (others.length && nn(part) === nn(wordOf(base.name))) { const fw = cap1(String(others[0].name).split(/\s+/)[0]); if (nn(fw) !== nn(part)) part = fw; }
     const JOIN = { weapon: ['Hilted', 'Bound', 'Studded', 'Wrapped'], armor: ['Lined', 'Plated', 'Stitched', 'Studded'], shield: ['Faced', 'Rimmed', 'Studded'], drink: ['Infused', 'Steeped', 'Laced'], food: ['Stuffed', 'Glazed', 'Crusted'] };
-    const noun = out === 'charm' ? pick(['Charm', 'Trinket', 'Contraption', 'Doohickey', 'Fetish', 'Gizmo', 'Bauble', 'Knickknack']) : out === 'drink' ? (/pill/i.test(base.name) ? 'Pill' : pick(['Tonic', 'Brew', 'Draught', 'Concoction'])) : out === 'food' ? pick(['Snack', 'Stew', 'Ration', 'Bite', 'Loaf']) : base.name;
-    const name = (silly ? pick(SILLY) + ' ' : '') + adj + ' ' + (part && out !== 'charm' && nn(part) !== nn(noun) ? part + '-' + pick(JOIN[out] || ['Bound', 'Fused', 'Wired', 'Laced']) + ' ' : part && out === 'charm' ? part + ' ' : '') + noun;
+    const noun = out === 'charm' ? pick(['Charm', 'Trinket', 'Contraption', 'Doohickey', 'Fetish', 'Gizmo', 'Bauble', 'Totem', 'Widget', 'Curio', 'Whatsit', 'Thingamajig', 'Oddment', 'Gadget', 'Knickknack']) : out === 'drink' ? (/pill/i.test(base.name) ? 'Pill' : pick(['Tonic', 'Brew', 'Draught', 'Concoction'])) : out === 'food' ? pick(['Snack', 'Stew', 'Ration', 'Bite', 'Loaf']) : base.name;
+    const name = (silly ? pick(SILLY) + ' ' : '') + adj + ' ' + (part && out !== 'charm' && nn(part) !== nn(noun) ? part + '-' + pick(JOIN[out] || ['Bound', 'Fused', 'Wired', 'Laced']) + ' ' : part && out === 'charm' ? (nn(wordOf(base.name)) !== nn(part) ? wordOf(base.name) + '-and-' : '') + part + ' ' : '') + noun; // Claude Duet, 2026-12-22: a charm names both main parts ("Staring Eye Gizmo" came from 31 different mixes)
     // what it does, by form and tier (bonuses stay small: +1 at rare, +2 at very rare, +3 legendary)
     const dmg = ['1', '1d4', '1d6', '2d6', '3d6'][tier], plus = [0, 0, 1, 2, 3][tier], el = E1[3], el2 = E2 ? E2[3] : '';
     let stat;
@@ -515,7 +559,7 @@
   }
 
   /* ---------- salvage, journal and town orders (Claude Duet, 2026-12-14, crafting everything) ---------- */
-  const QUALRE = /^(fine|masterwork)\s+/i;
+  const QUALRE = /^(fine|masterwork|exquisite)\s+/i;
   async function salvageHTML(g, c, where, list) {
     const GA = W.gocGather, art0 = isArt(c);
     if (!GA) return '<p class="muted">Salvage is not ready in this game.</p>';
@@ -671,6 +715,7 @@
         <span class="bnlv">Crafting level ${k.lv}${checkBonus(k.lv) ? ' · +' + checkBonus(k.lv) + ' to checks' : ''}</span></div>
       <div class="bnxp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Crafting experience"><i style="width:${pct}%"></i></div>
       <div class="bnsub muted">${k.lv >= MAXLV ? 'Master crafter' : (k.xp - lo) + ' / ' + (hi - lo) + ' XP to level ' + (k.lv + 1)}${ng ? ' · ' + gridOf(ng).cols + ' × ' + gridOf(ng).rows + ' grid at level ' + ng : ''}${W.gocGather ? ' · Scavenging level ' + W.gocGather.skill(c).lv : ''}</div>
+      ${skillHints(c, k, ready)}
       <div class="bnwhere ${where.ok ? '' : 'bad'}">${esc(where.ok ? where.where : where.why)}</div>
       <div class="bntabs bnviews" role="tablist">${views.map(([v, n]) => `<button class="chip ${view === v ? 'pri' : ''}" role="tab" aria-selected="${view === v}" data-bn="view" data-v="${v}">${n}</button>`).join('')}</div>
       ${UI.msg ? `<div class="bnmsg">${esc(UI.msg)}${UI.shareSig && UI.shareFor === UI.msg && W.gocShare ? ` <button class="chip bnshare" data-shcard="${esc(UI.shareSig)}" data-shhero="${esc(UI.shareHero || '')}">📸 Share card</button>` : ''}</div>` : ''}`;

@@ -97,6 +97,19 @@
     }
     return out;
   }
+  /* Claude Duet, 2026-12-22 (content batch 2, Jonathan: "more drops from monsters"): GM's guides, Bonus Finds. Each row gives a
+     chance of one more material to every creature whose name or lore holds one of its words (or any creature, for "any"),
+     from a challenge rating up. | Kind | Words | Find | Chance | From CR | */
+  function parseBonus(x) {
+    const out = [];
+    for (const c of tableRows(x, 'Bonus Finds')) {
+      if (c.length < 4 || /^kind$/i.test(c[0])) continue;
+      const f = qtyList(c[2])[0]; if (!f) continue;
+      const words = String(c[1]).toLowerCase().split(/\s*[,/]\s*/).map(w => nn(w)).filter(Boolean);
+      out.push({ kind: c[0], any: words.includes('any'), re: words.includes('any') ? null : new RegExp('\\b(' + words.join('|') + ')(s|es)?\\b'), find: { qty: f.qty, name: f.name }, rate: +(String(c[3]).match(/\d+/) || [0])[0], cr: crNum(c[4] || 0) });
+    }
+    return out;
+  }
   const names = s => none(s) ? [] : String(s).split(/;|,(?![^(]*\))/).map(t => t.trim().replace(/^\d+\s+/, '')).filter(t => t && !none(t));
   function parseGrounds(x) {
     const out = [];
@@ -139,7 +152,7 @@
     world = normW(world); mode = normM(mode); load = load || defaultLoad;
     const key = world + '/' + mode;
     if (DATA[key]) return DATA[key];
-    const d = { world, mode, drops: [], byKey: {}, grounds: [], salvage: [], mats: [], matBy: {} };
+    const d = { world, mode, drops: [], byKey: {}, grounds: [], salvage: [], mats: [], matBy: {}, bonus: [] };
     const seen = new Set();
     for (const [k, gm] of [[GM[world][mode], 1], [GM[world].CORE, 1], [PB[world][mode], 0], [PB[world].CORE, 0]]) {
       if (!k || seen.has(k)) continue; seen.add(k);
@@ -147,6 +160,7 @@
       for (const sec of b || []) {
         const x = sec.x || '';
         if (gm && x.includes('### Monster Drops')) for (const r of parseDrops(x)) if (!d.byKey[r.key]) { d.byKey[r.key] = r; d.drops.push(r); }
+        if (gm && x.includes('### Bonus Finds')) for (const r of parseBonus(x)) if (!d.bonus.some(o => o.kind === r.kind && o.find.name === r.find.name)) d.bonus.push(r);
         if (gm && x.includes('### Gathering Grounds')) for (const r of parseGrounds(x)) if (!d.grounds.some(g => g.terrain === r.terrain)) d.grounds.push(r);
         if (gm && x.includes('### Salvage')) for (const r of parseSalvage(x)) if (!d.salvage.some(g => g.gear === r.gear)) d.salvage.push(r);
         if (x.includes('### Materials')) for (const r of parseMaterials(x)) if (!d.matBy[r.key]) { d.matBy[r.key] = r; d.mats.push(r); }
@@ -237,6 +251,15 @@
       for (const x of r.rare) { const R = check(h, x.dc, { adv, floorBonus: fb }); if (R.ok) { add(x.name, x.qty); hits.push(x.name); xp += x.dc; } else { miss.push(x.name); xp += 1; } }
       if (r.trophy) { const R = check(h, r.trophy.dc, { adv, floorBonus: fb }); if (R.ok) { add(r.trophy.name, 1); hits.push(r.trophy.name); xp += r.trophy.dc + 5; } else { miss.push(r.trophy.name); xp += 1; } }
       /* Claude Duet, 2026-12-16 (Jonathan: revive items "more rare or a boss drop", craftable too): an area boss leaves a revive item 1 time in 10 (GM's guides, Monster Drops). Not in the Dive, which has its own Revive Charm; gods leave relics instead. */
+      // bonus finds (GM's guides, Bonus Finds): a chance per creature, +2% per Scavenging level like other parts
+      if ((D.bonus || []).length) {
+        const btxt = nn((e.mon.base || e.mon.name || '') + ' ' + (e.mon.lore || '') + ' ' + (e.mon.type || '') + ' ' + ((String(e.mon.raw || '').match(/^SUB (.+)$/m) || [])[1] || '')), bcr = crNum(e.mon.cr != null ? e.mon.cr : e.mon.eff);
+        for (const b of D.bonus) {
+          if (bcr < b.cr || !(b.any || b.re.test(btxt))) continue;
+          let q = 0; for (let i = 0; i < e.n; i++) if (rnd(100) <= Math.min(100, b.rate + 2 * lvH)) q += b.find.qty;
+          if (q) { add(b.find.name, q); hits.push(b.find.name); xp += 2; }
+        }
+      }
       if (e.boss && !ctx.floor && !ctx.floorBoss && !/dive/i.test(String(ctx.mode || '')) && !e.mon.god && rnd(100) <= 10) { const rv = /^p/i.test(String(ctx.world || '')) ? 'Soul-Returning Pill' : 'Restart Ampoule'; add(rv, 1); hits.push(rv); }
       xp += 2;
     }
@@ -300,7 +323,7 @@
   async function groundsAt(world, mode, terrain, floor, load) { const D = await data(world, mode, load); return groundsFor(D, terrain, floor).pool; }
 
   /* ---------- salvage ---------- */
-  const QUAL = /^(fine|masterwork)\s+/i;
+  const QUAL = /^(fine|masterwork|exquisite)\s+/i;
   const baseName = s => String(s || '').replace(QUAL, '').replace(/\s*\+\d+\s*$/, '').trim();
   const QUEST = /\b(quest|letter|deed|key|map|relic|heart of|divine|god|blueprint|recipe scroll|schematic|token|seal of|sigil|writ|contract)\b/i;
   const MAGIC = /\+\d|magic|enchant|flaming|frost|glowing|runed|blessed|vorpal|relic|divine|rift-forged|spirit artifact|awakened|cursed|attun/i;
@@ -361,17 +384,39 @@
   }
 
   /* ---------- the hero sheet line ---------- */
+  /* Claude Duet, 2026-12-22 (content batch 2, Jonathan: "Make xp bars for getting to the next tier of a skill as well and give hints
+     on how to improve a skill"): the hero sheet shows a bar for Crafting and for Scavenging, what the next level brings, and a
+     fold-out of the ways each one grows. */
   function skillLine(c) {
-    const h = host(); const esc = h ? h.esc : (s => String(s));
-    let cr = null; try { if (W.gocBench) cr = W.gocBench.skill(c); } catch (e) {}
-    const k = skill(c), lo = xpAt(k.lv), hi = xpAt(Math.min(MAXLV, k.lv + 1));
-    return '<p class="muted" style="font-size:12.5px;margin:6px 0 0">' + (cr ? '🛠️ Crafting level <b>' + cr.lv + '</b> · ' : '') + '🧺 Scavenging level <b>' + k.lv + '</b>' +
-      (bonusOf(k.lv) ? ' (+' + bonusOf(k.lv) + ')' : '') + ' <span>· ' + (k.lv >= MAXLV ? 'master scavenger' : esc(String(k.xp - lo)) + ' / ' + (hi - lo) + ' XP') + '</span>. Both grow with use: harvest after fights, gather in the wild, salvage at the table.</p>';
+    const h = host(); const esc = h ? h.esc : (s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
+    let cr = null, B = null; try { if (W.gocBench) { cr = W.gocBench.skill(c); B = W.gocBench; } } catch (e) {}
+    const k = skill(c);
+    const bar = (icon, label, lv, xp, at, max, color, next) => {
+      const lo = at(lv), hi = at(Math.min(max, lv + 1)), pct = lv >= max ? 100 : Math.round(100 * (xp - lo) / Math.max(1, hi - lo));
+      return '<div class="skrow" style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-top:6px"><span>' + icon + ' ' + label + ' level <b>' + lv + '</b></span><span class="muted">' + (lv >= max ? 'master' : esc(String(xp - lo)) + ' / ' + (hi - lo) + ' XP') + '</span></div>' +
+        '<div class="bnxp" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + label + ' experience" style="margin:3px 0 1px"><i style="width:' + pct + '%;' + (color ? 'background:' + color : '') + '"></i></div>' +
+        (next ? '<div class="muted" style="font-size:11.5px">Next: ' + esc(next) + '</div>' : '');
+    };
+    let crNext = '';
+    if (cr && B) {
+      const g1 = (B.gridOf && cr.lv < 20) ? (() => { for (let l = cr.lv + 1; l <= 20; l++) if (B.gridOf(l).n > B.gridOf(cr.lv).n) return 'a ' + B.gridOf(l).cols + ' × ' + B.gridOf(l).rows + ' crafting grid at level ' + l; return ''; })() : '';
+      const q1 = cr.lv < 8 ? '★★ Masterwork items at level 8' : cr.lv < 14 ? '★★★ Exquisite items at level 14' : '';
+      crNext = [g1, q1].filter(Boolean).join(', ');
+    }
+    let nb = 0, nr = 0; for (let l = k.lv + 1; l <= MAXLV; l++) { if (!nb && bonusOf(l) > bonusOf(l - 1)) nb = l; if (!nr && extraRolls(l) > extraRolls(l - 1)) nr = l; }
+    const scNext = [nb ? '+' + bonusOf(nb) + ' to scavenging checks at level ' + nb : '', nr ? 'one more roll when gathering at level ' + nr : '', k.lv < 10 ? 'an extra common material per find at level 10' : ''].filter(Boolean).join(', ');
+    const tips = (cr ? ['🛠️ <b>Crafting</b> grows each time you make something at a crafting table or in the field: its DC plus 2 per hour of work. New recipes you experiment or invent give extra, and a failed try still gives 2.'] : []).concat([
+      '🧺 <b>Scavenging</b> grows when you harvest a fallen monster after a fight (2 XP, plus the DC of each rare part you pull, and the DC + 5 for a trophy), when you Gather materials in the map areas (5 a common find, 7 uncommon, 9 rare), and when you take old gear apart in the Salvage tab.',
+      'Every Scavenging level also makes rare monster parts 2% likelier to drop.',
+      'Monster drops and gathered materials feed the crafting table, so the two grow together.',
+    ]);
+    return '<div class="skbars" style="margin:6px 0 0">' + (cr ? bar('🛠️', 'Crafting', cr.lv, cr.xp, B.xpAt || xpAt, MAXLV, '', crNext) : '') + bar('🧺', 'Scavenging', k.lv, k.xp, xpAt, MAXLV, 'var(--acc,#3b82f6)', scNext) +
+      '<details class="skhint" style="margin-top:6px"><summary><b>💡 How to raise these</b></summary><ul>' + tips.map(t => '<li>' + t + '</li>').join('') + '</ul></details></div>';
   }
 
   W.gocGather = {
     harvest, gather, groundsAt, salvage, salvagePlan, salvagePlanFor, skill, addXP, skillLine, data,
     xpAt, bonusOf, extraRolls, salvFrac, baseName,
-    _t: { parseDrops, parseGrounds, parseSalvage, parseMaterials, tableRows, fallback, rowFor, groundsFor, mkey, matKey, check, DATA }
+    _t: { parseDrops, parseBonus, parseGrounds, parseSalvage, parseMaterials, tableRows, fallback, rowFor, groundsFor, mkey, matKey, check, DATA }
   };
 })();

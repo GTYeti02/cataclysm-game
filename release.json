@@ -1,138 +1,90 @@
 {
- "version": "20261222233326",
- "date": "2026-12-22T23:33:26Z",
+ "version": "20261224004544",
+ "date": "2026-12-24T00:45:44Z",
  "notes": [
   {
-   "id": "2026-12-22-10",
-   "text": "Fixes: Autoplay asks about a boss only once in an area and keeps hunting after you pick, taking a quest board job from the new starting towns starts that job, party members no longer share a first name, crafting materials stack with clear counts, counted gear stacks in your pack, loot keeps a short description, tips stay on the story screen, and quest givers read naturally."
+   "id": "2026-12-23-b9",
+   "text": "Table DM fixes: in a Dungeon Dive Lobby on Floor 2 or later, Head out names that floor instead of Floor 1's adventure. A lone hero facing A Rift Goblin Shaman now fights the Shaman. Side quest choices and skill check notes for the GM, like Cut the rest of the nets, no longer read as scenes. Warden Corra Blackwater's Saltwind job no longer shows on the Frostline Depot quest board."
   },
   {
-   "id": "2026-12-22-front",
-   "text": "New players: a big Play now button on the Home menu gives you a ready-made hero, two companions and a short dungeon run, with your first fight about a minute later. The other modes and the Machine Age open when that run reaches Floor 2, or tap Show everything now. If you already have games, nothing is locked; you just get a Play now button for a quick run."
+   "id": "2026-12-22-mc3-01",
+   "text": "Every monster trophy now has a use: 159 new trophy recipes turn the older monsters' trophies into weapons, shields, masks, cloaks, wards and amulets, each worth a little more than the trophy sells for."
   },
   {
-   "id": "2026-12-22-share",
-   "text": "Share cards: when you invent something new with Combine on the crafting table, tap \ud83d\udcf8 Share card to make a picture of it, with its icon, how rare it is, what went into it, what it does, and your gamer tag. Share it from your phone or save the picture. Every invention in Journal > My inventions has a \ud83d\udcf8 button too."
+   "id": "2026-12-22-mc3-02",
+   "text": "Cheap gear comes in batches: when a simple item (worth 50 gp or less) needs parts worth more than it, the crafting table makes up to 5 at once, so making it is never a loss."
   },
   {
-   "id": "2026-12-22-odds",
-   "text": "Every roll that is waiting now shows your chance of success beside the Roll button, like \"60% to hit\" or \"45% to succeed\", in green, amber or red. Hold or hover over it to see the numbers behind it. Advantage and disadvantage are counted."
+   "id": "2026-12-23-pt8",
+   "text": "Playtest fixes: Circle back returns to the foes you broke off from; Autoplay takes the Dive stairwell once it opens; the clock moves to dusk when the story says night falls; no camp night in a Dive Lobby; companions no longer share the hero's family name; magic item lines say what the item does."
   },
   {
-   "id": "2026-12-21-ch-01",
-   "text": "Checks now have more than pass or fail. Miss the DC by 1 or 2 and you still succeed, at a cost: a few hit points, or time on your adventure's danger clock. Beat it by 10 for a great success, miss by 10 for a bad failure. When your own hero fails a check, you can push it once: roll again, and the strain costs 1d4 hit points."
+   "id": "2026-12-23-art-08",
+   "text": "Every item has its own picture now: about 1,340 items, from a bedroll and cook's utensils to monster scales and god relics, each drawn differently. Item sheets say what a thing is (gear, cookware, a tool, an instrument, food), only real junk is marked junk, and descriptions read as plain sentences instead of recipe rows."
   },
   {
-   "id": "2026-12-21-sv-01",
-   "text": "Stress: brutal blows, a friend going down, bosses and a danger clock that fills all wear on your heroes. A won fight, a camp and above all a rest in town ease it. At 100 a hero hits the breaking point and comes out Shaken (-1 to checks) or, now and then, Steeled (+1), until a rest in town. \ud83d\ude30 on a hero's name means they're on edge; the Party tab shows each hero's stress."
+   "id": "2026-12-23-dy-01",
+   "text": "A daily run: a new \ud83d\udcc5 card on the Home menu gives everyone the same Dungeon Dive each day, with the same start, the same three heroes and the same Floor 1. The age swaps from day to day. Your best floor and your streak of days are kept, and Copy my result gives you a line to send friends so you can see who got deeper."
   },
   {
-   "id": "2026-12-21-dk-01",
-   "text": "Dungeon Dive: light and food matter now. Each watch burns a torch, and with no light you're in the dark (-2 on checks). Each new floor everyone eats a day of rations, and a hero with nothing to eat goes Hungry (-1 on checks and more stress). A lantern lasts the whole Dive, and torches and rations can be crafted. \ud83d\udd25 and \ud83c\udf56 above your choices show what's left."
+   "id": "2026-12-23-er-01",
+   "text": "Error reports: if something breaks behind the scenes, the game now notes it on your device. The next time you open \ud83d\udcac Send feedback, it offers to include those notes, so Jonathan can see what went wrong and where. You can look at them first, leave them out, or clear the list. Nothing is sent unless you share the feedback yourself."
   },
   {
-   "id": "2026-12-21-jr-01",
-   "text": "Journeys: on every trip over the map your heroes take jobs. The \ud83e\udded pathfinder keeps you from wrong turns that cost time, the \ud83c\udff9 hunter brings back rations, and the \ud83d\udc41\ufe0f lookout spots trouble and keeps spirits up. Tap \ud83e\udded Roles to choose who does what. Nights camped on the road bring a camp event: stories by the fire, a noise in the dark, a bad dream, a quiet night or a companion who opens up."
+   "id": "2026-12-23-pk-01",
+   "text": "Keyboard and controller play for PC. Keys: 1 to 9 pick a choice, R rolls, / jumps to the text box, [ and ] change tabs, Esc closes a sheet, and ? shows them all. Arrow keys move between buttons. Any standard controller works too: the D-pad moves, A presses, B closes, X rolls, Y jumps to the choices, LB and RB change tabs, the right stick scrolls the story and Start shows the buttons. Choices get number badges once you use keys or a pad, and the focused button has a clear yellow ring."
   },
   {
-   "id": "2026-12-21-dn-01",
-   "text": "Day, night and weather: time passes as you play, trips take their hours and a rest ends at 7 the next morning. At night, heroes without darkvision find it harder to spot things (-1 on Perception, Investigation and Survival), and so does everyone in fog or a storm. Each day brings weather that fits where you started, and a trip through a storm, blizzard, heat or dust adds stress. The \u2600\ufe0f/\ud83c\udf19 pill above your choices shows the day, hour and weather."
+   "id": "2026-12-22-mc2-01",
+   "text": "Better-made gear: skilled crafters can now make an Exquisite version of the same item (+2 weapons and armor, stronger potions) on top of Fine and Masterwork. Each quality shows as its own coloured star tag, apart from the item's rarity."
   },
   {
-   "id": "2026-12-21-lg-01",
-   "text": "Scars, seasons and legends: a hero who goes down and gets back up may keep a scar, +1 on one skill and -1 on another (3 at most). After six seasons on the road, or at level 10, heroes are Weathered: wiser, but stiffer. In town, a seasoned hero can retire from the Party tab and becomes a legend. In your next run, tap \ud83c\udf93 Mentor to have a legend from an earlier run teach the party: +1 on their two best skills for the whole run. Your profile's Heroes tab shows scars, retired heroes and who can mentor."
+   "id": "2026-12-22-mc2-02",
+   "text": "Skill bars: your hero sheet shows a bar to the next Crafting and Scavenging level, what the next level brings, and tips for raising each. The crafting table and the techniques screen have them too."
   },
   {
-   "id": "2026-12-22-bal-01",
-   "text": "Gorgers are tougher, as the Gorger chapter says: a d12 hit die, and each day starts with Essence equal to your proficiency bonus, so you can Gorge or Surge before your first Devour."
+   "id": "2026-12-22-mc2-03",
+   "text": "More from every monster: machines can drop batteries and nano-paste, spirits leave pearl dust, beasts leave cores, and any creature can leave a Sealed blueprint that teaches a new recipe. 28 new recipes use them."
   },
   {
-   "id": "2026-12-22-pt6",
-   "text": "Playtest fixes: Fall back now breaks off a fight even with companions along; Autoplay stops hunting the same foe over and over and heads out of a new Lobby; Help the wounded only shows when someone can heal; a story line that mentions dawn no longer skips a day; a board job's first step is checked off when you set out; clearer loot text."
+   "id": "2026-12-22-mc2-04",
+   "text": "12 new monsters (Beasts of the Broken Seasons) with 12 hunting quests, 12 trophy crafts, 8 item fusions, 20 new techniques, 30 new fusions, 14 achievements and 14 cosmetics."
   },
   {
-   "id": "2026-12-22-pt7",
-   "text": "More playtest fixes: Autoplay now starts the story adventure, goes back to town when a job is done, asks you before taking a board job, and helps a downed ally in a fight; The Rift Break plays its five waves; backing away from a check no longer fills the danger clock; companions no longer share a family name; clearer area spell lines."
+   "id": "2026-12-22-11",
+   "text": "The 12 new hunting jobs are now on the town quest boards in Classic and Ascension, in both ages, and you can take them like any other board job. Monsters whose Multiattack says \"three attacks: one with its Bite and two with its Claws\" now make all three attacks. In a Dungeon Dive, the Lobby on Floor 2 and below is now described as that floor's Lobby instead of the starting area from Floor 1. When a scene says \"six Rift Goblins ambush\", goblins now show up, and if fewer of them join the fight the story says so."
   },
   {
-   "id": "2026-12-22-bal-02",
-   "text": "Casters get a fairer start. Bards fight with their rapier while they're healthy and fall back on Vicious Mockery when hurt. Wizards, Sorcerers and Bards at levels 1 to 4 who know Sleep cast it when two weak foes can be put to sleep; a sleeping foe loses its turns until a blow wakes it."
+   "id": "2026-12-22-mus-01",
+   "text": "More music: 48 pieces now, up from 14. Each mood has two or three tunes that take turns, and there is new music for night, resting at camp, dungeons and the Dive, storms, and World and Pantheon. Open \ud83d\udd0a Sound and the \ud83c\udfb5 Music room to hear any piece."
   },
   {
-   "id": "2026-12-22-polish",
-   "text": "Share cards fit long invention names on up to three lines instead of cutting them off, show your hero's pixel portrait beside your name, and on a computer you can copy the picture. Autoplay in a Dive Lobby heads out instead of looking around forever. When your quick run reaches Floor 2, the game tells you right away that every mode is open."
+   "id": "2026-12-22-cmb-01",
+   "text": "Inventions and woven spells make more sense. Combine names both main parts of a charm, so two mixes rarely share a name, and an item's own name decides what it turns into (a backpack no longer comes out as a shield). School of Fusion: two spells that deal no damage no longer weave into an attack, and a woven spell hits no harder than a 2nd-level spell."
   },
   {
-   "id": "2026-12-22-art-01",
-   "text": "Fights take their time: every attack, spell and buff plays a little longer, and the party walks in from the left and the foes from the right when a fight starts. Big moments play in slow motion with a banner: a natural 20 or critical hit, a natural 1, the blow that drops a boss or the last foe, and a hero going down. Tap the fight to skip a slow moment. 2x speed shortens it, 4x skips it, and the animations switch in Settings still turns it all off."
+   "id": "2026-12-22-quickdm",
+   "text": "Quicker turns: a dice roll now takes about 2 seconds instead of about 4. A natural 20 or natural 1 still gets the full, slower roll."
   },
   {
-   "id": "2026-12-22-art-02",
-   "text": "Buffs have their own colors and a small icon on whoever has them: red for Rage, light blue for Shield, pink for Inspiration, gold for Spirit Guardians, purple for a Mark on a foe, and more."
+   "id": "2026-12-23-bal-04",
+   "text": "Wizards and Sorcerers of 11th level now use their 6th-level slot once a rest: Chain Lightning against a group, or Disintegrate against a lone foe. Fighters catch a Second Wind on their own when they drop to half health, and still attack."
   },
   {
-   "id": "2026-12-22-art-03",
-   "text": "Item rarity has a color, like other RPGs: grey junk, plain common, green uncommon, blue rare, purple very rare, orange legendary, and red with a gold glow for what only gods drop. You see it on your inventory tiles, the item sheet (which also names the rarity) and loot lines in the story."
+   "id": "2026-12-23-bal-05",
+   "text": "A weapon's own magic now counts in every fight: the extra fire, lightning or other element dice and the +1 to +3 on a fused, loaded or crafted weapon hit for real, up to what its rarity allows (1d6 uncommon, 2d6 rare, 3d6 very rare, 4d6 legendary)."
   },
   {
-   "id": "2026-12-22-art-04",
-   "text": "Every technique has its own animation now: claws claw, palms strike, kicks and jabs punch, snares lash, shots fly and howls ring out, colored by their damage type."
+   "id": "2026-12-22-hf-01",
+   "text": "A home base in every mode: tap the base chip in Quick tools (Single Player and Party, outside a fight) to found and name one. In Classic it's a holdfast; in Ascension, a Hunter guild (Machine Age, once a hero reaches C-Rank, 2,000 gp to found) or your own sect (Primal Age, once a hero reaches Core Formation); in the Dungeon Dive, a team suite or a challengers' courtyard that follows you down each floor. Each has four scores, ten buildings to build one per season (one per floor in the Dive), upkeep in fuel cells, spirit stones or coins, and an event each season, like a raid, a rival's challenge or a camera crew snooping."
   },
   {
-   "id": "2026-12-22-art-05",
-   "text": "More looks for your heroes: facial hair (8 styles), headwear (11, it replaces a class hood or hat) and something on the back (7, like a cape, scarf or quiver), in hero creation and Change look."
+   "id": "2026-12-23-bal-06",
+   "text": "Sorcerers turn sorcery points into extra spell slots (Font of Magic). Hunter's Mark now lasts from fight to fight until a rest. A Monk at half health spends ki on Patient Defense, so foes attack them with disadvantage. Ranger subclasses hit harder: Know Your Prey, Gatebreaker in the Dungeon Dive, and Precision Shot at 11th level."
   },
   {
-   "id": "2026-12-22-odds-02",
-   "text": "The odds beside a waiting roll now count everything that changes it: stress, the dark and hunger in the Dive, night and fog, scars, a mentor and a banked edge. For checks they also show how much more often you get it done at a cost (missing by 1 or 2)."
-  },
-  {
-   "id": "2026-12-22-fb-01",
-   "text": "Flashbacks: tap \u23ea Flashback (outside a fight, once per scene) to say what a hero did before this moment. Scouted the place: everyone +2 on their next check. Brought the right thing: +3 for that hero. Planned the way out: the danger clock goes back a step. Know someone here: +2 on their next check talking to people. The strain costs that hero some stress, and you can add a line of what they did for the story."
-  },
-  {
-   "id": "2026-12-22-tm-01",
-   "text": "Town moves: in town, tap \ud83c\udfd8\ufe0f Town moves and each hero gets a move that fits their class, once a day. Rogues pickpocket for coin (get caught and the watch remembers), fighters duel a local champion for a prize, spellcasters and priests ask around for rumors that help the whole party, and everyone else helps a townsperson for a tip and some peace of mind. Stealing leans a hero toward evil, helping toward good."
-  },
-  {
-   "id": "2026-12-22-sp-01",
-   "text": "The Spotlight ladder for the Dungeon Dive: win the Dive and the next Spotlight level unlocks, up to 8. Pick it with \ud83d\udd26 Spotlight on floor 1. Each level adds a rule on top of the last: bigger fights, a leaner starter kit, stress that builds faster, no pushing failed checks, torches that burn faster on the way down, and at the top, -1 on every check."
-  },
-  {
-   "id": "2026-12-22-hc-01",
-   "text": "Hero cards: tap \ud83d\udcf8 Card beside any hero in the Party tab for a picture of them to share or save: their pixel portrait, level, class, ability scores, scars and latest deeds, with your gamer tag."
-  },
-  {
-   "id": "2026-12-22-mc-01",
-   "text": "More to earn: 46 new player achievements (112 in all), including a new Fusions group, and 46 new looks for your profile to go with them: 13 backgrounds, 14 avatar frames and 19 name colours. Looks only, nothing that changes play."
-  },
-  {
-   "id": "2026-12-22-mc-02",
-   "text": "16 new monsters on the Long Road, 8 in each age, from the Wire Wraith and the Moss-Tail Fox Spirit up to the Grid Leviathan and the Cloud-Swallowing Whale. Each drops crafting materials and a trophy of its own."
-  },
-  {
-   "id": "2026-12-22-mc-03",
-   "text": "More fusions: 34 new techniques, 32 new named pairings, and 20 named spell weaves for School of Fusion wizards. New crafting recipes too: 16 pieces of gear made from the new monsters' trophies, and 16 Item Fusions that join two finished pieces of gear into a better one."
-  },
-  {
-   "id": "2026-12-22-mc-04",
-   "text": "12 hunting quests, one or two for each new monster, from fox spirits stealing shrine offerings to a whale that a whole village lives on. World and Pantheon games post them now."
-  },
-  {
-   "id": "2026-12-22-ul-01",
-   "text": "Unlocks that add variety, not power: as you play, new runs start with a recipe your heroes already know, picked at random from what you have unlocked. Craft 5 items and your main hero starts each run with a magic item recipe; win 25 fights and every hero gets one; reach Dive floor 5 or level 5 and secret mixes can turn up; start 10 runs and rare recipes join in. You still need the materials and the roll, and each run picks different ones."
-  },
-  {
-   "id": "2026-12-22-bal-03",
-   "text": "Healers look after themselves: a Cleric, Druid or Bard who knows Healing Word and drops to half health or less casts it on themself as a bonus action, and still attacks that turn."
-  },
-  {
-   "id": "2026-12-22-art-06",
-   "text": "Changing your look on a phone keeps your hero in view at the top while you scroll the options, and the colour picker folds away when you change something else."
-  },
-  {
-   "id": "2026-12-22-art-07",
-   "text": "Loot you find now pops up in its rarity colour for a moment, and a legendary or god-made drop gets its own banner with sparks. Tap it to dismiss it, and it stays quiet when animations are off. Quivers and backpacks read more clearly on your hero, and the Dungeon Master's description of your hero now mentions facial hair, headwear and what's on their back."
+   "id": "2026-12-23-art-09",
+   "text": "New backgrounds: every screen has a pixel landscape behind it that fits the age and where you are, by day and by night, and fights now show the land you're fighting on: rice paddies under a red moon, snowy peaks, caves, shrines, ruined cities and more."
   }
  ],
  "ids": [
@@ -290,6 +242,27 @@
   "2026-12-22-ul-01",
   "2026-12-22-bal-03",
   "2026-12-22-art-06",
-  "2026-12-22-art-07"
+  "2026-12-22-art-07",
+  "2026-12-23-b9",
+  "2026-12-22-mc3-01",
+  "2026-12-22-mc3-02",
+  "2026-12-23-pt8",
+  "2026-12-23-art-08",
+  "2026-12-23-dy-01",
+  "2026-12-23-er-01",
+  "2026-12-23-pk-01",
+  "2026-12-22-mc2-01",
+  "2026-12-22-mc2-02",
+  "2026-12-22-mc2-03",
+  "2026-12-22-mc2-04",
+  "2026-12-22-11",
+  "2026-12-22-mus-01",
+  "2026-12-22-cmb-01",
+  "2026-12-22-quickdm",
+  "2026-12-23-bal-04",
+  "2026-12-23-bal-05",
+  "2026-12-22-hf-01",
+  "2026-12-23-bal-06",
+  "2026-12-23-art-09"
  ]
 }
