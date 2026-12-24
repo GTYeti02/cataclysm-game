@@ -104,9 +104,10 @@
 .gu.now .gnm{color:#facc15;font-weight:700}.gu.now::before{content:'';position:absolute;top:-9px;left:50%;margin-left:-5px;border:5px solid transparent;border-top:7px solid #facc15;animation:gscbob 1s ease-in-out infinite}
 @keyframes gscbob{50%{transform:translateY(3px)}}
 .gu.down{opacity:.45;filter:grayscale(1)}.gu.down .gsp{transform:scale(.8) rotate(-90deg);transform-origin:50% 75%}.gu.foe.down{opacity:.22}.gu.foe.down .gsp{transform:scale(.8) rotate(90deg)}.gu.down::before{display:none}
-.gu .gfl{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:900 15px/1 ui-monospace,Menlo,Consolas,monospace;color:#ff6b6b;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;pointer-events:none;white-space:nowrap;z-index:4;animation:gscfl 1s ease-out forwards}
+.gu .gfl{position:absolute;left:50%;top:10%;transform:translateX(-50%);font:900 15px/1 ui-monospace,Menlo,Consolas,monospace;color:#ff6b6b;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;pointer-events:none;white-space:nowrap;z-index:4;animation:gscfl 1.4s ease-out forwards}
+.gscs.r{gap:8px}.gscs.r .gu .gint{max-width:calc(var(--uw,48px) + 22px)}.gscs.r .gu .gnm{max-width:calc(var(--uw,48px) + 18px)}.gscs.r .gu:nth-child(even) .gint{top:-20px}/* Claude Duet, 2026-12-24: side-by-side foes' intent badges no longer cover each other */
 .gu .gfl.miss{color:#9fb4ff}.gu .gfl.crit{color:#ffd23f;font-size:18px}.gu .gfl.heal{color:#4ade80}
-@keyframes gscfl{0%{opacity:0;transform:translate(-50%,6px) scale(1.6)}15%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-26px)}}
+@keyframes gscfl{0%{opacity:0;transform:translate(-50%,6px) scale(1.6)}15%{opacity:1;transform:translate(-50%,0) scale(1)}70%{opacity:1;transform:translate(-50%,-18px)}100%{opacity:0;transform:translate(-50%,-26px)}}
 .gu.flash .gsp{animation:gscflash .32s steps(2)}@keyframes gscflash{50%{filter:brightness(3) saturate(0)}}
 .gu.shake{animation:gscsh .3s steps(4)}@keyframes gscsh{25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
 .gscc{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;z-index:3}
@@ -165,10 +166,15 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
   }
 
   /* ---------- the scene ---------- */
-  let root = null, key = '', last = null, fightAt = 0, holdT = 0;
+  let root = null, key = '', last = null, fightAt = 0, holdT = 0, holdAt = 0;
   /* Claude Duet, 2026-12-15: foes come from app/sprites.js (shaded pixel sprites for every creature in the books, with
      two idle frames, an attack frame and a hurt frame); the old 16x16 figures above stay as the fallback. */
   const foeSpr = n => { try { return window.gocSprites && gocSprites.foe ? gocSprites.foe(String(n || 'Foe').replace(/\s+\d+$/, '')) : null; } catch (e) { return null; } };
+  // Claude Duet, 2026-12-24 (polish pass): heroes go by first name under their sprite, as on the HP chips above the scene,
+  // so a phone shows "Gideon" and not "Gideon ..."; the full name stays in the tooltip. Two heroes with one first name keep both words.
+  function shortN(n) { const f = String(n || '').split(/\s+/)[0]; try { const ps = (last ? last.party : []).filter(u => String(u.n).split(/\s+/)[0] === f); if (ps.length > 1) return n; } catch (e) {} return f || n; }
+  // and numbered foes by their last word and number ("Rat 2", not "Glitc..." twice)
+  function shortF(n) { const m = String(n || '').match(/^(.*\s)?(\S+)\s+(\d+)$/); return m && String(n).length > 10 ? m[2] + ' ' + m[3] : n; }
   function unitHTML(u, foe, size) {
     let pic = '', w = size;
     if (foe) {
@@ -177,13 +183,16 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
         pic = `<img class="gf0" src="${sp.idle[0]}" alt=""><img class="gf1" src="${sp.idle[1] || sp.idle[0]}" alt=""><img class="gfa" src="${sp.atk || sp.idle[0]}" alt=""><img class="gfh" src="${sp.hurt || sp.idle[0]}" alt="">`;
       } else if (foeURL(u.n)) pic = `<img src="${foeURL(u.n)}" alt="">`;
     } else pic = u.img ? `<img src="${esc(u.img)}" alt="">` : (u.svg || '');
-    return `<div class="gu ${foe ? 'foe' : 'pc'}${foe && !foeSpr(u.n) && famOf(u.n) === 'brute' ? ' big' : ''}" data-gu="${esc(u.n)}" style="--uw:${w}px;--gd:-${((hash(u.n) % 7) * 0.13).toFixed(2)}s" title="${esc(u.n)}"><div class="gsp">${pic}</div><i class="ghp"><b></b></i><span class="gnm">${esc(u.n)}</span></div>`;
+    return `<div class="gu ${foe ? 'foe' : 'pc'}${foe && !foeSpr(u.n) && famOf(u.n) === 'brute' ? ' big' : ''}" data-gu="${esc(u.n)}" style="--uw:${w}px;--gd:-${((hash(u.n) % 7) * 0.13).toFixed(2)}s" title="${esc(u.n)}"><div class="gsp">${pic}</div><i class="ghp"><b></b></i><span class="gnm">${esc(foe ? shortF(u.n) : shortN(u.n))}</span></div>`;
   }
   function sizeFor(n, foe) { const w = (root && root.clientWidth) || 360, side = w * 0.46; return Math.max(22, Math.min(foe ? 58 : 54, Math.floor(side / Math.max(1, n)) - 4)); }
   // foes scale with their size class (Tiny 20 art px up to Gargantuan 56; Medium 32 is the base), then shrink to fit their half
+  const FOEUP = { humanoid: 1.55, undead: 1.55, fiend: 1.3, ape: 1.2, ghost: 1.2, robot: 1.15 };
   function foeSizes(foes) {
     const w = (root && root.clientWidth) || 360, side = w * 0.47, base = Math.min(46, Math.max(26, w / 9));
-    let ws = foes.map(u => { const sp = foeSpr(u.n); return Math.round(base * Math.min(1.75, Math.max(.7, sp && sp.w ? sp.w / 32 : 1))); });
+    /* Claude Duet, 2026-12-24 (Jonathan: "Want higher quality pixel sprites"): a person-shaped foe fills about two thirds of its
+       square box while a hero fills a 2:3 box, so bandits and ghouls stood half a hero's height. Upright plans now scale up to match. */
+    let ws = foes.map(u => { const sp = foeSpr(u.n), pf = sp && FOEUP[sp.plan] || 1; return Math.round(base * Math.min(1.9, Math.max(.7, (sp && sp.w ? sp.w / 32 : 1) * pf))); });
     const tot = ws.reduce((a, b) => a + b + 4, 0); if (tot > side) ws = ws.map(x => Math.max(20, Math.floor(x * side / tot)));
     return ws;
   }
@@ -238,7 +247,7 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
     if (t.innerHTML !== txt) t.innerHTML = txt;
     const db = root.querySelector('[data-gscdice]'); db.setAttribute('aria-pressed', d.dice ? 'true' : 'false');
     const mb = root.querySelector('[data-gscmini]'); mb.textContent = d.mini ? '▸' : '▾'; mb.setAttribute('aria-label', d.mini ? 'Make the scene bigger' : 'Make the scene smaller');
-    last = d; fightAt = Date.now(); if (holdT) { clearTimeout(holdT); holdT = 0; }
+    last = d; fightAt = Date.now(); holdAt = 0; if (holdT) { clearTimeout(holdT); holdT = 0; }
   }
   /* Claude Duet, 2026-12-21 (fight rows, app/rows.js): each side stands in a front row (nearest the middle) and a back row
      (a step behind, a little higher and smaller). A hero who changes row glows for 1.5 s. Every foe still up wears a small
@@ -277,11 +286,11 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
   function hold(el, done) {
     try {
       if (!root || !el || !el.contains(root) || !last) return false;
-      const k = spd(), min = 1600 * slowOf(null) / k, cap = 24000 / k, since = Date.now() - fightAt; // Claude Duet, 2026-12-22: room for the longer animations and slow motion; it still closes as soon as the queue is empty
+      const k = spd(), min = 1600 * slowOf(null) / k, cap = 24000 / k, since = Date.now() - (holdAt || (holdAt = Date.now())); // Claude Duet, 2026-12-24: timed from when the fight ended, not from the last update, so a fight that ends in one roll still waits for its blows to be read from the log and played. 2026-12-22: room for the longer animations and slow motion; it still closes as soon as the queue is empty
       if (since > cap || (since > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; return false; }
-      const t = root.querySelector('.gsct'); if (t && t.textContent !== 'Battle over') t.textContent = 'Battle over';
+      const t = root.querySelector('.gsct'), over = () => { if (t && t.textContent !== 'Battle over' && !busy && !queue.length) t.textContent = 'Battle over'; }; over(); // Claude Duet, 2026-12-24: says so only after the last blows have played
       root.querySelectorAll('.gu.now').forEach(u => u.classList.remove('now'));
-      if (!holdT) holdT = setTimeout(function tick() { holdT = 0; const s = Date.now() - fightAt; if (s > cap || (s > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; try { done && done(); } catch (e) {} } else holdT = setTimeout(tick, 300); }, 300);
+      if (!holdT) holdT = setTimeout(function tick() { holdT = 0; const s = Date.now() - holdAt; if (s > cap || (s > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; try { done && done(); } catch (e) {} } else { over(); holdT = setTimeout(tick, 300); } }, 300);
       return true;
     } catch (e) { return false; }
   }
@@ -422,7 +431,7 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
   const living = u => u && !u.classList.contains('down');
   function rel(el, fx, fy) { const a = el.querySelector('.gsp').getBoundingClientRect(), f = root.querySelector('.gscf').getBoundingClientRect(); return [a.left - f.left + a.width * fx, a.top - f.top + a.height * fy]; }
   function centre(el) { return rel(el, .5, .5); }
-  function pop(el, text, cls) { const s = document.createElement('span'); s.className = 'gfl ' + (cls || ''); s.textContent = text; el.appendChild(s); setTimeout(() => s.remove(), 1100); }
+  function pop(el, text, cls) { const s = document.createElement('span'); s.className = 'gfl ' + (cls || ''); s.textContent = text; el.appendChild(s); setTimeout(() => s.remove(), 1500); }
   function bump(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 400); }
   function pose(el, p, ms) { if (!el) return; el.dataset.pose = p; clearTimeout(el._pt); el._pt = setTimeout(() => { el.dataset.pose = ''; }, ms); }
   const isFoe = n => !!(last && last.foes.some(u => u.n === n));

@@ -177,7 +177,10 @@
     const each = (v, fn) => { for (const x of (Array.isArray(v) ? v : [v])) { if (x == null || x === false) continue; try { const r = fn(x); if (r && r.line) lines.push(r.line); } catch (e) {} } };
     if (Array.isArray(f)) { for (const x of f) lines.push(...apply(g, x && x.do ? { [x.do]: x } : x, opt)); return lines; }
     if (typeof f !== 'object') return lines;
-    each(f.offer, x => offer(g, typeof x === 'string' ? { title: x } : x, { party: opt.party, ai: opt.ai, accept: !!(opt.ai && !(x && x.accept === false)) }));
+    /* Claude Duet, 2026-12-23 (playtest round 9): "Take the job" posted "Quest offered ... Open Quests to take it or turn it down."
+       and "Quest taken" one line apart, because the DM offered and accepted it in the same reply. Taken at once now: one line. */
+    const takenNow = new Set((Array.isArray(f.accept) ? f.accept : f.accept ? [f.accept] : []).map(a => bare(typeof a === 'string' ? a : (a && (a.quest || a.title || a.id)) || '')).filter(Boolean));
+    each(f.offer, x => offer(g, typeof x === 'string' ? { title: x } : x, { party: opt.party, ai: opt.ai, accept: !!(opt.ai && !(x && x.accept === false)) || takenNow.has(bare(typeof x === 'string' ? x : (x && x.title) || '')) }));
     each(f.accept, x => accept(g, x, { party: opt.party }));
     each(f.step, x => step(g, typeof x === 'string' ? { done: x } : x, { party: opt.party }));
     each(f.done, x => done(g, x, { party: opt.party, note: x && x.note }));
