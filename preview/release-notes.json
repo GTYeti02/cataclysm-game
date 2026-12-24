@@ -1,6 +1,18 @@
 {
   "notes": [
     {
+      "id": "2026-12-24-01",
+      "text": "Primal worlds, DM Mode & faction fixes: Primal Age maps now use unique bosses and marsh-appropriate areas around Reedwater Stilts, Primal World and Pantheon modes keep Machine Age places and wording out of their stories, faction contracts now resolve cleanly, and DM Mode AI parties fight back when monsters are in the encounter."
+    },
+    {
+      "id": "2026-12-24-02",
+      "text": "Quest & dungeon polish: side quests no longer read out GM outcome/aftermath notes or dual either/or endings, The Goblin Warrens now spawns the named Goblin Chief and multi-goblin packs within budget, Search the bodies gives a one-time coin or scrap find per fight, cross-town jobs are off the wrong town boards, and quest step numbers count in order."
+    },
+    {
+      "id": "2026-12-24-03",
+      "text": "Crafting & loot polish: all 10 Bench Recipes now match the Item Recipes chapter, raw markdown asterisks are stripped from quest boards, magic item drops avoid repeating uncommon items in the same run, and high-tier quests award story XP when completed."
+    },
+    {
       "id": "2026-12-24-gp-01",
       "text": "Endgame & Dive fixes: Classic and Ascension campaigns now reach a proper Campaign Complete finale once every board job and regional boss is cleared, Dungeon Dive Floor 9 triggers victory (including The Crane of Nine Heavens) with organic-level boss scaling, Lobby shops stock torches and rations on every floor, and the healer reliably restores full HP."
     },
