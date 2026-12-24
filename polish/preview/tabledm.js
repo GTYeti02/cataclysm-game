@@ -4511,6 +4511,13 @@ function words(s, n) {
             const pd = await dice(tools, '1d' + (lvC >= 17 ? 12 : lvC >= 11 ? 10 : lvC >= 5 ? 8 : 6), r.who + ' Player Die');
             bonus += pd.total; bonusTxt += ', with ' + pd.total + ' from the Player Die (1 Mana)';
           }
+          /* Claude Duet, 2026-12-24 (polish pass, for Grok): the Player's Weak Point Analysis (9th level, t_02c2_player.md): the
+             first hit each turn on an appraised foe adds the Player Die again, with no Mana. Taken as appraised once the fight is on. */
+          if (c && isK(c, /^player$/i) && lvC >= 9 && !rnd[c.name + ':wpa']) {
+            rnd[c.name + ':wpa'] = true;
+            const wp = await dice(tools, '1d' + (lvC >= 17 ? 12 : lvC >= 11 ? 10 : 8), r.who + ' Weak Point Analysis');
+            bonus += wp.total; bonusTxt += ', with ' + wp.total + ' from Weak Point Analysis';
+          }
           if (useSp && useSp.rays) {
             for (let k = 1; k < useSp.rays; k++) {
               const ray = await dice(tools, '1d20' + sg(attackBonus(c)), r.who + ' Scorching Ray');
