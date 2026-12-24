@@ -199,7 +199,7 @@
   function draw() {
     if (!D.body) return;
     const hc = R.classList.contains('hc');
-    if (hc) { if (el) el.hidden = true; R.classList.remove('scn'); key = ''; return; }
+    if (hc) { if (el) el.hidden = true; off(); key = ''; return; }
     const { w, s, n } = now(), k = w + '-' + s + (n ? '-n' : '');
     if (k === key && el && !el.hidden) return;
     key = k;
@@ -208,7 +208,7 @@
     el.hidden = false; el.dataset.k = k;
     el.innerHTML = `<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${f(n)}</svg>`;
     el.style.background = TOP; /* on a tall phone screen the land sits in the lower half and its sky colour fills the top */
-    R.classList.add('scn');
+    if (!R.classList.contains('scn')) R.classList.add('scn');
   }
 
   const css = D.createElement('style');
@@ -231,7 +231,11 @@ html.fxoff #gocScenery .tw,html.fxoff #gocScenery .dr{animation:none}`;
   D.head.appendChild(css);
 
   function fxSync() { try { R.classList.toggle('fxoff', localStorage.getItem('goc-fx') === 'off'); } catch (e) {} }
-  function tick() { if (W.gocSceneryOff) { if (el) el.hidden = true; R.classList.remove('scn'); return; } fxSync(); draw(); }
+  /* Claude Duet, 2026-12-24: classList.remove() rewrites the class attribute even when the class is absent, and the
+     observer below then calls tick() again, forever: with High contrast on (or scenery off) the page froze on load.
+     Touch the attribute only when something changes. */
+  function off() { if (R.classList.contains('scn')) R.classList.remove('scn'); }
+  function tick() { if (W.gocSceneryOff) { if (el) el.hidden = true; off(); return; } fxSync(); draw(); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', tick); else tick();
   new MutationObserver(tick).observe(R, { attributes: true, attributeFilter: ['data-world', 'data-theme', 'class'] });
   setInterval(tick, 2500);
