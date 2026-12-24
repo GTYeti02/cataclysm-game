@@ -3300,6 +3300,25 @@ function words(s, n) {
           const full = xpOf(b0.eff), hard = bud * 1.5;
           if (full > hard) b0.hp = Math.max(Math.ceil(bm.hp * 0.5), Math.ceil(bm.hp * hard / full));
           if (soloFight) b0.hp = Math.min(b0.hp, soloHpCap(level));
+          /* Claude Duet, 2026-12-24 (polish pass, for Grok): your Dive room cap for a too-strong named foe, for the floor boss
+             too. Only hit points were cut, so a level 1-2 party on Machine Floor 2 met DJ Bassquake (two blows of 2d8+4 at +7,
+             about 26 a round) and lost 4 of 7 Autoplay runs. A boss over the party's hard budget now deals at most about
+             4.5 a round per hero at level 1-2 (5.5 at 3-4, 6.5 later), a little above a room foe, and hits at no more than
+             proficiency + 4. */
+          if (full > hard) {
+            const per = level <= 2 ? 4.5 : level <= 4 ? 5.5 : 6.5;
+            const cap = Math.max(7, Math.round(Math.max(1, chars.length) * per * (soloFight ? 0.7 : 1)));
+            if ((b0.attacks || 1) > 1 && numDice(b0.dmg) <= cap && onHit(b0) > cap) b0.attacks = Math.max(1, Math.floor(cap / Math.max(1, numDice(b0.dmg))));
+            for (let guard = 0; onHit(b0) > cap && guard < 10; guard++) {
+              const mm = String(b0.dmg || '').replace(/\s/g, '').match(/^(\d+)d(\d+)([+-]\d+)?$/i);
+              if (!mm) break;
+              let n = +mm[1], die = +mm[2], flat = mm[3] ? +mm[3] : 0;
+              if (n > 1) n -= 1; else if (flat > 0) flat -= 1; else if (die > 4) die -= 2; else break;
+              b0.dmg = n + 'd' + die + (flat ? (flat > 0 ? '+' : '') + flat : '');
+            }
+            if ((b0.attacks || 1) > 1 && onHit(b0) > cap) b0.attacks = 1;
+            if ((b0.atk || 0) > prof(level) + 4) b0.atk = prof(level) + 4;
+          }
           enc = [b0]; bossFight = true;
         }
       }

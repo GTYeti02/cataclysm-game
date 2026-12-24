@@ -779,6 +779,10 @@
     {
       "id": "2026-12-24-art-10",
       "text": "Foes shaped like people (bandits, goblins, ghouls, cultists, robots) now stand as tall as your heroes in a fight, and the light theme keeps its backgrounds light so the story text stays easy to read."
+    },
+    {
+      "id": "2026-12-24-pol-01",
+      "text": "Dungeon Dive floor bosses that are too strong for a new party now hit softer, not only with fewer hit points: on Floor 2 a level 2 party now beats DJ Bassquake or the Drum Ogre most of the time."
     }
   ]
 }
