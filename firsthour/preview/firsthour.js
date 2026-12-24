@@ -24,7 +24,7 @@
   function st() { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
   function put(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} return o; }
 
-  if (/[?&]first=new\b/.test(location.search)) put({ elig: 1, test: 1, done: {} });
+  if (/[?&]first=(new|dbg)\b/.test(location.search)) put({ elig: 1, test: 1, done: {} });
 
   const inFight = g => (g.init || []).length > 0;
   const isGod = g => !g || g.type === 'god' || (H().isGod && (() => { try { return H().isGod(g); } catch (e) { return false; } })());
@@ -166,7 +166,13 @@
     tick();
   }, true);
 
-  function tick() { try { watch(); bar(); tuck(); inner(); } catch (e) {} }
+  const DBG = /[?&]first=dbg\b/.test(location.search);
+  function why() { const o = st(); const g = G(); return JSON.stringify({ o, g: g ? { id: g.id, type: g.type, chars: Array.isArray(g.chars) ? g.chars.length : typeof g.chars, gid: S().gid } : null, tb: !!q('[role=toolbar][aria-label="Quick tools"]'), cur: !!current() }); }
+  function tick() {
+    try { watch(); bar(); tuck(); inner(); } catch (e) { if (DBG) dbg('ERR ' + (e && e.stack || e)); }
+    if (DBG) dbg(why());
+  }
+  function dbg(t) { let d = document.getElementById('fhDbg'); if (!d) { d = document.createElement('pre'); d.id = 'fhDbg'; d.style.cssText = 'position:fixed;left:0;right:0;bottom:60px;z-index:99;background:#000;color:#0f0;font-size:10px;white-space:pre-wrap;max-height:30vh;overflow:auto;margin:0'; document.body.appendChild(d); } d.textContent = t; }
   let tmr = 0;
   const mo = new MutationObserver(() => { if (tmr) return; tmr = setTimeout(() => { tmr = 0; tick(); }, 250); });
   function start() { if (document.body) { mo.observe(document.body, { childList: true, subtree: true }); setInterval(tick, 1500); } else setTimeout(start, 100); }
