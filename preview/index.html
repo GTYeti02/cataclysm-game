@@ -267,7 +267,8 @@ button.gsl:hover{border-color:var(--acc)}
 .wroute{fill:none;stroke:#a3a3a3;stroke-width:4;stroke-dasharray:3 10;stroke-linecap:round;opacity:.6;pointer-events:none}.gmap.mT .wroute{stroke:#e5e7eb}
 .walker{transition:transform 3s cubic-bezier(.4,0,.2,1);pointer-events:none}.wglow{fill:#111827;fill-opacity:.75;stroke:#f5f5f4;stroke-width:3;animation:wpulse 2s infinite alternate}.wicon{font-size:30px}
 @keyframes wpulse{from{stroke-opacity:1}to{stroke-opacity:.3}}.gmap.portrait .walker .wicon{font-size:40px}
-.mbar.pv7{display:flex;flex-wrap:wrap;justify-content:center}.mbar.pv7 button{flex:0 0 20%;min-height:48px}
+/* Claude Duet, 2026-12-25: Pantheon's seven tabs sit in one row on a phone instead of five plus two */
+#pvRoot .mbar.pv7,.mbar.pv7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.mbar.pv7 button{min-height:48px;min-width:0;padding:6px 0;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .coswrap{position:relative;flex:0 0 auto;margin:6px}
 .cosmos{position:relative;border-radius:16px;overflow:hidden;background:#04050d;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 0 0 1px #ffffff14,inset 0 0 60px #000}
 .cosmos::-webkit-scrollbar{display:none}.cosmos{scrollbar-width:none}
@@ -276,7 +277,7 @@ button.gsl:hover{border-color:var(--acc)}
 .cosmos .stars.s2{background-size:180px 180px;background-image:radial-gradient(1px 1px at 20px 30px,#fff9,transparent),radial-gradient(1px 1px at 120px 80px,#cfe8ff,transparent),radial-gradient(1.2px 1.2px at 70px 150px,#fff,transparent),radial-gradient(1px 1px at 160px 20px,#ffe9c4,transparent);animation:twinkle 6s ease-in-out infinite alternate;opacity:.7}
 @keyframes twinkle{to{opacity:.25}}
 .costool{position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:6}.costool .chip{background:#0b0f24cc;border-color:#ffffff33;color:#fff;min-width:34px;padding:4px 8px;backdrop-filter:blur(4px)}
-.coshint{font-size:11.5px;color:var(--mut,#9aa);padding:0 10px 4px}
+.coshint{font-size:11.5px;color:var(--mute,#4f6c73);padding:0 10px 4px}
 .orbatm{position:absolute;left:50%;top:50%;width:calc(var(--D)*1.32);height:calc(var(--D)*1.32);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,transparent 62%,color-mix(in srgb,var(--oc) 30%,transparent) 66%,color-mix(in srgb,var(--oc) 8%,transparent) 72%,transparent 76%);pointer-events:none}
 .orbcloud{position:absolute;inset:0;border-radius:50%;background-image:radial-gradient(ellipse 22% 9% at 20% 35%,#ffffffaa,transparent 70%),radial-gradient(ellipse 18% 7% at 70% 60%,#ffffff88,transparent 70%),radial-gradient(ellipse 26% 8% at 45% 80%,#ffffff66,transparent 70%),radial-gradient(ellipse 15% 6% at 85% 25%,#ffffff77,transparent 70%);background-size:calc(var(--D)*2) 100%;animation:orbspin calc(var(--sp,70s)*.6) linear infinite;mix-blend-mode:screen;opacity:.55}
 .orb.w-T .orbcloud{opacity:.35;filter:sepia(.5)}
@@ -409,7 +410,7 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="rows.js?v=88c14446"></script><!-- Claude Duet, 2026-12-21: front and back rows in fights, and what each foe will do next -->
 <script src="starts.js?v=c846e093"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
-<script src="sprlooks.js?v=1e6b09a9"></script><script src="sprites.js?v=f1dbf497"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=c0531f65"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
+<script src="sprlooks.js?v=afa39c88"></script><script src="sprites.js?v=71da1306"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=c0531f65"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
 <script src="scene.js?v=b91a9e89"></script>
 <script src="dice.js?v=c9bd5586"></script><script src="emotes.js?v=4e9de21f"></script>
 <script src="auto.js?v=6b27a149"></script>
@@ -997,8 +998,9 @@ const MMODES=[
  ['pan','🌌','Pantheon mode','Be the god of many worlds at once. Every world plays side by side on one screen with a shared feed. Judge, bless and smite across all of them, and watch the realms collide or go to war.','Best for: the big picture, many worlds running together.']];
 function menuCount(k){const ws=godWorlds(),cl=(S.games||[]).filter(g=>g.type!=='god');if(k==='pan'||k==='world')return ws.length?ws.length+' world'+(ws.length>1?'s':'')+(k==='pan'?' so far':''):'';/* Claude Duet, 2026-12-25 (polish pass, fresh tester): "Pantheon mode 1 world" read odd for many worlds */const n=cl.filter(g=>k==='hero'?!!g.hero:k==='player'?g.dm?.type==='ai'&&!g.hero:g.dm?.type!=='ai').length;return n?n+' game'+(n>1?'s':''):''}
 function menuView(){$('#title').textContent='Home menu';const m=$('#main');m.classList.remove('dashm');
+ /* Claude Duet, 2026-12-25: Continue rows use the icon of the mode the save opens in (a god world opens in World mode) */
  const recentGames=(S.games||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,3);
- const cont=recentGames.length?`<div class="card"><h3 style="margin-top:0">Continue</h3>${recentGames.map(g=>`<button class="gsl" data-open="${esc(g.id)}">${g.type==='god'?'🌌':'🗡️'} <b>${esc(g.title)}</b> <span class="muted">${esc((W[g.world]||{}).name||'')} · ${esc((MODES[gmode(g)]||{}).name||'')}</span></button>`).join('')}</div>`:'';
+ const cont=recentGames.length?`<div class="card"><h3 style="margin-top:0">Continue</h3>${recentGames.map(g=>`<button class="gsl" data-open="${esc(g.id)}">${g.type==='god'?'🌍':g.hero?'🛡️':g.dm?.type==='ai'?'🗡️':'🎭'} <b>${esc(g.title)}</b> <span class="muted">${esc((W[g.world]||{}).name||'')} · ${esc((MODES[gmode(g)]||{}).name||'')}</span></button>`).join('')}</div>`:'';
  const fileWarn=location.protocol==='file:'?'<div class="card">Open this through a web address (GitHub Pages, or a local server started in the app folder). A file link cannot load the books.</div>':'';
  /* Claude Duet, 2026-12-22 (front door, app/front.js): a brand-new player sees Play now first, and the other modes open after the first run */
  const learnB=`<button class="mbtn mlearn" data-mm="learn"><span class="mt"><span class="mi">🎓</span>New to tabletop games?${tutDone()?'<span class="mcount">✓ done</span>':''}</span><span class="md">Learn to play in about ten minutes: dice, checks, combat and your first fight. No experience needed.</span><span class="mx">Tutorial · start here if you have never played</span></button>`;
@@ -1163,7 +1165,10 @@ const veilLocked=g=>veilT(g)<=100&&partyLv(g)<veilLv(g);
 function veilOf(g){const lv=partyLv(g),L=veilLv(g),T=veilT(g);const fp=(g.factions||[]).filter(f=>f.status!=='destroyed').map(f=>f.power).sort((a,b)=>b-a).slice(0,3);const fa=fp.length?fp.reduce((a,b)=>a+b,0)/fp.length:0;const r=Math.max(0,Math.min(1,lv/L));
   let v=lv*4+(fa*2+Math.min(15,(g.turnNo||0)/12))*r*r;if(T<=100&&lv<L)v=Math.min(v,T*.8);return Math.max(0,Math.min(100,Math.round(v+(g.veilBonus||0))))}
 const veilT=g=>(VEILT[gcfg(g).converge||'normal']||VEILT.normal).t;
-function orbOf(g){if(g&&g.orb&&isFinite(g.orb.x))return g.orb;const ws=godWorlds();let i=ws.findIndex(w=>w.id===(g&&g.id));if(i<0)i=ws.length;const n=Math.max(1,ws.length);if(n===1)return{x:.5,y:.5};if(n>8){/* many worlds: a staggered grid so none overlap */const cols=Math.ceil(Math.sqrt(n*.8)),rows=Math.ceil(n/cols),r=Math.floor(i/cols),cc=i%cols,off=r%2?.5:0;return{x:Math.min(1,(cc+off)/Math.max(1,cols-.5)),y:rows>1?r/(rows-1):.5}}const a=-Math.PI/2+i*2*Math.PI/n;return{x:.5+.42*Math.cos(a),y:.5+.42*Math.sin(a)}}
+/* Claude Duet, 2026-12-25: worlds without a saved spot are placed by when they were made, not by S.games order (newest update first),
+   so the planets no longer swap places after every action. */
+const godStable=()=>godWorlds().slice().sort((a,b)=>(a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id)));
+function orbOf(g){if(g&&g.orb&&isFinite(g.orb.x))return g.orb;const ws=godStable();let i=ws.findIndex(w=>w.id===(g&&g.id));if(i<0)i=ws.length;const n=Math.max(1,ws.length);if(n===1)return{x:.5,y:.5};if(n>8){/* many worlds: a staggered grid so none overlap */const cols=Math.ceil(Math.sqrt(n*.8)),rows=Math.ceil(n/cols),r=Math.floor(i/cols),cc=i%cols,off=r%2?.5:0;return{x:Math.min(1,(cc+off)/Math.max(1,cols-.5)),y:rows>1?r/(rows-1):.5}}const a=-Math.PI/2+i*2*Math.PI/n;return{x:.5+.42*Math.cos(a),y:.5+.42*Math.sin(a)}}
 const orbDist=(a,b)=>{const A=orbOf(a),B=orbOf(b);return Math.hypot(A.x-B.x,A.y-B.y)};
 const veilFac=d=>Math.max(.5,Math.min(1.45,.35+d*1.0));
 const pairT=(a,b)=>{const T=veilT(a);return T>100?999:Math.round(T*veilFac(orbDist(a,b)))};
@@ -3693,6 +3698,6 @@ window.__ct={pxSVG,W,CL,PXSKIN,PXHAIR,G,S,aiDM,aiParty,saveGame,favorResolve,fac
 window.__qolIn={wepScore,gKind,gArmor,gShield,eqTwoH,eqWorn,EQS,EQN,EQATT,COINRE,INVMAG,esc};/* Claude (QoL), 2026-12-13: the few constants app/qol.js needs from inside this block */
 }
 </script>
-<script src="qol.js?v=2ece408c"></script><script src="bonds.js?v=192c794d"></script><script src="rarity.js?v=c0a0ec7c"></script><script src="itemart.js?v=042087ac"></script><script src="quality.js?v=51d91832"></script><script src="beasts.js?v=45f4b9da"></script><script src="scenery.js?v=28005fed"></script><script src="fusiontable.js?v=cffb3561"></script>
+<script src="qol.js?v=2ece408c"></script><script src="bonds.js?v=192c794d"></script><script src="rarity.js?v=c0a0ec7c"></script><script src="itemart.js?v=042087ac"></script><script src="quality.js?v=51d91832"></script><script src="beasts.js?v=45f4b9da"></script><script src="scenery.js?v=b9d33634"></script><script src="fusiontable.js?v=cffb3561"></script>
 </body>
 </html>
