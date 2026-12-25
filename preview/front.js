@@ -43,7 +43,7 @@
     return `<div class="view"><div class="wrap">${p.art || ''}<div style="text-align:center;margin:6px 0 14px"><h1 style="margin:0">God of the Cataclysm</h1><p class="muted" style="margin:4px 0 0">Roll the dice, fight the monsters, craft anything. Your save stays on this phone.</p></div>${p.fileWarn || ''}${p.dbNote || ''}${p.cont || ''}
  ${playCard(true)}${p.learn || ''}
  <div class="card frlock"><b>🔒 More ways to play</b><p class="muted" style="margin:4px 0 8px;font-size:13.5px">Build your own hero, Party, DM, World and Pantheon modes, and the Machine Age open when your first run reaches Floor 2.</p><button class="chip" data-front="open">Show everything now</button></div>
- ${p.tail || ''}</div></div>`;
+ <div class="frTail">${p.tail || ''}</div></div></div>`;
   }
   function playHTML() {
     const s = st();
@@ -96,7 +96,7 @@
   }, true);
 
   const css = document.createElement('style');
-  css.textContent = '.mbtn.frplay{--mc:#f59e0b;--mc2:#3b1d06;margin:0 0 10px}.mbtn.frplay.big{padding:22px 16px 18px;box-shadow:0 0 0 2px rgba(245,158,11,.35)}.mbtn.frplay.big .mt{font-size:25px}.frlock{opacity:.9;margin-top:10px}.frnew{border-color:#22c55e}';
+  css.textContent = '.frTail .aimode{display:none}.mbtn.frplay{--mc:#f59e0b;--mc2:#3b1d06;margin:0 0 10px}.mbtn.frplay.big{padding:22px 16px 18px;box-shadow:0 0 0 2px rgba(245,158,11,.35)}.mbtn.frplay.big .mt{font-size:25px}.frlock{opacity:.9;margin-top:10px}.frnew{border-color:#22c55e}';
   document.head.appendChild(css);
 
   W.gocFront = { locked, homeHTML, playHTML, state: st, reset: () => { try { localStorage.removeItem(KEY); } catch (e) {} } };

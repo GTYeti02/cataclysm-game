@@ -1,6 +1,14 @@
 {
  "notes": [
   {
+   "id": "2026-12-25-fh-02",
+   "text": "Small fixes from a new player's play-through: on a computer, Enter in the action box now sends (Shift+Enter starts a new line; phones keep Enter as a new line). The rift card's best clear now counts this run only, so a new hero no longer shows another run's best. The level-up tip shows only when your hero really has a level waiting."
+  },
+  {
+   "id": "2026-12-24-fh-01",
+   "text": "Getting started, by checkpoints: a new player's first game has a small strip above Quick tools with four checkpoints (meet your hero, win your first fight, craft something, take a quest), each with a Show me button. Each one ticks off when you do it in play, in any order, and all four open every mode. Quick tools is calmer for everyone: the everyday tools show, 🧰 More tools holds the rest, and the row no longer jumps a second after each move. The rift badge in fights is smaller on phones, and a brand-new player's Home menu starts with just Play now and the Tutorial."
+  },
+  {
    "id": "2026-12-25-art-12",
    "text": "Fights in the daytime now look like day, with lighter skies behind the fighters, and the heroes and foes walk in from nearer the edge so the fight picture isn't empty for the first second. Foes lose their next-move tags once a fight is over, and the sun in the menu backgrounds is softer so it doesn't glow behind buttons."
   },

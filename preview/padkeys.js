@@ -15,6 +15,7 @@
   'use strict';
   const W = window, D = document;
   const vis = el => !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+  const fine = () => { try { return W.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) { return false; } };
   const typing = el => !!(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
   const OWN_ESC = ['benchPop', 'pfSheet', 'shPop']; // these close themselves on Esc
   const FOCUS = 'button,a[href],select,input:not([type=hidden]),textarea,[tabindex]:not([tabindex="-1"])';
@@ -156,6 +157,14 @@
     if (k === 'Escape') {
       if (closeHelp() || (!typing(t) && closeTop())) { ev.preventDefault(); ev.stopPropagation(); }
       else if (typing(t) && t.id === 'say') t.blur();
+      return;
+    }
+    /* polish pass, 2026-12-24 (fresh-eyes play-through: "Pressing Enter in the action box adds a new line"): on a device with a
+       keyboard and a mouse, Enter in the action box sends, and Shift+Enter still starts a new line. Phones keep Enter as a new line. */
+    if (k === 'Enter' && !ev.shiftKey && !ev.isComposing && t.id === 'act' && fine()) {
+      const b = D.getElementById('send');
+      if (b && !b.disabled && String(t.value || '').trim()) { ev.preventDefault(); b.click(); used(); }
+      else if (!String(t.value || '').trim()) ev.preventDefault();
       return;
     }
     if (typing(t) || (t.closest && t.closest('.ausv,.auhue'))) return; // boxes and the colour picker keep their keys
