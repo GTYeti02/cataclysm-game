@@ -3166,7 +3166,8 @@ function words(s, n) {
       const lv = lvOf(c), s = c.stats || {}, hu = st.healUse || {};
       let ac = +c.ac || 10;
       if (isK(c, /cultivator/i)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con)); // Qi Body
-      if (fx && fx[c.name + ':sapling']) ac = Math.max(ac, 16); // Claude Duet, 2026-12-25: Elder Tree Sapling Form
+      if (fx && fx[c.name + ':sapling']) ac = Math.max(ac, 16);
+      if (fx && fx[c.name + ':hdemon']) ac += 2; // Claude Duet, 2026-12-25: Blood Moon Heavenly Demon Form // Claude Duet, 2026-12-25: Elder Tree Sapling Form
       if (isK(c, /gorger/i) && /hoarder/i.test(c.sub || '') && lv >= 6) ac += lv >= 14 ? 2 : 1; // Claude Duet, 2026-12-25: Gilded Hide
       if (isK(c, /^player$/i) && /gacha/i.test(c.sub || '') && hu[c.name + ':pull'] >= 5 && hu[c.name + ':pull'] <= 8) ac += 1; // Claude Duet, 2026-12-25: Daily Pull +1 AC
       if (isK(c, /wizard|sorcerer/i) && hu[c.name + ':armor']) ac = Math.max(ac, 13 + mod(s.dex)); // Mage Armor
@@ -4853,6 +4854,27 @@ function words(s, n) {
           if (pv >= 12 && pv <= 13) fx[n + ':temp'] = Math.max(fx[n + ':temp'] || 0, 5);
           if (pv >= 18 && pv <= 19 && (hu0[n + ':mana'] || 0) > 0) hu0[n + ':mana']--;
         }
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): the Cultivator's Sects (p_02c2_cultivator.md). Qi Points are the Cultivator
+           level a rest. Blood Moon Demonic Aura (6th, a bonus action and 2 Qi, for the fight: Qi Strikes +1d6 necrotic) and Heavenly
+           Demon Form (10th, the action, once a rest: +2 AC, half bludgeoning/piercing/slashing, Qi Strikes +2d6 more). Heavenly Sword
+           Ten Thousand Swords (10th, the action and 4 Qi: 6d10 slashing on three or more foes, Dexterity save for half); Sword
+           Intent is with the foes' attacks; Hundred Herbs Poison Needles with the hits. */
+        if (isK(c, /cultivator/i) && /blood moon/i.test(c.sub || '')) {
+          if (lv >= 10 && !(st.healUse || {})[n + ':hdemon'] && !fx[n + ':hdemon']) {
+            (st.healUse || (st.healUse = {}))[n + ':hdemon'] = 1; fx[n + ':hdemon'] = true;
+            for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+            lines.push(n + ' takes Heavenly Demon Form: black qi wings spread from their back.');
+          }
+          if (lv >= 6 && !fx[n + ':daura'] && useCount(c, 'qi') + 2 <= lv) { fx[n + ':daura'] = true; useOne(c, 'qi'); useOne(c, 'qi'); lines.push(n + ' spends 2 Qi on a red Demonic Aura.'); }
+        }
+        if (isK(c, /cultivator/i) && lv >= 10 && /heavenly sword/i.test(c.sub || '') && living().length >= 3 && useCount(c, 'qi') + 4 <= lv && !rnd[n + ':tts']) {
+          rnd[n + ':tts'] = true; for (let k = 0; k < 4; k++) useOne(c, 'qi');
+          for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+          const dc = 8 + prof(lv) + mod(Math.max(s.dex || 10, s.con || 10)), ts = await dice(tools, '6d10', n + ' Ten Thousand Swords'), hitL = [];
+          for (const m of living()) { const sv = await dice(tools, '1d20' + sg(mod(m.dex || 10)), m.name + ' Dexterity save'); const d = sv.total >= dc ? Math.floor(ts.total / 2) : ts.total; m.hp -= d; hitL.push(m.name + ' ' + d + (m.hp <= 0 ? ', and it drops' : '')); }
+          lines.push(n + ' spends 4 Qi and calls down Ten Thousand Swords: ' + hitL.join('; ') + '.');
+          if (!living().length) break;
+        }
         let dTurn = false;
         if (isK(c, /monk/i) && lv >= 3 && /drunken immortal/i.test(c.sub || '') && !fx[n + ':tipsy']) { fx[n + ':tipsy'] = true; dTurn = true; lines.push(n + ' swigs from the gourd and sways, Tipsy.'); }
         if (isK(c, /monk/i) && lv >= 11 && fx[n + ':tipsy'] && living().length >= 3 && useCount(c, 'ki') + 2 <= lv && !rnd[n + ':breath']) {
@@ -5044,6 +5066,13 @@ function words(s, n) {
                (+1d6 once a turn). The Sword Saint (Fighter 3rd, p_02_zwastes.md) Qi Edge: once a turn, a crescent of force hits one
                other foe for the Strength or Dexterity modifier (taken as wielding a sword, the subclass's weapon). */
             if (beastLv && isK(c, /druid/i) && /wild fury/i.test(wsub)) { const tw = await dice(tools, two + 'd4' + (!rnd[c.name + ':pfury'] ? '+' + two + 'd6' : ''), r.who + ' Titanic form' + (!rnd[c.name + ':pfury'] ? ' and Primal Fury' : '')); rnd[c.name + ':pfury'] = true; bonus += tw.total; bonusTxt += ', with ' + tw.total + ' from the Wild Fury'; }
+            if (isK(c, /cultivator/i) && (fx[c.name + ':daura'] || fx[c.name + ':hdemon'])) { const bm = await dice(tools, two * ((fx[c.name + ':daura'] ? 1 : 0) + (fx[c.name + ':hdemon'] ? 2 : 0)) + 'd6', r.who + ' Blood Moon'); bonus += bm.total; bonusTxt += ', with ' + bm.total + ' necrotic from the Blood Moon'; }
+            if (isK(c, /cultivator/i) && /hundred herbs/i.test(wsub) && lvC >= 10 && !rnd[c.name + ':needle'] && useCount(c, 'qi') + 2 <= lvC && tgt.hp > bonus) {
+              rnd[c.name + ':needle'] = true; useOne(c, 'qi'); useOne(c, 'qi');
+              const ns = await dice(tools, '1d20' + sg(mod(tgt.con || 10)), tgt.name + ' Constitution save');
+              if (ns.total < 8 + prof(lvC) + mod(Math.max((c.stats || {}).dex || 10, (c.stats || {}).con || 10))) { const pn = await dice(tools, '4d8', r.who + ' Poison Needles'); bonus += pn.total; bonusTxt += ', with ' + pn.total + ' poison from Poison Needles (2 Qi)'; }
+              else bonusTxt += ' (the Poison Needles are shrugged off, 2 Qi)';
+            }
             if (isK(c, /gorger/i) && fx[c.name + ':avatar']) { const ha = await dice(tools, two + 'd8', r.who + ' Hoard Avatar'); bonus += ha.total; bonusTxt += ', with ' + ha.total + ' force from the Hoard Avatar'; }
             if (isK(c, /^player$/i) && /gacha/i.test(wsub) && lvC >= 3 && (((st.healUse || {})[c.name + ':pull'] >= 14 && (st.healUse || {})[c.name + ':pull'] <= 15) || (st.healUse || {})[c.name + ':pull'] === 20)) { const gp = await dice(tools, two + 'd6', r.who + ' Daily Pull'); bonus += gp.total; bonusTxt += ', with ' + gp.total + ' from the Daily Pull'; }
             if (isK(c, /fighter/i) && /sword saint/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':qiedge']) {
@@ -5200,6 +5229,7 @@ function words(s, n) {
                  line the fight prints: "weapon blows do half damage"). It halved fire, lightning, poison and the rest too, and the
                  Barbarian won 98% of runs (94% at 5th level, where most classes sit at 40-65%). A foe with no damage type still counts. */
               if (fx[tgt.name + ':rage'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
+              else if (fx[tgt.name + ':hdemon'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by the Heavenly Demon Form'; } // Claude Duet, 2026-12-25
               else if (fx[tgt.name + ':sapling'] && (!m.dt || /bludgeon|pierc/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by the Sapling Form'; } // Claude Duet, 2026-12-25
               else if (fx[tgt.name + ':avatar'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by the Hoard Avatar'; } // Claude Duet, 2026-12-25
               /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Iron Fist (11th) Steel Body: a reaction and 1 ki take
@@ -5207,6 +5237,12 @@ function words(s, n) {
               else if (isK(tgt, /monk/i) && /iron fist/i.test(tgt.sub || '') && lvOf(tgt) >= 11 && tgt.hp > 0 && !rnd[tgt.name + ':react'] && useCount(tgt, 'ki') < lvOf(tgt)) {
                 rnd[tgt.name + ':react'] = true; useOne(tgt, 'ki'); const sbr = await dice(tools, '1d10' + sg(mod((tgt.stats || {}).wis) + lvOf(tgt)), tgt.name + ' Steel Body');
                 raw = Math.max(0, raw - sbr.total); why = ', ' + sbr.total + ' turned aside by Steel Body';
+              }
+              /* Claude Duet, 2026-12-25 (polish pass, for Grok): Heavenly Sword (Cultivator 6th) Sword Intent: a reaction takes one Qi Die +
+                 proficiency off a melee blow (taken as holding a sword, the sect's weapon). */
+              if (raw > 0 && isK(tgt, /cultivator/i) && /heavenly sword/i.test(tgt.sub || '') && lvOf(tgt) >= 6 && tgt.hp > 0 && !rnd[tgt.name + ':react'] && inReach) {
+                rnd[tgt.name + ':react'] = true; const tl = lvOf(tgt), si = await dice(tools, '1d' + (tl >= 17 ? 12 : tl >= 11 ? 10 : tl >= 5 ? 8 : 6) + '+' + prof(tl), tgt.name + ' Sword Intent');
+                raw = Math.max(0, raw - si.total); why += ', ' + si.total + ' turned by Sword Intent';
               }
               else if (isK(tgt, /rogue/i) && lvOf(tgt) >= 5 && tgt.hp > 0 && !rnd[tgt.name + ':react']) { rnd[tgt.name + ':react'] = true; raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Uncanny Dodge'; }
               else if (resists(tgt, m.dt)) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by ' + tgt.name + "'s " + m.dt + ' resistance'; } // Claude Duet, 2026-12-16 (hero choices)
