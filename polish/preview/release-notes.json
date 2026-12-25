@@ -879,6 +879,10 @@
     {
       "id": "2026-12-25-pol-08",
       "text": "Player Jobs now count in fights: Legion Commanders raise fallen foes as soldiers (an Elite from 6th), Gacha Gamblers roll a Daily Pull each rest, and Regressors add a d6 to a near miss and can make a foe reroll a hit with Rewind."
+    },
+    {
+      "id": "2026-12-25-pol-09",
+      "text": "Gorger Appetites now count in fights: Eater of Worlds gulps rubble for an Essence each rest, Hoarder Ascendant gets Gilded Hide armor and a Hoard Avatar form, and Spell Eater bites missed magic for Essence."
     }
   ]
 }

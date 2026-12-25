@@ -3151,6 +3151,7 @@ function words(s, n) {
       const lv = lvOf(c), s = c.stats || {}, hu = st.healUse || {};
       let ac = +c.ac || 10;
       if (isK(c, /cultivator/i)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con)); // Qi Body
+      if (isK(c, /gorger/i) && /hoarder/i.test(c.sub || '') && lv >= 6) ac += lv >= 14 ? 2 : 1; // Claude Duet, 2026-12-25: Gilded Hide
       if (isK(c, /^player$/i) && /gacha/i.test(c.sub || '') && hu[c.name + ':pull'] >= 5 && hu[c.name + ':pull'] <= 8) ac += 1; // Claude Duet, 2026-12-25: Daily Pull +1 AC
       if (isK(c, /wizard|sorcerer/i) && hu[c.name + ':armor']) ac = Math.max(ac, 13 + mod(s.dex)); // Mage Armor
       if (isK(c, /sorcerer/i) && /stormvoice|greybeard|nanoblood|surgeblood/i.test(c.sub || '') && (!/surgeblood/i.test(c.sub || '') || lv >= 14)) ac = Math.max(ac, 13 + mod(s.dex) + (/surgeblood/i.test(c.sub || '') ? 1 : 0)); // Claude Duet, 2026-12-25 (polish pass, for Grok): Draconic Resilience / Adaptive Body (13 + Dex), Crystal Skin at 14th (+1)
@@ -4824,7 +4825,15 @@ function words(s, n) {
             if (!living().length) break;
           }
         }
-        if (isK(c, /gorger/i) && lv >= 2 && (st.essence || {})[n] >= 2) {
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): the Gorger's Appetites (02c_gorger.md). Eater of Worlds Earth Eater
+           (3rd): devouring earth gives 1 Essence once a rest, taken before the first fight. Hoarder Ascendant Hoard Avatar (10th, a
+           bonus action and 2 Essence, once a fight): resistance to bludgeoning, piercing and slashing, +1d8 force on Maw blows; it
+           takes the turn's bonus action, so no Glutton's Surge that turn. Gilded Hide is in heroAC; Mana Bite with the foes' attacks. */
+        const es0 = st.essence || (st.essence = {}), hu1 = st.healUse || (st.healUse = {});
+        let gBonus = false;
+        if (isK(c, /gorger/i) && lv >= 3 && /eater of worlds/i.test(c.sub || '') && !hu1[n + ':earth'] && (es0[n] || 0) < lv) { hu1[n + ':earth'] = 1; es0[n] = (es0[n] || 0) + 1; lines.push(n + ' gulps down a mouthful of rubble (+1 Essence).'); }
+        if (isK(c, /gorger/i) && lv >= 10 && /hoarder/i.test(c.sub || '') && !fx[n + ':avatar'] && (es0[n] || 0) >= 2) { fx[n + ':avatar'] = true; es0[n] -= 2; gBonus = true; lines.push(n + ' spends 2 Essence and swells into a Hoard Avatar of swallowed treasure.'); }
+        if (!gBonus && isK(c, /gorger/i) && lv >= 2 && (st.essence || {})[n] >= 2) {
           st.essence[n]--;
           lines.push(n + " spends 1 Essence on Glutton's Surge.");
           await extra("Glutton's Surge", 1);
@@ -4973,6 +4982,7 @@ function words(s, n) {
                (+1d6 once a turn). The Sword Saint (Fighter 3rd, p_02_zwastes.md) Qi Edge: once a turn, a crescent of force hits one
                other foe for the Strength or Dexterity modifier (taken as wielding a sword, the subclass's weapon). */
             if (beastLv && isK(c, /druid/i) && /wild fury/i.test(wsub)) { const tw = await dice(tools, two + 'd4' + (!rnd[c.name + ':pfury'] ? '+' + two + 'd6' : ''), r.who + ' Titanic form' + (!rnd[c.name + ':pfury'] ? ' and Primal Fury' : '')); rnd[c.name + ':pfury'] = true; bonus += tw.total; bonusTxt += ', with ' + tw.total + ' from the Wild Fury'; }
+            if (isK(c, /gorger/i) && fx[c.name + ':avatar']) { const ha = await dice(tools, two + 'd8', r.who + ' Hoard Avatar'); bonus += ha.total; bonusTxt += ', with ' + ha.total + ' force from the Hoard Avatar'; }
             if (isK(c, /^player$/i) && /gacha/i.test(wsub) && lvC >= 3 && (((st.healUse || {})[c.name + ':pull'] >= 14 && (st.healUse || {})[c.name + ':pull'] <= 15) || (st.healUse || {})[c.name + ':pull'] === 20)) { const gp = await dice(tools, two + 'd6', r.who + ' Daily Pull'); bonus += gp.total; bonusTxt += ', with ' + gp.total + ' from the Daily Pull'; }
             if (isK(c, /fighter/i) && /sword saint/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':qiedge']) {
               const o2 = pack.find(m => m.hp > 0 && m !== tgt);
@@ -5128,6 +5138,7 @@ function words(s, n) {
                  line the fight prints: "weapon blows do half damage"). It halved fire, lightning, poison and the rest too, and the
                  Barbarian won 98% of runs (94% at 5th level, where most classes sit at 40-65%). A foe with no damage type still counts. */
               if (fx[tgt.name + ':rage'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
+              else if (fx[tgt.name + ':avatar'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by the Hoard Avatar'; } // Claude Duet, 2026-12-25
               /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Iron Fist (11th) Steel Body: a reaction and 1 ki take
                  1d10 + Wisdom modifier + monk level off a melee blow. */
               else if (isK(tgt, /monk/i) && /iron fist/i.test(tgt.sub || '') && lvOf(tgt) >= 11 && tgt.hp > 0 && !rnd[tgt.name + ':react'] && useCount(tgt, 'ki') < lvOf(tgt)) {
@@ -5169,6 +5180,12 @@ function words(s, n) {
             } else if (shielded) lines.push(tgt.name + ' casts Shield: ' + m.name + "'s blow (" + atk.total + ') glances off AC ' + (tac + 5) + '.');
             else {
               lines.push(m.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
+              /* Claude Duet, 2026-12-25 (polish pass, for Grok): Spell Eater (Gorger 3rd) Mana Bite: a missed spell attack (taken as a foe
+                 blow of a magic damage type) is devoured with a reaction for 1 Essence. */
+              if (isK(tgt, /gorger/i) && lvOf(tgt) >= 3 && /spell eater/i.test(tgt.sub || '') && m.dt && !/bludgeon|pierc|slash/i.test(m.dt) && !rnd[tgt.name + ':react']) {
+                const es = st.essence || (st.essence = {});
+                if ((es[tgt.name] || 0) < lvOf(tgt)) { rnd[tgt.name + ':react'] = true; es[tgt.name] = (es[tgt.name] || 0) + 1; lines.push(tgt.name + ' bites the missed magic out of the air (+1 Essence).'); }
+              }
               /* Claude Duet, 2026-12-25 (polish pass, for Grok): Drunken Immortal Spill the Strike (6th, Tipsy, a reaction and 1 ki):
                  a missed melee blow goes on to another foe beside the Monk, with a new attack roll. */
               const other = living.find(o => o !== m && o.hp > 0);
