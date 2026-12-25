@@ -3151,6 +3151,7 @@ function words(s, n) {
       const lv = lvOf(c), s = c.stats || {}, hu = st.healUse || {};
       let ac = +c.ac || 10;
       if (isK(c, /cultivator/i)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con)); // Qi Body
+      if (isK(c, /^player$/i) && /gacha/i.test(c.sub || '') && hu[c.name + ':pull'] >= 5 && hu[c.name + ':pull'] <= 8) ac += 1; // Claude Duet, 2026-12-25: Daily Pull +1 AC
       if (isK(c, /wizard|sorcerer/i) && hu[c.name + ':armor']) ac = Math.max(ac, 13 + mod(s.dex)); // Mage Armor
       if (isK(c, /sorcerer/i) && /stormvoice|greybeard|nanoblood|surgeblood/i.test(c.sub || '') && (!/surgeblood/i.test(c.sub || '') || lv >= 14)) ac = Math.max(ac, 13 + mod(s.dex) + (/surgeblood/i.test(c.sub || '') ? 1 : 0)); // Claude Duet, 2026-12-25 (polish pass, for Grok): Draconic Resilience / Adaptive Body (13 + Dex), Crystal Skin at 14th (+1)
       if (isK(c, /^player$/i) && !styleOf(c)) ac += 1; // Hunter's Style: Defense (older heroes with no style picked; a picked Defense style is already in c.ac)
@@ -4756,6 +4757,39 @@ function words(s, n) {
            Fire Breath (11th, Tipsy, 2 ki and the action): a 30-foot cone, 6d6 fire, Dexterity save for half; used on 3+ foes.
            Spill the Strike (6th) is with the foes' attacks. Way of the Shinobi (Rogue 9th) Shadow Clone Technique: a bonus action
            and 2 chakra (chakra = rogue level a rest), three duplicates that work like mirror image, once a fight. */
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): the Player's Jobs (t_02c2_player.md), 3rd level on.
+           Legion Commander: Raise Minion costs 1 Mana here (2, less 1) and the action (no attacks that turn) and needs a corpse, so it
+           comes once a foe in this fight has dropped. Minions last until a rest; the limit is the tier number + 2 (3 at 3rd-4th,
+           4 at 5th-10th, 5 at 11th). Legion Soldier: AC 13 + proficiency, 5 + twice the level hit points, proficiency + Int to hit,
+           1d8 + proficiency; the first one is an Elite from 6th (double hit points, two attacks); from 10th they add the Player Die.
+           Foes go for them as they do the Pack's beasts. Gacha Gambler: one Daily Pull a rest (d20): 5-8 +1 AC; 12-13 five temporary
+           hit points each turn; 14-15 +1d6 on weapon hits; 18-19 one Mana back each turn; 20 is taken as the +1d6. The pity counter,
+           the speed and the crit-range pulls change nothing in this fight model. */
+        const job = isK(c, /^player$/i) && lv >= 3 ? String(c.sub || '') : '', hu0 = st.healUse || (st.healUse = {});
+        if (/legion/i.test(job)) {
+          const lg = hu0[n + ':legion'] || (hu0[n + ':legion'] = []), lim = (lv >= 11 ? 3 : lv >= 5 ? 2 : 1) + 2, alive = lg.filter(x => x.hp > 0);
+          if (alive.length < lim && pack.some(m => m.hp <= 0) && useCount(c, 'mana') < lv + 2 && !rnd[n + ':raise']) {
+            rnd[n + ':raise'] = true; useOne(c, 'mana');
+            for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+            const elite = lv >= 6 && !lg.some(x => x.elite && x.hp > 0), hpM = (5 + 2 * lv) * (elite ? 2 : 1);
+            lg.push({ hp: hpM, elite });
+            lines.push(n + ' spends 1 Mana and raises a fallen foe as a Legion ' + (elite ? 'Elite' : 'Soldier') + '.');
+          }
+          const hitL = [];
+          for (const x of lg.filter(y => y.hp > 0)) for (let k = 0; k < (x.elite ? 2 : 1) && living().length; k++) {
+            const m = living().sort((a, b) => a.hp - b.hp)[0];
+            const la = await dice(tools, '1d20' + sg(prof(lv) + mod(s.int)), n + ' legion attack');
+            if (la.total >= m.ac) { const ld = await dice(tools, '1d8+' + prof(lv) + (lv >= 10 ? '+1d' + (lv >= 17 ? 12 : lv >= 11 ? 10 : 8) : ''), n + ' legion damage'); m.hp -= ld.total; hitL.push(m.name + ' ' + ld.total + (m.hp <= 0 ? ', and it drops' : '')); }
+          }
+          if (lg.some(y => y.hp > 0)) lines.push(n + "'s legion " + (hitL.length ? 'cuts in: ' + hitL.join('; ') + '.' : 'swings and misses.'));
+          if (!living().length) break;
+        }
+        if (/gacha/i.test(job)) {
+          if (!hu0[n + ':pull']) { const pr = await dice(tools, '1d20', n + ' Daily Pull'); hu0[n + ':pull'] = pr.total; lines.push(n + "'s Daily Pull: " + (pr.total <= 4 ? 'trash, a sad trombone.' : pr.total <= 8 ? '+1 AC.' : pr.total <= 11 ? 'faster feet.' : pr.total <= 13 ? 'a shield of temporary hit points every turn.' : pr.total <= 15 || pr.total === 20 ? '+1d6 on weapon hits.' : pr.total <= 17 ? 'a wider critical range.' : 'a trickle of Mana each turn.')); }
+          const pv = hu0[n + ':pull'];
+          if (pv >= 12 && pv <= 13) fx[n + ':temp'] = Math.max(fx[n + ':temp'] || 0, 5);
+          if (pv >= 18 && pv <= 19 && (hu0[n + ':mana'] || 0) > 0) hu0[n + ':mana']--;
+        }
         let dTurn = false;
         if (isK(c, /monk/i) && lv >= 3 && /drunken immortal/i.test(c.sub || '') && !fx[n + ':tipsy']) { fx[n + ':tipsy'] = true; dTurn = true; lines.push(n + ' swigs from the gourd and sways, Tipsy.'); }
         if (isK(c, /monk/i) && lv >= 11 && fx[n + ':tipsy'] && living().length >= 3 && useCount(c, 'ki') + 2 <= lv && !rnd[n + ':breath']) {
@@ -4821,6 +4855,12 @@ function words(s, n) {
               if (ssv.total < spellDC(bard)) { const sb = await dice(tools, '1d' + inspireDie(bard), bard.name + ' Static Burst'); tgt.hp -= sb.total; lines.push(bard.name + "'s Static Burst crackles into " + tgt.name + ' for ' + sb.total + ' thunder' + (tgt.hp <= 0 ? ', and it drops.' : '.')); }
             }
           }
+        }
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): Regressor (Player 3rd) I've Done This Before: +1d6 to an attack roll after
+           seeing it, proficiency bonus times a rest; used when 6 or less would turn the miss into a hit. */
+        if (!r.fumble && !r.crit && r.total < tgt.ac && c && isK(c, /^player$/i) && lvOf(c) >= 3 && /regressor/i.test(c.sub || '') && tgt.ac - r.total <= 6 && useCount(c, 'idtb') < prof(lvOf(c))) {
+          useOne(c, 'idtb'); const id = await dice(tools, '1d6', r.who + " I've Done This Before");
+          r.total += id.total; lines.push(r.who + " has done this before: +" + id.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
         }
         if (!r.fumble && (r.crit || r.total >= tgt.ac)) { // a natural 20 always hits, a natural 1 always misses
           // Claude, 2026-12-12 (class powers): a caster's first hit in a fight can be a levelled spell instead of the cantrip.
@@ -4933,6 +4973,7 @@ function words(s, n) {
                (+1d6 once a turn). The Sword Saint (Fighter 3rd, p_02_zwastes.md) Qi Edge: once a turn, a crescent of force hits one
                other foe for the Strength or Dexterity modifier (taken as wielding a sword, the subclass's weapon). */
             if (beastLv && isK(c, /druid/i) && /wild fury/i.test(wsub)) { const tw = await dice(tools, two + 'd4' + (!rnd[c.name + ':pfury'] ? '+' + two + 'd6' : ''), r.who + ' Titanic form' + (!rnd[c.name + ':pfury'] ? ' and Primal Fury' : '')); rnd[c.name + ':pfury'] = true; bonus += tw.total; bonusTxt += ', with ' + tw.total + ' from the Wild Fury'; }
+            if (isK(c, /^player$/i) && /gacha/i.test(wsub) && lvC >= 3 && (((st.healUse || {})[c.name + ':pull'] >= 14 && (st.healUse || {})[c.name + ':pull'] <= 15) || (st.healUse || {})[c.name + ':pull'] === 20)) { const gp = await dice(tools, two + 'd6', r.who + ' Daily Pull'); bonus += gp.total; bonusTxt += ', with ' + gp.total + ' from the Daily Pull'; }
             if (isK(c, /fighter/i) && /sword saint/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':qiedge']) {
               const o2 = pack.find(m => m.hp > 0 && m !== tgt);
               if (o2) { rnd[c.name + ':qiedge'] = true; const qe = Math.max(1, mod(Math.max((c.stats || {}).str || 10, (c.stats || {}).dex || 10))); o2.hp -= qe; lines.push(r.who + "'s Qi Edge sends a crescent of force into " + o2.name + ' for ' + qe + (o2.hp <= 0 ? ', and it drops.' : '.')); }
@@ -5034,6 +5075,13 @@ function words(s, n) {
                 continue;
               }
             }
+            const lgn = isK(tgt, /^player$/i) && ((st.healUse || {})[tgt.name + ':legion'] || []).filter(x => x.hp > 0);
+            if (lgn && lgn.length && Math.random() < lgn.length / (lgn.length + 1)) { // a Legion Commander's minions (see the hero turn)
+              const x = lgn[Math.floor(Math.random() * lgn.length)];
+              if (atk.total >= 13 + prof(lvOf(tgt))) { const xd = await dice(tools, m.dmg || '1d6+1', m.name + ' damage'); x.hp -= Math.max(1, xd.total); lines.push(m.name + ' hacks at one of ' + tgt.name + "'s legion for " + Math.max(1, xd.total) + (x.hp <= 0 ? ', and it crumbles.' : '.')); }
+              else lines.push(m.name + ' swings at one of ' + tgt.name + "'s legion and misses.");
+              continue;
+            }
             if (fx[tgt.name + ':clones'] > 0) { // Shadow Clone (see the hero turn): mirror image's roll picks a copy
               const cl = fx[tgt.name + ':clones'], pickR = await dice(tools, '1d20', tgt.name + ' Shadow Clone');
               if (pickR.total >= (cl >= 3 ? 6 : cl === 2 ? 8 : 11)) {
@@ -5062,6 +5110,11 @@ function words(s, n) {
                 atk.total = re.total;
               }
             }
+            /* Claude Duet, 2026-12-25 (polish pass, for Grok): Regressor (Player 6th) Rewind: a reaction, once a rest, the foe rerolls a hit. */
+            if (atk.total >= tac && !shielded && isK(tgt, /^player$/i) && lvOf(tgt) >= 6 && /regressor/i.test(tgt.sub || '') && !rnd[tgt.name + ':react'] && useCount(tgt, 'rewind') < 1) {
+              rnd[tgt.name + ':react'] = true; useOne(tgt, 'rewind'); const rw = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack (rewound)');
+              lines.push(tgt.name + ' rewinds a heartbeat: ' + m.name + ' rerolls (' + atk.total + ' becomes ' + rw.total + ').'); atk.total = rw.total;
+            }
             /* Claude (helper), 2026-12-12 (balance): Cutting Words (College of Lore, 3rd level, a reaction and a Bardic
                Inspiration use) takes the inspiration die off a blow that would land. */
             if (atk.total >= tac && !shielded) {
@@ -5089,6 +5142,7 @@ function words(s, n) {
                 soak = Math.min(raw, fx[tgt.name + ':beast']); fx[tgt.name + ':beast'] -= soak; raw -= soak;
                 why += ' (' + (fx[tgt.name + ':beastName'] || 'the beast form') + ' takes ' + soak + (fx[tgt.name + ':beast'] <= 0 ? ' and ' + tgt.name + ' drops back to their own shape' : '') + ')';
               }
+              if (fx[tgt.name + ':temp'] > 0 && raw > 0) { const tp = Math.min(raw, fx[tgt.name + ':temp']); fx[tgt.name + ':temp'] -= tp; raw -= tp; why += ', ' + tp + ' soaked by temporary hit points'; } // Claude Duet, 2026-12-25: Daily Pull
               if (fx[tgt.name + ':agathys'] > 0 && raw > 0) { // Grok (Builder), 2026-12-18: Armor of Agathys soaks the blow, and a melee attacker takes its cold
                 const ag = Math.min(raw, fx[tgt.name + ':agathys']); fx[tgt.name + ':agathys'] -= ag; raw -= ag; (st.healUse || (st.healUse = {}))[tgt.name + ':agathys'] = fx[tgt.name + ':agathys'];
                 why += ', ' + ag + ' soaked by Armor of Agathys';
