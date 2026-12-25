@@ -640,7 +640,11 @@ function words(s, n) {
       /* Grok (Builder), 2026-12-20: solo fights already cap chosen HP at soloHpCap(level) below; filtering on raw HP dropped level-14 Machine solo fights to CR 4. */
       if (alone && onHit(m) > soloCeiling(level)) continue;
       if (eff > Math.max(1, level) + ((level | 0) >= 15 ? 8 : 3)) continue; /* Grok (Builder), 2026-12-24 (polish): from 15th level, foes up to level + 8 (Broken Seasons CR 12-15, CR 20+ endgame) */
-      const maxN = xp > bud * 1.2 ? 1 : capN;
+      /* Claude Duet, 2026-12-25 (polish pass, for Grok): a Notable Figure (a named person from the folk chapters, such as Prime
+         Converter Halcyon) is one person, so never a pair. A Machine Rift Break scene named Halcyon in its outcome table, and a
+         9th-level pair met "Prime Converter Halcyon 1 and Prime Converter Halcyon 2" (six scalpel blows a round): every Fighter,
+         Rogue and Monk run lost there in the replay. */
+      const maxN = xp > bud * 1.2 || /notable figures/i.test(m.chapter || '') ? 1 : capN;
       for (let n = 1; n <= maxN; n++) {
         const raw = xp * n;
         const adj = raw * xpMult(n);
@@ -699,6 +703,17 @@ function words(s, n) {
     if (!alone && (level | 0) >= 4 && (level | 0) <= 7 && band.length > 3) {
       const dcap = (count || 1) * ((level | 0) + 6), fair = band.filter(c => onHit(c.m) * c.n <= dcap);
       band = fair.length >= 3 ? fair : band.slice().sort((x, y) => onHit(x.m) * x.n - onHit(y.m) * y.n).slice(0, 3);
+    }
+    /* Claude Duet, 2026-12-25 (polish pass, for Grok): a scene that names its monsters hands in a short list, and the best fit by
+       XP could be a pack far over the cap above. The Machine Rift Break names Glitchfiends: at 9th level a pair deals about 52
+       a round to two heroes, and every Machine Fighter, Rogue and Monk pair lost there in the replay (Primal won 69-88%). At
+       5th level its Directorate Agent pairs deal about 36. Packs over half again the cap are now dropped; when that leaves
+       none, the three best-fitting packs under the cap stand in (a lone Glitchfiend). Any level from 4th, any list length. */
+    if (!alone && (level | 0) >= 4 && band.length) {
+      const dcap = (count || 1) * ((level | 0) + 6);
+      const ok = band.filter(c => onHit(c.m) * c.n <= dcap * 1.5);
+      if (ok.length) band = ok;
+      else { const fc = cands.filter(c => onHit(c.m) * c.n <= dcap); if (fc.length) band = fc.slice(0, 3); }
     }
     const choice = pick(band.length ? band : cands.slice(0, 1));
     const out = [];
