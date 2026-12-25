@@ -171,7 +171,7 @@
     const box = (txt, btn) => `<div class="fhHome"><span>🧭 ${txt}</span>${btn || ''}</div>`;
     if (o.elig && !o.off && !o.fin) {
       const g = o.gid && (ss.games || []).find(x => x.id === o.gid);
-      if (g) { const n = STEPS.filter(x => (o.done || {})[x.id]).length; return box(`<b>Getting-started checkpoints:</b> ${n} of 4 done in ${esc(g.title || 'your game')}.`, `<button class="chip" data-open="${esc(g.id)}">Continue</button>`); }
+      if (g) { const n = STEPS.filter(x => (o.done || {})[x.id]).length; return box(`<b>Getting-started checkpoints:</b> ${n} of 4 done in ${esc(g.title || 'your game')}.`, `<button class="chip" data-open="${esc(g.id)}">Continue</button><button class="chip" data-fh="home-on" title="Start the checkpoints again in your next game">Start over</button>`); }
       return box(`<b>Getting-started checkpoints are on.</b> Your next game shows four: ${esc(list)}. Play now is the quickest start.`);
     }
     return box(`<b>Getting-started checkpoints:</b> ${o.fin ? 'all four done. Play them again in your next game.' : `four short goals for your next game: ${esc(list)}.`}`, `<button class="chip" data-fh="home-on">${o.fin ? 'Play again' : 'Turn on'}</button>`);
