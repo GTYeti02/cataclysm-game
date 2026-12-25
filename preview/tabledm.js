@@ -2285,8 +2285,22 @@ function words(s, n) {
     const fightOver = /\b(?:fight|battle|combat)(?:'s| is| was)? (?:is |was )?(?:over|ended|done|won)\b|\b(?:fight|battle|combat) (?:ends|ended)\b|\b(?:is|are) (?:over|done)\b.{0,20}\b(?:fight|battle|combat)\b|\bno (?:more|longer) (?:enemies|foes|fighting)\b|\b(?:enemies|foes|monsters|goblins|raiders|bandits) (?:are |have been |lie |lay )?(?:defeated|dead|slain|driven off|routed)\b/i.test(dmLast);
     const askedInit = !hero && !human && /\b(roll (?:for )?initiative|initiative\b)/i.test(dmLast);
     const wantsInit = askedInit && !rolledInit;
-    const inDmCombat = !hero && !human && (askedInit ? (rolledInit || foughtSince) && !fightOver
-      : !fightOver && (!!encLine || /\b(attack|ambush|fight|combat|battle|leap|charge|lunge|strike|closes? in|monsters?|enem(?:y|ies)|foes?|raiders?|goblins?|wolves?|beasts?|bandits?|cultists?|assassins?|undead|hostile|roll to hit|your turn|initiative)\b/i.test(combatCtx)));
+    /* Grok (Builder), 2026-12-25 (polish): a calm line that only names creatures ("deal with the beasts raiding the stores")
+       made the AI party attack before any fight, and after "the fight is over" the next line ("Search the bodies and see
+       what the beasts carried") started the attacks again, because the last three DM lines were scanned for words like
+       "beasts". Combat now follows the DM's lines in order: it starts only when a line calls for initiative or describes a
+       fight starting, and it ends when a line says the fight is over. Lines in between leave it as it was. */
+    const OVER_RE = /\b(?:fight|battle|combat)(?:'s| is| was)? (?:is |was )?(?:over|ended|done|won)\b|\b(?:fight|battle|combat) (?:ends|ended)\b|\b(?:is|are) (?:over|done)\b.{0,20}\b(?:fight|battle|combat)\b|\bno (?:more|longer) (?:enemies|foes|fighting)\b|\b(?:enemies|foes|monsters|goblins|raiders|bandits) (?:are |have been |lie |lay )?(?:defeated|dead|slain|driven off|routed)\b/i;
+    const START_RE = /\binitiative\b|\broll to hit\b|\byour turn\b|\b(?:ambush(?:es|ed)?|attacks?|attacked|charges?|charged|lunges?|lunged|strikes?|leap(?:s|t)? out|spring(?:s)? (?:out|forth)|burst(?:s)? (?:out|in|through)|surround(?:s|ed)?|closes? in|closing in|opens? fire|draws? (?:a |their |its )?(?:weapons?|blades?|swords?))\b|\b(?:fight|battle|combat) (?:begins|starts|breaks out|erupts)\b|\b(?:monsters?|enem(?:y|ies)|foes?|raiders?|goblins?|wolves|wolf|beasts?|bandits?|cultists?|assassins?|undead|rats?|spiders?|hounds?|demons?)\b[^.!?]{0,60}\b(?:attack|attacks|ambush|charge|charges|lunge|lunges|leap|leaps|spring|burst|surround|close in|closes in|block|blocks|bar|bars|rush|rushes|strike|strikes|emerge|emerges|appear|appears)\b/i;
+    let combatOn = false;
+    for (const l of logLines) {
+      const m = l.match(/^(?:DM|Dungeon Master(?: · [^:]+)?): (.+)$/i);
+      if (!m) continue;
+      if (OVER_RE.test(m[1])) combatOn = false;
+      else if (START_RE.test(m[1])) combatOn = true;
+    }
+    if (encLine && !fightOver) combatOn = true;
+    const inDmCombat = !hero && !human && (askedInit ? (rolledInit || foughtSince) && !fightOver : combatOn && !fightOver);
     if (wantsInit || inDmCombat) {
       const targetMatch = combatCtx.match(/\b(?:hostile |three |two |four |five |six |a |an |the )?(raiders?|goblins?|wolves?|bandits?|cultists?|assassins?|beasts?|monsters?|undead|scavengers?|guards?|soldiers?|rats?|spiders?|hounds?|demons?|foes?|enemies?)\b/i);
       const target = targetMatch ? 'the ' + targetMatch[1].toLowerCase() : 'the nearest foe';

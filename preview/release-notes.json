@@ -1,6 +1,14 @@
 {
  "notes": [
   {
+   "id": "2026-12-25-np-01",
+   "text": "New-player polish: a player with saved games can now find the getting-started checkpoints on Home, under the tutorial, and turn them on or start them over for their next game. In a dungeon dive the header shows ⏳ for the watches left on the floor. The first-fight checkpoint now points to the 🎲 button that shows every roll, and the tutorial's fall after the rat fight reads right."
+  },
+  {
+   "id": "2026-12-25-03",
+   "text": "DM Mode: the AI party no longer attacks when you only mention creatures, such as a merchant asking for help with beasts, and after you say the fight is over they no longer start attacking again when you search the bodies."
+  },
+  {
    "id": "2026-12-25-art-13",
    "text": "Monster pictures: 28 newer monsters now have their own look instead of a guess, so the Moss-Tail Fox Spirit is a green fox rather than a ghost, the Lotus Pond Toad is a toad rather than a flower, and the Eclipse Firebird is a firebird. In Pantheon mode the worlds keep their places on the map, and the seven tabs fit in one row on a phone, and the tips and feed under the map sit on a panel so they're easy to read over the background. Continue on the home menu shows each save's own mode icon."
   },
