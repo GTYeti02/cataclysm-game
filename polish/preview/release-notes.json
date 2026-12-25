@@ -871,6 +871,10 @@
     {
       "id": "2026-12-25-pol-06",
       "text": "Way of the Pack beasts can now be hurt: foes go for them, a beast at 0 runs off, and they stay hurt from fight to fight until you rest (a spell slot calls the pack back). Drunken Immortal monks get Tipsy, Spill the Strike and Fire Breath, Shinobi rogues get Shadow Clones, and Pact of Duality warlocks get Empowered Casting."
+    },
+    {
+      "id": "2026-12-25-pol-07",
+      "text": "Four more subclasses now count in fights: Wild Fury druids hit harder in beast form and rake with Rending Claws, Eternal druids heal more with Healing Word, Sword Saints send a crescent of force into a second foe, and Blood Arena monks Splitkick a second foe during Flurry of Blows."
     }
   ]
 }

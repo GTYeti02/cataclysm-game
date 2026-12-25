@@ -4595,7 +4595,10 @@ function words(s, n) {
            healed when the player chose Help the wounded, and a level-1 Druid or Cleric alone won under half of its runs. */
         if (isK(c, /cleric|druid|bard/i) && knowsSp(c, 'Healing Word') && c.hp > 0 && c.max && c.hp <= c.max / 2 && slotsLeft(c) >= 1 && !rnd[n + ':hw'] && !(fx[n + ':beast'] > 0)) {
           rnd[n + ':hw'] = true; spendSlot(c);
-          const hw = await dice(tools, '1d4' + sg(mod(isK(c, /bard/i) ? s.cha : s.wis)), n + ' Healing Word');
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): Circle of the Eternal (Druid): Eternal Rejuvenation (2nd, 1d4 more, here at
+             once instead of at the start of the next turn) and Enduring Vitality (6th, 2 + the spell's level more). */
+          const etl = isK(c, /druid/i) && /eternal/i.test(c.sub || '') && lv >= 2 ? '+1d4' + (lv >= 6 ? '+3' : '') : '';
+          const hw = await dice(tools, '1d4' + sg(mod(isK(c, /bard/i) ? s.cha : s.wis)) + etl, n + ' Healing Word');
           const now = Math.min(c.max, c.hp + Math.max(1, hw.total));
           changes.push({ who: n, hp: now - c.hp });
           lines.push(n + ' casts Healing Word on themself and regains ' + (now - c.hp) + ' hit points (' + now + '/' + c.max + ').');
@@ -4768,6 +4771,9 @@ function words(s, n) {
           fx[n + ':clonesUp'] = true; fx[n + ':clones'] = 3; useOne(c, 'chakra'); useOne(c, 'chakra');
           lines.push(n + ' spends 2 chakra on the Shadow Clone Technique: three copies flicker around them.');
         }
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): Circle of the Wild Fury (Druid 6th) Rending Claws: in Wild Shape, a bonus-
+           action claw (1d8 + Strength) after the Attack action; here as one more beast strike. */
+        if (isK(c, /druid/i) && lv >= 6 && /wild fury/i.test(c.sub || '') && fx[n + ':beast'] > 0) { lines.push(n + ' rakes with Rending Claws.'); await extra('Rending Claws', 1); }
         if (dTurn) { /* the bonus action went to the gourd */ }
         else if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv && c.max && c.hp <= c.max / 2) {
           useOne(c, 'ki'); (rnd.patient || (rnd.patient = {}))[n] = true;
@@ -4776,6 +4782,13 @@ function words(s, n) {
           useOne(c, 'ki');
           lines.push(n + ' spends 1 ki on Flurry of Blows.');
           await extra('Flurry of Blows', 1);
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Blood Arena (Monk 6th) Splitkick: one Flurry blow also goes at a
+             second foe beside the first (one attack roll each, Martial Arts damage). Here as one more roll at a second living foe. */
+          if (lv >= 6 && /blood arena/i.test(c.sub || '') && living().length >= 2) {
+            const m2 = living()[1], sk = await dice(tools, '1d20' + sg(prof(lv) + mod(Math.max(s.dex || 10, s.str || 10))), n + ' Splitkick');
+            if (sk.total >= m2.ac) { const kd = await dice(tools, '1d' + (lv >= 17 ? 10 : lv >= 11 ? 8 : 6) + sg(mod(Math.max(s.dex || 10, s.str || 10))), n + ' Splitkick damage'); m2.hp -= Math.max(1, kd.total); lines.push(n + "'s Splitkick catches " + m2.name + ' too for ' + Math.max(1, kd.total) + (m2.hp <= 0 ? ', and it drops.' : '.')); }
+            if (!living().length) break;
+          }
         }
         if (isK(c, /gorger/i) && lv >= 2 && (st.essence || {})[n] >= 2) {
           st.essence[n]--;
@@ -4916,6 +4929,14 @@ function words(s, n) {
              turn while ki lasts). */
           if (c && !useSp) {
             const wsub = String(c.sub || ''), two = r.crit ? 2 : 1;
+            /* Circle of the Wild Fury (Druid 2nd), in Wild Shape: Titanic Wild Shape (+1d4 every blow, taken as enlarged) and Primal Fury
+               (+1d6 once a turn). The Sword Saint (Fighter 3rd, p_02_zwastes.md) Qi Edge: once a turn, a crescent of force hits one
+               other foe for the Strength or Dexterity modifier (taken as wielding a sword, the subclass's weapon). */
+            if (beastLv && isK(c, /druid/i) && /wild fury/i.test(wsub)) { const tw = await dice(tools, two + 'd4' + (!rnd[c.name + ':pfury'] ? '+' + two + 'd6' : ''), r.who + ' Titanic form' + (!rnd[c.name + ':pfury'] ? ' and Primal Fury' : '')); rnd[c.name + ':pfury'] = true; bonus += tw.total; bonusTxt += ', with ' + tw.total + ' from the Wild Fury'; }
+            if (isK(c, /fighter/i) && /sword saint/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':qiedge']) {
+              const o2 = pack.find(m => m.hp > 0 && m !== tgt);
+              if (o2) { rnd[c.name + ':qiedge'] = true; const qe = Math.max(1, mod(Math.max((c.stats || {}).str || 10, (c.stats || {}).dex || 10))); o2.hp -= qe; lines.push(r.who + "'s Qi Edge sends a crescent of force into " + o2.name + ' for ' + qe + (o2.hp <= 0 ? ', and it drops.' : '.')); }
+            }
             if (isK(c, /barbarian/i) && /tempest/i.test(wsub) && lvC >= 3 && fx[c.name + ':rage'] && !rnd[c.name + ':storm']) { rnd[c.name + ':storm'] = true; const se = await dice(tools, two + 'd6', r.who + " Storm's Embrace"); bonus += se.total; bonusTxt += ', with ' + se.total + " lightning from Storm's Embrace"; }
             if (isK(c, /fighter/i) && /anything is a weapon/i.test(wsub) && lvC >= 7 && !rnd[c.name + ':unorth']) { rnd[c.name + ':unorth'] = true; const us = await dice(tools, two + 'd6', r.who + ' Unorthodox Strikes'); bonus += us.total; bonusTxt += ', with ' + us.total + ' from Unorthodox Strikes'; }
             if (isK(c, /fighter/i) && /wrecker/i.test(wsub) && lvC >= 7) { const jr = await dice(tools, two + 'd4', r.who + ' Jury-Rig'); bonus += jr.total; bonusTxt += ', with ' + jr.total + ' fire from the Jury-Rig'; }
