@@ -4702,6 +4702,38 @@ function words(s, n) {
           lines.push(n + ' uses Action Surge and attacks again.');
           await extra('Action Surge', strikeCount(c));
         }
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): subclass actions from the books that no fight used.
+           Way of the Pack (Ranger 3rd, 01_martial.md): two companions (three from 7th) attack when commanded with a bonus action:
+           the Ranger's spell attack (proficiency + Wisdom), 1d4 + proficiency piercing, with advantage (Pack Tactics).
+           Way of the Bladesinger (Fighter 7th): Whirling Blades, one more attack (two from 10th), Dexterity modifier times a rest.
+           College of Breakdowns (Bard 3rd): Psychic Scream, a bonus action, each foe within 10 feet makes a Wisdom save or takes
+           1d6 psychic (2d6 from 6th, 3d6 from 14th), Charisma modifier times a rest; used against two or more foes. */
+        if (isK(c, /ranger/i) && lv >= 3 && /way of the pack/i.test(c.sub || '')) {
+          const pk = lv >= 15 ? 4 : lv >= 7 ? 3 : 2, atkB = prof(lv) + mod(s.wis), hitL = [];
+          for (let i = 0; i < pk && living().length; i++) {
+            const m = living().sort((a, b) => a.hp - b.hp)[0];
+            const a1 = await dice(tools, '1d20' + sg(atkB), n + ' companion ' + (i + 1) + ' bite'), a2 = await dice(tools, '1d20' + sg(atkB), n + ' companion ' + (i + 1) + ' bite (Pack Tactics)');
+            const at = Math.max(a1.total, a2.total);
+            if (at >= m.ac) { const bd = await dice(tools, '1d4+' + prof(lv), n + ' companion bite'); m.hp -= bd.total; hitL.push(m.name + ' ' + bd.total + (m.hp <= 0 ? ', and it drops' : '')); }
+          }
+          lines.push(n + "'s pack " + (hitL.length ? 'bites: ' + hitL.join('; ') + '.' : 'snaps and misses.'));
+          if (!living().length) break;
+        }
+        if (isK(c, /fighter/i) && lv >= 7 && /bladesinger/i.test(c.sub || '') && useCount(c, 'whirl') < Math.max(1, mod(s.dex))) {
+          useOne(c, 'whirl'); const wk = lv >= 10 ? 2 : 1;
+          lines.push(n + ' spins into Whirling Blades.');
+          await extra('Whirling Blades', wk);
+        }
+        if (isK(c, /bard/i) && lv >= 3 && /breakdowns/i.test(c.sub || '') && living().length >= 2 && !rnd[n + ':scream'] && useCount(c, 'scream') < Math.max(1, mod(s.cha))) {
+          rnd[n + ':scream'] = true; useOne(c, 'scream');
+          const dc = spellDC(c), hitL = [];
+          for (const m of living()) {
+            const sv = await dice(tools, '1d20' + sg(mod(m.wis || 10)), m.name + ' Wisdom save');
+            if (sv.total < dc) { const pd = await dice(tools, (lv >= 14 ? 3 : lv >= 6 ? 2 : 1) + 'd6', n + ' Psychic Scream'); m.hp -= pd.total; hitL.push(m.name + ' ' + pd.total + (m.hp <= 0 ? ', and it drops' : '')); }
+          }
+          lines.push(n + ' lets out a Psychic Scream' + (hitL.length ? ': ' + hitL.join('; ') + '.' : ', and every foe shrugs it off.'));
+          if (!living().length) break;
+        }
         /* Claude Duet, 2026-12-23 (class balance, for Grok): Patient Defense. A Monk at half hit points or less spends the ki on
            the Dodge instead of Flurry of Blows: foes attack them with disadvantage until their next turn. Monks had the most
            deaths of the regular classes in the replay (8, 4 of them at 8th level). */
@@ -4737,6 +4769,12 @@ function words(s, n) {
             const bi = await dice(tools, '1d' + inspireDie(bard), bard.name + ' Bardic Inspiration');
             r.total += bi.total;
             lines.push(bard.name + "'s Bardic Inspiration gives " + r.who + ' +' + bi.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+            /* Claude Duet, 2026-12-25 (polish pass, for Grok): College of Static (3rd) Static Burst: the foe makes a Constitution save or
+               takes thunder equal to one roll of the inspiration die. */
+            if (/college of static/i.test(bard.sub || '') && lvOf(bard) >= 3 && tgt.hp > 0) {
+              const ssv = await dice(tools, '1d20' + sg(mod(tgt.con || 10)), tgt.name + ' Constitution save');
+              if (ssv.total < spellDC(bard)) { const sb = await dice(tools, '1d' + inspireDie(bard), bard.name + ' Static Burst'); tgt.hp -= sb.total; lines.push(bard.name + "'s Static Burst crackles into " + tgt.name + ' for ' + sb.total + ' thunder' + (tgt.hp <= 0 ? ', and it drops.' : '.')); }
+            }
           }
         }
         if (!r.fumble && (r.crit || r.total >= tgt.ac)) { // a natural 20 always hits, a natural 1 always misses
@@ -4832,6 +4870,19 @@ function words(s, n) {
             } else if (/technomancy/i.test(ssub) && lvC >= 2 && /^(lightning|force)$/.test(sty) && mod((c.stats || {}).int) > 0) {
               rnd[c.name + ':ssub'] = true; const ci = mod((c.stats || {}).int); bonus += ci; bonusTxt += ', with ' + ci + ' from Circuit Spell';
             }
+          }
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): weapon riders from the subclass books, on a weapon hit (not a spell).
+             Path of the Tempest Storm's Embrace (3rd, raging: +1d6 lightning once a turn); Anything Is a Weapon Unorthodox Strikes
+             (7th: +1d6 once a turn); Way of the Wrecker Jury-Rig (7th: +1d4 acid, fire or lightning every hit); Oath of the Divine
+             Archer Divine Archery (3rd: + Charisma modifier once a turn); Way of the Bulwark Charging Assault (3rd: 1 ki, +1d6 once a
+             turn while ki lasts). */
+          if (c && !useSp) {
+            const wsub = String(c.sub || ''), two = r.crit ? 2 : 1;
+            if (isK(c, /barbarian/i) && /tempest/i.test(wsub) && lvC >= 3 && fx[c.name + ':rage'] && !rnd[c.name + ':storm']) { rnd[c.name + ':storm'] = true; const se = await dice(tools, two + 'd6', r.who + " Storm's Embrace"); bonus += se.total; bonusTxt += ', with ' + se.total + " lightning from Storm's Embrace"; }
+            if (isK(c, /fighter/i) && /anything is a weapon/i.test(wsub) && lvC >= 7 && !rnd[c.name + ':unorth']) { rnd[c.name + ':unorth'] = true; const us = await dice(tools, two + 'd6', r.who + ' Unorthodox Strikes'); bonus += us.total; bonusTxt += ', with ' + us.total + ' from Unorthodox Strikes'; }
+            if (isK(c, /fighter/i) && /wrecker/i.test(wsub) && lvC >= 7) { const jr = await dice(tools, two + 'd4', r.who + ' Jury-Rig'); bonus += jr.total; bonusTxt += ', with ' + jr.total + ' fire from the Jury-Rig'; }
+            if (isK(c, /paladin/i) && /divine archer/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':darch'] && mod((c.stats || {}).cha) > 0) { rnd[c.name + ':darch'] = true; const da = mod((c.stats || {}).cha); bonus += da; bonusTxt += ', with ' + da + ' from Divine Archery'; }
+            if (isK(c, /monk/i) && /bulwark/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':charge'] && useCount(c, 'ki') < lvC) { rnd[c.name + ':charge'] = true; useOne(c, 'ki'); const ca = await dice(tools, two + 'd6', r.who + ' Charging Assault'); bonus += ca.total; bonusTxt += ', with ' + ca.total + ' from a Charging Assault (1 ki)'; }
           }
           if (useSp && useSp.rays) {
             for (let k = 1; k < useSp.rays; k++) {
@@ -4942,6 +4993,12 @@ function words(s, n) {
                  line the fight prints: "weapon blows do half damage"). It halved fire, lightning, poison and the rest too, and the
                  Barbarian won 98% of runs (94% at 5th level, where most classes sit at 40-65%). A foe with no damage type still counts. */
               if (fx[tgt.name + ':rage'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
+              /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Iron Fist (11th) Steel Body: a reaction and 1 ki take
+                 1d10 + Wisdom modifier + monk level off a melee blow. */
+              else if (isK(tgt, /monk/i) && /iron fist/i.test(tgt.sub || '') && lvOf(tgt) >= 11 && tgt.hp > 0 && !rnd[tgt.name + ':react'] && useCount(tgt, 'ki') < lvOf(tgt)) {
+                rnd[tgt.name + ':react'] = true; useOne(tgt, 'ki'); const sbr = await dice(tools, '1d10' + sg(mod((tgt.stats || {}).wis) + lvOf(tgt)), tgt.name + ' Steel Body');
+                raw = Math.max(0, raw - sbr.total); why = ', ' + sbr.total + ' turned aside by Steel Body';
+              }
               else if (isK(tgt, /rogue/i) && lvOf(tgt) >= 5 && tgt.hp > 0 && !rnd[tgt.name + ':react']) { rnd[tgt.name + ':react'] = true; raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Uncanny Dodge'; }
               else if (resists(tgt, m.dt)) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by ' + tgt.name + "'s " + m.dt + ' resistance'; } // Claude Duet, 2026-12-16 (hero choices)
               // Grok, 2026-12-12 (class powers): a Druid's beast form takes the blow first; what is left carries over.
