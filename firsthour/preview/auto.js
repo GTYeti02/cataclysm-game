@@ -308,6 +308,19 @@
   }
 
   async function dmTurn() { S.chain = 0; await aiDM(); }
+  async function autoPicks(sub) {
+    if (sub === 1) { const b = document.querySelector('#modal [data-subpick]'); if (b) b.click(); return; }
+    for (let i = 0; i < 40; i++) {
+      const done = document.querySelector('#modal #lvDone');
+      if (!done) return;
+      if (!done.disabled) { done.click(); return; }
+      const btns = [...document.querySelectorAll('#modal [data-lvch]')], seen = new Set(), pick = [];
+      for (const b of btns) { const id = b.getAttribute('data-lvch'); if (seen.has(id)) continue; const grp = btns.filter(x => x.getAttribute('data-lvch') === id); if (!grp.some(x => x.getAttribute('aria-pressed') === 'true')) pick.push(grp[0]); seen.add(id); }
+      const next = pick[0] || btns.find(x => x.getAttribute('aria-pressed') !== 'true');
+      if (!next) return;
+      next.click(); await wait(120);
+    }
+  }
   async function act(text) {
     const g = g0(), c = hero(g);
     R.turns++;
@@ -397,7 +410,7 @@
     /* Claude Duet, 2026-12-14 (merged-main playtest): Auto started "Grind experience" for a hero who had died, then stopped at
        once with "is down". It now refuses up front, and a dead hero is called dead, not down. */
     { const h0 = hero(g); if (h0 && h0.hp <= 0) { S.koBox = h0.name; S.koSkip = ''; note(h0.name + (isDead(h0) ? ' has died.' : ' is knocked out.') + ' Take over a companion or start a new hero first.'); render(); return; } }   // Claude Duet, 2026-12-16: the choice box opens
-    R = newRun(cfg); LAST = null;
+    R = newRun(cfg); LAST = null; R.gid = (g || {}).id || '';
     if (DM_MODES[R.mode] && !started()) { R = null; note('Start the adventure first, then turn on Auto.'); return; }
     /* Claude Duet, 2026-12-13 (merged-main playtest): Auto opened mid-fight posted "Auto: Attune" and then stopped with
        "Not in the middle of a fight."; and below Floor 1 of a Dive the farming modes walked to a Floor 1 map area that isn't there. */
@@ -443,7 +456,7 @@
       c && c.level > run.startLv ? 'level ' + run.startLv + ' → ' + c.level : '',
       run.count ? run.n + ' of ' + run.count + ' done' : '', mins + ' min'
     ].filter(Boolean);
-    LAST = { why, line: parts.join(' · '), loot, hp: c ? c.hp + '/' + c.maxhp : '' };
+    LAST = { why, line: parts.join(' · '), loot, hp: c ? c.hp + '/' + c.maxhp : '', gid: run.gid || (g0() || {}).id || '' };
     if (!quiet) { try { await post('sys', '🤖 Auto stopped', why + '\n' + LAST.line + (loot.length ? '\nLoot: ' + loot.join(', ') : '')) } catch (e) {} }
     render();
   }
@@ -588,6 +601,9 @@
       const sub = R.mode === 'auto' ? 'Playing on its own. It stops for big decisions.' : (R.count ? R.n + ' of ' + R.count + ' · ' : '') + (R.wins ? R.wins + (R.wins === 1 ? ' fight won · ' : ' fights won · ') : '') + (R.crafted ? R.crafted + ' made · ' : '') + R.turns + ' turns';
       return `<div class="aubar"><b>🤖 ${E(R.mode === 'auto' ? 'Autoplay' : label(R))}</b><div class="sub">${E(sub)}</div><div class="row"><button class="chip" id="auStop">✋ Take control</button></div></div>`;
     }
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester): "Auto stopped: The game closed" from the last run showed at the start of a new run.
+       The card belongs to the game it stopped in. */
+    if (LAST && LAST.gid && ((g0() || {}).id || '') !== LAST.gid) LAST = null;
     if (LAST) return `<div class="aubar"><b>🤖 Auto stopped: ${E(LAST.why)}</b><div class="sub">${E(LAST.line)}</div>${LAST.loot.length ? `<div class="sub">Loot: ${E(LAST.loot.join(', '))}</div>` : ''}<div class="row"><button class="chip" id="auDone">OK</button></div></div>`;
     return '';
   }
@@ -633,7 +649,13 @@ ${DM_MODES[cfg.mode] || cfg.mode === 'craft' ? `<label><input type="number" id="
     if (t.id === 'auPlay') { play(); return; }
     if (t.id === 'auDone') { LAST = null; render(); return; }
     if (t.id === 'auStop') { if (R) stop('You took control.'); return; }
-    if (t.id === 'auGo') { if (R && R.paused) { const o = R.paused.opts[0]; R.paused = null; render(); if (o) act(o).catch(() => {}); } return; }
+    if (t.id === 'auGo') {
+      /* Claude Duet, 2026-12-24 (polish pass, Grok's audit): "Let Autoplay choose" at a level-up or subclass pause did nothing (those
+         pauses have no chips), so Autoplay stayed stuck behind the box. It now makes the picks: the first path offered, or the first
+         open option in each level-up choice, then Done. */
+      if (R && R.paused && R.paused.sub) { const sub = R.paused.sub; R.paused = null; render(); autoPicks(sub).catch(() => {}); return; }
+      if (R && R.paused) { const o = R.paused.opts[0]; R.paused = null; render(); if (o) act(o).catch(() => {}); } return;
+    }
     if (!R || !R.on) return;
     if (R.paused && R.mode === 'auto') {
       /* Claude Duet, 2026-12-22 (playtest): Autoplay paused for "Face the boss" after every fight in an area with a boss, even after the

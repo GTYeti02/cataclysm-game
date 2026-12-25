@@ -413,7 +413,9 @@
       if (ok1(rc, d)) continue;
       if (d.id === 'variant') { rc.variant = 'None'; continue; }
       if (d.n) {
-        const all = d.opts.map(x => x.v), first = [];
+        /* Claude Duet, 2026-12-25 (polish pass, fresh tester): "Quick build: fill my picks" replaced a cantrip the player had already
+           chosen (Qi Bolt → Produce Flame and Shillelagh). Picks already made stay, and only the empty places are filled. */
+        const all = d.opts.map(x => x.v), had = (Array.isArray(rc[d.id]) ? rc[d.id] : []).filter(x => all.includes(x)), first = had.slice();
         for (const g of (d.pref || [])) { const can = g.filter(x => all.includes(x) && !first.includes(x)); if (can.length && first.length < d.n) first.push(pickR(can)); }
         const pool = all.filter(x => !first.includes(x)).sort(() => Math.random() - .5); rc[d.id] = [...first, ...pool].slice(0, d.n);
       }
