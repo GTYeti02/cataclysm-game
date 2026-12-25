@@ -335,7 +335,9 @@
     try { if (h) { const eq = Object.values(h.eqState(c) || {}).filter(Boolean).map(v => h.invParse(v).key); if (eq.includes(p.key) && (p.q || 1) <= eq.filter(k => k === p.key).length) return { ok: false, why: 'Take ' + p.name + ' off first.' }; } } catch (e) {}
     /* Claude Duet, 2026-12-19 (Jonathan: everything is craftable except what gods drop): a god's relic says so */
     if (/divine relic|\bgod'?s?\s+(relic|drop)|godslay|dropped by (?:a |the )?god|slain god/i.test(item)) return { ok: false, god: true, why: p.name + ' was left by a god. It can\'t be taken apart, and no recipe makes it.' };
-    if (QUEST.test(p.name) && !/^(sealed )?(blueprint|recipe scroll)/i.test(p.name) || /\bgod\b|godly|divine relic|god relic/i.test(item)) return { ok: false, why: p.name + ' can\'t be broken down: it matters to the story, or a god left it behind.' };
+    // Claude Duet, 2026-12-24 (polish pass; Grok's audit): a thing with its own recipe (WiFi Sigil, Contract of Compliance, Relic Runner's Boots) is gear, not a story item
+    const hasRecipe = Array.isArray(recipes) && recipes.some(r => r && String(r.name || '').toLowerCase() === baseName(p.name).toLowerCase());
+    if (QUEST.test(p.name) && !hasRecipe && !/^(sealed )?(blueprint|recipe scroll)/i.test(p.name) || /\bgod\b|godly|divine relic|god relic/i.test(item)) return { ok: false, why: p.name + ' can\'t be broken down: it matters to the story, or a god left it behind.' };
     if (/^(sealed )?(blueprint|recipe scroll|schematic)/i.test(p.name)) return { ok: false, why: 'Study a blueprint at the table instead of breaking it.' };
     const lv = skill(c).lv, frac = salvFrac(lv);
     const bn = nn(baseName(p.name));

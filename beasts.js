@@ -55,16 +55,16 @@
       move: (sp.match(/(fly|swim|climb|burrow) \d+ ft\./g) || []).join(', '), imm, god: GODCH.test(sec.c || ''), floor: /nine floors/i.test(sec.c || '')
     };
   }
-  const IDX = {};
+  const IDX = {}, READY = {};
   function index(w) {
     w = w === 'P' ? 'P' : 'T'; if (IDX[w]) return IDX[w];
     return (IDX[w] = (async () => {
       const m = new Map();
-      for (const k of (w === 'P' ? ['PG', 'TK'] : ['TG', 'GS'])) {
+      for (const k of (w === 'P' ? ['PG', 'SE', 'TK'] : ['TG', 'RM', 'GS'])) {
         let b = []; try { b = (await H().book(k)) || []; } catch (e) { b = []; }
         for (const sec of b) { const s = parseMon(sec); if (s && s.n && !m.has(nn(s.n))) m.set(nn(s.n), s); }
       }
-      return m;
+      READY[w] = m; return m;
     })().catch(() => new Map()));
   }
   const look = (idx, name) => { const b = nn(String(name || '').replace(/\s+\d+$/, '')); return idx.get(b) || idx.get(b.replace(/^the /, '')) || null; };
@@ -207,7 +207,11 @@
     if (typeof document === 'undefined') return;
     const g = G(), bar = document.querySelector('[aria-label="Quick tools"]'), old = document.getElementById('bbChip');
     if (!bar || !active(g) || fight(g)) { if (old) old.remove(); return; }
-    const bs = g.beasts, lw = lastWin(g), fresh = lw && !(bs && bs.done && bs.done[(lw.ts || 0) + '']);
+    const bs = g.beasts, lw = lastWin(g);
+    /* Claude Duet, 2026-12-24 (polish pass, fresh tester): only say "bind?" when someone in the party could bind one of the
+       beasts from that fight */
+    const idx = READY[g.world === 'P' ? 'P' : 'T']; if (!idx) index(g.world).then(() => chip()).catch(() => {});
+    const fresh = !!(lw && idx && !(bs && bs.done && bs.done[(lw.ts || 0) + '']) && String(lw.v || '').split(', ').some(n => { const m = look(idx, n); return m && heroes(g).some(c => !canBind(c, m)); }));
     const txt = `🐾 Beasts${bs && bs.r && bs.r.length ? ' ' + bs.r.length : ''}${fresh ? ' · bind?' : ''}`;
     if (old && old.parentNode === bar && old.textContent === txt) return;
     if (old) old.remove();

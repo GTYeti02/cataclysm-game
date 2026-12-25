@@ -84,7 +84,7 @@
     st.textContent = `.gsc{margin:4px 8px 2px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at 50% 135%,#3a2a4a 0%,#141a26 62%,#0d111a 100%);overflow:hidden;position:relative}
 .gsch{display:flex;align-items:center;gap:6px;padding:2px 4px 0 10px;font-size:13px;color:#cbd5e1}.gsch b{color:#fff;font-weight:700}.gsch .gscl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gsch button{background:none;border:none;color:#cbd5e1;font-size:15px;min-width:36px;min-height:36px;border-radius:10px;padding:0 6px}.gsch button[aria-pressed=true]{color:#facc15}
-.gscbg{position:absolute;inset:0;pointer-events:none;opacity:.8}.gscbg svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}.gscbg::after{content:'';position:absolute;inset:0;background:linear-gradient(#0d111ae0 0,#0d111a40 34%,#0d111a26 70%,#0d111a80 100%)}.gsch{position:relative;z-index:1}html.hc .gscbg{display:none}
+.gscbg{position:absolute;inset:0;pointer-events:none;opacity:.8}.gscbg svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}.gscbg::after{content:'';position:absolute;inset:0;background:linear-gradient(#0d111ae0 0,#0d111a40 34%,#0d111a26 70%,#0d111a80 100%)}.gscbg[data-n="0"]::after{background:linear-gradient(#0d111aa6 0,#0d111a1f 34%,#0d111a14 70%,#0d111a73 100%)}.gsch{position:relative;z-index:1}html.hc .gscbg{display:none}
 .gscf{position:relative;height:clamp(118px,17vh,170px);display:flex;align-items:flex-end;justify-content:space-between;padding:0 8px 6px}
 .gscf::after{content:'';position:absolute;left:0;right:0;bottom:0;height:22px;background:repeating-linear-gradient(90deg,#ffffff08 0 6px,#0000 6px 12px),linear-gradient(#0000,#00000055);pointer-events:none}
 .gscs{display:flex;align-items:flex-end;gap:4px;max-width:47%;position:relative;z-index:1}.gscs.r{flex-direction:row-reverse}
@@ -122,8 +122,8 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
 .gsc.walkin .gscs.l .gu{animation:gscinL var(--wd,1.6s) cubic-bezier(.25,.6,.35,1) both;animation-delay:calc(var(--wi,0) * .12s)}
 .gsc.walkin .gscs.r .gu{animation:gscinR var(--wd,1.6s) cubic-bezier(.25,.6,.35,1) both;animation-delay:calc(var(--wi,0) * .12s)}
 .gsc.walkin .gu .gsp{animation:gscstep .22s steps(2) 7}
-@keyframes gscinL{0%{transform:translateX(-58vw);opacity:0}12%{opacity:1}100%{transform:none}}
-@keyframes gscinR{0%{transform:translateX(58vw);opacity:0}12%{opacity:1}100%{transform:none}}
+@keyframes gscinL{0%{transform:translateX(calc(-1 * min(34vw,220px)));opacity:0}8%{opacity:1}100%{transform:none}}
+@keyframes gscinR{0%{transform:translateX(min(34vw,220px));opacity:0}8%{opacity:1}100%{transform:none}}
 @keyframes gscstep{50%{transform:translateY(-3px)}}
 .gsc.slowmo::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,#0000 45%,#000b 100%);z-index:4;pointer-events:none;animation:gscvig .4s ease-out both}
 @keyframes gscvig{from{opacity:0}}
@@ -228,7 +228,7 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
         let n = false; try { n = !!(g && g.wt && window.gocDayNight && window.gocDayNight.isNight(g.wt.hour)); } catch (e) {}
         const w = (g && g.world) === 'P' || document.documentElement.dataset.world === 'P' ? 'P' : 'T', red = /\b(red|blood|crimson) moon\b/i.test(sc + ' ' + dm);
         const bk = kind + w + (n ? 1 : 0) + (red ? 1 : 0);
-        if (bg.dataset.k !== bk) { bg.dataset.k = bk; bg.dataset.kind = kind; bg.innerHTML = S.stage(kind, w, n, red); }
+        if (bg.dataset.k !== bk) { bg.dataset.k = bk; bg.dataset.kind = kind; bg.dataset.n = n ? '1' : '0'; bg.innerHTML = S.stage(kind, w, n, red); }
       }
     } catch (e) {}
     const fh = Object.assign({}, logHP(d.foes.map(u => u.n), d.log), tdmHP(d.foes.map(u => u.n), d.party.map(u => u.n)));
@@ -289,6 +289,7 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
       const k = spd(), min = 1600 * slowOf(null) / k, cap = 24000 / k, since = Date.now() - (holdAt || (holdAt = Date.now())); // Claude Duet, 2026-12-24: timed from when the fight ended, not from the last update, so a fight that ends in one roll still waits for its blows to be read from the log and played. 2026-12-22: room for the longer animations and slow motion; it still closes as soon as the queue is empty
       if (since > cap || (since > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; return false; }
       const t = root.querySelector('.gsct'), over = () => { if (t && t.textContent !== 'Battle over' && !busy && !queue.length) t.textContent = 'Battle over'; }; over(); // Claude Duet, 2026-12-24: says so only after the last blows have played
+      root.querySelectorAll('.gint').forEach(b => b.remove()); // 2026-12-25 (fresh play-through): no "attacks Cinder" tag on a foe once the fight is over
       root.querySelectorAll('.gu.now').forEach(u => u.classList.remove('now'));
       if (!holdT) holdT = setTimeout(function tick() { holdT = 0; const s = Date.now() - holdAt; if (s > cap || (s > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; try { done && done(); } catch (e) {} } else { over(); holdT = setTimeout(tick, 300); } }, 300);
       return true;

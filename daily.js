@@ -94,6 +94,7 @@
     const home = D.querySelector('main .view');
     const anchor = D.querySelector('[data-front="play"]');
     const old = D.getElementById('dyCard');
+    if (W.gocFront && W.gocFront.locked && W.gocFront.locked()) { if (old) old.remove(); return; } /* polish pass, 2026-12-24: a brand-new player's Home shows one start, Play now */
     if (!anchor || !home || !home.contains(anchor)) { if (old && !(home && home.contains(old))) old.remove(); return; }
     if (old && old.previousElementSibling === anchor && old.dataset.day === day() && old.dataset.k === JSON.stringify(st())) return;
     if (old) old.remove();

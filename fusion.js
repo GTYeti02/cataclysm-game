@@ -241,14 +241,14 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
 
   /* known pairings: always fuse, even with no shared tag, and have their own names. The Codex shows them as silhouettes. */
   const LEGEND = [
-    ['shadow-step', 'backstab', 'Shadow Strike', 'P'], ['hide-in-plain-sight', 'backstab', 'Shadow Strike', 'B'],
+    ['shadow-step', 'backstab', 'Shadow Strike', 'P'], ['hide-in-plain-sight', 'backstab', 'Unseen Strike', 'B'],
     ['cinder-palm', 'frost-lotus-step', 'Steam Dragon Palm', 'P'], ['thunder-fist', 'cloud-step', 'Thunderclap Flash', 'P'],
     ['jade-skin', 'mountain-stance', 'Unmoving Jade Mountain', 'P'], ['flying-sword', 'sword-qi-wave', 'Ten Thousand Swords Return', 'P'],
     ['river-flow', 'lotus-meditation', 'Clear Spring Heart', 'P'], ['tiger-claw', 'crane-kick', 'Tiger and Crane Form', 'P'],
     ['ghost-lantern', 'ancestor-s-voice', 'Lantern of the Ancestors', 'P'], ['tribulation-lightning', 'heaven-thunder', 'Nine Heavens Tribulation', 'P'],
     ['blood-moon-edge', 'demonic-hunger', 'Crimson Moon Devourer', 'P'], ['talisman-fire', 'formation-seal', 'Burning Array', 'P'],
     ['spark-jab', 'overclock', 'Redline Uppercut', 'T'], ['static-field', 'grid-lock', 'Blackout Grid', 'T'],
-    ['rad-burst', 'spore-cloud', 'Fallout Bloom', 'T'], ['glow-mend', 'old-world-prayer', 'Last Light Litany', 'T'],
+    ['rad-burst', 'spore-cloud', 'Ashfall Bloom', 'T'], ['glow-mend', 'old-world-prayer', 'Last Light Litany', 'T'],
     ['feedback-howl', 'siren-wail', 'Wall of Noise', 'T'], ['headshot', 'scavenger-s-eye', 'One Shot, One Scrap', 'T'],
     ['rift-lash', 'rift-step', 'Rift Reaver', 'T'], ['gluttonous-bite', 'essence-gorge', 'Endless Maw', 'T'],
     ['junk-shield', 'scrap-swing', 'Dumpster Bulwark', 'T'], ['molotov-toss', 'chem-splash', 'Napalm Cocktail', 'T'],
@@ -421,6 +421,7 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
   const avgDice = d => { const m = String(d || '').match(/(\d*)d(\d+)/); return m ? (+(m[1] || 1)) * (+m[2] + 1) / 2 : 0; };
   const spellCount = t => !t ? 1 : t.count || (/^x:s:/.test(t.id || '') ? 2 : 1); // how many spells are woven into t
   function fuseSpell(A, B, world) {
+    if (A && B && String(A.id) > String(B.id)) [A, B] = [B, A]; // Claude Duet, 2026-12-24 (polish pass): the same two spells weave the same way in either order
     const f = fuseTech(A, B, world); if (!f) return null;
     if (A.dmgless && B.dmgless && f.kind !== 'heal' && f.kind !== 'ward') {
       // Claude Duet, 2026-12-23: a named weave of two guarding spells (Living Bastion, Citadel of the Self) stays a guard

@@ -24,7 +24,14 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GOD = /\b(god|goddess|deity|avatar of)\b/i;
   function tierOf(cr) { for (const t of TIERS) if (cr <= t.max) return t; return TIERS[TIERS.length - 1]; }
-  function best() { try { return +localStorage.getItem('goc-rift-best') || 0; } catch (e) { return 0; } }
+  /* polish pass, 2026-12-24: the best clear belongs to this run, not to the device (fresh-eyes play-through: a brand-new hero
+     read "your best clear: Ash" from other runs). 'goc-rift-best' keeps the device's best; 'goc-rift-runs' { gameId: tier }. */
+  function runs() { try { return JSON.parse(localStorage.getItem('goc-rift-runs') || '{}') || {}; } catch (e) { return {}; } }
+  function best(g) { g = g === undefined ? G() : g; if (g && g.id) return +runs()[g.id] || 0; try { return +localStorage.getItem('goc-rift-best') || 0; } catch (e) { return 0; } }
+  function setBest(g, r) {
+    const o = runs(); if (g && g.id) { o[g.id] = r; const k = Object.keys(o); if (k.length > 60) delete o[k[0]]; try { localStorage.setItem('goc-rift-runs', JSON.stringify(o)); } catch (e) {} }
+    try { if (r > (+localStorage.getItem('goc-rift-best') || 0)) localStorage.setItem('goc-rift-best', String(r)); } catch (e) {}
+  }
   const books = {};
   // The Table DM names the tier when a fight opens ("…feels like an Iron-tier rift."; Builder, 2026-12-23). In the live game
   // window.gocBalance is only set by the balance harness, so the tier comes from the DM's words and the difficulty is left out.
@@ -63,9 +70,9 @@
     if (!cur) return '';
     const t = cur.tier, b = best();
     return `<div id="rfBadge" class="rar${t.r}" role="status" title="Rift tiers, weakest to strongest: ${TIERS.map(x => x.n).join(', ')}"
-      style="margin:6px 0;padding:6px 10px;border-radius:10px;border:2px solid var(--rc);font-weight:600">
+      style="margin:4px 0;padding:4px 10px;border-radius:10px;border:2px solid var(--rc);font-weight:600;font-size:.92em;line-height:1.35">
       <span style="color:var(--rc)">🌀 ${esc(t.n)} rift</span>${cur.diff ? ' · ' + esc(DIFF[cur.diff] || cur.diff) : ''}
-      <div class="muted" style="font-weight:400;font-size:.85em">${esc(t.d)}${b ? ' · your best clear: ' + esc(TIERS[b - 1].n) : ''}</div></div>`;
+      <span class="muted rfSub" style="font-weight:400;font-size:.9em"> · ${esc(t.d)}${b ? ' · best this run: ' + esc(TIERS[b - 1].n) : ''}</span></div>`;
   }
   function place() {
     const old = document.getElementById('rfBadge');
@@ -84,10 +91,10 @@
       if (!fight) {
         if (inFight && cur) { // the fight ended: count it as cleared unless the whole party is down
           const up = (g && g.chars || []).some(c => c && !c.dead && (+c.hp || 0) > 0);
-          const r = cur.tier.r, b = best();
+          const r = cur.tier.r, b = best(g);
           if (up && r > b) {
-            try { localStorage.setItem('goc-rift-best', String(r)); } catch (e) {}
-            try { H().note && H().note(`🌀 First ${cur.tier.n} rift cleared. Your best is now ${cur.tier.n}.`); } catch (e) {}
+            setBest(g, r);
+            if (b) try { H().note && H().note(`🌀 First ${cur.tier.n} rift cleared this run. Your best is now ${cur.tier.n}.`); } catch (e) {}
           }
         }
         inFight = false; cur = null; curKey = ''; place(); return;

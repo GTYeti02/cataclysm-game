@@ -44,7 +44,7 @@
       t: '✨ Techniques: slot one and your hero uses it once a fight. Use a technique three times to master it, then fuse two into something new.' },
     { id: 'bond', ok: g => !inFight(g) && fightsEnded > 0 && q('[data-bd="open"]'), at: () => q('[data-bd="open"]'),
       t: '💞 Companions: a gift or a talk each day builds their bond. Close companions look after you in a fight.' },
-    { id: 'level', ok: g => !inFight(g) && /ready to level up/i.test(document.body.innerText || ''), at: () => navBtn('Me'),
+    { id: 'level', ok: g => { if (inFight(g)) return false; const h = hero(g), T = H().XPT; return !!(h && T && +h.level < 20 && (+h.xp || 0) >= T[+h.level]); }, at: () => navBtn('Me'), /* polish pass, 2026-12-24: the hero must really have a level waiting, not just the old story line (fresh-eyes play-through: the tip came after Autoplay had already levelled the hero) */
       t: 'Your hero can level up. Open 🧍 Me, then XP & level, to pick what they gain.' },
     { id: 'map', ok: g => !inFight(g) && firstScene && g.scene && g.scene !== firstScene, at: () => navBtn('Map'),
       t: '🗺️ Map shows where you have been and where you can go next.' }
@@ -69,7 +69,7 @@
     if (firstScene == null) firstScene = g.scene || '';
     const f = inFight(g); if (wasFight && !f) fightsEnded++; wasFight = f;
     if (Date.now() - lastShown < 6000) return;
-    const tip = TIPS.find(t => !o.seen.includes(t.id) && (() => { try { return t.ok(g); } catch (e) { return false; } })());
+    const tip = TIPS.find(t => !o.seen.includes(t.id) && !(W.gocFirst && W.gocFirst.quiet(t.id)) && (() => { try { return t.ok(g); } catch (e) { return false; } })());
     if (tip) { lastShown = Date.now(); card(tip); }
   }
   document.addEventListener('click', ev => {

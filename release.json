@@ -1,106 +1,34 @@
 {
- "version": "20261224221459",
- "date": "2026-12-24T22:14:59Z",
+ "version": "20261225035137",
+ "date": "2026-12-25T03:51:37Z",
  "notes": [
   {
-   "id": "2026-12-24-gp-01",
-   "text": "Endgame & Dive fixes: Classic and Ascension campaigns now reach a proper Campaign Complete finale once every board job and regional boss is cleared, Dungeon Dive Floor 9 triggers victory (including The Crane of Nine Heavens) with organic-level boss scaling, Lobby shops stock torches and rations on every floor, and the healer reliably restores full HP."
+   "id": "2026-12-25-fh-02",
+   "text": "Small fixes from a new player's play-through: on a computer, Enter in the action box now sends (Shift+Enter starts a new line; phones keep Enter as a new line). The rift card's best clear now counts this run only, so a new hero no longer shows another run's best. The level-up tip shows only when your hero really has a level waiting."
   },
   {
-   "id": "2026-12-24-gp-02",
-   "text": "Ascension & Party fixes: Ascension fights now award Shards (Machine) and Insight (Primal), Rank-Up Quests and Realm Breakthroughs run as trials with hero achievements, finished quests leave the board, Party Dive stairwells and Floor 2 Lobby head-outs work even when a companion speaks first, and Broken Seasons hunts now appear on town boards."
+   "id": "2026-12-24-fh-01",
+   "text": "Getting started, by checkpoints: a new player's first game has a small strip above Quick tools with four checkpoints (meet your hero, win your first fight, craft something, take a quest), each with a Show me button. Each one ticks off when you do it in play, in any order, and all four open every mode. Quick tools is calmer for everyone: the everyday tools show, \ud83e\uddf0 More tools holds the rest, and the row no longer jumps a second after each move. The rift badge in fights is smaller on phones, and a brand-new player's Home menu starts with just Play now and the Tutorial."
   },
   {
-   "id": "2026-12-24-gp-03",
-   "text": "Polish & book fixes: Classic mode no longer mixes in Ascension rift/Hunter wording (including The Goblin Warrens), GM/XP-math notes and Read-aloud prefixes are stripped from story narration, stale danger clocks no longer spam warnings, 129 gear and tool crafting recipes now show short descriptions, and Spirit beast egg salvage works cleanly."
+   "id": "2026-12-25-art-12",
+   "text": "Fights in the daytime now look like day, with lighter skies behind the fighters, and the heroes and foes walk in from nearer the edge so the fight picture isn't empty for the first second. Foes lose their next-move tags once a fight is over, and the sun in the menu backgrounds is softer so it doesn't glow behind buttons."
   },
   {
-   "id": "2026-12-24-art-11",
-   "text": "Fights read better on a phone: heroes show their first names under their sprites and numbered foes go by short names like \"Rat 2\", foes' next-move badges no longer cover each other, hit and miss numbers stay up a little longer, and a fight that ends in one roll still plays its blows before \"Battle over\". The quick tools above the action box sit in one row you can swipe."
+   "id": "2026-12-24-pc-01",
+   "text": "Polish fixes: beating a boss with a comma in its name, like the Star-Eater, now counts for its achievements; the Showrunner's clipboard can be crafted; gear that only sounds like a story item, like a WiFi Sigil, can be taken apart; spells weave the same way in either order; Ascension monsters can be bound as beasts and show in the Codex; and two achievements no longer count by mistake."
   },
   {
-   "id": "2026-12-24-tc-01",
-   "text": "Tale codes: write your own short adventure for a friend. Tap \ud83d\udd16 Tales in Quick tools, give it a title, a hook, a few steps and a reward, and copy the code. Your friend pastes it into their game, the hook joins the story, and the tale becomes a quest on their Quests tab."
+   "id": "2026-12-24-01",
+   "text": "Primal worlds, DM Mode & faction fixes: Primal Age maps now use unique bosses and marsh-appropriate areas around Reedwater Stilts, Primal World and Pantheon modes keep Machine Age places and wording out of their stories, faction contracts now resolve cleanly, and DM Mode AI parties fight back when monsters are in the encounter."
   },
   {
-   "id": "2026-12-24-bt-01",
-   "text": "Bond tales: each companion now has a story of their own, six per age. Open \ud83d\udc9e Companions to see it. As your bond grows from Friendly to Sworn, a new scene unlocks; tap Play and it joins the story with a question for you to answer. From Trusted you can choose to open a romance route too, only if you want it."
+   "id": "2026-12-24-02",
+   "text": "Quest & dungeon polish: side quests no longer read out GM outcome/aftermath notes or dual either/or endings, The Goblin Warrens now spawns the named Goblin Chief and multi-goblin packs within budget, Search the bodies gives a one-time coin or scrap find per fight, cross-town jobs are off the wrong town boards, and quest step numbers count in order."
   },
   {
-   "id": "2026-12-24-fs-01",
-   "text": "Foe sheets: in a fight, tap \ud83d\udcdc Foes in Quick tools to see every foe's hit points, armour, attack and damage, which row it stands in, what it means to do next, and its Rift tier. Each sheet also says how many times you've met and beaten that kind of foe."
-  },
-  {
-   "id": "2026-12-24-pt9",
-   "text": "Playtest fixes: board jobs now finish and leave the quest board, quest steps tick off part by part, the Dive's rival room lets you help, watch or pick over the leftovers, Autoplay helps downed allies first, gets a knocked-out hero back up after a won fight and heads for the floor boss before the stairwell, and Turn the Dead only frightens undead and fiends."
-  },
-  {
-   "id": "2026-12-24-fx-08",
-   "text": "Element chains: a fused weapon or ammunition with two elements that react gets a named chain on every hit, like Thermal shock from fire and frost, Arc from lightning and acid, or Eclipse from radiant and necrotic."
-  },
-  {
-   "id": "2026-12-23-bb-01",
-   "text": "Beastbinding: after a fight you win, a hero with a Binding chip (Machine Age) or Binding talisman (Primal Age) can bind a beaten beast. Keep up to six, walk one beside each hero, and watch its Bond grow with every few wins. Fuse two bound beasts into a new one that keeps the best of both, and the first time you fuse a pair it carries your hero's name as Firstforged. Open it from \ud83d\udc3e Beasts in Quick tools."
-  },
-  {
-   "id": "2026-12-23-rf-01",
-   "text": "Rift tiers: every fight now shows what kind of rift you're in, from Ember and Ash up through Iron, Storm and Star to Cataclysm, in the same colours as item rarity. Clear a stronger rift than ever before and the game marks your new best."
-  },
-  {
-   "id": "2026-12-23-fx-07",
-   "text": "Field Fusions: 21 named fusions of everyday gear, tools, potions and camp food per age, like a Camp in a sack (tent, bedroll, blanket, mess kit, tinderbox) or a Master's tool roll that counts as four toolkits. Cultivators also get two Sect Fusions of pills and talismans."
-  },
-  {
-   "id": "2026-12-23-fx-06",
-   "text": "Trophy Pairings: 36 named fusions that join two to four magic trophies into one stronger piece, like a Fate engine from the Timeslip Hourglass and Loaded Dice, or a Board of fate from fate coins, a go stone and a jade brush."
-  },
-  {
-   "id": "2026-12-23-fx-05",
-   "text": "Reforging: put two of the same thing on the crafting grid, from a sword or a potion to a tool, a trophy piece or a lantern, and they fuse into one a quality step better: Fine, then Masterwork at crafting level 8, then Exquisite at 14. Now almost every craftable thing in both ages has a fusion."
-  },
-  {
-   "id": "2026-12-23-fx-01",
-   "text": "Fuse weapons and ammunition: put arrows, bolts, shells or bullets on the crafting grid with a weapon and it comes out loaded, with extra elemental damage and an effect on every hit. Ammunition with ammunition makes better ammunition, and several weapons forge into one with more damage dice."
-  },
-  {
-   "id": "2026-12-23-fx-02",
-   "text": "Bigger mixes stack more: up to a full grid, every few extra things add another element and another effect on a hit (burning, slowed, no reactions, poisoned and more). Mixes of 6, 9 and 16 or more come out Great, Grand and Paragon. 68 named Grand and Full-Grid Fusions, one for each grid size from 3 up to the full 6 \u00d7 6 grid of 36."
-  },
-  {
-   "id": "2026-12-23-fx-03",
-   "text": "School of Fusion wizards can weave a third spell into a woven spell at 10th level, and two woven spells into one at 14th, with 16 named weaves like Three Heavens Bolt."
-  },
-  {
-   "id": "2026-12-23-fx-04",
-   "text": "A fusion table in My profile > Codex: every named item fusion, spell weave and technique pairing, searchable, plus the rules for every other mix. 6 new achievements and 3 new looks for big fusions."
-  },
-  {
-   "id": "2026-12-23-b33",
-   "text": "Bond Tales: the Classic Player's Guides of both ages now have Bond Tales, story beats for your companions that unlock as trust grows. Each age has six companions, each with a Companion route (Friendly, Trusted, Devoted, Sworn) and an optional Romance route (Trusted, Devoted, Sworn)."
-  },
-  {
-   "id": "2026-12-23-b32",
-   "text": "Rift tiers: the lore of both ages now explains the six tiers (Ember, Ash, Iron, Storm, Star, Cataclysm), and when a fight starts the Table DM tells you the tier of the rift ahead. The Primal Age book also gets its own Holdfast Building rules."
-  },
-  {
-   "id": "2026-12-23-b31",
-   "text": "A new app icon: a bold split god's eye, half Machine Age steel and cyan circuits, half Primal Age jade and gold ink, cracked down the middle by the Cataclysm. It stays clear at small size on a phone home screen."
-  },
-  {
-   "id": "2026-12-24-bal-07",
-   "text": "Fights at 4th to 7th level for a group no longer pick the hardest-hitting monsters of the bunch, so the jump at 5th level is gentler. The fights stay the same size by experience."
-  },
-  {
-   "id": "2026-12-24-art-10",
-   "text": "Foes shaped like people (bandits, goblins, ghouls, cultists, robots) now stand as tall as your heroes in a fight, and the light theme keeps its backgrounds light so the story text stays easy to read."
-  },
-  {
-   "id": "2026-12-24-pol-01",
-   "text": "Dungeon Dive floor bosses that are too strong for a new party now hit softer, not only with fewer hit points: on Floor 2 a level 2 party now beats DJ Bassquake or the Drum Ogre most of the time."
-  },
-  {
-   "id": "2026-12-24-pol-02",
-   "text": "The Player's Weak Point Analysis (9th level) now works in fights: the first hit each turn adds the Player Die again, with no Mana."
+   "id": "2026-12-24-03",
+   "text": "Crafting & loot polish: all 10 Bench Recipes now match the Item Recipes chapter, raw markdown asterisks are stripped from quest boards, magic item drops avoid repeating uncommon items in the same run, and high-tier quests award story XP when completed."
   }
  ],
  "ids": [
@@ -304,6 +232,13 @@
   "2026-12-24-bal-07",
   "2026-12-24-art-10",
   "2026-12-24-pol-01",
-  "2026-12-24-pol-02"
+  "2026-12-24-pol-02",
+  "2026-12-25-fh-02",
+  "2026-12-24-fh-01",
+  "2026-12-25-art-12",
+  "2026-12-24-pc-01",
+  "2026-12-24-01",
+  "2026-12-24-02",
+  "2026-12-24-03"
  ]
 }
