@@ -4680,6 +4680,17 @@ function words(s, n) {
           }
           if (!living().length) break;
         }
+        /* Circle of Fallout (Druid 2nd, t_02_zwastes.md) Fallout Aura: a bonus action and a Wild Shape use, for the fight; each foe
+           makes a Constitution save each round or takes 1d6 necrotic (2d6 from 6th, 3d6 from 14th). Absorb the Glow (6th): once a
+           turn the Druid gains that much as temporary hit points. */
+        if (isK(c, /druid/i) && lv >= 2 && /fallout/i.test(c.sub || '') && !fx[n + ':fallout'] && !(fx[n + ':beast'] > 0) && useCount(c, 'wild') < 2) { useOne(c, 'wild'); fx[n + ':fallout'] = true; lines.push(n + ' spends a Wild Shape on a Fallout Aura that crackles around them.'); }
+        if (fx[n + ':fallout'] && living().length) {
+          const dc = spellDC(c), hitL = []; let best = 0;
+          for (const m of living()) { const sv = await dice(tools, '1d20' + sg(mod(m.con || 10)), m.name + ' Constitution save'); if (sv.total < dc) { const fd = await dice(tools, (lv >= 14 ? 3 : lv >= 6 ? 2 : 1) + 'd6', n + ' Fallout Aura'); m.hp -= fd.total; best = Math.max(best, fd.total); hitL.push(m.name + ' ' + fd.total + (m.hp <= 0 ? ', and it drops' : '')); } }
+          if (hitL.length) lines.push('The Fallout Aura burns ' + hitL.join('; ') + '.');
+          if (lv >= 6 && best > 0) fx[n + ':temp'] = Math.max(fx[n + ':temp'] || 0, best);
+          if (!living().length) break;
+        }
         if (isK(c, /druid/i) && lv >= 2 && !/elder tree/i.test(c.sub || '') && !(fx[n + ':beast'] > 0) && c.hp <= c.max / 2 && useCount(c, 'wild') < 2) {
           useOne(c, 'wild');
           const bf = lv >= 8 ? ['a brown bear', 34] : lv >= 4 ? ['a black bear', 19] : ['a wolf', 11];
