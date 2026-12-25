@@ -2274,8 +2274,33 @@ function words(s, n) {
     /* Grok (Builder), 2026-12-24 (polish): in DM Mode, when the DM narrates combat/ambush/initiative (or an encounter is active), AI party members take real combat actions and rolls instead of idle lines. */
     const encLine = (prompt.match(/^(?:ENCOUNTER|FOES|INITIATIVE): ([^\n]+)/m) || [])[1] || '';
     const combatCtx = (dmRecent + ' ' + encLine).trim();
-    const wantsInit = !hero && !human && /\b(roll (?:for )?initiative|initiative\b)/i.test(dmLast);
-    const inDmCombat = !hero && !human && (!!encLine || /\b(attack|ambush|fight|combat|battle|leap|charge|lunge|strike|closes? in|monsters?|enem(?:y|ies)|foes?|raiders?|goblins?|wolves?|beasts?|bandits?|cultists?|assassins?|undead|hostile|roll to hit|your turn|initiative)\b/i.test(combatCtx));
+    /* Grok (Builder), 2026-12-25 (polish): pressing "AI party acts" again after the DM called for initiative rolled
+       initiative again every time, because the DM's last line still said "initiative". Once the party has rolled since the
+       DM's last line, the next press attacks. And once the DM's latest line says the fight is over, the party stops attacking. */
+    let lastDmAt = -1;
+    logLines.forEach((l, i) => { if (/^(?:DM|Dungeon Master(?: · [^:]+)?): /i.test(l)) lastDmAt = i; });
+    const sinceDm = logLines.slice(lastDmAt + 1).join(' ');
+    const rolledInit = /\brolls initiative\b/i.test(sinceDm);
+    const foughtSince = /\b(attack roll|spell attack|channels healing)\b/i.test(sinceDm);
+    const fightOver = /\b(?:fight|battle|combat)(?:'s| is| was)? (?:is |was )?(?:over|ended|done|won)\b|\b(?:fight|battle|combat) (?:ends|ended)\b|\b(?:is|are) (?:over|done)\b.{0,20}\b(?:fight|battle|combat)\b|\bno (?:more|longer) (?:enemies|foes|fighting)\b|\b(?:enemies|foes|monsters|goblins|raiders|bandits) (?:are |have been |lie |lay )?(?:defeated|dead|slain|driven off|routed)\b/i.test(dmLast);
+    const askedInit = !hero && !human && /\b(roll (?:for )?initiative|initiative\b)/i.test(dmLast);
+    const wantsInit = askedInit && !rolledInit;
+    /* Grok (Builder), 2026-12-25 (polish): a calm line that only names creatures ("deal with the beasts raiding the stores")
+       made the AI party attack before any fight, and after "the fight is over" the next line ("Search the bodies and see
+       what the beasts carried") started the attacks again, because the last three DM lines were scanned for words like
+       "beasts". Combat now follows the DM's lines in order: it starts only when a line calls for initiative or describes a
+       fight starting, and it ends when a line says the fight is over. Lines in between leave it as it was. */
+    const OVER_RE = /\b(?:fight|battle|combat)(?:'s| is| was)? (?:is |was )?(?:over|ended|done|won)\b|\b(?:fight|battle|combat) (?:ends|ended)\b|\b(?:is|are) (?:over|done)\b.{0,20}\b(?:fight|battle|combat)\b|\bno (?:more|longer) (?:enemies|foes|fighting)\b|\b(?:enemies|foes|monsters|goblins|raiders|bandits) (?:are |have been |lie |lay )?(?:defeated|dead|slain|driven off|routed)\b/i;
+    const START_RE = /\binitiative\b|\broll to hit\b|\byour turn\b|\b(?:ambush(?:es|ed)?|attacks?|attacked|charges?|charged|lunges?|lunged|strikes?|leap(?:s|t)? out|spring(?:s)? (?:out|forth)|burst(?:s)? (?:out|in|through)|surround(?:s|ed)?|closes? in|closing in|opens? fire|draws? (?:a |their |its )?(?:weapons?|blades?|swords?))\b|\b(?:fight|battle|combat) (?:begins|starts|breaks out|erupts)\b|\b(?:monsters?|enem(?:y|ies)|foes?|raiders?|goblins?|wolves|wolf|beasts?|bandits?|cultists?|assassins?|undead|rats?|spiders?|hounds?|demons?)\b[^.!?]{0,60}\b(?:attack|attacks|ambush|charge|charges|lunge|lunges|leap|leaps|spring|burst|surround|close in|closes in|block|blocks|bar|bars|rush|rushes|strike|strikes|emerge|emerges|appear|appears)\b/i;
+    let combatOn = false;
+    for (const l of logLines) {
+      const m = l.match(/^(?:DM|Dungeon Master(?: · [^:]+)?): (.+)$/i);
+      if (!m) continue;
+      if (OVER_RE.test(m[1])) combatOn = false;
+      else if (START_RE.test(m[1])) combatOn = true;
+    }
+    if (encLine && !fightOver) combatOn = true;
+    const inDmCombat = !hero && !human && (askedInit ? (rolledInit || foughtSince) && !fightOver : combatOn && !fightOver);
     if (wantsInit || inDmCombat) {
       const targetMatch = combatCtx.match(/\b(?:hostile |three |two |four |five |six |a |an |the )?(raiders?|goblins?|wolves?|bandits?|cultists?|assassins?|beasts?|monsters?|undead|scavengers?|guards?|soldiers?|rats?|spiders?|hounds?|demons?|foes?|enemies?)\b/i);
       const target = targetMatch ? 'the ' + targetMatch[1].toLowerCase() : 'the nearest foe';
@@ -2394,7 +2419,10 @@ function words(s, n) {
     const news = recent.length ? ' Since the last watch: ' + words(recent[recent.length - 1].replace(/^- /, ''), 18) + '.' : '';
     const report = words(name + ', turn ' + turn + '. ' + body + news, 120).replace(/([^.])\.\.(?!\.)/g, '$1.'); // Claude Duet, 2026-12-14: book lines that end in a period got a second one ("at night.. The")
     const quest = party ? { party, text: words((focus === 2 ? 'Go to ' + ev.name : 'Go to ' + settle.name) + ' before the next dawn', 16) } : null;
-    return { headline: words(name + ': ' + (focus === 2 ? ev.name : settle.name), 12), report, quest };
+    /* Grok (Builder), 2026-12-25 (polish): the Pantheon report card and feed already print the sub-god's name before the
+       headline, so starting the headline with the name showed it twice ("The Blood Moon Matriarch: The Blood Moon Matriarch: ..."). */
+    const headWhat = String((focus === 2 ? ev.name : settle.name) || '');
+    return { headline: words(headWhat.charAt(0).toUpperCase() + headWhat.slice(1), 12), report, quest };
   }
   function epilogue(prompt) {
     const block = (prompt.split('Parties:\n')[1] || '').split('\nRecent')[0];
@@ -2815,7 +2843,29 @@ function words(s, n) {
       narration = 'At ' + here + ', ' + partyName + ' corner ' + npc + '. ' + (quest ? 'The talk bends toward ' + words(quest, 16) + '. ' : '') + (chars[0] ? chars[0].name : 'Someone') + ' gets one solid fact: the trouble has a direction, and it is not behind them. Nobody draws.';
       headline = partyName + ' learn a rumor at ' + here;
       if (gated.moral && d(3) === 1) {
-        decision = { kind: 'big', question: partyName + ' are asked to betray a local contact to buy a clearer path. What is your ruling?', options: ['They keep faith and walk away', 'They sell the contact', 'They pretend to agree and warn the contact'] };
+        /* Grok (Builder), 2026-12-25 (polish): this one judgment ("asked to betray a local contact to buy a clearer path")
+           was the only moral choice, so it came up again and again. Pick from several, and don't reuse one until the others
+           have been asked in this world. */
+        const MORAL = world === 'P' ? [
+          ['are asked to betray a local contact to buy a clearer path', ['They keep faith and walk away', 'They sell the contact', 'They pretend to agree and warn the contact']],
+          ['are offered a rival sect’s bribe to hand over their master’s sealed letter', ['They refuse and keep the letter', 'They take the bribe', 'They take the bribe and warn their master']],
+          ['find a wounded enemy disciple who begs for mercy and offers a secret in trade', ['They spare them and hear the secret', 'They finish them', 'They bind the wounds and take them prisoner']],
+          ['are asked by a village elder to blame a theft on an innocent outsider', ['They refuse and look for the real thief', 'They name the outsider', 'They stall and warn the outsider']],
+          ['learn that a sworn ally plans to poison a well unless they stay silent', ['They warn the village', 'They stay silent', 'They confront the ally alone']]
+        ] : [
+          ['are asked to betray a local contact to buy a clearer path', ['They keep faith and walk away', 'They sell the contact', 'They pretend to agree and warn the contact']],
+          ['are offered salvage rights to a wreck if they leave its wounded crew behind', ['They help the crew first', 'They take the salvage and leave', 'They take the salvage and send help later']],
+          ['find a holdfast’s water ration hidden by a trader who offers them a cut to keep quiet', ['They report the trader', 'They take the cut', 'They return the ration quietly']],
+          ['are asked by a Guild clerk to sign a false report against a rival Hunter', ['They refuse', 'They sign it', 'They sign nothing and warn the rival']],
+          ['catch a starving scavenger stealing from their packs', ['They let them go with food', 'They turn them in', 'They take back the goods and let them go']]
+        ];
+        let moralUsed = [];
+        try { moralUsed = JSON.parse(localStorage.getItem('goc-tdm-moral-' + world) || '[]') || []; } catch (e) { moralUsed = []; }
+        let moralPick = MORAL.map((m, i) => i).filter(i => !moralUsed.includes(i));
+        if (!moralPick.length) { const lastM = moralUsed[moralUsed.length - 1]; moralUsed = []; moralPick = MORAL.map((m, i) => i).filter(i => i !== lastM); }
+        const mi = moralPick[d(moralPick.length) - 1];
+        try { localStorage.setItem('goc-tdm-moral-' + world, JSON.stringify(moralUsed.concat(mi).slice(-MORAL.length))); } catch (e) {}
+        decision = { kind: 'big', question: partyName + ' ' + MORAL[mi][0] + '. What is your ruling?', options: MORAL[mi][1] };
         narration += ' The ask is ugly, and they wait on you.';
       }
       if (events[0] && d(2) === 1) {
@@ -3437,6 +3487,30 @@ function words(s, n) {
         if (enc.length === 2 && !/ \d$/.test(enc[0].name)) enc[0] = Object.assign({}, enc[0], { name: base0 + ' 1' });
       }
       if (qcHard) { st.qcHard = qcDangerNow; qcDangerNow = null; }
+      /* Grok (Builder), 2026-12-25 (polish): a hunting side quest (Hunts on the Long Road, Hunts of the Broken Seasons) fights the foes its
+         book's Key Encounter names, in the counts it gives. Before, the opening beat (the hook) often did not name the foe by its
+         stat-block name, or named only the smaller companion, and a named foe over the party's medium budget was dropped, so hunts
+         such as Tracks in the Snow or Under a Black Sun opened with an unrelated monster and the hunt's trophy never dropped. */
+      let huntSet = false;
+      if (!dive && !(opts.pack && opts.pack.length) && beats.some(b => /Hunts (?:on the Long Road|of the Broken Seasons)/i.test(String(b.chapter || '')))) {
+        const ke = beats.find(b => /^Key Encounter\b/i.test(String(b.title || '')));
+        const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, a: 1, an: 1 };
+        const want = [];
+        if (ke) for (const mm of String(ke.text || '').matchAll(/\b(one|two|three|four|five|six|an?|[1-6])\s+\*\*([^*]+?)\*\*/gi)) {
+          const raw = mm[2].trim(), sing = raw.replace(/(?<!s)s$/i, '');
+          const mon = mons.find(x => normName(x.name) === normName(raw)) || mons.find(x => normName(x.name) === normName(sing)) || findNamed(mons, raw);
+          if (mon) want.push({ mon, n: NUMW[mm[1].toLowerCase()] || +mm[1] || 1 });
+        }
+        if (want.length) {
+          const huntPack = [];
+          for (const w of want) {
+            const eff = w.mon.eff != null ? w.mon.eff : effCR(w.mon);
+            for (let i = 0; i < Math.min(w.n, 6); i++) huntPack.push(Object.assign({}, w.mon, { base: w.mon.name, eff, name: w.n > 1 ? w.mon.name + ' ' + (i + 1) : w.mon.name }));
+          }
+          enc = huntPack.slice(0, 8);
+          huntSet = true;
+        }
+      }
       let bossFight = false;
       if (!dive && !(opts.pack && opts.pack.length) && beat && beat.boss && st.bossDown !== (st.adv + '#' + st.beat)) {
         /* Grok (Builder), 2026-12-24 (polish batch 4): spawn named dungeon boss (e.g. Goblin Chief using Rift Orc stats). */
@@ -3499,6 +3573,11 @@ function words(s, n) {
         const bb = Object.assign({}, enc[0]);
         bb.hp = Math.max(1, Math.ceil(bb.hp / 2));
         enc = [bb];
+      } else if (!st.fought && level <= 2 && huntSet) {
+        /* Grok (Builder), 2026-12-25 (polish): a level 1-2 party's first fight on a hunt keeps the hunt's own foes (gentleFirst swapped
+           them for unrelated weak monsters); if the pack is too hard for a first fight, it keeps them at half hit points instead. */
+        const g = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
+        if (g !== enc) enc = enc.map(m => Object.assign({}, m, { hp: Math.max(1, Math.ceil(m.hp / 2)) }));
       } else if (!st.fought && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
       st.fought = true;
       const cat = await catalog(world);
@@ -4193,7 +4272,7 @@ function words(s, n) {
         if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && tn.board.length && !fresh.length)
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' has nothing new on it. Every job posted here is one you already finished. New work may come in after a night\'s rest, or you can try the roads on the local map.', scene: st.town.name, summary: 'Read the quest board: nothing new.', options: ['Look at the local map', 'Rest for the night', 'Visit the shops'] });
         if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && fresh.length) {
-          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + fresh.map(b => b.title + ' (' + words(b.pitch || '', 12).replace(/\.$/, '') + ')').join('; ') + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(fresh[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
+          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + boardList(st.town.name, fresh) + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(fresh[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
         }
         if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
           const ru = await townRumor(world, mode);
@@ -4286,6 +4365,12 @@ function words(s, n) {
           options: ['Rest for the night', 'Visit the shops', 'Check the quest board'],
           chars, hero, dive, watches
         });
+      }
+      /* Grok (Builder), 2026-12-25 (polish): after "Proof for E" the party is ready for E-Rank, but asking for the
+         Rank-Up Quest while still at the finished job got "new work waits on the quest board". It starts the Rank-Up Quest now. */
+      if (mode === 'ASC' && /proof for e/i.test(String(st.adv || '')) && /\b(rank[- ]?up|e-rank trial)\b/i.test(said)) {
+        st.done = false; st.phase = '';
+        return startFight('You report to the gatehall outside ' + st.town.name + ' for your Rank-Up Quest. The Rift seal parts and the trial foe steps through.', { rankUp: true });
       }
       if (/\b(look|search|scout|explore|investigate)\b/.test(said)) {
         st.doneLooks = (st.doneLooks || 0) + 1;
@@ -5049,6 +5134,9 @@ function words(s, n) {
           st.done = true;
           if (st.adv) st.doneJobs = (st.doneJobs || []).filter(t => !qcSame(t, st.adv)).concat(st.adv).slice(-40);
           lines.push('That was the last of it: ' + String(st.adv || 'the job').replace(/\s*\(level[^)]*\)/, '') + ' is done.' + (st.town ? ' You can head back to ' + st.town.name + ' to rest and find new work.' : ''));
+          /* Grok (Builder), 2026-12-25 (polish): after "Proof for E" nothing said where or how to rank up to E-Rank. */
+          if (mode === 'ASC' && /proof for e/i.test(String(st.adv || '')))
+            lines.push('Someone in the party is ready for E-Rank, or closer to it. To rank up, say "Take the Rank-Up Quest" here or back in ' + (st.town ? st.town.name : 'town') + ', and the gatehall trial begins.');
         }
         /* Grok (Builder), 2026-12-24 (polish): Classic/Ascension campaign finale once all main board quests & local bosses are done. */
         if (!dive && !st.campaignWon && (finale || (foe.geo && foe.geo.boss))) {
@@ -5409,6 +5497,16 @@ function words(s, n) {
   let curDive = null;
   let curMode = null; // Grok (Builder), 2026-12-24 (polish): the mode of the turn being played, for Classic wording in finishTable
   const GATHER_RE = /^\s*(?:i |we )?(?:gather|forage|scavenge|collect|harvest)(?: for| some)? (?:materials?|herbs?|parts|scrap|resources|ingredients|supplies)\b|^\s*gather materials\b/; // Claude Duet, 2026-12-14 (crafting everything)
+  /* Grok (Builder), 2026-12-25 (polish): the board reply is cut at 140 words, and with the 12 hunts on every board the list with
+     pitches ran past that, so the Broken Seasons hunts at the end never showed. Keep the pitches when the whole list fits;
+     otherwise list every job by title (and level), which fits. */
+  function boardList(townName, fresh) {
+    const full = fresh.map(b => b.title + ' (' + words(b.pitch || '', 12).replace(/\.$/, '') + ')').join('; ');
+    if (('The quest board in ' + townName + ' lists: ' + full + '.').split(/\s+/).length <= 135) return full;
+    const lv = s => ('The quest board in ' + townName + ' lists: ' + s + '.').split(/\s+/).length;
+    const withLevel = fresh.map(b => b.title + (b.level ? ' (level ' + String(b.level).replace(/\.$/, '') + ')' : '')).join('; ');
+    return lv(withLevel) <= 135 ? withLevel : fresh.map(b => b.title).join('; ');
+  }
   function finishTable(o) {
     const names = (o.chars || []).map(c => c.name).join(', ');
     const summary = o.summary || words(o.narration, 24);
