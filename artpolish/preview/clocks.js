@@ -126,7 +126,11 @@
       const lines = []; let changed = false;
       const say = l => { if (l) lines.push(l); changed = true; };
       const adv = advName(g);
-      if (adv && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
+      /* Claude Duet, 2026-12-25 (polish, Grok's and the fresh tester's runs): a finished adventure kept its danger clock, which
+         filled again and "struck" after the job was done. Once the quest log shows it done, its clock goes and isn't made again. */
+      const advDone = !!adv && (Array.isArray(g.quests) ? g.quests : []).some(q => q && (q.state === 'done' || q.state === 'failed') && slug(String(q.title || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '')) === slug(adv));
+      if (advDone && get(g, 'adv:' + slug(adv))) { g.clocks = list(g).filter(c => c.id !== 'adv:' + slug(adv)); changed = true; }
+      if (adv && !advDone && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
       const dc = list(g).find(c => c.kind === 'danger' && c.fill < c.size);
       if (p.rest) {
         g.ckDay = day(g) + 1; changed = true;

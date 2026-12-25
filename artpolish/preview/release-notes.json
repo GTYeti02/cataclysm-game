@@ -1,8 +1,36 @@
 {
  "notes": [
   {
+   "id": "2026-12-25-art-14",
+   "text": "Monster pictures: a Scrap Pigeon Flock is now a flock of little birds instead of grey specks, and a Rad-Roach Swarm shows separate roaches with legs and feelers instead of green blobs."
+  },
+  {
    "id": "2026-12-25-art-13",
    "text": "Monster pictures: 28 newer monsters now have their own look instead of a guess, so the Moss-Tail Fox Spirit is a green fox rather than a ghost, the Lotus Pond Toad is a toad rather than a flower, and the Eclipse Firebird is a firebird. In Pantheon mode the worlds keep their places on the map, and the seven tabs fit in one row on a phone, and the tips and feed under the map sit on a panel so they're easy to read over the background. Continue on the home menu shows each save's own mode icon."
+  },
+  {
+   "id": "2026-12-25-pc-02",
+   "text": "When a companion is your party's best scavenger, they still make the harvest and gathering rolls, but they hand what they find to your hero, so you can craft with it. A finished adventure no longer keeps its danger clock filling after the job is done."
+  },
+  {
+   "id": "2026-12-25-06",
+   "text": "Books: the Fire talisman's quick recipe now deals 2d6 fire damage, the same as its item recipe and the sect shop. The Challenge Ratings at a Glance table's lowest row is now labeled 0 to 1, since it lists creatures of challenge rating 0."
+  },
+  {
+   "id": "2026-12-25-05",
+   "text": "Books: the Machine Age books no longer mention spirit stones, qi tools or the Primal Age's Spirit Beast Tamer background and Myriad Beast Valley. The Primal Age books keep their own wording."
+  },
+  {
+   "id": "2026-12-25-04",
+   "text": "Books: the Primal Age books no longer mention the Junkmonger Horde, the Horde or Scavkin packs, and the Machine Age GM book no longer points to the Anvil Undercroft, a dungeon only in the Primal Age book."
+  },
+  {
+   "id": "2026-12-25-02",
+   "text": "DM Mode: after the party rolls initiative, pressing \"AI party acts\" again now makes the AI party attack, and they stop attacking once you say the fight is over. Machine Ascension: finishing \"Proof for E\" now tells you how to take the E-Rank Rank-Up Quest, and asking for it there starts the trial. Pantheon: the sub-god report no longer shows the god name twice, and moral judgments now vary instead of repeating the same one."
+  },
+  {
+   "id": "2026-12-25-01",
+   "text": "Hunting jobs: when you take a hunt from a town's quest board, including the Hunts of the Broken Seasons, you now fight the creatures that hunt names in the books, so its trophy can drop. Reading the quest board now lists every job on it, the Broken Seasons hunts too."
   },
   {
    "id": "2026-12-25-fh-02",
@@ -835,6 +863,18 @@
   {
    "id": "2026-12-24-pol-02",
    "text": "The Player's Weak Point Analysis (9th level) now works in fights: the first hit each turn adds the Player Die again, with no Mana."
+  },
+  {
+   "id": "2026-12-25-pp1",
+   "text": "Polish: your hero's bonus moves are labelled, First Lesson unlocks when the tutorial ends, companions no longer out-level your hero, Autoplay can make level-up picks for you, Quick build keeps your picks, your hero's look no longer changes when you type a name, and clearer Tutorial wording."
+  },
+  {
+   "id": "2026-12-25-pol-03",
+   "text": "A Barbarian's Rage now halves weapon blows only (bludgeoning, piercing and slashing), as the book says. Fire, lightning, poison and the like hit a raging Barbarian in full."
+  },
+  {
+   "id": "2026-12-25-pp2",
+   "text": "Polish: a wiped fight no longer counts as a rift clear, the crafting grid empties after a craft, god powers say what they did, two-handed weapons free the off hand, point buy wants all 27 points spent, the tutorial shows a critical hit, and Quick run heroes stay out of your Single Player list."
   }
  ]
 }
