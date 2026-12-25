@@ -75,13 +75,13 @@
   /* ---------- the scenes ---------- */
   const SC = {
     'T-home': n => sky('sk', n ? '#0b1026' : L('#9fd3e0', '#10243a'), n ? '#3b1d4a' : L('#f7d9b0', '#3a2440'))
-      + (n ? stars(7, 60, '#e2f3ff') : '') + `<circle cx="190" cy="34" r="12" fill="${n ? '#e6edf5' : L('#ffe3a3', '#f59e8b')}" opacity=".9"/>`
+      + (n ? stars(7, 60, '#e2f3ff') : '') + `<circle cx="190" cy="34" r="12" fill="${n ? '#e6edf5' : L('#ffe3a3', '#f59e8b')}" opacity="${n ? .9 : .45}"/>`
       + skyline(11, 118, 20, 62, L('#7d9aa6', '#1c3340'), n ? '#ffd166' : L('#cfe7ee', '#ffd166'), n ? .4 : .15)
       + skyline(23, 132, 10, 38, L('#56707c', '#122631'), n ? '#7ef0ff' : L('#e7f3f6', '#7ef0ff'), n ? .3 : .1)
       + `<g class="dr" style="animation-duration:70s">${rect(40, 50, 4, 1, '#334')}${rect(41, 49, 2, 1, '#334')}${rect(42, 51, 1, 1, '#f43')}</g>`
       + ridge(5, 146, 12, 4, L('#3c4f58', '#0a161d'), .9) + rect(0, 150, VW, 10, L('#2f3e45', '#070f14')),
     'T-road': n => sky('sk', n ? '#0a0f24' : L('#bfe0e8', '#13263a'), n ? '#2a1b33' : L('#f3e2c4', '#30243a'))
-      + (n ? stars(17, 50, '#dbeafe') : `<circle cx="60" cy="30" r="10" fill="${L('#fff1c1', '#f6a37f')}" opacity=".85"/>`)
+      + (n ? stars(17, 50, '#dbeafe') : `<circle cx="60" cy="30" r="10" fill="${L('#fff1c1', '#f6a37f')}" opacity=".45"/>`)
       + skyline(31, 104, 8, 30, L('#a5bcc4', '#1d3140'), '#ffd166', n ? .25 : 0)
       + ridge(37, 122, 18, 6, L('#c9a77a', '#3a2c24'), .6) + ridge(41, 138, 10, 4, L('#a8865c', '#271d17'), .7)
       + (() => { let s = ''; for (let x = 8; x < VW; x += 46) s += rect(x, 96, 2, 42, L('#5b4b3e', '#120d0a')) + rect(x - 6, 96, 14, 2, L('#5b4b3e', '#120d0a')); return s + `<path d="M0 98 Q23 106 46 98 T92 98 T138 98 T184 98 T230 98" stroke="${L('#5b4b3e', '#120d0a')}" stroke-width="1" fill="none"/>`; })()
@@ -135,12 +135,12 @@
   const SG = (a, b) => sky('sg', a, b);
   function moonOf(n, red, x, y) { return n || red ? `<circle cx="${x}" cy="${y}" r="7" fill="${red ? '#ef4444' : '#e5e7eb'}" opacity="${red ? .8 : .7}"/>` + (red ? `<circle cx="${x}" cy="${y}" r="11" fill="#ef4444" opacity=".15"/>` : '') : `<circle cx="${x}" cy="${y}" r="7" fill="#fcd34d" opacity=".45"/>`; }
   const ST = {
-    fields: (w, n, red) => SG(n ? '#0b1020' : '#2b3550', n ? '#2a1f33' : '#5b4a4a') + (n ? stars(81, 30, '#e5e7eb', 40) : '') + moonOf(n, red, 196, 18)
+    fields: (w, n, red) => SG(n ? '#0b1020' : '#3f6488', n ? '#2a1f33' : '#9a8a70') + (n ? stars(81, 30, '#e5e7eb', 40) : '') + moonOf(n, red, 196, 18)
       + (w === 'P' ? peaks(83, 52, 22, 5, '#2b3a3a') + (() => { let s = ''; for (let i = 0; i < 5; i++) { const y = 54 + i * 7; s += ridge(85 + i, y, 3, 8, i % 2 ? '#284022' : '#2f4a27', .3) + rect(0, y + 1, VW, 1, red ? '#7f1d1d' : '#64748b', .55); } return s; })()
         + (() => { let s = ''; const r = rnd(87); for (let i = 0; i < 4; i++) { const x = 20 + R2(r() * 200), y = 60 + R2(r() * 14); s += rect(x, y, 1, 9, '#3f2d1d') + rect(x - 4, y + 2, 9, 1, '#3f2d1d') + rect(x - 1, y - 2, 3, 2, '#a16207'); } return s; })()
         : ridge(83, 54, 10, 6, '#2b3540', .6) + skyline(89, 56, 4, 14, '#232c36', '#fbbf24', n ? .2 : 0) + ridge(85, 66, 6, 6, '#34402a', .5)
         + (() => { let s = ''; for (let x = 14; x < VW; x += 52) s += rect(x, 40, 2, 30, '#1f2933') + rect(x - 6, 41, 14, 1, '#1f2933'); return s; })() + rect(0, 68, VW, 22, '#2a3322')),
-    forest: (w, n) => SG(n ? '#081018' : '#1f3a3a', n ? '#14261e' : '#3f5a48') + (n ? stars(91, 25, '#d1fae5', 30) : '') + moonOf(n, 0, 40, 16)
+    forest: (w, n) => SG(n ? '#081018' : '#2f5a62', n ? '#14261e' : '#6a8a70') + (n ? stars(91, 25, '#d1fae5', 30) : '') + moonOf(n, 0, 40, 16)
       + pines(93, 52, 18, '#163027', 22) + pines(95, 66, 14, '#0f2219', 28)
       + (w === 'P' ? (() => { let s = ''; const r = rnd(97); for (let i = 0; i < 12; i++) { const x = R2(r() * VW); s += rect(x, 10, 2, 70, '#1d3b24'); for (let y = 14; y < 78; y += 9) s += rect(x, y, 2, 1, '#2f5a35') + rect(x + 2, y - 1, 4, 1, '#2f5a35'); } return s; })()
         : (() => { let s = ''; const r = rnd(97); for (let i = 0; i < 5; i++) { const x = R2(r() * VW); s += rect(x, 30, 2, 46, '#2a1f17') + rect(x - 5, 38, 5, 1, '#2a1f17') + rect(x + 2, 34, 6, 1, '#2a1f17'); } return s + rect(150, 64, 22, 8, '#3b2f2a') + rect(154, 60, 12, 4, '#3b2f2a') + rect(152, 72, 4, 3, '#111') + rect(166, 72, 4, 3, '#111'); })())
@@ -149,14 +149,14 @@
       + peaks(103, 56, 40, 5, '#b9c6d6') + peaks(105, 66, 24, 7, '#d6dee8')
       + (w === 'P' ? rect(30, 50, 2, 20, '#7c2d12') + rect(44, 50, 2, 20, '#7c2d12') + rect(26, 48, 24, 2, '#991b1b') + rect(28, 52, 20, 1, '#991b1b') : skyline(107, 70, 4, 12, '#5b6878', '#fde68a', n ? .2 : 0))
       + rect(0, 70, VW, 20, '#e2e8f0') + (() => { let s = ''; const r = rnd(109); for (let i = 0; i < 40; i++) s += `<rect class="sn" style="animation-delay:${(r() * 6).toFixed(1)}s" x="${R2(r() * VW)}" y="${R2(r() * 60)}" width="1" height="1" fill="#fff"/>`; return s; })(),
-    mountain: (w, n) => SG(n ? '#0b1020' : '#36455c', n ? '#1f1b2e' : '#7a6a62') + (n ? stars(111, 30, '#e5e7eb', 40) : '') + moonOf(n, 0, 60, 14)
+    mountain: (w, n) => SG(n ? '#0b1020' : '#46607e', n ? '#1f1b2e' : '#9a8a7a') + (n ? stars(111, 30, '#e5e7eb', 40) : '') + moonOf(n, 0, 60, 14)
       + peaks(113, 50, 40, 4, '#3d4656') + peaks(115, 64, 30, 6, '#2c3340') + ridge(117, 80, 8, 4, '#232831', .8)
       + (w === 'P' ? clouds(119, 3, '#94a3b8', 40, 52) : rect(170, 28, 2, 26, '#1f2937') + rect(166, 28, 10, 2, '#1f2937') + rect(170, 26, 2, 2, '#ef4444')),
     desert: (w, n) => SG(n ? '#120d1f' : '#6b3f2a', n ? '#3a2214' : '#c58a4a') + (n ? stars(121, 30, '#fde68a', 40) : '') + `<circle cx="180" cy="22" r="10" fill="${n ? '#e5e7eb' : '#fde68a'}" opacity=".6"/>`
       + ridge(123, 58, 12, 8, '#8a5a32', .5) + ridge(125, 70, 10, 6, '#a86f3c', .4)
       + (w === 'P' ? rect(40, 40, 6, 30, '#6b4226') + rect(70, 44, 6, 26, '#6b4226') + rect(40, 38, 36, 6, '#6b4226') : rect(30, 60, 26, 8, '#3f3a36') + rect(36, 55, 14, 5, '#3f3a36') + rect(140, 50, 2, 22, '#2a2522') + rect(136, 51, 10, 1, '#2a2522'))
       + rect(0, 78, VW, 12, '#7a4f2c'),
-    water: (w, n) => SG(n ? '#071320' : '#284456', n ? '#10263a' : '#5c7d8a') + (n ? stars(131, 30, '#e0f2fe', 34) : '') + moonOf(n, 0, 70, 14)
+    water: (w, n) => SG(n ? '#071320' : '#33607a', n ? '#10263a' : '#7a9aa6') + (n ? stars(131, 30, '#e0f2fe', 34) : '') + moonOf(n, 0, 70, 14)
       + (w === 'P' ? peaks(133, 52, 24, 5, '#294250') + rect(150, 40, 3, 22, '#3b2a20') + rect(140, 38, 24, 3, '#5b3a24') : skyline(133, 58, 8, 26, '#1f3442', '#93c5fd', n ? .2 : .05))
       + rect(0, 58, VW, 32, '#1c4152') + (() => { let s = ''; const r = rnd(135); for (let i = 0; i < 26; i++) s += `<rect class="tw" style="animation-delay:${(r() * 4).toFixed(1)}s" x="${R2(r() * VW)}" y="${60 + R2(r() * 26)}" width="${3 + R2(r() * 6)}" height="1" fill="#7dd3fc" opacity=".5"/>`; for (let i = 0; i < 10; i++) { const x = R2(r() * VW); s += rect(x, 70, 1, 12, '#2f5233') + rect(x + 2, 72, 1, 10, '#2f5233'); } return s; })(),
     cave: (w, n, red) => SG('#0a0a10', '#1a1520') + (() => { let s = ''; const r = rnd(141), c = w === 'P' ? '#2a221c' : '#1e2328';
@@ -166,7 +166,7 @@
         if (w === 'T') for (let k = 0; k < 4; k++) s += rect(0, 12 + k * 3, VW, 1, '#2b3238') + rect(30 + k * 60, 14, 2, 2, '#f59e0b');
         else for (let i = 0; i < 3; i++) { const x = 40 + i * 80; s += `<g class="tw" style="animation-delay:${i}s">${rect(x, 36, 3, 5, '#fb923c')}${rect(x + 1, 34, 1, 2, '#fde68a')}</g>` + rect(x + 1, 41, 1, 10, '#3b2a20'); }
         return s; })() + rect(0, 78, VW, 12, '#120f12'),
-    temple: (w, n, red) => SG(n ? '#0b0f1e' : '#3a3a52', n ? '#2a1a2a' : '#7a5a5a') + (n ? stars(151, 30, '#fde68a', 40) : '') + moonOf(n, red, 200, 16)
+    temple: (w, n, red) => SG(n ? '#0b0f1e' : '#4a5a7a', n ? '#2a1a2a' : '#9a7a6a') + (n ? stars(151, 30, '#fde68a', 40) : '') + moonOf(n, red, 200, 16)
       + (w === 'P' ? (() => { let s = ''; const c = '#3a1f1f'; s += rect(20, 30, 2, 44, c) + rect(56, 30, 2, 44, c) + rect(14, 28, 50, 3, '#7f1d1d') + rect(18, 34, 42, 2, '#7f1d1d');
           const x = 150, b = 74; s += rect(x - 3, b - 40, 6, 40, '#2a2030'); for (let i = 0; i < 5; i++) { const ww = 34 - i * 6, y = b - 8 - i * 9; s += rect(x - ww / 2, y, ww, 2, '#4a2a2a') + rect(x - ww / 2 - 2, y + 1, 2, 1, '#4a2a2a') + rect(x + ww / 2, y + 1, 2, 1, '#4a2a2a'); }
           for (let i = 0; i < 4; i++) s += `<g class="tw" style="animation-delay:${i * .8}s">${rect(90 + i * 14, 50, 3, 4, '#f97316')}</g>`; return s; })()
@@ -174,7 +174,7 @@
           for (let i = 0; i < 5; i++) s += rect(78 + i * 18, 34, 6, 14, '#f59e0b', .35) + rect(80 + i * 18, 36, 2, 10, '#fde68a', .4);
           s += `<circle cx="120" cy="16" r="4" fill="none" stroke="#f59e0b" stroke-width="1.5" opacity=".7"/>`; return s; })())
       + rect(0, 76, VW, 14, '#1d1a22') + rect(0, 76, VW, 1, '#3a3442'),
-    city: (w, n, red) => SG(n ? '#090d1a' : '#303a4c', n ? '#261a2c' : '#6a5a5a') + (n ? stars(161, 26, '#e5e7eb', 30) : '') + moonOf(n, red, 30, 14)
+    city: (w, n, red) => SG(n ? '#090d1a' : '#425a78', n ? '#261a2c' : '#8a7a70') + (n ? stars(161, 26, '#e5e7eb', 30) : '') + moonOf(n, red, 30, 14)
       + (w === 'P' ? (() => { let s = ''; const r = rnd(163); for (let x = -4; x < VW; x += 30) { const h = 16 + R2(r() * 14), b = 74; s += rect(x + 3, b - h, 24, h, '#2a2228') + rect(x, b - h - 3, 30, 3, '#3a2a2a') + rect(x + 2, b - h - 5, 26, 2, '#3a2a2a'); if (r() < .6) s += `<g class="tw" style="animation-delay:${(r() * 3).toFixed(1)}s">${rect(x + 12, b - h + 4, 4, 5, '#f97316')}</g>`; } return s; })()
         : skyline(163, 60, 18, 46, '#1f2630', '#fbbf24', n ? .35 : .08) + skyline(165, 74, 8, 22, '#171c24', '#60a5fa', n ? .25 : .05) + rect(100, 50, 30, 3, '#3f3f46') + rect(104, 53, 2, 20, '#3f3f46'))
       + rect(0, 74, VW, 16, '#16181d'),

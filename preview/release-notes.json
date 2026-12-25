@@ -1,6 +1,10 @@
 {
  "notes": [
   {
+   "id": "2026-12-25-art-12",
+   "text": "Fights in the daytime now look like day, with lighter skies behind the fighters, and the heroes and foes walk in from nearer the edge so the fight picture isn't empty for the first second. Foes lose their next-move tags once a fight is over, and the sun in the menu backgrounds is softer so it doesn't glow behind buttons."
+  },
+  {
    "id": "2026-12-24-pc-01",
    "text": "Polish fixes: beating a boss with a comma in its name, like the Star-Eater, now counts for its achievements; the Showrunner's clipboard can be crafted; gear that only sounds like a story item, like a WiFi Sigil, can be taken apart; spells weave the same way in either order; Ascension monsters can be bound as beasts and show in the Codex; and two achievements no longer count by mistake."
   },
