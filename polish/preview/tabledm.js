@@ -4709,14 +4709,25 @@ function words(s, n) {
            College of Breakdowns (Bard 3rd): Psychic Scream, a bonus action, each foe within 10 feet makes a Wisdom save or takes
            1d6 psychic (2d6 from 6th, 3d6 from 14th), Charisma modifier times a rest; used against two or more foes. */
         if (isK(c, /ranger/i) && lv >= 3 && /way of the pack/i.test(c.sub || '')) {
-          const pk = lv >= 15 ? 4 : lv >= 7 ? 3 : 2, atkB = prof(lv) + mod(s.wis), hitL = [];
-          for (let i = 0; i < pk && living().length; i++) {
+          const pk = lv >= 15 ? 4 : lv >= 7 ? 3 : 2, atkB = prof(lv) + mod(s.wis), hitL = [], hu = st.healUse || (st.healUse = {});
+          /* The beasts have the book's Pack Beast hit points (5 + twice the ranger level) and foes can go for them (below). They are
+             called before the first fight and stay, hurt, from fight to fight until a rest. A beast at 0 flees; once all have fled,
+             the Ranger spends a spell slot and their action (no attacks that turn) to call the pack back. */
+          if (!hu[n + ':packHp']) hu[n + ':packHp'] = Array(pk).fill(5 + 2 * lv);
+          if (!hu[n + ':packHp'].some(h => h > 0) && slotsLeft(c) >= 1 && !fx[n + ':packCall']) {
+            fx[n + ':packCall'] = true; spendSlot(c); hu[n + ':packHp'] = Array(pk).fill(5 + 2 * lv);
+            for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+            lines.push(n + ' spends a spell slot and their action to call the pack back.');
+          }
+          fx[n + ':packHp'] = hu[n + ':packHp'];
+          const beasts = fx[n + ':packHp'].filter(h => h > 0).length;
+          for (let i = 0; i < beasts && living().length; i++) {
             const m = living().sort((a, b) => a.hp - b.hp)[0];
             const a1 = await dice(tools, '1d20' + sg(atkB), n + ' companion ' + (i + 1) + ' bite'), a2 = await dice(tools, '1d20' + sg(atkB), n + ' companion ' + (i + 1) + ' bite (Pack Tactics)');
             const at = Math.max(a1.total, a2.total);
             if (at >= m.ac) { const bd = await dice(tools, '1d4+' + prof(lv), n + ' companion bite'); m.hp -= bd.total; hitL.push(m.name + ' ' + bd.total + (m.hp <= 0 ? ', and it drops' : '')); }
           }
-          lines.push(n + "'s pack " + (hitL.length ? 'bites: ' + hitL.join('; ') + '.' : 'snaps and misses.'));
+          if (beasts) lines.push(n + "'s pack " + (hitL.length ? 'bites: ' + hitL.join('; ') + '.' : 'snaps and misses.'));
           if (!living().length) break;
         }
         if (isK(c, /fighter/i) && lv >= 7 && /bladesinger/i.test(c.sub || '') && useCount(c, 'whirl') < Math.max(1, mod(s.dex))) {
@@ -4737,7 +4748,28 @@ function words(s, n) {
         /* Claude Duet, 2026-12-23 (class balance, for Grok): Patient Defense. A Monk at half hit points or less spends the ki on
            the Dodge instead of Flurry of Blows: foes attack them with disadvantage until their next turn. Monks had the most
            deaths of the regular classes in the replay (8, 4 of them at 8th level). */
-        if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv && c.max && c.hp <= c.max / 2) {
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Drunken Immortal (Monk, p_02_zwastes.md). Wine Gourd (3rd):
+           drinking takes the bonus action on the first turn of a fight (no Flurry that turn) and keeps the Monk Tipsy for it.
+           Fire Breath (11th, Tipsy, 2 ki and the action): a 30-foot cone, 6d6 fire, Dexterity save for half; used on 3+ foes.
+           Spill the Strike (6th) is with the foes' attacks. Way of the Shinobi (Rogue 9th) Shadow Clone Technique: a bonus action
+           and 2 chakra (chakra = rogue level a rest), three duplicates that work like mirror image, once a fight. */
+        let dTurn = false;
+        if (isK(c, /monk/i) && lv >= 3 && /drunken immortal/i.test(c.sub || '') && !fx[n + ':tipsy']) { fx[n + ':tipsy'] = true; dTurn = true; lines.push(n + ' swigs from the gourd and sways, Tipsy.'); }
+        if (isK(c, /monk/i) && lv >= 11 && fx[n + ':tipsy'] && living().length >= 3 && useCount(c, 'ki') + 2 <= lv && !rnd[n + ':breath']) {
+          rnd[n + ':breath'] = true; useOne(c, 'ki'); useOne(c, 'ki');
+          for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+          const dc = 8 + prof(lv) + mod(s.wis), fb = await dice(tools, '6d6', n + ' Fire Breath'), hitL = [];
+          for (const m of living()) { const sv = await dice(tools, '1d20' + sg(mod(m.dex || 10)), m.name + ' Dexterity save'); const d = sv.total >= dc ? Math.floor(fb.total / 2) : fb.total; m.hp -= d; hitL.push(m.name + ' ' + d + (m.hp <= 0 ? ', and it drops' : '')); }
+          lines.push(n + ' sprays burning wine (2 ki): ' + hitL.join('; ') + '.');
+          if (!living().length) break;
+          continue;
+        }
+        if (isK(c, /rogue/i) && lv >= 9 && /shinobi/i.test(c.sub || '') && !fx[n + ':clonesUp'] && useCount(c, 'chakra') + 2 <= lv) {
+          fx[n + ':clonesUp'] = true; fx[n + ':clones'] = 3; useOne(c, 'chakra'); useOne(c, 'chakra');
+          lines.push(n + ' spends 2 chakra on the Shadow Clone Technique: three copies flicker around them.');
+        }
+        if (dTurn) { /* the bonus action went to the gourd */ }
+        else if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv && c.max && c.hp <= c.max / 2) {
           useOne(c, 'ki'); (rnd.patient || (rnd.patient = {}))[n] = true;
           lines.push(n + ' spends 1 ki on Patient Defense and gets hard to hit.');
         } else if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv) {
@@ -4855,6 +4887,12 @@ function words(s, n) {
              the Sorcerer's level as force; 1-5 is a Reality Warp, which deals nothing here); School of the Cataclysm Elemental
              Supremacy (6th: +1d6 for acid, cold, fire, lightning or thunder, 2d6 at 18th); School of Technomancy Circuit Spell
              (2nd: + Intelligence modifier for lightning or force). */
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): Pact of Duality (Warlock 1st, 02_casters.md) Empowered Casting: on a
+             levelled warlock spell, +1d4 a slot level (1d6 from 6th), once a rest (twice from 6th). Twin Casting isn't modeled. */
+          if (c && useSp && isK(c, /warlock/i) && /duality/i.test(c.sub || '') && useCount(c, 'dual') < (lvC >= 6 ? 2 : 1)) {
+            useOne(c, 'dual'); const sl = Math.min(5, Math.ceil(lvC / 2)), ec = await dice(tools, sl + 'd' + (lvC >= 6 ? 6 : 4), r.who + ' Empowered Casting');
+            bonus += ec.total; bonusTxt += ', with ' + ec.total + ' from Empowered Casting';
+          }
           if (c && isK(c, /sorcerer|wizard/i) && !rnd[c.name + ':ssub']) {
             const ssub = String(c.sub || ''), spn = useSp ? useSp.name : cantripOf(c);
             const STY = { 'Scorching Ray': 'fire', Fireball: 'fire', 'Burning Hands': 'fire', 'Chromatic Orb': 'fire', 'Chain Lightning': 'lightning', 'Lightning Bolt': 'lightning', 'Witch Bolt': 'lightning', 'Magic Missile': 'force', Disintegrate: 'force', 'Cone of Cold': 'cold', Thunderwave: 'thunder', Sleep: '' };
@@ -4960,6 +4998,29 @@ function words(s, n) {
             const atk = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack');
             // Claude (helper), 2026-12-12 (balance): Vicious Mockery's disadvantage (the next attack only).
             if ((rnd.mocked || {})[m.name]) { delete rnd.mocked[m.name]; const a2 = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack (disadvantage)'); if (a2.total < atk.total) atk.total = a2.total; }
+            /* Claude Duet, 2026-12-25 (polish pass, for Grok): a Way of the Pack Ranger's beasts fight beside them, so a foe going for the
+               Ranger goes for one of the beasts instead about as often as there are beasts (AC 12 + proficiency). */
+            const bh = fx[tgt.name + ':packHp'];
+            if (bh && isK(tgt, /ranger/i)) {
+              const alive = bh.map((h, k) => h > 0 ? k : -1).filter(k => k >= 0);
+              if (alive.length && Math.random() < alive.length / (alive.length + 1)) {
+                const bk = alive[Math.floor(Math.random() * alive.length)];
+                if (atk.total >= 12 + prof(lvOf(tgt))) {
+                  const bd = await dice(tools, m.dmg || '1d6+1', m.name + ' damage');
+                  bh[bk] -= Math.max(1, bd.total);
+                  lines.push(m.name + ' mauls one of ' + tgt.name + "'s beasts for " + Math.max(1, bd.total) + (bh[bk] <= 0 ? ', and it flees.' : '.'));
+                } else lines.push(m.name + ' snaps at one of ' + tgt.name + "'s beasts and misses.");
+                continue;
+              }
+            }
+            if (fx[tgt.name + ':clones'] > 0) { // Shadow Clone (see the hero turn): mirror image's roll picks a copy
+              const cl = fx[tgt.name + ':clones'], pickR = await dice(tools, '1d20', tgt.name + ' Shadow Clone');
+              if (pickR.total >= (cl >= 3 ? 6 : cl === 2 ? 8 : 11)) {
+                if (atk.total >= 10 + mod((tgt.stats || {}).dex)) { fx[tgt.name + ':clones']--; lines.push(m.name + ' strikes one of ' + tgt.name + "'s copies, and it vanishes."); }
+                else lines.push(m.name + ' swings at one of ' + tgt.name + "'s copies and misses.");
+                continue;
+              }
+            }
             /* Claude, 2026-12-12 (class powers): the hero's AC with Mage Armor, Qi Body, Defense style, Enhanced Defense or a
                sin's Indulgence; Shield (a reaction and a slot: +5 AC against a blow that would land); Rage halves the blow;
                Uncanny Dodge (Rogue 5th+, a reaction) halves it. One reaction a round. */
@@ -5031,7 +5092,18 @@ function words(s, n) {
                 if (m.hp <= 0) break;
               }
             } else if (shielded) lines.push(tgt.name + ' casts Shield: ' + m.name + "'s blow (" + atk.total + ') glances off AC ' + (tac + 5) + '.');
-            else lines.push(m.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
+            else {
+              lines.push(m.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
+              /* Claude Duet, 2026-12-25 (polish pass, for Grok): Drunken Immortal Spill the Strike (6th, Tipsy, a reaction and 1 ki):
+                 a missed melee blow goes on to another foe beside the Monk, with a new attack roll. */
+              const other = living.find(o => o !== m && o.hp > 0);
+              if (other && m.hp > 0 && isK(tgt, /monk/i) && lvOf(tgt) >= 6 && fx[tgt.name + ':tipsy'] && !rnd[tgt.name + ':react'] && useCount(tgt, 'ki') < lvOf(tgt) && inReach) {
+                rnd[tgt.name + ':react'] = true; useOne(tgt, 'ki');
+                const a3 = await dice(tools, '1d20' + sg(m.atk), m.name + ' spilled attack');
+                if (a3.total >= other.ac) { const d3 = await dice(tools, m.dmg || '1d6+1', m.name + ' damage'); other.hp -= Math.max(1, d3.total); lines.push(tgt.name + ' spills the blow (1 ki) into ' + other.name + ' for ' + Math.max(1, d3.total) + (other.hp <= 0 ? ', and it drops.' : '.')); }
+                else lines.push(tgt.name + ' spills the blow (1 ki) toward ' + other.name + ', and it misses.');
+              }
+            }
           }
         }
         const lairPick = foe.lair && living.some(m => m.hp > 0) && nextLairAct(foe.lair, foe.lair.last, level);
