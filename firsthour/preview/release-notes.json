@@ -2,7 +2,7 @@
  "notes": [
   {
    "id": "2026-12-25-np-01",
-   "text": "New-player polish: in the tutorial fight the rat can land a critical hit on a natural 20 and always misses on a natural 1, and the fight log follows the newest line. In a dungeon dive the header shows ⏳ for the watches left on the floor. Single Player's Your heroes lists only heroes you made; quick and daily runs stay under Continue on Home. The first-fight checkpoint now points to the 🎲 button that shows every roll."
+   "text": "New-player polish: in the tutorial fight the rat can land a critical hit on a natural 20 and always misses on a natural 1, and the fight log follows the newest line. In a dungeon dive the header shows ⏳ for the watches left on the floor. Single Player's Your heroes lists only heroes you made; quick and daily runs stay under Continue on Home. The first-fight checkpoint now points to the 🎲 button that shows every roll. A player with saved games can now find the getting-started checkpoints on Home, under the tutorial, and turn them on for their next game."
   },
   {
    "id": "2026-12-25-fh-02",

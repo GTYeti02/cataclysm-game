@@ -164,6 +164,19 @@
     if (id === 'quest') { open('quests'); return; }
   }
 
+  /* Claude Duet, 2026-12-25: a line on the Home menu under the tutorial, so a returning player can find the checkpoints and turn them on
+     for their next game (the fresh tester's save had games, so the guide never showed and nothing on Home said it exists) */
+  function homeHTML() {
+    const o = st() || decide() || {}, ss = S(), list = STEPS.map(x => x.t.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const box = (txt, btn) => `<div class="fhHome"><span>🧭 ${txt}</span>${btn || ''}</div>`;
+    if (o.elig && !o.off && !o.fin) {
+      const g = o.gid && (ss.games || []).find(x => x.id === o.gid);
+      if (g) { const n = STEPS.filter(x => (o.done || {})[x.id]).length; return box(`<b>Getting-started checkpoints:</b> ${n} of 4 done in ${esc(g.title || 'your game')}.`, `<button class="chip" data-open="${esc(g.id)}">Continue</button>`); }
+      return box(`<b>Getting-started checkpoints are on.</b> Your next game shows four: ${esc(list)}. Play now is the quickest start.`);
+    }
+    return box(`<b>Getting-started checkpoints:</b> ${o.fin ? 'all four done. Play them again in your next game.' : `four short goals for your next game: ${esc(list)}.`}`, `<button class="chip" data-fh="home-on">${o.fin ? 'Play again' : 'Turn on'}</button>`);
+  }
+
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-fh]');
     if (!t) {
@@ -176,6 +189,7 @@
     if (k === 'wide') wide = !wide;
     else if (k === 'show') show(t.dataset.fs);
     else if (k === 'tools') setTools(!tools);
+    else if (k === 'home-on') { put({ elig: 1, done: {} }); try { if (H().note) H().note('🧭 Checkpoints are on. Start a game and they show above Quick tools.'); } catch (err) {} try { H().render(); } catch (err) {} return; }
     else if (k === 'off') { const o = st(); if (o) { o.off = Date.now(); put(o); } const b = document.getElementById('fhBar'); if (b) b.remove(); try { if (H().note) H().note('🧭 Guide hidden. The rest of the tools are under 🧰 More tools.'); } catch (err) {} }
     tick();
   }, true);
@@ -196,8 +210,8 @@
 .fhTop{display:flex;align-items:center;gap:6px}.fhHead{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fhN{opacity:.75;font-size:.9em}.fhShow,.fhX{min-height:36px}.fhHow{font-size:13.5px;line-height:1.35;margin-top:2px;opacity:.9}
 .fhFlash{font-weight:600;color:#15803d;font-size:13.5px;margin-top:2px}.fhList{margin:6px 0 0;padding-left:4px;list-style:none;font-size:13.5px}.fhList li{margin:2px 0}.fhList li.ok{opacity:.6}.fhList li.now{font-weight:600}
-body.fhCalm [role=toolbar][aria-label="Quick tools"]>${HIDE}{display:none!important}body.fhGuide [role=toolbar][aria-label="Quick tools"]>${HIDE_G},body.fhGuide .subacts{display:none!important}.fhIn{margin:0 0 8px;padding:8px 10px;border:2px solid var(--acc,#0b5563);border-radius:10px;font-size:14px;line-height:1.4}`;
+body.fhCalm [role=toolbar][aria-label="Quick tools"]>${HIDE}{display:none!important}body.fhGuide [role=toolbar][aria-label="Quick tools"]>${HIDE_G},body.fhGuide .subacts{display:none!important}.fhHome{display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px 12px;border:1px dashed var(--acc,#0b5563);border-radius:12px;font-size:13.5px;line-height:1.35;background:var(--panel,#fff)}.fhHome span{flex:1}.fhHome .chip{min-height:36px;flex:none}.fhIn{margin:0 0 8px;padding:8px 10px;border:2px solid var(--acc,#0b5563);border-radius:10px;font-size:14px;line-height:1.4}`;
   document.head.appendChild(css);
 
-  W.gocFirst = { active, state: st, quiet: id => active() && /^(mats|tech|bond)$/.test(id), reset: () => put({ elig: 1, done: {} }), STEPS };
+  W.gocFirst = { active, state: st, quiet: id => active() && /^(mats|tech|bond)$/.test(id), reset: () => put({ elig: 1, done: {} }), homeHTML, STEPS };
 })();
