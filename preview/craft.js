@@ -23,7 +23,7 @@
   const W = window;
   const nn = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const sing = w => /(ch|sh|x|ss|zz|ns)es$/.test(w) ? w.slice(0, -2) : /ies$/.test(w) ? w.slice(0, -3) + 'y' : /(ss|us|is|ns)$/.test(w) ? w : w.replace(/s$/, '');
-  const matKey = s => nn(String(s || '').replace(/[×x]\s*\d+\s*$/i, '').replace(/^\d+\s+/, '').replace(/^portions? of /i, '')).replace(/(\w+)$/, w => sing(w));
+  const matKey = s => nn(String(s || '').replace(/[×x]\s*\d+\s*$/i, '').replace(/^\d+\s+/, '').replace(/^portions? of /i, '').replace(/^the /i, '')).replace(/(\w+)$/, w => sing(w)); // Claude Duet, 2026-12-24: the pack drops a leading "The" (The Producer's Clipboard), so keys do too
   const d20 = () => 1 + Math.floor(Math.random() * 20);
   const wait = ms => new Promise(r => setTimeout(r, ms));
 

@@ -76,7 +76,7 @@
     if (IDX[w]) return IDX[w];
     IDX[w] = (async () => {
       const m = new Map();
-      for (const k of (w === 'P' ? ['PG', 'TK'] : ['TG', 'GS'])) {
+      for (const k of (w === 'P' ? ['PG', 'SE', 'TK'] : ['TG', 'RM', 'GS'])) {
         let b = []; try { b = (await H().book(k)) || []; } catch (e) { b = []; }
         for (const sec of b) {
           const x = sec.x || '', c = x.match(/KV Challenge \| ([^\n(]*)/); if (!c) continue;
@@ -93,9 +93,19 @@
     const n = nn(name), b = n.replace(/ \d+$/, '');
     return idx.get(n) || idx.get(b) || idx.get(b.replace(/^the /, '')) || idx.get('the ' + b) || null;
   }
+  /* Claude Duet, 2026-12-24 (polish pass; Grok's audit): a win lists its foes joined by ', ', and some bosses have a comma in
+     their name ("Prima Diva, the Last Popstar"), so pieces that make a name in the books are joined back together */
+  function splitFoes(v, idx) {
+    const t = String(v || '').split(', '), out = [];
+    for (let i = 0; i < t.length; i++) {
+      let hit = 0; if (idx && idx.size) for (let j = Math.min(t.length, i + 4); j > i + 1; j--) if (foeLook(idx, t.slice(i, j).join(', '))) { hit = j; break; }
+      if (hit) { out.push(t.slice(i, hit).join(', ')); i = hit - 1; } else out.push(t[i]);
+    }
+    return out;
+  }
   function foeStats(wins, idx) {
     const r = { cr: 0, foe: '', gods: 0, star: 0, fb: 0 };
-    for (const e of wins) for (const nm of String(e.v || '').split(', ')) {
+    for (const e of wins) for (const nm of splitFoes(e.v, idx)) {
       const f = foeLook(idx, nm); if (!f) continue;
       if (f.cr > r.cr) { r.cr = f.cr; r.foe = f.name; }
       if (f.god) r.gods++; if (f.star) r.star++; if (f.floor) r.fb++;
@@ -110,7 +120,7 @@
   const minT = (a, b) => (a && b) ? Math.min(a, b) : (a || b || 0);
   function codexRun(wins, team, w, idx) {
     const mon = {};
-    for (const e of wins) for (const nm0 of String(e.v || '').split(', ')) {
+    for (const e of wins) for (const nm0 of splitFoes(e.v, idx)) {
       const nm = foeBase(nm0), f = foeLook(idx, nm), key = nn(f ? f.name : nm); if (!key) continue;
       const m = mon[key] || (mon[key] = { n: (f && f.name) || nm, k: 0, f: e.ts || 0, l: e.ts || 0, w, cr: f ? f.cr : 0, g: !!(f && f.god), b: !!(f && f.floor) });
       m.k++; if (e.ts) { m.f = Math.min(m.f || e.ts, e.ts); m.l = Math.max(m.l || 0, e.ts); }
@@ -142,7 +152,7 @@
     // Claude Duet, 2026-12-23: the named Grand Fusions (books/src/c_03f_grand_fusions.md)
     gfuse: ['Flame-loaded shortbow', 'Shock-bolt crossbow', 'Twinned shortsword', 'Rad-shell pipe launcher', 'Three-in-one polearm', "Field surgeon's satchel", 'Storm-volley longbow', 'Prism arrows', 'Bristling rig armor', 'Railstorm rifle', "Bombardier's bandolier", 'Arsenal blade', 'Siege thrower', 'Paragon of the Wasteland',
       'Cinnabar-fire shortbow', 'Thunder-needle blowgun', 'Twin-dragon swords', 'Venom-rain sling', 'Nine-ring polearm', 'Herbal blade satchel', 'Thunder-cloud longbow', 'Five-element arrows', 'Thousand-blade armor', 'Heaven-thunder crossbow', 'Talisman bandolier', 'Arsenal of the sect', 'Mountain-splitting siege bow', 'Nine Heavens executioner',
-      "Scrapstorm reaver", "Gridbreaker maul", "Overcharge halberd", "Wreckyard warbow", "Dreadnought cleaver", "Fallout pike", "Hellforge siege crossbow", "Iron tempest", "Cataclysm engine blade", "Starfall greatbow", "Primeval codebreaker", "Last light of the Old World", "Titan's verdict", "Rift-eater glaive", "Sundered-sky hammer", "Ten-ton thunder", "Ironclad apocalypse", "Ashen crown blade", "Worldline severer", "Omega arsenal", "Thousand-li reaver", "Mountain-cleaving maul", "Nine-dragon halberd", "Cloud-piercing warbow", "Heaven-shaking cleaver", "Venom-sea pike", "Five-thunder crossbow", "Iron typhoon", "Star-forged blade", "Falling-star greatbow", "Primordial chaos blade", "Last light of the Primal Age", "Heaven's verdict", "Void-devouring glaive", "Sky-sundering hammer", "Ten-thousand-catty thunder", "Celestial ruin", "Ashen lotus blade", "Fate-severing sword", "Arsenal of the Nine Heavens"],
+      "Scrapstorm reaver", "Gridbreaker maul", "Overcharge halberd", "Wreckyard warbow", "Dreadnought cleaver", "Rad-rain pike", "Hellforge siege crossbow", "Iron tempest", "Cataclysm engine blade", "Starfall greatbow", "Primeval codebreaker", "Last light of the Old World", "Titan's verdict", "Rift-eater glaive", "Sundered-sky hammer", "Ten-ton thunder", "Ironclad apocalypse", "Ashen crown blade", "Worldline severer", "Omega arsenal", "Thousand-li reaver", "Mountain-cleaving maul", "Nine-dragon halberd", "Cloud-piercing warbow", "Heaven-shaking cleaver", "Venom-sea pike", "Five-thunder crossbow", "Iron typhoon", "Star-forged blade", "Falling-star greatbow", "Primordial chaos blade", "Last light of the Primal Age", "Heaven's verdict", "Void-devouring glaive", "Sky-sundering hammer", "Ten-thousand-catty thunder", "Celestial ruin", "Ashen lotus blade", "Fate-severing sword", "Arsenal of the Nine Heavens"],
     roadT: ['Wire Wraith', 'Tollgate Sentry', 'Smog Hulk', 'Chrome Jackal Packlord', 'Billboard Siren', 'Furnace Crawler', 'Satellite Wreck Wyrm', 'Grid Leviathan'],
     roadP: ['Moss-Tail Fox Spirit', 'Bamboo Viper Brood', 'Lotus Pond Toad', 'Ironfeather Hawk', 'Paper Lantern General', 'Thunder-Hoof Ox King', 'Nine-Coil River Serpent', 'Cloud-Swallowing Whale'],
     seasT: ['Scrap Pigeon Flock', 'Riot Shield Husk', 'Cathedral Pipe Wraith', 'Rust Mammoth', 'Highway Juggernaut', 'Archive Lich'],
@@ -264,7 +274,7 @@
     { const cx = codexAll(p), mons = new Set(Object.entries(cx.mon).map(([k, v]) => nq((v && v.n) || k))), made = new Set(Object.entries(cx.rec).filter(([, v]) => (+(v && v.made) || 0) > 0).map(([k, v]) => nq((v && v.n) || k)));
       const cnt = (S, have) => [...S].filter(n => have.has(n)).length; // Claude Duet, 2026-12-22 (content round 2)
       T.roadT = cnt(SETN.roadT, mons); T.roadP = cnt(SETN.roadP, mons); T.seasT = cnt(SETN.seasT, mons); T.seasP = cnt(SETN.seasP, mons);
-      T.trophy = cnt(SETN.trophy, made); T.ifuse = cnt(SETN.ifuse, made); T.gfuse = cnt(SETN.gfuse, made); T.tpair = cnt(SETN.tpair, made); T.ffuse = cnt(SETN.ffuse, made); { const inv = Object.entries(cx.rec).filter(([, v]) => v && (+v.made || 0) > 0).map(([k, v]) => String((v && v.n) || k)).filter(n => !SETN.gfuse.has(nq(n))); T.inv9 = inv.filter(n => /^(Grand|Paragon) /.test(n)).length; T.inv16 = inv.filter(n => /^Paragon /.test(n)).length; } }
+      T.trophy = cnt(SETN.trophy, made); T.ifuse = cnt(SETN.ifuse, made); T.gfuse = cnt(SETN.gfuse, made); T.tpair = cnt(SETN.tpair, made); T.ffuse = cnt(SETN.ffuse, made); { const inv = Object.entries(cx.rec).filter(([, v]) => v && (+v.made || 0) > 0).map(([k, v]) => String((v && v.n) || k)).filter(n => !['gfuse', 'ffuse', 'tpair', 'trophy', 'ifuse'].some(k => SETN[k] && SETN[k].has(nq(n)))); T.inv9 = inv.filter(n => /^(Grand|Paragon) /.test(n)).length; T.inv16 = inv.filter(n => /^Paragon /.test(n)).length; } }
     { const F = Object.values(p.fu || {}); T.fus = F.length; T.fusS = F.filter(e => e && e.spell).length; T.fusL = new Set(F.filter(e => e && e.legend).map(e => e.n)).size; T.fusT = F.reduce((x, e) => Math.max(x, +(e && e.tier) || 0), 0); T.fus3 = F.filter(e => e && e.spell && +e.count >= 3).length; T.fus4 = F.filter(e => e && e.spell && +e.count >= 4).length; } // Claude Duet, 2026-12-22: fusion achievements
     T.tut = !!p.tut; T.avatar = !!p.av;
     return T;
@@ -306,7 +316,7 @@
     ['lv20', '👑', 'Legend of the Cataclysm', 'Take a hero to level 20.', 'Heroes', T => [Math.min(T.lv, 20), 20]],
     ['hach10', '🎖️', 'Crowd Pleaser', 'Your heroes earn 10 achievements in their stories.', 'Heroes', T => [Math.min(T.hach, 10), 10]],
     ['down1', '🤕', 'Knocked Flat', 'A hero of yours drops to 0 hit points.', 'Heroes', T => [Math.min(T.downs, 1), 1]],
-    ['dead1', '🕯️', 'Remembered', 'Lose a hero for good.', 'Heroes', T => [Math.min(T.heroDead + T.deaths, 1), 1]],
+    ['dead1', '🕯️', 'Remembered', 'Lose a hero for good.', 'Heroes', T => [Math.min(Math.max(T.heroDead, T.deaths), 1), 1]],
     ['win10', '🥊', 'Brawler', 'Win 10 fights.', 'Battle', T => [Math.min(T.fights, 10), 10]],
     ['win50', '⚡', 'Warlord', 'Win 50 fights.', 'Battle', T => [Math.min(T.fights, 50), 50]],
     ['foe100', '💀', 'Hundred Fallen', 'Defeat 100 foes.', 'Battle', T => [Math.min(T.foes, 100), 100]],
@@ -349,7 +359,7 @@
     ['hach50', '🏅', 'Living Legend', 'Your heroes earn 50 achievements in their stories.', 'Heroes', T => [Math.min(T.hach, 50), 50]],
     ['hach150', '🏆', 'Song of the Ages', 'Your heroes earn 150 achievements in their stories.', 'Heroes', T => [Math.min(T.hach, 150), 150]],
     ['down10', '🩼', 'Still Standing', 'Your heroes drop to 0 hit points 10 times and get back up.', 'Heroes', T => [Math.min(T.downs, 10), 10]],
-    ['dead5', '⚱️', 'Hall of the Fallen', 'Lose 5 heroes for good.', 'Heroes', T => [Math.min(T.heroDead + T.deaths, 5), 5]],
+    ['dead5', '⚱️', 'Hall of the Fallen', 'Lose 5 heroes for good.', 'Heroes', T => [Math.min(Math.max(T.heroDead, T.deaths), 5), 5]],
     ['win100', '🛡️', 'Centurion', 'Win 100 fights.', 'Battle', T => [Math.min(T.fights, 100), 100]],
     ['win250', '🏛️', 'Undying Legion', 'Win 250 fights.', 'Battle', T => [Math.min(T.fights, 250), 250]],
     ['foe1k', '🌋', 'Extinction Event', 'Defeat 1,000 foes.', 'Battle', T => [Math.min(T.foes, 1000), 1000]],
@@ -391,7 +401,7 @@
     ['ff3', '🎒', 'Packed It All', 'Make 3 different Field Fusions.', 'Fusions', T => [Math.min(T.ffuse || 0, 3), 3]],
     ['ff10', '🧰', 'Quartermaster', 'Make 10 different Field Fusions.', 'Fusions', T => [Math.min(T.ffuse || 0, 10), 10]],
     ['inv9', '🔳', 'Grand Design', 'Invent something from 9 or more things on the grid.', 'Fusions', T => [Math.min(T.inv9 || 0, 1), 1]],
-    ['inv16', '💠', 'Paragon', 'Invent something from 16 or more things on the grid.', 'Fusions', T => [Math.min(T.inv16 || 0, 1), 1]],
+    ['inv16', '💠', 'Full Grid', 'Invent something from 16 or more things on the grid.', 'Fusions', T => [Math.min(T.inv16 || 0, 1), 1]],
     ['rule50', '🏛️', 'Throne of Judgment', 'Rule on 50 judgments in God mode.', 'God mode', T => [Math.min(T.rulings, 50), 50]],
     ['pow50', '☄️', 'Wrath and Mercy', 'Use your powers 50 times in God mode.', 'God mode', T => [Math.min(T.powers, 50), 50]],
     ['major25', '🖋️', 'Chronicler of Ages', 'See 25 major moments in your worlds.', 'God mode', T => [Math.min(T.majors, 25), 25]],
