@@ -2607,7 +2607,7 @@ function words(s, n) {
           const dmg = await dice(tools, foe.dmg || '1d6+1', foe.name + ' damage');
           let raw = Math.max(1, dmg.total);
           const tk = kOf(tgt);
-          if (/barbarian/i.test(tk)) raw = Math.max(1, Math.floor(raw / 2)); // Rage
+          if (/barbarian/i.test(tk) && (!foe.dt || /bludgeon|pierc|slash/i.test(foe.dt))) raw = Math.max(1, Math.floor(raw / 2)); // Rage (Claude Duet, 2026-12-25, polish pass, for Grok: weapon damage only, as in the book)
           else if (/rogue/i.test(tk) && lvOfC(tgt) >= 5 && !dodged[tgt.name]) { dodged[tgt.name] = true; raw = Math.max(1, Math.floor(raw / 2)); } // Uncanny Dodge
           else if (resists(tgt, foe.dt)) raw = Math.max(1, Math.floor(raw / 2)); // Claude Duet, 2026-12-16: resistance from a hero choice (Draconic Element, Stout, Ichorblood, Slime Spawn)
           const delta = hurt(tgt, -raw, flags, changes);
@@ -4844,7 +4844,10 @@ function words(s, n) {
             if (atk.total >= tac && !shielded) {
               const dmg = await dice(tools, m.dmg || '1d6+1', m.name + ' damage');
               let raw = Math.max(1, dmg.total), why = '';
-              if (fx[tgt.name + ':rage']) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
+              /* Claude Duet, 2026-12-25 (polish pass, for Grok): Rage halves bludgeoning, piercing and slashing only (the book, and the
+                 line the fight prints: "weapon blows do half damage"). It halved fire, lightning, poison and the rest too, and the
+                 Barbarian won 98% of runs (94% at 5th level, where most classes sit at 40-65%). A foe with no damage type still counts. */
+              if (fx[tgt.name + ':rage'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
               else if (isK(tgt, /rogue/i) && lvOf(tgt) >= 5 && tgt.hp > 0 && !rnd[tgt.name + ':react']) { rnd[tgt.name + ':react'] = true; raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Uncanny Dodge'; }
               else if (resists(tgt, m.dt)) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by ' + tgt.name + "'s " + m.dt + ' resistance'; } // Claude Duet, 2026-12-16 (hero choices)
               // Grok, 2026-12-12 (class powers): a Druid's beast form takes the blow first; what is left carries over.

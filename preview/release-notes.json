@@ -835,6 +835,10 @@
     {
       "id": "2026-12-25-pp1",
       "text": "Polish: your hero's bonus moves are labelled, First Lesson unlocks when the tutorial ends, companions no longer out-level your hero, Autoplay can make level-up picks for you, Quick build keeps your picks, your hero's look no longer changes when you type a name, and clearer Tutorial wording."
+    },
+    {
+      "id": "2026-12-25-pol-03",
+      "text": "A Barbarian's Rage now halves weapon blows only (bludgeoning, piercing and slashing), as the book says. Fire, lightning, poison and the like hit a raging Barbarian in full."
     }
   ]
 }
