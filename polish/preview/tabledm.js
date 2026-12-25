@@ -3166,6 +3166,7 @@ function words(s, n) {
       const lv = lvOf(c), s = c.stats || {}, hu = st.healUse || {};
       let ac = +c.ac || 10;
       if (isK(c, /cultivator/i)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con)); // Qi Body
+      if (fx && fx[c.name + ':sapling']) ac = Math.max(ac, 16); // Claude Duet, 2026-12-25: Elder Tree Sapling Form
       if (isK(c, /gorger/i) && /hoarder/i.test(c.sub || '') && lv >= 6) ac += lv >= 14 ? 2 : 1; // Claude Duet, 2026-12-25: Gilded Hide
       if (isK(c, /^player$/i) && /gacha/i.test(c.sub || '') && hu[c.name + ':pull'] >= 5 && hu[c.name + ':pull'] <= 8) ac += 1; // Claude Duet, 2026-12-25: Daily Pull +1 AC
       if (isK(c, /wizard|sorcerer/i) && hu[c.name + ':armor']) ac = Math.max(ac, 13 + mod(s.dex)); // Mage Armor
@@ -4644,7 +4645,42 @@ function words(s, n) {
         }
         /* Grok, 2026-12-12 (class powers): Druid Wild Shape (2nd level, twice a rest). A hurt Druid becomes a beast whose hit
            points soak blows first (wolf 11, black bear 19 from 4th, brown bear 34 from 8th); it bites instead of casting. */
-        if (isK(c, /druid/i) && lv >= 2 && !(fx[n + ':beast'] > 0) && c.hp <= c.max / 2 && useCount(c, 'wild') < 2) {
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): subclass features from the books (p_02_zwastes.md, 00d_subclasses.md).
+           Circle of the Elder Tree (Druid 2nd) Sapling Form: a Wild Shape use, AC 16, resistance to bludgeoning and piercing, and
+           the Druid still casts (in place of the beast). Domain of the Heavenly Dao (Cleric 2nd) Heaven's Judgment: Channel
+           Divinity (once a rest, twice from 6th) and the action, 2d10 + cleric level lightning, Dexterity save for half, at the
+           toughest foe. Domain of Decay (Cleric 1st) Decay Aura: a bonus action and concentration, Wisdom modifier times a rest;
+           each foe makes a Constitution save each round or takes 1d4 necrotic; Regenerative Decay (6th) heals the most hurt ally
+           that much once a turn. */
+        if (isK(c, /druid/i) && lv >= 2 && /elder tree/i.test(c.sub || '') && !fx[n + ':sapling'] && c.hp <= c.max / 2 && useCount(c, 'wild') < 2) {
+          useOne(c, 'wild'); fx[n + ':sapling'] = true;
+          lines.push(n + ' takes Sapling Form: bark armor (AC 16) that shrugs off blunt and piercing blows.');
+        }
+        if (isK(c, /cleric/i) && lv >= 2 && /heavenly dao/i.test(c.sub || '') && !rnd[n + ':cd'] && useCount(c, 'cd') < (lv >= 6 ? 2 : 1)) {
+          const big = living().sort((a, b) => b.hp - a.hp)[0];
+          if (big && big.hp >= 11 + lv) {
+            rnd[n + ':cd'] = true; useOne(c, 'cd');
+            for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+            const hj = await dice(tools, '2d10+' + lv, n + " Heaven's Judgment"), sv = await dice(tools, '1d20' + sg(mod(big.dex || 10)), big.name + ' Dexterity save');
+            const d = sv.total >= spellDC(c) ? Math.floor(hj.total / 2) : hj.total; big.hp -= d;
+            lines.push(n + " calls down Heaven's Judgment (Channel Divinity) on " + big.name + ': ' + d + ' lightning' + (big.hp <= 0 ? ', and it drops.' : '.'));
+            if (!living().length) break;
+          }
+        }
+        if (isK(c, /cleric/i) && /domain of decay/i.test(c.sub || '') && !fx[n + ':decay'] && !fx[n + ':conc'] && !fx[n + ':aura'] && useCount(c, 'decay') < Math.max(1, mod(s.wis))) {
+          useOne(c, 'decay'); fx[n + ':decay'] = true; lines.push(n + ' breathes out a Decay Aura.');
+        }
+        if (fx[n + ':decay'] && !fx[n + ':conc'] && !fx[n + ':aura'] && living().length) {
+          const dc = spellDC(c), hitL = []; let tot = 0;
+          for (const m of living()) { const sv = await dice(tools, '1d20' + sg(mod(m.con || 10)), m.name + ' Constitution save'); if (sv.total < dc) { const dd = await dice(tools, '1d4', n + ' Decay Aura'); m.hp -= dd.total; tot += dd.total; hitL.push(m.name + ' ' + dd.total + (m.hp <= 0 ? ', and it drops' : '')); } }
+          if (hitL.length) lines.push('The Decay Aura rots ' + hitL.join('; ') + '.');
+          if (lv >= 6 && tot > 0) {
+            const al = chars.filter(a => a.hp > 0 && a.max && a.hp < a.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
+            if (al) { const nw = Math.min(al.max, al.hp + tot); changes.push({ who: al.name, hp: nw - al.hp }); lines.push(al.name + ' drinks in the rot and regains ' + (nw - al.hp) + ' hit points.'); al.hp = nw; }
+          }
+          if (!living().length) break;
+        }
+        if (isK(c, /druid/i) && lv >= 2 && !/elder tree/i.test(c.sub || '') && !(fx[n + ':beast'] > 0) && c.hp <= c.max / 2 && useCount(c, 'wild') < 2) {
           useOne(c, 'wild');
           const bf = lv >= 8 ? ['a brown bear', 34] : lv >= 4 ? ['a black bear', 19] : ['a wolf', 11];
           fx[n + ':beast'] = bf[1]; fx[n + ':beastName'] = bf[0];
@@ -5153,6 +5189,7 @@ function words(s, n) {
                  line the fight prints: "weapon blows do half damage"). It halved fire, lightning, poison and the rest too, and the
                  Barbarian won 98% of runs (94% at 5th level, where most classes sit at 40-65%). A foe with no damage type still counts. */
               if (fx[tgt.name + ':rage'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
+              else if (fx[tgt.name + ':sapling'] && (!m.dt || /bludgeon|pierc/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by the Sapling Form'; } // Claude Duet, 2026-12-25
               else if (fx[tgt.name + ':avatar'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by the Hoard Avatar'; } // Claude Duet, 2026-12-25
               /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Iron Fist (11th) Steel Body: a reaction and 1 ki take
                  1d10 + Wisdom modifier + monk level off a melee blow. */
