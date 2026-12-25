@@ -731,6 +731,9 @@
     if (UI.cells.length !== grid.n) UI.cells = UI.cells.slice(0, grid.n).concat(Array(Math.max(0, grid.n - UI.cells.length)).fill(null));
     // drop units the hero no longer has
     const left = {}; for (const x of P) left[x.key] = x.q;
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester): after a craft used up most of the mix, one Beast bone stayed on the grid by
+       itself. When the hero can't make the whole mix again, the grid empties instead of keeping the leftovers. */
+    if (UI.justMade) { UI.justMade = false; const need = mixOf(UI.cells); if (Object.keys(need).some(key => (left[key] || 0) < need[key])) UI.cells = UI.cells.map(() => null); }
     UI.cells = UI.cells.map(key => key && left[key] > 0 ? (left[key]--, key) : null);
     const mix = mixOf(UI.cells), placed = UI.cells.filter(Boolean).length;
     const match = placed ? list.find(r => matches(mix, r, P)) : null;
@@ -849,13 +852,13 @@
         const n = Math.max(1, Math.min(+UI.qty || 1, makeable(c, r)));
         if (n > 1 && W.gocQoL && W.gocQoL.craftRun) { pop(''); busy = false; return W.gocQoL.craftRun(c, r.name, n); }
         const res = await makeOnce(c, r, where);
-        if (res.made && W.heroEmote) W.heroEmote(c, 'craft'); // Claude Duet, 2026-12-19: the hero hammers it out (hero animations)
+        if (res.made) UI.justMade = true; if (res.made && W.heroEmote) W.heroEmote(c, 'craft'); // Claude Duet, 2026-12-19: the hero hammers it out (hero animations)
         UI.msg = res.stop || res.line.split('\n')[0];
       } else if (r && r.kind === 'workshop') {
         UI.msg = 'Only an artificer knows how to put that together.';
       } else if (r) {
         const res = await makeOnce(c, r, where, { experiment: true });
-        if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
+        if (res.made) UI.justMade = true; if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
         UI.msg = res.stop || res.line.split('\n')[0];
       } else {
         // Claude Duet, 2026-12-19: no recipe matches, so the mix makes an invention (see "combining anything" above)
@@ -865,7 +868,7 @@
         if (!inv) UI.msg = 'Put at least two things on the grid to combine them.';
         else {
           const res = await makeOnce(c, inv, where, { invent: true });
-          if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
+          if (res.made) UI.justMade = true; if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
           UI.msg = res.stop || res.line.split('\n')[0];
           if (res.made) { UI.shareSig = inv.sig; UI.shareHero = c.id; } // Claude Duet, 2026-12-22 (share cards, app/share.js)
           // a mix that was close to a real recipe still earns the bench master's word, kept in the journal

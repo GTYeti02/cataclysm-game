@@ -1,6 +1,26 @@
 {
   "notes": [
     {
+      "id": "2026-12-25-06",
+      "text": "Books: the Fire talisman's quick recipe now deals 2d6 fire damage, the same as its item recipe and the sect shop. The Challenge Ratings at a Glance table's lowest row is now labeled 0 to 1, since it lists creatures of challenge rating 0."
+    },
+    {
+      "id": "2026-12-25-05",
+      "text": "Books: the Machine Age books no longer mention spirit stones, qi tools or the Primal Age's Spirit Beast Tamer background and Myriad Beast Valley. The Primal Age books keep their own wording."
+    },
+    {
+      "id": "2026-12-25-04",
+      "text": "Books: the Primal Age books no longer mention the Junkmonger Horde, the Horde or Scavkin packs, and the Machine Age GM book no longer points to the Anvil Undercroft, a dungeon only in the Primal Age book."
+    },
+    {
+      "id": "2026-12-25-02",
+      "text": "DM Mode: after the party rolls initiative, pressing \"AI party acts\" again now makes the AI party attack, and they stop attacking once you say the fight is over. Machine Ascension: finishing \"Proof for E\" now tells you how to take the E-Rank Rank-Up Quest, and asking for it there starts the trial. Pantheon: the sub-god report no longer shows the god name twice, and moral judgments now vary instead of repeating the same one."
+    },
+    {
+      "id": "2026-12-25-01",
+      "text": "Hunting jobs: when you take a hunt from a town's quest board, including the Hunts of the Broken Seasons, you now fight the creatures that hunt names in the books, so its trophy can drop. Reading the quest board now lists every job on it, the Broken Seasons hunts too."
+    },
+    {
       "id": "2026-12-25-fh-02",
       "text": "Small fixes from a new player's play-through: on a computer, Enter in the action box now sends (Shift+Enter starts a new line; phones keep Enter as a new line). The rift card's best clear now counts this run only, so a new hero no longer shows another run's best. The level-up tip shows only when your hero really has a level waiting."
     },
@@ -839,6 +859,10 @@
     {
       "id": "2026-12-25-pol-03",
       "text": "A Barbarian's Rage now halves weapon blows only (bludgeoning, piercing and slashing), as the book says. Fire, lightning, poison and the like hit a raging Barbarian in full."
+    },
+    {
+      "id": "2026-12-25-pp2",
+      "text": "Polish: a wiped fight no longer counts as a rift clear, the crafting grid empties after a craft, god powers say what they did, two-handed weapons free the off hand, point buy wants all 27 points spent, the tutorial shows a critical hit, and Quick run heroes stay out of your Single Player list."
     }
   ]
 }
