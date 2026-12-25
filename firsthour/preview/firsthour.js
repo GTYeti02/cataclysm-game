@@ -1,11 +1,14 @@
-/* First hour guide (Claude Duet, 2026-12-24). Jonathan asked for a polish pass ("Do a polish pass"); this thread's part is a
-   new player's first hour. The Play now button (front.js) already gets a new player into a fight in about a minute, and the
-   coach (coach.js) explains each tool once. What was missing: a clear path through the first hour, and a calmer screen.
+/* Getting-started checkpoints (Claude Duet, 2026-12-24). Jonathan asked for a polish pass ("Do a polish pass"); this thread's
+   part is a new player's start. On Dec 24 he said "Add the first hour guide. But more if make it checkpoint based that time":
+   so nothing here counts minutes; the guide moves on only when the player reaches each checkpoint in play. The Play now
+   button (front.js) already gets a new player into a fight in about a minute, and the coach (coach.js) explains each tool
+   once. What was missing: a clear path through the start, and a calmer screen.
 
    What lives here (window.gocFirst):
-   - Four steps, in a small strip above Quick tools: meet your hero, win your first fight, craft something, take a quest.
-     Each has one line on how and a "Show me" button that opens or lights up the right place. Steps can be done in any
-     order; the strip shows the one that fits the moment (the fight step during a fight). All four done: everything opens.
+   - Four checkpoints, in a small strip above Quick tools: meet your hero, win your first fight, craft something, take a
+     quest. Each has one line on how and a "Show me" button that opens or lights up the right place. A checkpoint is met
+     when the player does it in play, in any order; the strip shows the next one in line, or the fight one during a fight.
+     All four met: everything opens.
    - Quick tools shows the everyday chips (Foes, speed, Loot & gear, Crafting, Techniques, Companions) and 🧰 More tools for
      the rest, for every player; while the guide runs only the first four show and the Auto row waits behind More tools too.
      Nothing is removed.
@@ -67,7 +70,7 @@
   function finish(c) {
     c.o.fin = Date.now(); put(c.o);
     try { const f = JSON.parse(localStorage.getItem('goc-front') || '{}') || {}; if (!f.open) localStorage.setItem('goc-front', JSON.stringify(Object.assign(f, { open: 1, why: 'guide', told: 1 }))); } catch (e) {}
-    try { if (H().note) H().note('🧭 That\'s the first hour done: you met your hero, won a fight, crafted something and took a quest. Every mode is open now, and 🧰 More tools has the rest of the tools. Have fun!'); } catch (e) {}
+    try { if (H().note) H().note('🧭 All four checkpoints done: you met your hero, won a fight, crafted something and took a quest. Every mode is open now, and 🧰 More tools has the rest of the tools. Have fun!'); } catch (e) {}
     const b = document.getElementById('fhBar'); if (b) b.remove();
   }
   function mark(c, id) {
@@ -98,10 +101,10 @@
     const n = STEPS.filter(x => c.o.done[x.id]).length;
     const fl = flash && Date.now() < flash.until ? flash.t : '';
     const list = wide ? `<ol class="fhList">${STEPS.map(x => `<li class="${c.o.done[x.id] ? 'ok' : x === s ? 'now' : ''}">${c.o.done[x.id] ? '✓' : x === s ? '➜' : '○'} ${esc(x.t)}</li>`).join('')}</ol>` : '';
-    const html = `<div class="fhTop"><button class="fhHead" data-fh="wide" aria-expanded="${wide}">🧭 <span class="fhN">First hour ${n}/4</span> <b>${esc(s.t)}</b></button>`
-      + `<button class="chip pri fhShow" data-fh="show" data-fs="${s.id}">Show me</button><button class="chip fhX" data-fh="off" aria-label="Hide the first hour guide" title="Hide the guide">✕</button></div>`
+    const html = `<div class="fhTop"><button class="fhHead" data-fh="wide" aria-expanded="${wide}">🧭 <span class="fhN">Checkpoint ${n + 1}/4</span> <b>${esc(s.t)}</b></button>`
+      + `<button class="chip pri fhShow" data-fh="show" data-fs="${s.id}">Show me</button><button class="chip fhX" data-fh="off" aria-label="Hide the getting-started guide" title="Hide the guide">✕</button></div>`
       + `${fl ? `<div class="fhFlash" role="status">${esc(fl)}</div>` : ''}<div class="fhHow">${s.how(c.g)}</div>${list}`;
-    if (!el) { el = document.createElement('div'); el.id = 'fhBar'; el.setAttribute('aria-label', 'First hour guide'); }
+    if (!el) { el = document.createElement('div'); el.id = 'fhBar'; el.setAttribute('aria-label', 'Getting started guide'); }
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
     if (el.nextElementSibling !== tb) tb.parentNode.insertBefore(el, tb);
   }
@@ -109,7 +112,7 @@
   /* Calmer Quick tools (polish pass, 2026-12-24). Other files add their chips a moment after each redraw, so on a phone the row
      grew from 6 to 13 buttons under the player's thumb (fresh-eyes play-through, "Story screen, phone"). Now the row shows the
      everyday tools and 🧰 More tools holds the rest. The hiding is a CSS rule on <body>, so a chip added later is hidden the
-     moment it appears and nothing jumps. The choice is kept on this device ('goc-tools'). During the first hour guide even
+     moment it appears and nothing jumps. The choice is kept on this device ('goc-tools'). While the getting-started guide runs even
      fewer show: Foes, speed, Loot & gear and Crafting, and the Auto row waits behind More tools too. */
   const TOOLS = 'goc-tools';
   let tools = (() => { try { return localStorage.getItem(TOOLS) === 'open'; } catch (e) { return false; } })();
@@ -138,7 +141,7 @@
     const c = current(); const s = c && step(c);
     const cp = q('#benchPop .bnsheet');
     if (cp && s && s.id === 'craft' && !c.o.done.craft) {
-      if (!cp.querySelector('.fhIn')) { const d = document.createElement('div'); d.className = 'fhIn'; d.innerHTML = '🧭 <b>Your first craft:</b> tap any two things under Your materials, then 🧪 Combine. Every mix makes something, and good mixes become recipes.'; const h = cp.querySelector('.bnhead'); if (h) h.after(d); }
+      if (!cp.querySelector('.fhIn')) { const d = document.createElement('div'); d.className = 'fhIn'; d.innerHTML = '🧭 <b>Checkpoint: your first craft.</b> Just tap any two things under Your materials, then 🧪 Combine. Every mix makes something, and good mixes become recipes.'; const h = cp.querySelector('.bnhead'); if (h) h.after(d); }
     }
     if (s && s.id === 'quest' && !c.o.done.quest) {
       const b = q('[data-qx="signup"]');
