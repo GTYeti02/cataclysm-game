@@ -86,7 +86,7 @@
         // the show (or the shrine) hands every new contestant a small kit, once a game, so no party starts in the dark
         g.dkit.kit = true;
         for (const c of g.chars || []) { try { c.inv = H().invAdd(c.inv || '', 'Torch ×3; Rations ×3'); } catch (e) {} }
-        lines.push('🎒 Every contestant gets a starter kit for the Dive: 3 torches and 3 days of rations each. Each watch burns a torch and each new floor costs a day of food, so craft or buy more before you run out.');
+        lines.push('🎒 Every contestant gets a starter kit for the Dive: 3 torches and 3 days of rations each, on top of what you already carry. Each watch burns a torch and each new floor costs a day of food, so craft more before you run out.')   // Claude Duet, 2026-12-25 (polish pass, fresh tester): the counter showed 18 torches after "3 each", and the Lobby has no shop to buy from;
         if (W.gocLadder && W.gocLadder.has(2)) lean(g);
         changed = true;
       }

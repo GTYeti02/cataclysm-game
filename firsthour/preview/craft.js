@@ -203,10 +203,14 @@
     if (inFight) return { ok: false, why: 'Finish the fight first.' };
     let town = { ok: false, town: '' };
     try { if (W.gocAuto && W.gocAuto.atTown) town = (await W.gocAuto.atTown(g)) || town; } catch (e) {}
+    if (town.ok && g.dive && +g.dive.floor > 1) town.town = 'the Floor ' + (+g.dive.floor) + ' Lobby';   // Claude Duet, 2026-12-25 (polish pass, fresh tester): it named the first floor's shrine on Floor 2
     if (town.ok) return { ok: true, table: true, town: town.town || 'town', where: 'At the crafting table' + (town.town ? ' in ' + town.town : '') };
     if (isArt(c)) return { ok: true, table: false, where: 'In the field, with your artificer\'s kit (no disadvantage)' };
     if (hasTools(c)) return { ok: true, table: false, dis: true, where: 'In the field with your tools: checks have disadvantage' + (town.town ? '. The table is in ' + town.town : '') };
-    return { ok: false, why: 'The crafting table is in ' + (town.town || 'town') + '. Out here you need tools (any kit) to craft.', where: 'No table here' };
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester): with the hero picked and no kit, Combine stayed grey and the guide's
+       "Craft something" checkpoint looked stuck. Name who in the party can craft out here. */
+    const kit = ((g.chars || []).filter(x => x !== c && x && x.name && (x.ctrl === S.uid || x.ctrl === 'ai') && (isArt(x) || hasTools(x))).map(x => x.name)[0]) || '';
+    return { ok: false, why: 'The crafting table is in ' + (town.town || 'town') + '. Out here you need tools (any kit) to craft.' + (kit ? ' ' + kit + ' has tools: pick ' + kit + ' as the crafter above.' : ''), where: 'No table here' };
   }
 
   /* ---------- one try ---------- */
@@ -753,7 +757,13 @@
     const workshopLocked = art ? [] : list.filter(r => r.kind === 'workshop' && pass(r));
     const hiddenAll = list.filter(r => r.kind === 'hidden'), found = hiddenAll.filter(r => knows(c, r)).length;
     const bps = gItems(c).filter(t => !COINRE.test(t) && isBlueprint(t));
-    const tab = UI.tab;
+    /* Claude Duet, 2026-12-25 (polish, fresh tester): a search stayed on Missing parts while its match sat under Ready, so the list
+       looked empty. With a search or category on, an empty tab gives way to the first tab that has a match. */
+    let tab = UI.tab;
+    if ((qf || catF) && !(tab === 'missing' ? missing.length : tab === 'locked' ? (locked.length + workshopLocked.length) : ready.length)) {
+      const alt = ready.length ? 'ready' : missing.length ? 'missing' : (locked.length + workshopLocked.length) ? 'locked' : '';
+      if (alt) { tab = alt; UI.tab = alt; }
+    }
     let status;
     if (!placed) status = '<span class="muted">Pick a recipe below to fill the grid, or tap your materials to try your own mix.</span>';
     else if (match && knows(c, match)) status = `<b>${esc(match.name)}</b> <span class="muted">· ${esc(match.ability)} DC ${match.dc} · ${match.hours} h · ${esc(match.value)}</span>`;

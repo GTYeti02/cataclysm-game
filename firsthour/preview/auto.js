@@ -71,6 +71,9 @@
     const c = v.hero || {};
     const low = hpPct(c) <= run.stops.hp;
     if (c.hp <= 0) return { stop: c.name + ' is down.' };
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester): after "Campaign Complete!" Autoplay pressed "Celebrate your victory"
+       three times before it noticed it was looping. The end of a campaign is the end of the run. */
+    if ((v.options || []).some(x => /^celebrate your victory$/i.test(x))) return { stop: 'The campaign is complete.' };
     if (v.inCombat) {
       if (run.mode === 'auto') {
         if (low && v.options.some(x => /^fall back$/i.test(x))) return { pause: c.name + ' is badly hurt in a fight. Press on or fall back?' };

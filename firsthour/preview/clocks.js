@@ -29,7 +29,10 @@
   function active(g) { return !!(g && g.type !== 'god' && Array.isArray(g.chars) && g.chars.length); }
   const list = g => (Array.isArray(g.clocks) ? g.clocks : (g.clocks = []));
   const day = g => (g && +g.ckDay) || 0;
-  const advName = g => String((g.startArea && g.startArea.adv) || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '').replace(/^Free play.*$/i, '').trim();
+  /* Claude Duet, 2026-12-25 (polish pass, fresh tester): in a Dungeon Dive the clock kept the first floor's name ("Floor 1: The Mall
+     at Midnight 5/6") down to Floor 9. Each floor now gets its own clock, named for the floor the party is on. */
+  const diveFloor = g => (g && g.dive && +g.dive.floor) || 0;
+  const advName = g => diveFloor(g) > 1 ? 'Floor ' + diveFloor(g) : String((g.startArea && g.startArea.adv) || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '').replace(/^Free play.*$/i, '').trim();
   const townName = g => (g.town && g.town.name) || (g.startArea && g.startArea.name) || '';
   const inTown = g => { const t = townName(g); return !!t && g.scene === t; };
 
@@ -126,6 +129,7 @@
       const lines = []; let changed = false;
       const say = l => { if (l) lines.push(l); changed = true; };
       const adv = advName(g);
+      if (adv && diveFloor(g) > 1) { const n0 = list(g).length; g.clocks = list(g).filter(c => !(c.kind === 'danger' && c.id !== 'adv:' + slug(adv))); if (g.clocks.length !== n0) changed = true; }
       /* Claude Duet, 2026-12-25 (polish, Grok's and the fresh tester's runs): a finished adventure kept its danger clock, which
          filled again and "struck" after the job was done. Once the quest log shows it done, its clock goes and isn't made again. */
       const advDone = !!adv && (Array.isArray(g.quests) ? g.quests : []).some(q => q && (q.state === 'done' || q.state === 'failed') && slug(String(q.title || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '')) === slug(adv));

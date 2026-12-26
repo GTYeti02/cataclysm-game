@@ -640,7 +640,11 @@ function words(s, n) {
       /* Grok (Builder), 2026-12-20: solo fights already cap chosen HP at soloHpCap(level) below; filtering on raw HP dropped level-14 Machine solo fights to CR 4. */
       if (alone && onHit(m) > soloCeiling(level)) continue;
       if (eff > Math.max(1, level) + ((level | 0) >= 15 ? 8 : 3)) continue; /* Grok (Builder), 2026-12-24 (polish): from 15th level, foes up to level + 8 (Broken Seasons CR 12-15, CR 20+ endgame) */
-      const maxN = xp > bud * 1.2 ? 1 : capN;
+      /* Claude Duet, 2026-12-25 (polish pass, for Grok): a Notable Figure (a named person from the folk chapters, such as Prime
+         Converter Halcyon) is one person, so never a pair. A Machine Rift Break scene named Halcyon in its outcome table, and a
+         9th-level pair met "Prime Converter Halcyon 1 and Prime Converter Halcyon 2" (six scalpel blows a round): every Fighter,
+         Rogue and Monk run lost there in the replay. */
+      const maxN = xp > bud * 1.2 || /notable figures/i.test(m.chapter || '') ? 1 : capN;
       for (let n = 1; n <= maxN; n++) {
         const raw = xp * n;
         const adj = raw * xpMult(n);
@@ -699,6 +703,17 @@ function words(s, n) {
     if (!alone && (level | 0) >= 4 && (level | 0) <= 7 && band.length > 3) {
       const dcap = (count || 1) * ((level | 0) + 6), fair = band.filter(c => onHit(c.m) * c.n <= dcap);
       band = fair.length >= 3 ? fair : band.slice().sort((x, y) => onHit(x.m) * x.n - onHit(y.m) * y.n).slice(0, 3);
+    }
+    /* Claude Duet, 2026-12-25 (polish pass, for Grok): a scene that names its monsters hands in a short list, and the best fit by
+       XP could be a pack far over the cap above. The Machine Rift Break names Glitchfiends: at 9th level a pair deals about 52
+       a round to two heroes, and every Machine Fighter, Rogue and Monk pair lost there in the replay (Primal won 69-88%). At
+       5th level its Directorate Agent pairs deal about 36. Packs over half again the cap are now dropped; when that leaves
+       none, the three best-fitting packs under the cap stand in (a lone Glitchfiend). Any level from 4th, any list length. */
+    if (!alone && (level | 0) >= 4 && band.length) {
+      const dcap = (count || 1) * ((level | 0) + 6);
+      const ok = band.filter(c => onHit(c.m) * c.n <= dcap * 1.5);
+      if (ok.length) band = ok;
+      else { const fc = cands.filter(c => onHit(c.m) * c.n <= dcap); if (fc.length) band = fc.slice(0, 3); }
     }
     const choice = pick(band.length ? band : cands.slice(0, 1));
     const out = [];
@@ -3165,7 +3180,10 @@ function words(s, n) {
       const lv = lvOf(c), s = c.stats || {}, hu = st.healUse || {};
       let ac = +c.ac || 10;
       if (isK(c, /cultivator/i)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con)); // Qi Body
+      if (isK(c, /gorger/i) && /hoarder/i.test(c.sub || '') && lv >= 6) ac += lv >= 14 ? 2 : 1; // Claude Duet, 2026-12-25: Gilded Hide
+      if (isK(c, /^player$/i) && /gacha/i.test(c.sub || '') && hu[c.name + ':pull'] >= 5 && hu[c.name + ':pull'] <= 8) ac += 1; // Claude Duet, 2026-12-25: Daily Pull +1 AC
       if (isK(c, /wizard|sorcerer/i) && hu[c.name + ':armor']) ac = Math.max(ac, 13 + mod(s.dex)); // Mage Armor
+      if (isK(c, /sorcerer/i) && /stormvoice|greybeard|nanoblood|surgeblood/i.test(c.sub || '') && (!/surgeblood/i.test(c.sub || '') || lv >= 14)) ac = Math.max(ac, 13 + mod(s.dex) + (/surgeblood/i.test(c.sub || '') ? 1 : 0)); // Claude Duet, 2026-12-25 (polish pass, for Grok): Draconic Resilience / Adaptive Body (13 + Dex), Crystal Skin at 14th (+1)
       if (isK(c, /^player$/i) && !styleOf(c)) ac += 1; // Hunter's Style: Defense (older heroes with no style picked; a picked Defense style is already in c.ac)
       if (isK(c, /artificer/i) && lv >= 2) ac += lv >= 10 ? 2 : 1; // Enhanced Defense infusion
       if (isK(c, /sinful/i) && fx && fx[c.name + ':indulge'] && /sloth|pride/i.test(c.sub || '')) ac += 1; // Languid Grace / Peerless
@@ -4608,7 +4626,10 @@ function words(s, n) {
            healed when the player chose Help the wounded, and a level-1 Druid or Cleric alone won under half of its runs. */
         if (isK(c, /cleric|druid|bard/i) && knowsSp(c, 'Healing Word') && c.hp > 0 && c.max && c.hp <= c.max / 2 && slotsLeft(c) >= 1 && !rnd[n + ':hw'] && !(fx[n + ':beast'] > 0)) {
           rnd[n + ':hw'] = true; spendSlot(c);
-          const hw = await dice(tools, '1d4' + sg(mod(isK(c, /bard/i) ? s.cha : s.wis)), n + ' Healing Word');
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): Circle of the Eternal (Druid): Eternal Rejuvenation (2nd, 1d4 more, here at
+             once instead of at the start of the next turn) and Enduring Vitality (6th, 2 + the spell's level more). */
+          const etl = isK(c, /druid/i) && /eternal/i.test(c.sub || '') && lv >= 2 ? '+1d4' + (lv >= 6 ? '+3' : '') : '';
+          const hw = await dice(tools, '1d4' + sg(mod(isK(c, /bard/i) ? s.cha : s.wis)) + etl, n + ' Healing Word');
           const now = Math.min(c.max, c.hp + Math.max(1, hw.total));
           changes.push({ who: n, hp: now - c.hp });
           lines.push(n + ' casts Healing Word on themself and regains ' + (now - c.hp) + ' hit points (' + now + '/' + c.max + ').');
@@ -4715,18 +4736,133 @@ function words(s, n) {
           lines.push(n + ' uses Action Surge and attacks again.');
           await extra('Action Surge', strikeCount(c));
         }
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): subclass actions from the books that no fight used.
+           Way of the Pack (Ranger 3rd, 01_martial.md): two companions (three from 7th) attack when commanded with a bonus action:
+           the Ranger's spell attack (proficiency + Wisdom), 1d4 + proficiency piercing, with advantage (Pack Tactics).
+           Way of the Bladesinger (Fighter 7th): Whirling Blades, one more attack (two from 10th), Dexterity modifier times a rest.
+           College of Breakdowns (Bard 3rd): Psychic Scream, a bonus action, each foe within 10 feet makes a Wisdom save or takes
+           1d6 psychic (2d6 from 6th, 3d6 from 14th), Charisma modifier times a rest; used against two or more foes. */
+        if (isK(c, /ranger/i) && lv >= 3 && /way of the pack/i.test(c.sub || '')) {
+          const pk = lv >= 15 ? 4 : lv >= 7 ? 3 : 2, atkB = prof(lv) + mod(s.wis), hitL = [], hu = st.healUse || (st.healUse = {});
+          /* The beasts have the book's Pack Beast hit points (5 + twice the ranger level) and foes can go for them (below). They are
+             called before the first fight and stay, hurt, from fight to fight until a rest. A beast at 0 flees; once all have fled,
+             the Ranger spends a spell slot and their action (no attacks that turn) to call the pack back. */
+          if (!hu[n + ':packHp']) hu[n + ':packHp'] = Array(pk).fill(5 + 2 * lv);
+          if (!hu[n + ':packHp'].some(h => h > 0) && slotsLeft(c) >= 1 && !fx[n + ':packCall']) {
+            fx[n + ':packCall'] = true; spendSlot(c); hu[n + ':packHp'] = Array(pk).fill(5 + 2 * lv);
+            for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+            lines.push(n + ' spends a spell slot and their action to call the pack back.');
+          }
+          fx[n + ':packHp'] = hu[n + ':packHp'];
+          const beasts = fx[n + ':packHp'].filter(h => h > 0).length;
+          for (let i = 0; i < beasts && living().length; i++) {
+            const m = living().sort((a, b) => a.hp - b.hp)[0];
+            const a1 = await dice(tools, '1d20' + sg(atkB), n + ' companion ' + (i + 1) + ' bite'), a2 = await dice(tools, '1d20' + sg(atkB), n + ' companion ' + (i + 1) + ' bite (Pack Tactics)');
+            const at = Math.max(a1.total, a2.total);
+            if (at >= m.ac) { const bd = await dice(tools, '1d4+' + prof(lv), n + ' companion bite'); m.hp -= bd.total; hitL.push(m.name + ' ' + bd.total + (m.hp <= 0 ? ', and it drops' : '')); }
+          }
+          if (beasts) lines.push(n + "'s pack " + (hitL.length ? 'bites: ' + hitL.join('; ') + '.' : 'snaps and misses.'));
+          if (!living().length) break;
+        }
+        if (isK(c, /fighter/i) && lv >= 7 && /bladesinger/i.test(c.sub || '') && useCount(c, 'whirl') < Math.max(1, mod(s.dex))) {
+          useOne(c, 'whirl'); const wk = lv >= 10 ? 2 : 1;
+          lines.push(n + ' spins into Whirling Blades.');
+          await extra('Whirling Blades', wk);
+        }
+        if (isK(c, /bard/i) && lv >= 3 && /breakdowns/i.test(c.sub || '') && living().length >= 2 && !rnd[n + ':scream'] && useCount(c, 'scream') < Math.max(1, mod(s.cha))) {
+          rnd[n + ':scream'] = true; useOne(c, 'scream');
+          const dc = spellDC(c), hitL = [];
+          for (const m of living()) {
+            const sv = await dice(tools, '1d20' + sg(mod(m.wis || 10)), m.name + ' Wisdom save');
+            if (sv.total < dc) { const pd = await dice(tools, (lv >= 14 ? 3 : lv >= 6 ? 2 : 1) + 'd6', n + ' Psychic Scream'); m.hp -= pd.total; hitL.push(m.name + ' ' + pd.total + (m.hp <= 0 ? ', and it drops' : '')); }
+          }
+          lines.push(n + ' lets out a Psychic Scream' + (hitL.length ? ': ' + hitL.join('; ') + '.' : ', and every foe shrugs it off.'));
+          if (!living().length) break;
+        }
         /* Claude Duet, 2026-12-23 (class balance, for Grok): Patient Defense. A Monk at half hit points or less spends the ki on
            the Dodge instead of Flurry of Blows: foes attack them with disadvantage until their next turn. Monks had the most
            deaths of the regular classes in the replay (8, 4 of them at 8th level). */
-        if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv && c.max && c.hp <= c.max / 2) {
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Drunken Immortal (Monk, p_02_zwastes.md). Wine Gourd (3rd):
+           drinking takes the bonus action on the first turn of a fight (no Flurry that turn) and keeps the Monk Tipsy for it.
+           Fire Breath (11th, Tipsy, 2 ki and the action): a 30-foot cone, 6d6 fire, Dexterity save for half; used on 3+ foes.
+           Spill the Strike (6th) is with the foes' attacks. Way of the Shinobi (Rogue 9th) Shadow Clone Technique: a bonus action
+           and 2 chakra (chakra = rogue level a rest), three duplicates that work like mirror image, once a fight. */
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): the Player's Jobs (t_02c2_player.md), 3rd level on.
+           Legion Commander: Raise Minion costs 1 Mana here (2, less 1) and the action (no attacks that turn) and needs a corpse, so it
+           comes once a foe in this fight has dropped. Minions last until a rest; the limit is the tier number + 2 (3 at 3rd-4th,
+           4 at 5th-10th, 5 at 11th). Legion Soldier: AC 13 + proficiency, 5 + twice the level hit points, proficiency + Int to hit,
+           1d8 + proficiency; the first one is an Elite from 6th (double hit points, two attacks); from 10th they add the Player Die.
+           Foes go for them as they do the Pack's beasts. Gacha Gambler: one Daily Pull a rest (d20): 5-8 +1 AC; 12-13 five temporary
+           hit points each turn; 14-15 +1d6 on weapon hits; 18-19 one Mana back each turn; 20 is taken as the +1d6. The pity counter,
+           the speed and the crit-range pulls change nothing in this fight model. */
+        const job = isK(c, /^player$/i) && lv >= 3 ? String(c.sub || '') : '', hu0 = st.healUse || (st.healUse = {});
+        if (/legion/i.test(job)) {
+          const lg = hu0[n + ':legion'] || (hu0[n + ':legion'] = []), lim = (lv >= 11 ? 3 : lv >= 5 ? 2 : 1) + 2, alive = lg.filter(x => x.hp > 0);
+          if (alive.length < lim && pack.some(m => m.hp <= 0) && useCount(c, 'mana') < lv + 2 && !rnd[n + ':raise']) {
+            rnd[n + ':raise'] = true; useOne(c, 'mana');
+            for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+            const elite = lv >= 6 && !lg.some(x => x.elite && x.hp > 0), hpM = (5 + 2 * lv) * (elite ? 2 : 1);
+            lg.push({ hp: hpM, elite });
+            lines.push(n + ' spends 1 Mana and raises a fallen foe as a Legion ' + (elite ? 'Elite' : 'Soldier') + '.');
+          }
+          const hitL = [];
+          for (const x of lg.filter(y => y.hp > 0)) for (let k = 0; k < (x.elite ? 2 : 1) && living().length; k++) {
+            const m = living().sort((a, b) => a.hp - b.hp)[0];
+            const la = await dice(tools, '1d20' + sg(prof(lv) + mod(s.int)), n + ' legion attack');
+            if (la.total >= m.ac) { const ld = await dice(tools, '1d8+' + prof(lv) + (lv >= 10 ? '+1d' + (lv >= 17 ? 12 : lv >= 11 ? 10 : 8) : ''), n + ' legion damage'); m.hp -= ld.total; hitL.push(m.name + ' ' + ld.total + (m.hp <= 0 ? ', and it drops' : '')); }
+          }
+          if (lg.some(y => y.hp > 0)) lines.push(n + "'s legion " + (hitL.length ? 'cuts in: ' + hitL.join('; ') + '.' : 'swings and misses.'));
+          if (!living().length) break;
+        }
+        if (/gacha/i.test(job)) {
+          if (!hu0[n + ':pull']) { const pr = await dice(tools, '1d20', n + ' Daily Pull'); hu0[n + ':pull'] = pr.total; lines.push(n + "'s Daily Pull: " + (pr.total <= 4 ? 'trash, a sad trombone.' : pr.total <= 8 ? '+1 AC.' : pr.total <= 11 ? 'faster feet.' : pr.total <= 13 ? 'a shield of temporary hit points every turn.' : pr.total <= 15 || pr.total === 20 ? '+1d6 on weapon hits.' : pr.total <= 17 ? 'a wider critical range.' : 'a trickle of Mana each turn.')); }
+          const pv = hu0[n + ':pull'];
+          if (pv >= 12 && pv <= 13) fx[n + ':temp'] = Math.max(fx[n + ':temp'] || 0, 5);
+          if (pv >= 18 && pv <= 19 && (hu0[n + ':mana'] || 0) > 0) hu0[n + ':mana']--;
+        }
+        let dTurn = false;
+        if (isK(c, /monk/i) && lv >= 3 && /drunken immortal/i.test(c.sub || '') && !fx[n + ':tipsy']) { fx[n + ':tipsy'] = true; dTurn = true; lines.push(n + ' swigs from the gourd and sways, Tipsy.'); }
+        if (isK(c, /monk/i) && lv >= 11 && fx[n + ':tipsy'] && living().length >= 3 && useCount(c, 'ki') + 2 <= lv && !rnd[n + ':breath']) {
+          rnd[n + ':breath'] = true; useOne(c, 'ki'); useOne(c, 'ki');
+          for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+          const dc = 8 + prof(lv) + mod(s.wis), fb = await dice(tools, '6d6', n + ' Fire Breath'), hitL = [];
+          for (const m of living()) { const sv = await dice(tools, '1d20' + sg(mod(m.dex || 10)), m.name + ' Dexterity save'); const d = sv.total >= dc ? Math.floor(fb.total / 2) : fb.total; m.hp -= d; hitL.push(m.name + ' ' + d + (m.hp <= 0 ? ', and it drops' : '')); }
+          lines.push(n + ' sprays burning wine (2 ki): ' + hitL.join('; ') + '.');
+          if (!living().length) break;
+          continue;
+        }
+        if (isK(c, /rogue/i) && lv >= 9 && /shinobi/i.test(c.sub || '') && !fx[n + ':clonesUp'] && useCount(c, 'chakra') + 2 <= lv) {
+          fx[n + ':clonesUp'] = true; fx[n + ':clones'] = 3; useOne(c, 'chakra'); useOne(c, 'chakra');
+          lines.push(n + ' spends 2 chakra on the Shadow Clone Technique: three copies flicker around them.');
+        }
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): Circle of the Wild Fury (Druid 6th) Rending Claws: in Wild Shape, a bonus-
+           action claw (1d8 + Strength) after the Attack action; here as one more beast strike. */
+        if (isK(c, /druid/i) && lv >= 6 && /wild fury/i.test(c.sub || '') && fx[n + ':beast'] > 0) { lines.push(n + ' rakes with Rending Claws.'); await extra('Rending Claws', 1); }
+        if (dTurn) { /* the bonus action went to the gourd */ }
+        else if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv && c.max && c.hp <= c.max / 2) {
           useOne(c, 'ki'); (rnd.patient || (rnd.patient = {}))[n] = true;
           lines.push(n + ' spends 1 ki on Patient Defense and gets hard to hit.');
         } else if (isK(c, /monk/i) && lv >= 2 && useCount(c, 'ki') < lv) {
           useOne(c, 'ki');
           lines.push(n + ' spends 1 ki on Flurry of Blows.');
           await extra('Flurry of Blows', 1);
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Blood Arena (Monk 6th) Splitkick: one Flurry blow also goes at a
+             second foe beside the first (one attack roll each, Martial Arts damage). Here as one more roll at a second living foe. */
+          if (lv >= 6 && /blood arena/i.test(c.sub || '') && living().length >= 2) {
+            const m2 = living()[1], sk = await dice(tools, '1d20' + sg(prof(lv) + mod(Math.max(s.dex || 10, s.str || 10))), n + ' Splitkick');
+            if (sk.total >= m2.ac) { const kd = await dice(tools, '1d' + (lv >= 17 ? 10 : lv >= 11 ? 8 : 6) + sg(mod(Math.max(s.dex || 10, s.str || 10))), n + ' Splitkick damage'); m2.hp -= Math.max(1, kd.total); lines.push(n + "'s Splitkick catches " + m2.name + ' too for ' + Math.max(1, kd.total) + (m2.hp <= 0 ? ', and it drops.' : '.')); }
+            if (!living().length) break;
+          }
         }
-        if (isK(c, /gorger/i) && lv >= 2 && (st.essence || {})[n] >= 2) {
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): the Gorger's Appetites (02c_gorger.md). Eater of Worlds Earth Eater
+           (3rd): devouring earth gives 1 Essence once a rest, taken before the first fight. Hoarder Ascendant Hoard Avatar (10th, a
+           bonus action and 2 Essence, once a fight): resistance to bludgeoning, piercing and slashing, +1d8 force on Maw blows; it
+           takes the turn's bonus action, so no Glutton's Surge that turn. Gilded Hide is in heroAC; Mana Bite with the foes' attacks. */
+        const es0 = st.essence || (st.essence = {}), hu1 = st.healUse || (st.healUse = {});
+        let gBonus = false;
+        if (isK(c, /gorger/i) && lv >= 3 && /eater of worlds/i.test(c.sub || '') && !hu1[n + ':earth'] && (es0[n] || 0) < lv) { hu1[n + ':earth'] = 1; es0[n] = (es0[n] || 0) + 1; lines.push(n + ' gulps down a mouthful of rubble (+1 Essence).'); }
+        if (isK(c, /gorger/i) && lv >= 10 && /hoarder/i.test(c.sub || '') && !fx[n + ':avatar'] && (es0[n] || 0) >= 2) { fx[n + ':avatar'] = true; es0[n] -= 2; gBonus = true; lines.push(n + ' spends 2 Essence and swells into a Hoard Avatar of swallowed treasure.'); }
+        if (!gBonus && isK(c, /gorger/i) && lv >= 2 && (st.essence || {})[n] >= 2) {
           st.essence[n]--;
           lines.push(n + " spends 1 Essence on Glutton's Surge.");
           await extra("Glutton's Surge", 1);
@@ -4750,7 +4886,19 @@ function words(s, n) {
             const bi = await dice(tools, '1d' + inspireDie(bard), bard.name + ' Bardic Inspiration');
             r.total += bi.total;
             lines.push(bard.name + "'s Bardic Inspiration gives " + r.who + ' +' + bi.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
+            /* Claude Duet, 2026-12-25 (polish pass, for Grok): College of Static (3rd) Static Burst: the foe makes a Constitution save or
+               takes thunder equal to one roll of the inspiration die. */
+            if (/college of static/i.test(bard.sub || '') && lvOf(bard) >= 3 && tgt.hp > 0) {
+              const ssv = await dice(tools, '1d20' + sg(mod(tgt.con || 10)), tgt.name + ' Constitution save');
+              if (ssv.total < spellDC(bard)) { const sb = await dice(tools, '1d' + inspireDie(bard), bard.name + ' Static Burst'); tgt.hp -= sb.total; lines.push(bard.name + "'s Static Burst crackles into " + tgt.name + ' for ' + sb.total + ' thunder' + (tgt.hp <= 0 ? ', and it drops.' : '.')); }
+            }
           }
+        }
+        /* Claude Duet, 2026-12-25 (polish pass, for Grok): Regressor (Player 3rd) I've Done This Before: +1d6 to an attack roll after
+           seeing it, proficiency bonus times a rest; used when 6 or less would turn the miss into a hit. */
+        if (!r.fumble && !r.crit && r.total < tgt.ac && c && isK(c, /^player$/i) && lvOf(c) >= 3 && /regressor/i.test(c.sub || '') && tgt.ac - r.total <= 6 && useCount(c, 'idtb') < prof(lvOf(c))) {
+          useOne(c, 'idtb'); const id = await dice(tools, '1d6', r.who + " I've Done This Before");
+          r.total += id.total; lines.push(r.who + " has done this before: +" + id.total + ' (' + r.total + ' vs AC ' + tgt.ac + ').');
         }
         if (!r.fumble && (r.crit || r.total >= tgt.ac)) { // a natural 20 always hits, a natural 1 always misses
           // Claude, 2026-12-12 (class powers): a caster's first hit in a fight can be a levelled spell instead of the cantrip.
@@ -4823,6 +4971,57 @@ function words(s, n) {
             rnd[c.name + ':wpa'] = true;
             const wp = await dice(tools, '1d' + (lvC >= 17 ? 12 : lvC >= 11 ? 10 : 8), r.who + ' Weak Point Analysis');
             bonus += wp.total; bonusTxt += ', with ' + wp.total + ' from Weak Point Analysis';
+          }
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): the Sorcerer and Wizard subclasses' damage from the books, once a turn on
+             a spell hit. Before, no Sorcerer or Wizard subclass did anything in a fight. Stormvoice Arcane Shout (3rd: +1d6 force,
+             2d6 at 12th, 3d6 at 20th); Surgeblood Surge Spark (a levelled spell, proficiency bonus times a rest: a d20 of 6-20 adds
+             the Sorcerer's level as force; 1-5 is a Reality Warp, which deals nothing here); School of the Cataclysm Elemental
+             Supremacy (6th: +1d6 for acid, cold, fire, lightning or thunder, 2d6 at 18th); School of Technomancy Circuit Spell
+             (2nd: + Intelligence modifier for lightning or force). */
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): Pact of Duality (Warlock 1st, 02_casters.md) Empowered Casting: on a
+             levelled warlock spell, +1d4 a slot level (1d6 from 6th), once a rest (twice from 6th). Twin Casting isn't modeled. */
+          if (c && useSp && isK(c, /warlock/i) && /duality/i.test(c.sub || '') && useCount(c, 'dual') < (lvC >= 6 ? 2 : 1)) {
+            useOne(c, 'dual'); const sl = Math.min(5, Math.ceil(lvC / 2)), ec = await dice(tools, sl + 'd' + (lvC >= 6 ? 6 : 4), r.who + ' Empowered Casting');
+            bonus += ec.total; bonusTxt += ', with ' + ec.total + ' from Empowered Casting';
+          }
+          if (c && isK(c, /sorcerer|wizard/i) && !rnd[c.name + ':ssub']) {
+            const ssub = String(c.sub || ''), spn = useSp ? useSp.name : cantripOf(c);
+            const STY = { 'Scorching Ray': 'fire', Fireball: 'fire', 'Burning Hands': 'fire', 'Chromatic Orb': 'fire', 'Chain Lightning': 'lightning', 'Lightning Bolt': 'lightning', 'Witch Bolt': 'lightning', 'Magic Missile': 'force', Disintegrate: 'force', 'Cone of Cold': 'cold', Thunderwave: 'thunder', Sleep: '' };
+            const sty = STY[spn] != null ? STY[spn] : ((CH() && CH().ATK && CH().ATK[spn]) || [])[1] || 'fire';
+            const two = r.crit ? 2 : 1;
+            if (/stormvoice|greybeard/i.test(ssub) && lvC >= 3) {
+              rnd[c.name + ':ssub'] = true; const as = await dice(tools, (lvC >= 20 ? 3 : lvC >= 12 ? 2 : 1) * two + 'd6', r.who + ' Arcane Shout'); bonus += as.total; bonusTxt += ', with ' + as.total + ' force from Arcane Shout';
+            } else if (/surgeblood/i.test(ssub) && useSp && useCount(c, 'surge') < prof(lvC)) {
+              rnd[c.name + ':ssub'] = true; useOne(c, 'surge'); const sv = await dice(tools, '1d20', r.who + ' Surge Spark');
+              if (sv.total >= 6) { bonus += lvC; bonusTxt += ', with ' + lvC + ' force from Surge Spark'; } else bonusTxt += ' (the Surge Spark warps and fizzles)';
+            } else if (/school of the cataclysm/i.test(ssub) && lvC >= 6 && /^(acid|cold|fire|lightning|thunder)$/.test(sty)) {
+              rnd[c.name + ':ssub'] = true; const es = await dice(tools, (lvC >= 18 ? 2 : 1) * two + 'd6', r.who + ' Elemental Supremacy'); bonus += es.total; bonusTxt += ', with ' + es.total + ' ' + sty + ' from Elemental Supremacy';
+            } else if (/technomancy/i.test(ssub) && lvC >= 2 && /^(lightning|force)$/.test(sty) && mod((c.stats || {}).int) > 0) {
+              rnd[c.name + ':ssub'] = true; const ci = mod((c.stats || {}).int); bonus += ci; bonusTxt += ', with ' + ci + ' from Circuit Spell';
+            }
+          }
+          /* Claude Duet, 2026-12-25 (polish pass, for Grok): weapon riders from the subclass books, on a weapon hit (not a spell).
+             Path of the Tempest Storm's Embrace (3rd, raging: +1d6 lightning once a turn); Anything Is a Weapon Unorthodox Strikes
+             (7th: +1d6 once a turn); Way of the Wrecker Jury-Rig (7th: +1d4 acid, fire or lightning every hit); Oath of the Divine
+             Archer Divine Archery (3rd: + Charisma modifier once a turn); Way of the Bulwark Charging Assault (3rd: 1 ki, +1d6 once a
+             turn while ki lasts). */
+          if (c && !useSp) {
+            const wsub = String(c.sub || ''), two = r.crit ? 2 : 1;
+            /* Circle of the Wild Fury (Druid 2nd), in Wild Shape: Titanic Wild Shape (+1d4 every blow, taken as enlarged) and Primal Fury
+               (+1d6 once a turn). The Sword Saint (Fighter 3rd, p_02_zwastes.md) Qi Edge: once a turn, a crescent of force hits one
+               other foe for the Strength or Dexterity modifier (taken as wielding a sword, the subclass's weapon). */
+            if (beastLv && isK(c, /druid/i) && /wild fury/i.test(wsub)) { const tw = await dice(tools, two + 'd4' + (!rnd[c.name + ':pfury'] ? '+' + two + 'd6' : ''), r.who + ' Titanic form' + (!rnd[c.name + ':pfury'] ? ' and Primal Fury' : '')); rnd[c.name + ':pfury'] = true; bonus += tw.total; bonusTxt += ', with ' + tw.total + ' from the Wild Fury'; }
+            if (isK(c, /gorger/i) && fx[c.name + ':avatar']) { const ha = await dice(tools, two + 'd8', r.who + ' Hoard Avatar'); bonus += ha.total; bonusTxt += ', with ' + ha.total + ' force from the Hoard Avatar'; }
+            if (isK(c, /^player$/i) && /gacha/i.test(wsub) && lvC >= 3 && (((st.healUse || {})[c.name + ':pull'] >= 14 && (st.healUse || {})[c.name + ':pull'] <= 15) || (st.healUse || {})[c.name + ':pull'] === 20)) { const gp = await dice(tools, two + 'd6', r.who + ' Daily Pull'); bonus += gp.total; bonusTxt += ', with ' + gp.total + ' from the Daily Pull'; }
+            if (isK(c, /fighter/i) && /sword saint/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':qiedge']) {
+              const o2 = pack.find(m => m.hp > 0 && m !== tgt);
+              if (o2) { rnd[c.name + ':qiedge'] = true; const qe = Math.max(1, mod(Math.max((c.stats || {}).str || 10, (c.stats || {}).dex || 10))); o2.hp -= qe; lines.push(r.who + "'s Qi Edge sends a crescent of force into " + o2.name + ' for ' + qe + (o2.hp <= 0 ? ', and it drops.' : '.')); }
+            }
+            if (isK(c, /barbarian/i) && /tempest/i.test(wsub) && lvC >= 3 && fx[c.name + ':rage'] && !rnd[c.name + ':storm']) { rnd[c.name + ':storm'] = true; const se = await dice(tools, two + 'd6', r.who + " Storm's Embrace"); bonus += se.total; bonusTxt += ', with ' + se.total + " lightning from Storm's Embrace"; }
+            if (isK(c, /fighter/i) && /anything is a weapon/i.test(wsub) && lvC >= 7 && !rnd[c.name + ':unorth']) { rnd[c.name + ':unorth'] = true; const us = await dice(tools, two + 'd6', r.who + ' Unorthodox Strikes'); bonus += us.total; bonusTxt += ', with ' + us.total + ' from Unorthodox Strikes'; }
+            if (isK(c, /fighter/i) && /wrecker/i.test(wsub) && lvC >= 7) { const jr = await dice(tools, two + 'd4', r.who + ' Jury-Rig'); bonus += jr.total; bonusTxt += ', with ' + jr.total + ' fire from the Jury-Rig'; }
+            if (isK(c, /paladin/i) && /divine archer/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':darch'] && mod((c.stats || {}).cha) > 0) { rnd[c.name + ':darch'] = true; const da = mod((c.stats || {}).cha); bonus += da; bonusTxt += ', with ' + da + ' from Divine Archery'; }
+            if (isK(c, /monk/i) && /bulwark/i.test(wsub) && lvC >= 3 && !rnd[c.name + ':charge'] && useCount(c, 'ki') < lvC) { rnd[c.name + ':charge'] = true; useOne(c, 'ki'); const ca = await dice(tools, two + 'd6', r.who + ' Charging Assault'); bonus += ca.total; bonusTxt += ', with ' + ca.total + ' from a Charging Assault (1 ki)'; }
           }
           if (useSp && useSp.rays) {
             for (let k = 1; k < useSp.rays; k++) {
@@ -4900,6 +5099,36 @@ function words(s, n) {
             const atk = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack');
             // Claude (helper), 2026-12-12 (balance): Vicious Mockery's disadvantage (the next attack only).
             if ((rnd.mocked || {})[m.name]) { delete rnd.mocked[m.name]; const a2 = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack (disadvantage)'); if (a2.total < atk.total) atk.total = a2.total; }
+            /* Claude Duet, 2026-12-25 (polish pass, for Grok): a Way of the Pack Ranger's beasts fight beside them, so a foe going for the
+               Ranger goes for one of the beasts instead about as often as there are beasts (AC 12 + proficiency). */
+            const bh = fx[tgt.name + ':packHp'];
+            if (bh && isK(tgt, /ranger/i)) {
+              const alive = bh.map((h, k) => h > 0 ? k : -1).filter(k => k >= 0);
+              if (alive.length && Math.random() < alive.length / (alive.length + 1)) {
+                const bk = alive[Math.floor(Math.random() * alive.length)];
+                if (atk.total >= 12 + prof(lvOf(tgt))) {
+                  const bd = await dice(tools, m.dmg || '1d6+1', m.name + ' damage');
+                  bh[bk] -= Math.max(1, bd.total);
+                  lines.push(m.name + ' mauls one of ' + tgt.name + "'s beasts for " + Math.max(1, bd.total) + (bh[bk] <= 0 ? ', and it flees.' : '.'));
+                } else lines.push(m.name + ' snaps at one of ' + tgt.name + "'s beasts and misses.");
+                continue;
+              }
+            }
+            const lgn = isK(tgt, /^player$/i) && ((st.healUse || {})[tgt.name + ':legion'] || []).filter(x => x.hp > 0);
+            if (lgn && lgn.length && Math.random() < lgn.length / (lgn.length + 1)) { // a Legion Commander's minions (see the hero turn)
+              const x = lgn[Math.floor(Math.random() * lgn.length)];
+              if (atk.total >= 13 + prof(lvOf(tgt))) { const xd = await dice(tools, m.dmg || '1d6+1', m.name + ' damage'); x.hp -= Math.max(1, xd.total); lines.push(m.name + ' hacks at one of ' + tgt.name + "'s legion for " + Math.max(1, xd.total) + (x.hp <= 0 ? ', and it crumbles.' : '.')); }
+              else lines.push(m.name + ' swings at one of ' + tgt.name + "'s legion and misses.");
+              continue;
+            }
+            if (fx[tgt.name + ':clones'] > 0) { // Shadow Clone (see the hero turn): mirror image's roll picks a copy
+              const cl = fx[tgt.name + ':clones'], pickR = await dice(tools, '1d20', tgt.name + ' Shadow Clone');
+              if (pickR.total >= (cl >= 3 ? 6 : cl === 2 ? 8 : 11)) {
+                if (atk.total >= 10 + mod((tgt.stats || {}).dex)) { fx[tgt.name + ':clones']--; lines.push(m.name + ' strikes one of ' + tgt.name + "'s copies, and it vanishes."); }
+                else lines.push(m.name + ' swings at one of ' + tgt.name + "'s copies and misses.");
+                continue;
+              }
+            }
             /* Claude, 2026-12-12 (class powers): the hero's AC with Mage Armor, Qi Body, Defense style, Enhanced Defense or a
                sin's Indulgence; Shield (a reaction and a slot: +5 AC against a blow that would land); Rage halves the blow;
                Uncanny Dodge (Rogue 5th+, a reaction) halves it. One reaction a round. */
@@ -4920,6 +5149,11 @@ function words(s, n) {
                 atk.total = re.total;
               }
             }
+            /* Claude Duet, 2026-12-25 (polish pass, for Grok): Regressor (Player 6th) Rewind: a reaction, once a rest, the foe rerolls a hit. */
+            if (atk.total >= tac && !shielded && isK(tgt, /^player$/i) && lvOf(tgt) >= 6 && /regressor/i.test(tgt.sub || '') && !rnd[tgt.name + ':react'] && useCount(tgt, 'rewind') < 1) {
+              rnd[tgt.name + ':react'] = true; useOne(tgt, 'rewind'); const rw = await dice(tools, '1d20' + sg(m.atk), m.name + ' attack (rewound)');
+              lines.push(tgt.name + ' rewinds a heartbeat: ' + m.name + ' rerolls (' + atk.total + ' becomes ' + rw.total + ').'); atk.total = rw.total;
+            }
             /* Claude (helper), 2026-12-12 (balance): Cutting Words (College of Lore, 3rd level, a reaction and a Bardic
                Inspiration use) takes the inspiration die off a blow that would land. */
             if (atk.total >= tac && !shielded) {
@@ -4933,6 +5167,13 @@ function words(s, n) {
                  line the fight prints: "weapon blows do half damage"). It halved fire, lightning, poison and the rest too, and the
                  Barbarian won 98% of runs (94% at 5th level, where most classes sit at 40-65%). A foe with no damage type still counts. */
               if (fx[tgt.name + ':rage'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Rage'; }
+              else if (fx[tgt.name + ':avatar'] && (!m.dt || /bludgeon|pierc|slash/i.test(m.dt))) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by the Hoard Avatar'; } // Claude Duet, 2026-12-25
+              /* Claude Duet, 2026-12-25 (polish pass, for Grok): Way of the Iron Fist (11th) Steel Body: a reaction and 1 ki take
+                 1d10 + Wisdom modifier + monk level off a melee blow. */
+              else if (isK(tgt, /monk/i) && /iron fist/i.test(tgt.sub || '') && lvOf(tgt) >= 11 && tgt.hp > 0 && !rnd[tgt.name + ':react'] && useCount(tgt, 'ki') < lvOf(tgt)) {
+                rnd[tgt.name + ':react'] = true; useOne(tgt, 'ki'); const sbr = await dice(tools, '1d10' + sg(mod((tgt.stats || {}).wis) + lvOf(tgt)), tgt.name + ' Steel Body');
+                raw = Math.max(0, raw - sbr.total); why = ', ' + sbr.total + ' turned aside by Steel Body';
+              }
               else if (isK(tgt, /rogue/i) && lvOf(tgt) >= 5 && tgt.hp > 0 && !rnd[tgt.name + ':react']) { rnd[tgt.name + ':react'] = true; raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by Uncanny Dodge'; }
               else if (resists(tgt, m.dt)) { raw = Math.max(1, Math.floor(raw / 2)); why = ', halved by ' + tgt.name + "'s " + m.dt + ' resistance'; } // Claude Duet, 2026-12-16 (hero choices)
               // Grok, 2026-12-12 (class powers): a Druid's beast form takes the blow first; what is left carries over.
@@ -4941,6 +5182,7 @@ function words(s, n) {
                 soak = Math.min(raw, fx[tgt.name + ':beast']); fx[tgt.name + ':beast'] -= soak; raw -= soak;
                 why += ' (' + (fx[tgt.name + ':beastName'] || 'the beast form') + ' takes ' + soak + (fx[tgt.name + ':beast'] <= 0 ? ' and ' + tgt.name + ' drops back to their own shape' : '') + ')';
               }
+              if (fx[tgt.name + ':temp'] > 0 && raw > 0) { const tp = Math.min(raw, fx[tgt.name + ':temp']); fx[tgt.name + ':temp'] -= tp; raw -= tp; why += ', ' + tp + ' soaked by temporary hit points'; } // Claude Duet, 2026-12-25: Daily Pull
               if (fx[tgt.name + ':agathys'] > 0 && raw > 0) { // Grok (Builder), 2026-12-18: Armor of Agathys soaks the blow, and a melee attacker takes its cold
                 const ag = Math.min(raw, fx[tgt.name + ':agathys']); fx[tgt.name + ':agathys'] -= ag; raw -= ag; (st.healUse || (st.healUse = {}))[tgt.name + ':agathys'] = fx[tgt.name + ':agathys'];
                 why += ', ' + ag + ' soaked by Armor of Agathys';
@@ -4965,7 +5207,24 @@ function words(s, n) {
                 if (m.hp <= 0) break;
               }
             } else if (shielded) lines.push(tgt.name + ' casts Shield: ' + m.name + "'s blow (" + atk.total + ') glances off AC ' + (tac + 5) + '.');
-            else lines.push(m.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
+            else {
+              lines.push(m.name + ' misses ' + tgt.name + ' (' + atk.total + ' vs AC ' + tac + ').');
+              /* Claude Duet, 2026-12-25 (polish pass, for Grok): Spell Eater (Gorger 3rd) Mana Bite: a missed spell attack (taken as a foe
+                 blow of a magic damage type) is devoured with a reaction for 1 Essence. */
+              if (isK(tgt, /gorger/i) && lvOf(tgt) >= 3 && /spell eater/i.test(tgt.sub || '') && m.dt && !/bludgeon|pierc|slash/i.test(m.dt) && !rnd[tgt.name + ':react']) {
+                const es = st.essence || (st.essence = {});
+                if ((es[tgt.name] || 0) < lvOf(tgt)) { rnd[tgt.name + ':react'] = true; es[tgt.name] = (es[tgt.name] || 0) + 1; lines.push(tgt.name + ' bites the missed magic out of the air (+1 Essence).'); }
+              }
+              /* Claude Duet, 2026-12-25 (polish pass, for Grok): Drunken Immortal Spill the Strike (6th, Tipsy, a reaction and 1 ki):
+                 a missed melee blow goes on to another foe beside the Monk, with a new attack roll. */
+              const other = living.find(o => o !== m && o.hp > 0);
+              if (other && m.hp > 0 && isK(tgt, /monk/i) && lvOf(tgt) >= 6 && fx[tgt.name + ':tipsy'] && !rnd[tgt.name + ':react'] && useCount(tgt, 'ki') < lvOf(tgt) && inReach) {
+                rnd[tgt.name + ':react'] = true; useOne(tgt, 'ki');
+                const a3 = await dice(tools, '1d20' + sg(m.atk), m.name + ' spilled attack');
+                if (a3.total >= other.ac) { const d3 = await dice(tools, m.dmg || '1d6+1', m.name + ' damage'); other.hp -= Math.max(1, d3.total); lines.push(tgt.name + ' spills the blow (1 ki) into ' + other.name + ' for ' + Math.max(1, d3.total) + (other.hp <= 0 ? ', and it drops.' : '.')); }
+                else lines.push(tgt.name + ' spills the blow (1 ki) toward ' + other.name + ', and it misses.');
+              }
+            }
           }
         }
         const lairPick = foe.lair && living.some(m => m.hp > 0) && nextLairAct(foe.lair, foe.lair.last, level);
