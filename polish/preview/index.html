@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>/* Claude Duet, 2026-12-25 (testers sharing one browser): ?profile=NAME keeps a separate save for each name (games, heroes, settings, achievements), stored under its own prefix in this browser. The invite stays shared. Without ?profile the game uses the normal save. */(function(){try{var q=new URLSearchParams(location.search),p=(q.get('profile')||sessionStorage.getItem('goc-profile')||'').replace(/[^a-z0-9_-]/gi,'').slice(0,20);if(!p)return;sessionStorage.setItem('goc-profile',p);var R=window.localStorage,P='prof:'+p+':',keep=/^goc-(invite|tag)$/,K=function(k){k=String(k);return keep.test(k)?k:P+k},own=function(){var a=[];for(var i=0;i<R.length;i++){var k=R.key(i);if(k&&k.indexOf(P)===0)a.push(k.slice(P.length))}return a};var L={getItem:function(k){return R.getItem(K(k))},setItem:function(k,v){R.setItem(K(k),String(v))},removeItem:function(k){R.removeItem(K(k))},key:function(i){return own()[i]||null},clear:function(){own().forEach(function(k){R.removeItem(P+k)})},get length(){return own().length}};Object.defineProperty(window,'localStorage',{value:L,configurable:true});window.gocProfileName=p}catch(e){}})();</script>
 <meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0e171c"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><style>.gauto{display:none!important}</style><script src="gate.js?v=64cb8d23"></script><script src="ai-shim.js?v=1da5bbc8"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e171c">
@@ -405,21 +406,21 @@ button.gsl:hover{border-color:var(--acc)}
 </div>
 <div id="modal"></div>
 <script src="errors.js?v=67da0ae5"></script><!-- Claude Duet, 2026-12-23: error reports from players, kept on this device -->
-<script src="settings.js?v=5c585292"></script><script src="choices.js?v=d12c8209"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
+<script src="settings.js?v=5c585292"></script><script src="choices.js?v=58207f9e"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
 <script src="tabledm.js?v=52c2db55"></script>
 <script src="rows.js?v=88c14446"></script><!-- Claude Duet, 2026-12-21: front and back rows in fights, and what each foe will do next -->
 <script src="starts.js?v=c846e093"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
 <script src="sprlooks.js?v=55043c63"></script><script src="sprites.js?v=1cd14c92"></script><script src="fxdata.js?v=72d88338"></script><script src="vfx.js?v=c0531f65"></script><!-- Claude Duet, 2026-12-15: monster sprites and attack effects for the battle scene -->
 <script src="scene.js?v=f9ca020c"></script>
-<script src="dice.js?v=c9bd5586"></script><script src="emotes.js?v=4e9de21f"></script>
-<script src="auto.js?v=86ff499d"></script>
+<script src="dice.js?v=f4e2051c"></script><script src="emotes.js?v=4e9de21f"></script>
+<script src="auto.js?v=5e9a154a"></script>
 <script src="sound.js?v=4d449571"></script><!-- Claude Duet, 2026-12-21: music and sound effects, made in code (app/SOUND_SOURCES.md) -->
-<script src="craft.js?v=7d849400"></script>
-<script src="clocks.js?v=ac15057d"></script><!-- Claude Duet, 2026-12-21: danger clocks -->
+<script src="craft.js?v=41e063db"></script>
+<script src="clocks.js?v=257a1490"></script><!-- Claude Duet, 2026-12-21: danger clocks -->
 <script src="checks.js?v=bf528b95"></script><!-- Claude Duet, 2026-12-21: success at a cost, critical results, push a roll -->
-<script src="stress.js?v=3e78aa7c"></script><!-- Claude Duet, 2026-12-21: stress and breaking points -->
-<script src="divekit.js?v=39a86d9c"></script><!-- Claude Duet, 2026-12-21: light and food in the Dungeon Dive -->
+<script src="stress.js?v=f6629bbc"></script><!-- Claude Duet, 2026-12-21: stress and breaking points -->
+<script src="divekit.js?v=f9ffe71c"></script><!-- Claude Duet, 2026-12-21: light and food in the Dungeon Dive -->
 <script src="journey.js?v=3e80c3b1"></script><!-- Claude Duet, 2026-12-21: journey roles and camp nights -->
 <script src="daynight.js?v=103b04fb"></script><!-- Claude Duet, 2026-12-21: day, night and weather -->
 <script src="legacy.js?v=1aef22a7"></script><!-- Claude Duet, 2026-12-21: scars, aging and legacy heroes -->
@@ -618,7 +619,7 @@ function natMark(label,r){try{const g=G();if(!g||!Array.isArray(g.chars))return;
 async function diceMine(label,r){try{natMark(label,r);if(!window.gocDice||gocDice.speed()==='skip'||(window.gocAuto&&gocAuto.running()))return;const g=G();if(!g||!Array.isArray(g.chars))return;const L=String(label||'');
   const c=g.chars.filter(c=>c.ctrl===S.uid&&c.name&&L.startsWith(c.name)).sort((a,b)=>b.name.length-a.name.length)[0];if(!c)return;const ds=diceOf(r&&r.detail);if(!ds.length)return;
   const what=L.slice(c.name.length).replace(/^(?:'s|’s)?[\s:]*/,'').trim(),one=ds.length===1&&ds[0].f===20,ds20=one&&/death sav/i.test(what),v=one?ds[0].v:0;
-  await diceShow(c,{who:c.name,what,dice:ds,keep:one?v:undefined,total:r.total,showNums:true,speed:diceFast(),word:ds20?(v===20?'Back on their feet!':v===1?'Two failures':r.total>=10?'Holds on':'Slips toward death'):''})}catch(e){}}
+  await diceShow(c,{who:c.name,what,dice:ds,keep:one?v:undefined,total:r.total,showNums:true,speed:diceFast(),quick:(S.turnRolls||[]).length>1/* Claude Duet, 2026-12-25 (Jonathan: "Make the table dm quicker too"): after the first roll of a DM turn, the hero's other rolls (bonus moves, damage) throw quickly */,word:ds20?(v===20?'Back on their feet!':v===1?'Two failures':r.total>=10?'Holds on':'Slips toward death'):''})}catch(e){}}
 async function doRoll(p,adv,show){const c=G().chars.find(c=>c.name===p.who);let m=c?rollMod(c,p.roll):0;let a=d(20),b=adv?d(20):null;let nat=adv==='adv'?Math.max(a,b):adv==='dis'?Math.min(a,b):a;
   /* Claude Duet, 2026-12-21 (checks): success at a cost, critical success and failure on checks, the +2 edge and pushing a failed check live in app/checks.js */try{if(window.gocChecks)m+=gocChecks.edge(p,c)}catch(e){}
   let tot=nat+m;const isAtk=/attack|to hit|strike/i.test(p.roll||'');let ok=p.dc?(isAtk?(nat===20?' — critical hit!':nat===1?' — miss (natural 1)':tot>=p.dc?' — hit':' — miss'):(tot>=p.dc?' — success':' — failure')):'';try{if(window.gocChecks)ok=gocChecks.grade(p,c,nat,tot,isAtk)||ok}catch(e){}
@@ -893,7 +894,7 @@ addEventListener('resize',()=>{if(G()){clearTimeout(S.rz);S.rz=setTimeout(()=>ta
 const poss=n=>{n=String(n||'');return /s$/i.test(n)?n+"'":n+"'s"}; // Claude Duet, 2026-12-14: "The Plum Blossom Swords's prayer" -> "Swords' prayer"
 const RAISE_CP=50000; // Claude Duet, 2026-12-14: Raise Dead, 500 gp (the diamond the spell needs)
 function composer(){const g=G(),mine=myChars(),pend=(g.pending||[]);
-  const pendH=pend.length?`<div class="pend"><b>${storyOn()?'Your move':'Rolls needed'}</b>${pend.map(p=>{const c=g.chars.find(c=>c.name===p.who);const can=c&&(c.ctrl===S.uid||(c.ctrl==='ai'&&isDM()));return`<div class="row" style="margin-top:6px"><span style="flex:1">${esc(p.who)}: ${esc(p.roll)}${storyOn()?(p.reason&&undice(p.reason).trim()?' — '+esc(undice(p.reason).replace(/^Against /,'against ')):''):(p.dc?(/attack|to hit|strike/i.test(p.roll||'')?' (vs AC '+esc(p.dc)+')':' (DC '+esc(p.dc)+')'):'')+(p.reason?' — '+esc(p.reason):'')}</span>${window.gocOdds?gocOdds.badge(p,c):''/* Claude Duet, 2026-12-22: the chance of success (app/odds.js) */}${can?(g.dm.type==='ai'?`<button class="chip pri" data-roll="${esc(p.id)}" ${p.adv?`data-adv="${p.adv}"`:''}>🎲 Roll${p.adv==='adv'?' (advantage)':p.adv==='dis'?' (disadvantage)':''}</button>`:`<button class="chip pri" data-roll="${esc(p.id)}">Roll</button><button class="chip" data-roll="${esc(p.id)}" data-adv="adv">Adv</button><button class="chip" data-roll="${esc(p.id)}" data-adv="dis">Dis</button>`):`<span class="muted">${c&&c.ctrl==='ai'?'AI rolls':'waiting'}</span>`}</div>`}).join('')}</div>`:'';
+  const pendH=pend.length?`<div class="pend"><b>${storyOn()?'Your move':'Rolls needed'}</b>${(()=>{try{return window.gocAuto&&gocAuto.running&&gocAuto.running()?'<span class="muted" style="font-size:12.5px"> · Autoplay rolls this for you</span>':''}catch(e){return''}})()/* Claude Duet, 2026-12-25 (polish pass, fresh tester): with Autoplay on, a "Your move: Roll" card left the player unsure whether to tap or wait */}${pend.map(p=>{const c=g.chars.find(c=>c.name===p.who);const can=c&&(c.ctrl===S.uid||(c.ctrl==='ai'&&isDM()));return`<div class="row" style="margin-top:6px"><span style="flex:1">${esc(p.who)}: ${esc(p.roll)}${storyOn()?(p.reason&&undice(p.reason).trim()?' — '+esc(undice(p.reason).replace(/^Against /,'against ')):''):(p.dc?(/attack|to hit|strike/i.test(p.roll||'')?' (vs AC '+esc(p.dc)+')':' (DC '+esc(p.dc)+')'):'')+(p.reason?' — '+esc(p.reason):'')}</span>${window.gocOdds?gocOdds.badge(p,c):''/* Claude Duet, 2026-12-22: the chance of success (app/odds.js) */}${can?(g.dm.type==='ai'?`<button class="chip pri" data-roll="${esc(p.id)}" ${p.adv?`data-adv="${p.adv}"`:''}>🎲 Roll${p.adv==='adv'?' (advantage)':p.adv==='dis'?' (disadvantage)':''}</button>`:`<button class="chip pri" data-roll="${esc(p.id)}">Roll</button><button class="chip" data-roll="${esc(p.id)}" data-adv="adv">Adv</button><button class="chip" data-roll="${esc(p.id)}" data-adv="dis">Dis</button>`):`<span class="muted">${c&&c.ctrl==='ai'?'AI rolls':'waiting'}</span>`}</div>`}).join('')}</div>`:'';
   if(isDM())return`<div class="comp">${pendH}<div class="actrow"><textarea id="say" rows="2" placeholder="Narrate: the scene, what NPCs say, results of rolls…" aria-label="Narrate as DM"></textarea><button class="pri sendb" id="narrate" ${S.busy?'disabled':''}>Narrate</button></div><div class="row subacts"><button class="chip" id="partyGo" ${S.busy||!aiChars().length?'disabled':''}>AI party acts</button><label class="row muted" style="margin:0;gap:6px;font-size:13px"><input type="checkbox" id="autoParty" style="width:auto" ${S.autoParty!==false?'checked':''}> AI party replies after I narrate</label></div></div>`;
   if(!mine.length)return`<div class="comp">${pendH}<p class="muted" style="margin:0 0 8px">You're watching. Take a seat in the Party panel to play a character${g.dm.type==='human'&&!g.dm.uid?', or claim the DM seat':''}.</p></div>`;
   /* Claude Duet, 2026-12-14 (merged-main playtest): when the player's hero died, the game played on as if nothing happened: the dead hero shopped, travelled and earned XP. Now the story pauses on a choice: pay a healer to raise them, carry on as a living companion, or end the story. During a fight the companions finish it first. */
@@ -3701,5 +3702,6 @@ window.__qolIn={wepScore,gKind,gArmor,gShield,eqTwoH,eqWorn,EQS,EQN,EQATT,COINRE
 }
 </script>
 <script src="qol.js?v=2ece408c"></script><script src="bonds.js?v=192c794d"></script><script src="rarity.js?v=c0a0ec7c"></script><script src="itemart.js?v=042087ac"></script><script src="quality.js?v=51d91832"></script><script src="beasts.js?v=45f4b9da"></script><script src="scenery.js?v=b9d33634"></script><script src="fusiontable.js?v=cffb3561"></script>
+<script src="tabguard.js?v=093a8d26"></script>
 </body>
 </html>

@@ -129,12 +129,13 @@
       const lines = []; let changed = false;
       const say = l => { if (l) lines.push(l); changed = true; };
       const adv = advName(g);
-      if (adv && diveFloor(g) > 1) { const n0 = list(g).length; g.clocks = list(g).filter(c => !(c.kind === 'danger' && c.id !== 'adv:' + slug(adv))); if (g.clocks.length !== n0) changed = true; }
+      /* Claude Duet, 2026-12-25 (polish pass, fresh tester Run 11): on Floor 5 the floor's watches read 5/9 and the danger clock 1/6. In a Dungeon Dive the watches are the floor's clock, so there is no second one. */
+      if (diveFloor(g) > 0 || /^Floor \d+:/.test(adv)) { const n0 = list(g).length; g.clocks = list(g).filter(c => c.kind !== 'danger'); if (g.clocks.length !== n0) { changed = true; strip(); } }
       /* Claude Duet, 2026-12-25 (polish, Grok's and the fresh tester's runs): a finished adventure kept its danger clock, which
          filled again and "struck" after the job was done. Once the quest log shows it done, its clock goes and isn't made again. */
       const advDone = !!adv && (Array.isArray(g.quests) ? g.quests : []).some(q => q && (q.state === 'done' || q.state === 'failed') && slug(String(q.title || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '')) === slug(adv));
       if (advDone && get(g, 'adv:' + slug(adv))) { g.clocks = list(g).filter(c => c.id !== 'adv:' + slug(adv)); changed = true; }
-      if (adv && !advDone && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
+      if (adv && !advDone && !(diveFloor(g) > 0 || /^Floor \d+:/.test(adv)) && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
       const dc = list(g).find(c => c.kind === 'danger' && c.fill < c.size);
       if (p.rest) {
         g.ckDay = day(g) + 1; changed = true;

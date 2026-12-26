@@ -566,7 +566,7 @@
     { n: 'Clock Watcher', m: 'DIVE', t: 'You always know the floor\u2019s timer; in the final watch, +10 feet speed and Dash as a bonus action.' },
     { n: 'Box Opener', m: 'DIVE', t: 'Roll twice on a loot box\u2019s table and choose (three times once per floor).' },
     { n: 'Comeback Story', m: 'DIVE', t: 'Respawn at full hit points with 2 Hype; advantage against whatever last killed you.' },
-    { n: 'Staff Favorite', m: 'DIVE', t: '15% off at Dive Shops, and a free healing potion once per floor.' },
+    { n: 'Staff Favorite', m: 'DIVE', t: '15% off at the Lobby shops (the keeper you can visit in each Lobby), and a free healing potion once per floor.' },   // Claude Duet, 2026-12-25 (polish pass, fresh tester): nobody could find a "Dive Shop"
     { n: 'Trap Dancer', m: 'DIVE', t: 'Advantage on saves against traps, no damage on a successful half save, and Hype for dodging one.' }
   ];
   const CASTERS = ['Bard', 'Cleric', 'Druid', 'Paladin', 'Ranger', 'Sorcerer', 'Warlock', 'Wizard', 'Artificer'];

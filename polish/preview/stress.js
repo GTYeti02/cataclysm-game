@@ -35,6 +35,7 @@
   // change one hero's stress; returns lines for the story
   function add(c, n, why) {
     if (!c || !n) return [];
+    if ((c.conds || []).some(k => /^dead$/i.test(k))) return [];   // Claude Duet, 2026-12-25 (polish pass, fresh tester Run 11): a dead companion's stress kept rising
     if (n > 0) { try { if (W.gocLadder) n = Math.round(n * W.gocLadder.stressMul()); } catch (e) {} } // Spotlight 3 (app/ladder.js)
     const was = +c.sv || 0, out = [];
     c.sv = Math.max(0, Math.min(100, was + n));

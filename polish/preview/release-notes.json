@@ -941,6 +941,10 @@
       "text": "Retribution paladins can Denounce the Wicked, and Firewall paladins' Kill Code stuns constructs they smite. Sleep now really skips undead and constructs, as the spell says."
     },
     {
+      "id": "2026-12-26-pp4",
+      "text": "Polish: the crafting grid empties after every craft, a Dungeon Dive shows one clock, Autoplay visits the Lobby merchant when torches or food run low, fallen heroes stop gaining stress, and inventions get names that fit what went in, and Table DM dice roll faster (natural 20s and 1s stay slow)."
+    },
+    {
       "id": "2026-12-26-tune-80",
       "text": "Fights on Normal are a little tougher (the Dungeon Dive is unchanged). A raging Barbarian drops their guard (-2 AC), a Fighter's Second Wind comes back on a rest instead of every fight, and commanding a Way of the Pack pack or a Legion costs one of your own attacks."
     },
