@@ -291,6 +291,16 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
       const t = root.querySelector('.gsct'), over = () => { if (t && t.textContent !== 'Battle over' && !busy && !queue.length) t.textContent = 'Battle over'; }; over(); // Claude Duet, 2026-12-24: says so only after the last blows have played
       root.querySelectorAll('.gint').forEach(b => b.remove()); // 2026-12-25 (fresh play-through): no "attacks Cinder" tag on a foe once the fight is over
       root.querySelectorAll('.gu.now').forEach(u => u.classList.remove('now'));
+      // Claude Duet, 2026-12-26 (Grok's run 1: header 4/12 HP, held scene 1/12): heroes show their hit points as they are now
+      try {
+        const g = window.gocHost && window.gocHost.G && window.gocHost.G();
+        for (const c of (g && g.chars) || []) {
+          const u = root.querySelector(`.gu.pc[data-gu="${String(c.name).replace(/"/g, '\\"')}"]`); if (!u) continue;
+          const pct = Math.max(0, Math.min(100, Math.round(100 * (+c.hp || 0) / Math.max(1, +c.maxhp || 1)))), b = u.querySelector('.ghp b');
+          if (b) { b.style.width = pct + '%'; b.className = pct <= 25 ? 'cr' : pct <= 50 ? 'lo' : ''; }
+          u.classList.toggle('down', (+c.hp || 0) <= 0); u.title = c.name + ': ' + Math.max(0, +c.hp || 0) + '/' + (+c.maxhp || 0) + ' HP';
+        }
+      } catch (e) {}
       /* Claude Duet, 2026-12-25 (polish pass, fresh tester): after the Ember Weasel dropped, the held scene still showed it at full
          hit points. Once the fight is over, a foe the story says dropped, fell or fled is shown as down. */
       try {

@@ -971,6 +971,10 @@
     {
       "id": "2026-12-26-01",
       "text": "After you finish a job, heading out from town to look for trouble no longer replays that finished job. A hero with no companions is no longer offered \"Protect an ally\" or \"Help the wounded\". The starter town's rumor is not repeated every time you come back, and the line about a foe still standing varies from round to round. \"Search the bodies\" after the fight that ends a job now finds something once."
+    },
+    {
+      "id": "2026-12-26-pp8",
+      "text": "Polish: the DM no longer waits for your dice to finish, the story feed has more room on a phone in a fight and stops jumping to the bottom while you read, Roll it rolls the check, and smaller fixes."
     }
   ]
 }
