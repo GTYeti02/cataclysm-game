@@ -1,6 +1,10 @@
 {
   "notes": [
     {
+      "id": "2026-12-26-np-03",
+      "text": "Getting-started checkpoints, smoother: out of town, the crafting checkpoint picks the party member who has tools, so Combine isn't greyed out. The \"All four checkpoints done\" line now stays in the story, and checkpoint titles wrap on a phone instead of being cut off. A job from the quest board starts with \"Set out on the job\", which reads right wherever you sign up."
+    },
+    {
       "id": "2026-12-25-np-02",
       "text": "Clearer first hour: while Autoplay plays, its bar says it rolls the dice too, so there's no need to tap Roll. The adventure's danger pie now reads \"Trouble\", since it fills on setbacks, not wins. On your hero's page, the hero's own milestones are called \"This hero's deeds\", so they aren't mixed up with your profile's achievements."
     },
