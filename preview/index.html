@@ -407,7 +407,7 @@ button.gsl:hover{border-color:var(--acc)}
 <div id="modal"></div>
 <script src="errors.js?v=67da0ae5"></script><!-- Claude Duet, 2026-12-23: error reports from players, kept on this device -->
 <script src="settings.js?v=5c585292"></script><script src="choices.js?v=01b5c7c9"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
-<script src="tabledm.js?v=61be371c"></script>
+<script src="tabledm.js?v=f2814c31"></script>
 <script src="rows.js?v=88c14446"></script><!-- Claude Duet, 2026-12-21: front and back rows in fights, and what each foe will do next -->
 <script src="starts.js?v=c846e093"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
@@ -416,7 +416,7 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="dice.js?v=f4e2051c"></script><script src="emotes.js?v=4e9de21f"></script>
 <script src="auto.js?v=38e5d398"></script>
 <script src="sound.js?v=4d449571"></script><!-- Claude Duet, 2026-12-21: music and sound effects, made in code (app/SOUND_SOURCES.md) -->
-<script src="craft.js?v=b1940f27"></script>
+<script src="craft.js?v=717017cd"></script>
 <script src="clocks.js?v=257a1490"></script><!-- Claude Duet, 2026-12-21: danger clocks -->
 <script src="checks.js?v=bf528b95"></script><!-- Claude Duet, 2026-12-21: success at a cost, critical results, push a roll -->
 <script src="stress.js?v=e6e685df"></script><!-- Claude Duet, 2026-12-21: stress and breaking points -->
@@ -2200,8 +2200,8 @@ async function godClick(t,g){
   if(t.dataset.mapsel!==undefined){S.mapSel=t.dataset.mapsel||null;return gMapUpdate()}
   if(t.id==='gPlay'){if(S.godRun){S.godRun=false;return render()}if(g.done){note('This campaign is complete. Extend it in the World tab to keep playing.');return}if(!S.sample){note('No AI connected yet. Tap ⚙️ AI to add your key.');return}S.godRun=true;S.godUntil=(S.godBatch||'until')==='until';S.godLeft=S.godUntil?60:+S.godBatch;S.godBegin=true;render();return godLoop()}
   if(t.id==='gStep'){if(S.busy||!S.sample)return;S.godBegin=true;await godStep();return}
-  if(t.dataset.grule){const d=(g.decisions||[]).find(x=>x.id===t.dataset.grule);if(d)return godRule(d.id,d.options[+t.dataset.gi])}
-  if(t.dataset.gcustom){const v=($('#gr-'+t.dataset.gcustom)||{}).value||'';if(v.trim())return godRule(t.dataset.gcustom,v.trim())}
+  if(t.dataset.grule){const d=(g.decisions||[]).find(x=>x.id===t.dataset.grule);if(d){t.disabled=true;await godRule(d.id,d.options[+t.dataset.gi]);S.dashKey=null;S.pvKey='';render();note('⚖️ Your ruling is made.');return}}/* Claude Duet, 2026-12-26 (polish pass, fresh tester 4): the judge card stayed after a ruling, so it looked like nothing happened */
+  if(t.dataset.gcustom){const v=($('#gr-'+t.dataset.gcustom)||{}).value||'';if(v.trim()){t.disabled=true;await godRule(t.dataset.gcustom,v.trim());S.dashKey=null;S.pvKey='';render();note('⚖️ Your ruling is made.');return}}
   if(t.id==='gFacOn'){ensureFactions(g);if(gcfg(g).factions==='off')g.cfg=Object.assign(gcfg(g),{factions:'active'});await postG('world','major','🏰 The powers stir',`${g.factions.map(f=>f.name).join(', ')} begin to move.`);await saveWorld();return}
   if(t.dataset.gipick){const[id,kind,i]=t.dataset.gipick.split(':');giPick(id,kind,+i);return}
   if(t.dataset.gfint){const v=(($('#gi-'+t.dataset.gfint)||{}).value||'').trim();const f=GX(t.dataset.gfint);if(!f)return;if(!v){note('Choose an option or write your own intervention first.');return}giClear(f.id);f.ruling='DIVINE INTERVENTION: '+v;await postG('f:'+f.id,'god','The God',v);await saveWorld();note('Sent to '+f.name+'. It takes effect on their next turn.');return}
