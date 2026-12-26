@@ -203,10 +203,14 @@
     if (inFight) return { ok: false, why: 'Finish the fight first.' };
     let town = { ok: false, town: '' };
     try { if (W.gocAuto && W.gocAuto.atTown) town = (await W.gocAuto.atTown(g)) || town; } catch (e) {}
+    if (town.ok && g.dive && +g.dive.floor > 1) town.town = 'the Floor ' + (+g.dive.floor) + ' Lobby';   // Claude Duet, 2026-12-25 (polish pass, fresh tester): it named the first floor's shrine on Floor 2
     if (town.ok) return { ok: true, table: true, town: town.town || 'town', where: 'At the crafting table' + (town.town ? ' in ' + town.town : '') };
     if (isArt(c)) return { ok: true, table: false, where: 'In the field, with your artificer\'s kit (no disadvantage)' };
     if (hasTools(c)) return { ok: true, table: false, dis: true, where: 'In the field with your tools: checks have disadvantage' + (town.town ? '. The table is in ' + town.town : '') };
-    return { ok: false, why: 'The crafting table is in ' + (town.town || 'town') + '. Out here you need tools (any kit) to craft.', where: 'No table here' };
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester): with the hero picked and no kit, Combine stayed grey and the guide's
+       "Craft something" checkpoint looked stuck. Name who in the party can craft out here. */
+    const kit = ((g.chars || []).filter(x => x !== c && x && x.name && (x.ctrl === S.uid || x.ctrl === 'ai') && (isArt(x) || hasTools(x))).map(x => x.name)[0]) || '';
+    return { ok: false, why: 'The crafting table is in ' + (town.town || 'town') + '. Out here you need tools (any kit) to craft.' + (kit ? ' ' + kit + ' has tools: pick ' + kit + ' as the crafter above.' : ''), where: 'No table here' };
   }
 
   /* ---------- one try ---------- */
