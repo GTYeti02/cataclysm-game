@@ -55,7 +55,7 @@
 
   const STEPS = [
     { id: 'hero', t: 'Meet your hero', how: g => `Tap 🧍 Me to see what ${esc(first(g))} can do: hit points, armour, attacks and gear.` },
-    { id: 'fight', t: 'Win your first fight', how: g => inFight(g) ? 'Tap 🎲 Roll, or a choice like Press the attack. The game rolls the dice and tells you what happened.' : 'Pick a choice to head out. A fight finds you soon.' },
+    { id: 'fight', t: 'Win your first fight', how: g => inFight(g) ? 'Tap 🎲 Roll and the game rolls the dice for you. The 🎲 at the top of the fight picture shows every roll in the story.' : 'Pick a choice to head out. A fight finds you soon.' },
     { id: 'craft', t: 'Craft something', how: () => 'Open 🛠️ Crafting, tap any two things under Your materials, then 🧪 Combine. Every mix makes something.' },
     { id: 'quest', t: 'Take a quest', how: () => 'Open 📌 Quests and tap ✍️ Sign up on a job from the board.' }
   ];
@@ -70,7 +70,9 @@
   function finish(c) {
     c.o.fin = Date.now(); put(c.o);
     try { const f = JSON.parse(localStorage.getItem('goc-front') || '{}') || {}; if (!f.open) localStorage.setItem('goc-front', JSON.stringify(Object.assign(f, { open: 1, why: 'guide', told: 1 }))); } catch (e) {}
-    try { if (H().note) H().note('🧭 All four checkpoints done: you met your hero, won a fight, crafted something and took a quest. Every mode is open now, and 🧰 More tools has the rest of the tools. Have fun!'); } catch (e) {}
+    /* Claude Duet, 2026-12-26 (fresh tester): the finish line was a 6-second note and "vanished from the story after the next re-render"; it is a story line now */
+    const fin = '🧭 All four checkpoints done: you met your hero, won a fight, crafted something and took a quest. Every mode is open now, and 🧰 More tools has the rest of the tools. Have fun!';
+    try { if (H().post) Promise.resolve(H().post('sys', '', fin)).catch(() => { try { H().note(fin); } catch (e) {} }); else if (H().note) H().note(fin); } catch (e) {}
     const b = document.getElementById('fhBar'); if (b) b.remove();
   }
   function mark(c, id) {
@@ -142,6 +144,16 @@
     const cp = q('#benchPop .bnsheet');
     if (cp && s && s.id === 'craft' && !c.o.done.craft) {
       if (!cp.querySelector('.fhIn')) { const d = document.createElement('div'); d.className = 'fhIn'; d.innerHTML = '🧭 <b>Checkpoint: your first craft.</b> Just tap any two things under Your materials, then 🧪 Combine. Every mix makes something, and good mixes become recipes.'; const h = cp.querySelector('.bnhead'); if (h) h.after(d); }
+      /* Claude Duet, 2026-12-26 (fresh tester, run 10): out of town the hero had no kit, Combine stayed grey, and the tester only got past
+         checkpoint 3 by finding the crafter picker. Once per sheet, the guide picks the party member the table names as having tools. */
+      const sel = cp.querySelector('select[data-bn="who"]'), m = /([^.]+?) has tools: pick /.exec(cp.textContent || '');
+      if (sel && m && !cp.dataset.fhWho) {
+        const nm = m[1].trim(), opt = [...sel.options].find(o => o.textContent.replace(/ \(Artificer\)$/, '') === nm);
+        if (opt && sel.value !== opt.value) {
+          cp.dataset.fhWho = 1; sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true }));
+          setTimeout(() => { const box = q('#benchPop .bnsheet'), d = box && box.querySelector('.fhIn'); if (d) d.innerHTML = `🧭 <b>Checkpoint: your first craft.</b> Out here only someone with tools can craft, so ${esc(nm)} is crafting. Tap any two things under Your materials, then 🧪 Combine.`; else if (box) { const e = document.createElement('div'); e.className = 'fhIn'; e.innerHTML = `🧭 <b>Checkpoint: your first craft.</b> Out here only someone with tools can craft, so ${esc(nm)} is crafting. Tap any two things under Your materials, then 🧪 Combine.`; const h = box.querySelector('.bnhead'); if (h) h.after(e); } }, 60);
+        }
+      }
     }
     if (s && s.id === 'quest' && !c.o.done.quest) {
       const b = q('[data-qx="signup"]');
@@ -164,6 +176,19 @@
     if (id === 'quest') { open('quests'); return; }
   }
 
+  /* Claude Duet, 2026-12-25: a line on the Home menu under the tutorial, so a returning player can find the checkpoints and turn them on
+     for their next game (the fresh tester's save had games, so the guide never showed and nothing on Home said it exists) */
+  function homeHTML() {
+    const o = st() || decide() || {}, ss = S(), list = STEPS.map(x => x.t.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const box = (txt, btn) => `<div class="fhHome"><span>🧭 ${txt}</span>${btn || ''}</div>`;
+    if (o.elig && !o.off && !o.fin) {
+      const g = o.gid && (ss.games || []).find(x => x.id === o.gid);
+      if (g) { const n = STEPS.filter(x => (o.done || {})[x.id]).length; return box(`<b>Getting-started checkpoints:</b> ${n} of 4 done in ${esc(g.title || 'your game')}.`, `<button class="chip" data-open="${esc(g.id)}">Continue</button><button class="chip" data-fh="home-on" title="Start the checkpoints again in your next game">Start over</button>`); }
+      return box(`<b>Getting-started checkpoints are on.</b> Your next game shows four: ${esc(list)}. Play now is the quickest start.`);
+    }
+    return box(`<b>Getting-started checkpoints:</b> ${o.fin ? 'all four done. Play them again in your next game.' : `four short goals for your next game: ${esc(list)}.`}`, `<button class="chip" data-fh="home-on">${o.fin ? 'Play again' : 'Turn on'}</button>`);
+  }
+
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-fh]');
     if (!t) {
@@ -176,6 +201,7 @@
     if (k === 'wide') wide = !wide;
     else if (k === 'show') show(t.dataset.fs);
     else if (k === 'tools') setTools(!tools);
+    else if (k === 'home-on') { put({ elig: 1, done: {} }); try { if (H().note) H().note('🧭 Checkpoints are on. Start a game and they show above Quick tools.'); } catch (err) {} try { H().render(); } catch (err) {} return; }
     else if (k === 'off') { const o = st(); if (o) { o.off = Date.now(); put(o); } const b = document.getElementById('fhBar'); if (b) b.remove(); try { if (H().note) H().note('🧭 Guide hidden. The rest of the tools are under 🧰 More tools.'); } catch (err) {} }
     tick();
   }, true);
@@ -193,11 +219,11 @@
 
   const css = document.createElement('style');
   css.textContent = `#fhBar{margin:6px 0;padding:8px 10px;border:2px solid var(--acc,#0b5563);border-radius:12px;background:var(--panel,#fff)}
-.fhTop{display:flex;align-items:center;gap:6px}.fhHead{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fhTop{display:flex;align-items:center;gap:6px}.fhHead{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;color:inherit;font:inherit;cursor:pointer;line-height:1.3}.fhHead b{white-space:nowrap}
 .fhN{opacity:.75;font-size:.9em}.fhShow,.fhX{min-height:36px}.fhHow{font-size:13.5px;line-height:1.35;margin-top:2px;opacity:.9}
 .fhFlash{font-weight:600;color:#15803d;font-size:13.5px;margin-top:2px}.fhList{margin:6px 0 0;padding-left:4px;list-style:none;font-size:13.5px}.fhList li{margin:2px 0}.fhList li.ok{opacity:.6}.fhList li.now{font-weight:600}
-body.fhCalm [role=toolbar][aria-label="Quick tools"]>${HIDE}{display:none!important}body.fhGuide [role=toolbar][aria-label="Quick tools"]>${HIDE_G},body.fhGuide .subacts{display:none!important}.fhIn{margin:0 0 8px;padding:8px 10px;border:2px solid var(--acc,#0b5563);border-radius:10px;font-size:14px;line-height:1.4}`;
+body.fhCalm [role=toolbar][aria-label="Quick tools"]>${HIDE}{display:none!important}body.fhGuide [role=toolbar][aria-label="Quick tools"]>${HIDE_G},body.fhGuide .subacts{display:none!important}.fhHome{display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px 12px;border:1px dashed var(--acc,#0b5563);border-radius:12px;font-size:13.5px;line-height:1.35;background:var(--panel,#fff)}.fhHome span{flex:1}.fhHome .chip{min-height:36px;flex:none}.fhIn{margin:0 0 8px;padding:8px 10px;border:2px solid var(--acc,#0b5563);border-radius:10px;font-size:14px;line-height:1.4}`;
   document.head.appendChild(css);
 
-  W.gocFirst = { active, state: st, quiet: id => active() && /^(mats|tech|bond)$/.test(id), reset: () => put({ elig: 1, done: {} }), STEPS };
+  W.gocFirst = { active, state: st, quiet: id => active() && /^(mats|tech|bond)$/.test(id), reset: () => put({ elig: 1, done: {} }), homeHTML, STEPS };
 })();

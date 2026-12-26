@@ -634,8 +634,11 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
       const dn = scaled(t.dice, c), label = n + ' ' + t.n, rid = riders(t, RIDER_F);
       const heal = async (who, d) => { const max = who.max || who.maxhp || who.hp; const r = await ctx.dice(ctx.tools, d + ctx.sg(Math.max(0, best)), label); const now = Math.min(max, who.hp + Math.max(1, r.total)); const got = now - who.hp; if (got > 0) { ctx.changes.push({ who: who.name, hp: got }); who.hp = now; } return got; };
       const tag = (t.tier > 1 ? '✨ ' : '') + (t.spell ? 'weaves ' : 'uses ');
-      if (t.kind === 'heal') { const got = await heal(hurt || c, dn); ctx.lines.push(n + ' ' + tag + t.n + ': ' + (hurt || c).name + ' regains ' + got + ' hit points.'); }
-      else if (t.kind === 'ward') { const got = await heal(c, dn); ctx.lines.push(n + ' ' + tag + t.n + (got ? ' and steadies, regaining ' + got + ' hit points' : '') + (rid.length ? '; it ' + rid.join(' and ') : '') + '.'); }
+      /* Claude Duet, 2026-12-24 (polish pass, fresh tester): "I tapped Roll for my attack and the log says Vesk uses Rad Burst".
+         A slotted technique fires by itself on top of the attack, so for the player's own hero the line now says it's a bonus move. */
+      const pre = c.human || real.human || (real.ctrl && real.ctrl !== 'ai') ? 'Bonus move: ' : '';
+      if (t.kind === 'heal') { const got = await heal(hurt || c, dn); ctx.lines.push(pre + n + ' ' + tag + t.n + ': ' + (hurt || c).name + ' regains ' + got + ' hit points.'); }
+      else if (t.kind === 'ward') { const got = await heal(c, dn); ctx.lines.push(pre + n + ' ' + tag + t.n + (got ? ' and steadies, regaining ' + got + ' hit points' : '') + (rid.length ? '; it ' + rid.join(' and ') : '') + '.'); }
       else if (t.kind === 'aoe') {
         const dmg = await ctx.dice(ctx.tools, dn, label), dc = 8 + ctx.prof(c.level) + Math.max(0, best), hit = [];
         const failed = new Set();
@@ -650,7 +653,7 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
         const and = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
         const grp = []; for (const h of hit) { const gg = grp.find(x => x.d === h.d); if (gg) gg.n.push(h.m); else grp.push({ d: h.d, n: [h.m] }); }
         const hl = and(grp.map(x => x.d > 0 ? and(x.n) + (x.n.length > 1 ? ' take ' + x.d + ' ' + t.type + ' damage each' : ' takes ' + x.d + ' ' + t.type + ' damage') : and(x.n) + (x.n.length > 1 ? ' shrug it off' : ' shrugs it off')));
-        ctx.lines.push(n + ' ' + tag + t.n + ': ' + hl + (rid.length && upF.length ? '. It ' + rid.map(x => x.replace(/\bthem\b/, who2)).join(' and ') : '') + '.');
+        ctx.lines.push(pre + n + ' ' + tag + t.n + ': ' + hl + (rid.length && upF.length ? '. It ' + rid.map(x => x.replace(/\bthem\b/, who2)).join(' and ') : '') + '.');
       } else {
         const m = reach.slice().sort((a, b) => a.hp - b.hp)[0];
         const atk = await ctx.dice(ctx.tools, '1d20' + ctx.sg(ctx.prof(c.level) + best), label + ' attack');
@@ -658,8 +661,8 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
           const dmg = await ctx.dice(ctx.tools, dn + ctx.sg(Math.max(0, best)), label); m.hp -= dmg.total;
           let tail = '';
           if (t.kind === 'drain') { const half = Math.max(1, Math.floor(dmg.total / 2)), max = c.max || c.maxhp || c.hp, now = Math.min(max, c.hp + half); if (now > c.hp) { ctx.changes.push({ who: n, hp: now - c.hp }); tail = ', and ' + n + ' drinks in ' + (now - c.hp) + ' hit points'; c.hp = now; } }
-          ctx.lines.push(n + ' ' + tag + t.n + ' on ' + m.name + ' for ' + dmg.total + ' ' + t.type + tail + (rid.length && m.hp > 0 ? ' and ' + rid.join(' and ') : '') + '.'); // "for 5 bludgeoning and can stun it"
-        } else ctx.lines.push(n + ' ' + tag + t.n + ', but ' + m.name + ' slips it.');
+          ctx.lines.push(pre + n + ' ' + tag + t.n + ' on ' + m.name + ' for ' + dmg.total + ' ' + t.type + tail + (rid.length && m.hp > 0 ? ' and ' + rid.join(' and ') : '') + '.'); // "for 5 bludgeoning and can stun it"
+        } else ctx.lines.push(pre + n + ' ' + tag + t.n + ', but ' + m.name + ' slips it.');
       }
       if ((F.u[t.id] || 0) === MASTER && t.tier === 1) ctx.lines.push(n + ' has mastered ' + t.n + ': it can be fused now.');
       // an insight: using a technique can teach a related one

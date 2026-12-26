@@ -86,7 +86,7 @@
         // the show (or the shrine) hands every new contestant a small kit, once a game, so no party starts in the dark
         g.dkit.kit = true;
         for (const c of g.chars || []) { try { c.inv = H().invAdd(c.inv || '', 'Torch ×3; Rations ×3'); } catch (e) {} }
-        lines.push('🎒 Every contestant gets a starter kit for the Dive: 3 torches and 3 days of rations each. Each watch burns a torch and each new floor costs a day of food, so craft or buy more before you run out.');
+        lines.push('🎒 Every contestant gets a starter kit for the Dive: 3 torches and 3 days of rations each, on top of what you already carry. Each watch burns a torch and each new floor costs a day of food, so craft more before you run out.')   // Claude Duet, 2026-12-25 (polish pass, fresh tester): the counter showed 18 torches after "3 each", and the Lobby has no shop to buy from;
         if (W.gocLadder && W.gocLadder.has(2)) lean(g);
         changed = true;
       }
@@ -112,6 +112,7 @@
         k.floor = floor; changed = true;
         const hungry = [];
         for (const c of g.chars || []) {
+          if ((c.conds || []).some(k => /^dead$/i.test(k))) continue;   // Claude Duet, 2026-12-25 (polish pass, fresh tester Run 11): the dead don't eat or go hungry
           if (takeOne(c, FOOD, NOTFOOD) || takeFrom(g, FOOD, NOTFOOD, c)) continue;
           hungry.push(c.name);
         }
@@ -123,7 +124,7 @@
           lines.push(`🍖 Nothing to eat for ${hungry.join(' and ')}: Hungry, -1 on checks until they eat.`);
           try { if (W.gocStress) for (const c of g.chars) if (hungry.includes(c.name)) for (const l of W.gocStress.add(c, 8, 'hunger')) lines.push(l); } catch (e) {}
         } else {
-          const r = count(g, FOOD, NOTFOOD), per = (g.chars || []).length || 1;
+          const r = count(g, FOOD, NOTFOOD), per = (g.chars || []).filter(c => !(c.conds || []).some(k => /^dead$/i.test(k))).length || 1;
           if (r < per * 2) lines.push(`🍖 Everyone eats. Food left: ${r} day${r === 1 ? '' : 's'} of rations for ${per}.`);
         }
       }

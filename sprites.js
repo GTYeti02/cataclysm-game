@@ -786,11 +786,36 @@
       }
       return { m: [6, 15], h: [6, 15] };
     }
+    if (v === 'bird') { // a small flock of birds (pigeons, crows): body, head, beak, flapping wing (Claude Duet, 2026-12-25)
+      const spots = [[10, 11], [22, 9], [15.5, 17], [26, 16.5], [8, 23], [20, 24]], nb = mn(spots.length, 4 + flo(g.Z / 16)), K = g.mat(L.k || shade(L.h, 0, 0, -.12)), Bk = g.mat(L.k2 || '#c8b070');
+      for (let i = 0; i < nb; i++) {
+        const x = spots[i][0] + (r2() - .5) * 2 - (P.a ? 3 : 0), y = spots[i][1] + (r2() - .5) * 1.5 + ((P.f + i) % 2 ? .6 : -.4), s = 1.9 + r2() * .5, up = (i + P.f) % 2;
+        g.q([x + .9 * s, y - .1 * s, x + 2.3 * s, y - .5 * s, x + 2.2 * s, y + .45 * s], K, { d: .2 });
+        g.e(x, y, 1.25 * s, .78 * s, B);
+        g.q(up ? [x - .4 * s, y - .3 * s, x + .3 * s, y - 2.1 * s, x + 1.1 * s, y - .2 * s] : [x - .4 * s, y + .1 * s, x + .4 * s, y + 1.6 * s, x + 1.1 * s, y + .1 * s], K, { d: .25 });
+        g.e(x - 1.15 * s, y - .5 * s, .55 * s, .55 * s, B);
+        g.q([x - 1.6 * s, y - .6 * s, x - 2.3 * s, y - .35 * s, x - 1.6 * s, y - .2 * s], Bk, { j: 1 });
+        g.d(x - 1.3 * s, y - .65 * s, L.eye || L.a || '#ff4040', 1);
+      }
+      return { m: [6, 11], h: [6, 11] };
+    }
+    if (v === 'roach') { // a few roaches that read as bugs: legs, a head and feelers, a split shell, spread out (Claude Duet, 2026-12-25)
+      const spots = [[11, 12], [23, 11], [16.5, 18.5], [26, 19], [8, 24], [20, 25]], nb = mn(spots.length, 4 + flo(g.Z / 16));
+      for (let i = 0; i < nb; i++) {
+        const x = spots[i][0] + (r2() - .5) * 2 - (P.a ? 3 : 0), y = spots[i][1] + (r2() - .5) * 1.2, s = 1.9 + r2() * .5;
+          const K = g.mat(shade(L.h, 0, 0, -.2)), st = (i + P.f) % 2 ? .35 : -.35;
+          for (const lx of [-.7, 0, .7]) { g.ln(x + lx * s, y + .3 * s, x + (lx - .4 + st * .4) * s, y + 1.1 * s, K); g.ln(x + lx * s, y - .3 * s, x + (lx - .4 - st * .4) * s, y - 1.0 * s, K); }
+          g.e(x, y, 1.25 * s, .62 * s, B); g.ln(x - .3 * s, y, x + 1.1 * s, y, K);
+          g.e(x - 1.25 * s, y, .38 * s, .35 * s, K); g.ln(x - 1.5 * s, y - .15 * s, x - 2.4 * s, y - .8 * s + st * .3, K); g.ln(x - 1.5 * s, y + .1 * s, x - 2.5 * s, y + .2 * s - st * .3, K);
+          if (L.e || has(L, 'glow')) g.d(x + .2, y - .2, L.a, 1);
+      }
+      return { m: [6, 17], h: [6, 17] };
+    }
     for (let i = 0; i < n; i++) {
       const t = r2() * PI * 2, rr = sqrt(r2()), x = 16 + cos(t) * rr * 10 - (P.a ? 4 * (1 - rr) : 0), y = 17 + sin(t) * rr * 7.5 + ((P.f + i) % 2 ? .8 : -.4), s = 1.9 + r2() * .7;
       if (v === 'mote') { g.e(x, y, .9 * s, .9 * s, A); continue; }
       if (v === 'bat') continue;
-      g.e(x, y, 1.1 * s, .75 * s, B); if (v !== 'roach') g.e(x + .5, y - .9 * s, .8 * s, .45 * s, W2, { r: (i + P.f) % 2 ? -.6 : .4 });
+      g.e(x, y, 1.1 * s, .75 * s, B); g.e(x + .5, y - .9 * s, .8 * s, .45 * s, W2, { r: (i + P.f) % 2 ? -.6 : .4 });
       if (L.e || has(L, 'glow')) g.d(x - .9, y, L.a, 1);
     }
     return { m: [6, 17], h: [6, 17] };
@@ -1119,11 +1144,11 @@
   /* ---------- guessing a look from a bare name ---------- */
   const KW = [
     [/hydra/i, 'dragon', 'hydra'], [/\bjiao\b|flood dragon|serpent-dragon|lung\b|dragon carp/i, 'dragon', 'long'], [/wyrm(?!.*wing)/i, 'dragon', 'wyrm'], [/dragon|drake|wyvern/i, 'dragon'],
-    [/swarm|swarmlings|\bflock\b|cloud of/i, 'swarm'], [/mimic|treasure chest/i, 'tower', 'chest'], [/billboard|leaderboard|screen/i, 'tower', 'screen'], [/spire|server|tower\b|monolith|obelisk/i, 'tower'],
+    [/(pigeon|crow|raven|sparrow|starling|bird)s? flock|flock of (pigeon|crow|raven|sparrow|starling|bird)s?/i, 'swarm', 'bird'], [/swarm|swarmlings|\bflock\b|cloud of/i, 'swarm'], [/mimic|treasure chest/i, 'tower', 'chest'], [/billboard|leaderboard|screen/i, 'tower', 'screen'], [/spire|server|tower\b|monolith|obelisk/i, 'tower'],
     [/satellite|orbital/i, 'drone', 'sat'], [/drone|\bprobe\b|camera/i, 'drone'], [/hover tank/i, 'vehicle', 'hover'], [/tank\b|tread|juggernaut|\bapc\b|warmother|war rig/i, 'vehicle'], [/fortress|bastion|walker\b|firewall/i, 'vehicle', 'walker'],
     [/mech\b|enforcer mech|exo/i, 'robot', 'mech'], [/robot|\bbot\b|android|droid|cyborg|automaton|construct|synth\b|unit\b|sentinel|sentry|mallcop|tin soldier|warden unit|ticker|clockwork/i, 'robot'],
     [/skeleton|bone\b|lich\b/i, 'undead', 'skeleton'], [/jiangshi|hopping corpse/i, 'undead', 'jiangshi'], [/zombie|ghoul|corpse|revenant|husk|feral hollow|undead|mummy|draugr|starving/i, 'undead', 'zombie'],
-    [/wisp|lantern/i, 'ghost', 'wisp'], [/talisman ghost/i, 'ghost', 'paper'], [/banner/i, 'ghost', 'banner'], [/bride/i, 'ghost', 'bride'], [/wraith|reaper|spectre|specter|shade\b|phantom/i, 'ghost', 'wraith'], [/ghost|spirit\b(?!.*(bear|rabbit|ape|fox|tiger))|banshee|haunt|poltergeist|soul\b|static choir/i, 'ghost'],
+    [/wisp|lantern/i, 'ghost', 'wisp'], [/talisman ghost/i, 'ghost', 'paper'], [/banner/i, 'ghost', 'banner'], [/bride/i, 'ghost', 'bride'], [/wraith|reaper|spectre|specter|shade\b|phantom/i, 'ghost', 'wraith'], [/ghost|banshee|haunt|poltergeist|soul\b|static choir/i, 'ghost'], [/^(?!.*\b(bears?|rabbits?|apes?|fox(es)?|tigers?|wolf|wolves|banyan|tree)\b).*\bspirits?\b/i, 'ghost'],
     [/slime|ooze|\bblob|jelly|pudding|sludge|\bgoo\b|\btar\b/i, 'ooze'], [/quicksand|sinkhole/i, 'ooze', 'pit'],
     [/golem|colossus|titan|guardian puppet|stone guardian|warden puppet/i, 'brute', 'golem'], [/ogre|troll|giant\b|brute|hulk|behemoth|goliath|minotaur|cyclops|orc\b/i, 'brute', 'ogre'], [/crab/i, 'insect', 'crab'],
     [/elemental|tornado|storm\b|inferno|blaze\b/i, 'elemental'], [/\beye\b|beholder|orbital eye/i, 'aberration', 'eye'], [/\bmaw\b|devourer|tentacle|horror|aberration|abomination|lurker\b/i, 'aberration', 'maw'], [/brain/i, 'aberration', 'brain'], [/black hole|void\b(?!.*(knight|reaver))/i, 'aberration', 'void'],
@@ -1132,9 +1157,9 @@
     [/weasel|ferret|stoat|mink/i, 'rodent', 'weasel'], [/\bhare\b|rabbit|bunny/i, 'rodent', 'hare'], [/\brats?\b|mouse|mice|rodent|vermin|scuttler/i, 'rodent', 'rat'],
     [/spider|tick\b/i, 'insect', 'spider'], [/centipede|millipede|crawler/i, 'insect', 'centipede'], [/mantis/i, 'insect', 'mantis'], [/scorpion/i, 'insect', 'scorpion'], [/crab|lobster/i, 'insect', 'crab'], [/moth\b|butterfly/i, 'insect', 'moth'], [/\bfly\b|mosquito|locust/i, 'insect', 'fly'], [/wasp|hornet|bee\b|queen xix/i, 'insect', 'wasp'], [/beetle|roach|\bbug\b|scarab|insect|\bants?\b|larva|grub/i, 'insect', 'beetle'],
     [/\beel\b|leech/i, 'serpent', 'eel'], [/worm|dune maw|sandworm/i, 'serpent', 'worm'], [/serpent|snake|python|viper|cobra|naga/i, 'serpent'],
-    [/phoenix|sun-sovereign|golden crow/i, 'bird', 'phoenix'], [/crane/i, 'bird', 'crane'], [/\bbats?\b/i, 'bird', 'bat'], [/crow|raven|hawk|eagle|vulture|owl\b|bird|\broc\b|harpy|griffin/i, 'bird', 'crow'],
+    [/phoenix|firebird|sun-sovereign|golden crow/i, 'bird', 'phoenix'], [/crane/i, 'bird', 'crane'], [/\bbats?\b/i, 'bird', 'bat'], [/crow|raven|pigeon|sparrow|starling|gull|hawk|eagle|vulture|owl\b|bird|\broc\b|harpy|griffin/i, 'bird', 'crow'],
     [/whale|leviathan|shark|kraken/i, 'fish', 'whale'], [/carp|koi|fish/i, 'fish', 'carp'],
-    [/fung|mushroom|shroom|spore|mycel/i, 'plant', 'fungus'], [/lotus|flower|bloom|blossom/i, 'plant', 'flower'], [/ginseng|mandrake|sprout|root\b/i, 'plant', 'root'], [/deadwood|blight/i, 'plant', 'dead'], [/tree|treant|plant|vine|thorn|bramble|bark/i, 'plant', 'tree'],
+    [/\btoad\b|\bfrog\b/i, 'beast', 'lizard'], [/fung|mushroom|shroom|spore|mycel/i, 'plant', 'fungus'], [/lotus|flower|bloom|blossom/i, 'plant', 'flower'], [/ginseng|mandrake|sprout|root\b/i, 'plant', 'root'], [/deadwood|blight/i, 'plant', 'dead'], [/tree|treant|banyan|plant|vine|thorn|bramble|bark/i, 'plant', 'tree'],
     [/bear/i, 'beast', 'bear'], [/boar|\bpig\b|hog|tusk/i, 'beast', 'boar'], [/tiger|lion|panther|\bcat\b|leopard|lynx|predator/i, 'beast', 'cat'], [/deer|stag|elk|fawn|antler|qilin|unicorn/i, 'beast', 'deer'], [/horse|steed|mare|stallion|\bbull\b|\box\b|bison/i, 'beast', 'horse'],
     [/lizard|gator|alligator|crocodile|basilisk|salamander|stalker\b|toad|frog/i, 'beast', 'lizard'], [/tortoise|turtle/i, 'beast', 'turtle'], [/beast|mutant\b/i, 'beast', 'bear']
   ];

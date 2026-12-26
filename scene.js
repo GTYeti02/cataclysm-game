@@ -291,6 +291,17 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
       const t = root.querySelector('.gsct'), over = () => { if (t && t.textContent !== 'Battle over' && !busy && !queue.length) t.textContent = 'Battle over'; }; over(); // Claude Duet, 2026-12-24: says so only after the last blows have played
       root.querySelectorAll('.gint').forEach(b => b.remove()); // 2026-12-25 (fresh play-through): no "attacks Cinder" tag on a foe once the fight is over
       root.querySelectorAll('.gu.now').forEach(u => u.classList.remove('now'));
+      /* Claude Duet, 2026-12-25 (polish pass, fresh tester): after the Ember Weasel dropped, the held scene still showed it at full
+         hit points. Once the fight is over, a foe the story says dropped, fell or fled is shown as down. */
+      try {
+        const said = (last.log || []).filter(e => e && e.k === 'dm').slice(-4).map(e => String(e.text || '')).join(' ');
+        const won = /\bare (both|all) down\b/i.test(said);
+        root.querySelectorAll('.gu.foe').forEach(u => {
+          const n = u.dataset.gu || '', esc2 = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const gone = new RegExp(esc2 + '\\s+(drops|falls|is down|dies|is dead|flees|goes down)\\b|' + esc2 + '[^.]{0,30}, and it drops', 'i').test(said) || (won && new RegExp(esc2 + '[^.]*are (both|all) down', 'i').test(said));
+          if (gone && !u.classList.contains('down')) { u.classList.add('down'); const b = u.querySelector('.ghp b'); if (b) { b.style.width = '0%'; b.className = 'cr'; } }
+        });
+      } catch (e) {}
       if (!holdT) holdT = setTimeout(function tick() { holdT = 0; const s = Date.now() - holdAt; if (s > cap || (s > min && !busy && !queue.length)) { delete walked[key]; root = null; key = ''; try { done && done(); } catch (e) {} } else { over(); holdT = setTimeout(tick, 300); } }, 300);
       return true;
     } catch (e) { return false; }

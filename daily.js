@@ -43,8 +43,10 @@
     try { const S = H().S; if (S && S.ngNames) delete S.ngNames[w]; } catch (e) {} // names are cached per visit; roll them fresh from today's seed
     const real = Math.random; Math.random = rng('goc-daily-party:' + d); // the same party for everyone: only the party builder runs before quickRun's first await
     let p;
+    try { H().S.qrTitle = 'Daily run ' + nice(d); } catch (e) {} // Claude Duet, 2026-12-25 (polish pass): name the campaign from its first story line
     try { p = run(w); } finally { Math.random = real; }
     try { await p; } catch (e) { note('Could not start the daily run: ' + (e && e.message || e)); }
+    try { H().S.qrTitle = ''; } catch (e) {}
     try { if (old) localStorage.setItem('goc-start-code', old); else localStorage.removeItem('goc-start-code'); } catch (e) {}
     // the new game loads a moment after quickRun returns; wait for it
     let g = null; const id = (H().S || {}).gid;

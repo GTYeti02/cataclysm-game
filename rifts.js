@@ -90,7 +90,11 @@
       const g = G(), fight = !!(g && (g.init || []).length);
       if (!fight) {
         if (inFight && cur) { // the fight ended: count it as cleared unless the whole party is down
-          const up = (g && g.chars || []).some(c => c && !c.dead && (+c.hp || 0) > 0);
+          /* Claude Duet, 2026-12-25 (polish pass, fresh tester): the Drum Ogre wiped the party, a patrol dragged them back to the Lobby at
+             1 hit point, and the game still said the Ash rift was cleared. A fight that ended in defeat (or running away) is not a clear. */
+          let lost = false;
+          try { const L = (H().S && H().S.log) || []; for (let i = L.length - 1, n = 0; i >= 0 && n < 6; i--) { const m = L[i] || {}; if (!/dungeon master/i.test(String(m.who || ''))) continue; n++; if (/\b(every hero is down|drags? the party back|drive[sn]? .* off and drag|wake bruised|do not get up again|are gone\.|you break off|you fall back|you flee)\b/i.test(String(m.text || ''))) { lost = true; break; } if (/\b(drops|are both down|are all down)\b/i.test(String(m.text || ''))) break; } } catch (e) {}
+          const up = !lost && (g && g.chars || []).some(c => c && !c.dead && (+c.hp || 0) > 0);
           const r = cur.tier.r, b = best(g);
           if (up && r > b) {
             setBest(g, r);

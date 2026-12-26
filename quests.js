@@ -313,7 +313,7 @@
       const b = board(g), j = b && b.jobs[+t.dataset.qjob];
       if (!j) return;
       const town = b.town || '';
-      const r = offer(g, { title: j.title, giver: j.giver, hook: j.hook || j.pitch, level: j.level, chapter: j.chapter, from: 'board', steps: a === 'signup' ? ['Leave ' + (town || 'town') + ' and take on the job'] : [] }, { accept: a === 'signup' });
+      const r = offer(g, { title: j.title, giver: j.giver, hook: j.hook || j.pitch, level: j.level, chapter: j.chapter, from: 'board', steps: a === 'signup' ? ['Set out on the job'] : [] /* Claude Duet, 2026-12-26 (fresh tester): "Leave The Green Room and take on the job" read wrong when the party signed up from Floor 1; this works anywhere */ }, { accept: a === 'signup' });
       return save(g, [r.line]);
     }
     if (a === 'go') {
@@ -345,7 +345,7 @@
     for (let i = 0; i < 300 && S.busy; i++) await new Promise(r => setTimeout(r, 100));
     const g = h.G && h.G(); if (!g) return;
     const q = find(g, title); if (!q || q.state !== 'active') return;
-    const st = (q.steps || []).find(x => !x.done && /^leave .* and take on the job$/i.test(x.t));
+    const st = (q.steps || []).find(x => !x.done && /^(leave .* and take on the job|set out on the job)$/i.test(x.t));
     if (!st) return;
     const r = step(g, { quest: q.id, done: st.t });
     await save(g, r && r.line ? [r.line] : []);

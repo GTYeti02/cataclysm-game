@@ -394,7 +394,9 @@
        dice settle sooner and the result holds half as long. A natural 20 or natural 1 on a d20 keeps the old, slower roll, as he
        asked for big moments. */
     const big = dice.length <= 2 && dice.some(q => q.f === 20) && (o.keep === 20 || o.keep === 1);
-    const SHAKE = o.quick ? 320 : big ? 760 : 420, THROW = 160, MAXT = big ? 2600 : 1500, HOLD = o.quick ? 450 : big ? 900 : 450, FADE = big ? 650 : 300;
+    /* Claude Duet, 2026-12-25 (Jonathan: "Make the table dm quicker too"): about 1.4 seconds a roll now (1 second for the later rolls
+       of one DM turn), and a natural 20 or 1 on a d20 keeps its slow roll even when it comes later in the turn. */
+    const SHAKE = big ? 760 : o.quick ? 200 : 300, THROW = big ? 160 : 120, MAXT = big ? 2600 : o.quick ? 750 : 1050, HOLD = big ? 900 : o.quick ? 250 : 320, FADE = big ? 650 : 200;
     let t0 = null, tick = 0, done = false, settledAt = 0, resolveP, last = 0;
     const P = new Promise(r => { resolveP = r; });
     const finish = (fast) => {

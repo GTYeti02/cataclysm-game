@@ -215,6 +215,7 @@
   css.textContent = `#gocScenery{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:.55}
 #gocScenery svg{position:absolute;left:0;bottom:0;width:100%;height:max(48vh,66.7vw);display:block;image-rendering:pixelated}
 html.scn body::before{opacity:0}
+html.scn .pvstage{background:color-mix(in srgb,var(--panel) 90%,transparent)} /* Pantheon: hint and feed sat straight on the skyline */
 :root[data-theme=dark] #gocScenery{opacity:.7}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #gocScenery{opacity:.7}}
 #gocScenery .tw{animation:scnTw 4s steps(2) infinite}

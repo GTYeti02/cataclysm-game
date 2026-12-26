@@ -49,6 +49,16 @@
   function stacks(c) { try { return gItems(c).filter(t => !COINRE.test(t)).length } catch (e) { return 0 } }
 
   /* ---------- where are we? read from the DM's own chips ---------- */
+  /* Claude Duet, 2026-12-25 (polish pass, fresh tester Runs 10-11): Dives ran out of torches and food because Autoplay never went
+     to the Lobby's merchant. Torches or rations running low (fewer than one each per hero) count as low supplies. */
+  function supplyLow(g) {
+    try {
+      const k = g.dkit || {}; if (k.dark || (k.hungry || []).length) return true;
+      const ch = (g.chars || []).filter(c => c && c.name && !isDead(c)); if (!ch.length) return false;
+      const count = re => ch.reduce((a, c) => a + String(c.inv || '').split(';').reduce((b, it) => { const m = it.match(re); return m ? b + (+((it.match(/[×x]\s*(\d+)/) || [])[1]) || +((it.match(/^\s*(\d+)\s/) || [])[1]) || 1) : b; }, 0), 0);
+      return count(/\btorch(es)?\b/i) < ch.length || count(/\bration/i) < ch.length;
+    } catch (e) { return false; }
+  }
   function view(g) {
     const o = (g.options || []).map(String);
     const has = re => o.find(x => re.test(x));
@@ -61,7 +71,8 @@
       mapLeft: !!has(/^search the hidden map$/i),
       down: (g.chars || []).some(c => c && c.hp <= 0 && !isDead(c)),   // Claude Duet, 2026-12-22 (playtest round 7)
       hurt: (g.chars || []).some(c => c && c.hp > 0 && (+c.maxhp || +c.max || 0) > c.hp),   // Claude Duet, 2026-12-22 (playtest round 7)
-      dive: g.dive && g.dive.total ? { left: +g.dive.left, total: +g.dive.total } : null,   // Claude Duet, 2026-12-23 (playtest round 9)
+      dive: g.dive && g.dive.total ? { left: +g.dive.left, total: +g.dive.total, floor: +g.dive.floor || 1 } : null,   // Claude Duet, 2026-12-23 (playtest round 9)
+      low: supplyLow(g),   // Claude Duet, 2026-12-25 (polish pass)
       hero: hero(g)
     };
   }
@@ -71,6 +82,9 @@
     const c = v.hero || {};
     const low = hpPct(c) <= run.stops.hp;
     if (c.hp <= 0) return { stop: c.name + ' is down.' };
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester): after "Campaign Complete!" Autoplay pressed "Celebrate your victory"
+       three times before it noticed it was looping. The end of a campaign is the end of the run. */
+    if ((v.options || []).some(x => /^celebrate your victory$/i.test(x))) return { stop: 'The campaign is complete.' };
     if (v.inCombat) {
       if (run.mode === 'auto') {
         if (low && v.options.some(x => /^fall back$/i.test(x))) return { pause: c.name + ' is badly hurt in a fight. Press on or fall back?' };
@@ -114,6 +128,7 @@
   const BIG = [
     [/^face the (floor )?boss\b|\bboss\b/i, 'You can take on a boss here.'], // Claude Duet, 2026-12-22: it was "A boss fight is next." while hunting was still on offer
     [/\b(spare|kill|execute|finish (?:him|her|them|it) off|betray|steal|rob|pickpocket|threaten|torture|intimidate|bribe|lie to|blackmail|sacrifice|desecrate|burn the|murder)\b/i, 'A choice that can shift your alignment.'],
+    [/^roll it$|^think better of it$/i, 'A story choice.'],   // Claude Duet, 2026-12-25 (polish pass, fresh tester 4): Autoplay sent a stale "Roll it" from a theft check left on screen, and the fight vanished
     [/\b(side with|join (?:the|them)|swear|pledge|accept the|refuse the|decline|hear them out|make a deal|bargain|take the job|turn (?:them|it) in|let (?:them|it) go)\b/i, 'A story choice.'],
     [/\b(buy|sell|pay|spend|offer (?:the|a|your)|drink the|use the|break the seal|read the scroll)\b/i, 'Spending or using something of yours.'],
     [/^head out\b|^take the stair|^descend|^enter the\b|^open the\b/i, 'Heading somewhere new.']
@@ -142,14 +157,22 @@
       const rest = o.find(x => /^(rest|bind wounds|rest and recover|rest for the night)/i.test(x));
       if (rest) return { act: rest };
     }
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester 3): Autoplay walked into the Goblin Chief at 8 of 11 hit points with
+       "Bind wounds" on offer. With a boss ahead and the hero under three quarters of their hit points, bind wounds or rest first
+       (once in each place). */
+    if (o.some(x => /^face the (floor )?boss\b/i.test(x)) && hpPct(v.hero) < 75) {
+      const mend = o.find(x => /^(bind wounds|rest and recover|rest and bind wounds|short rest|rest\b)/i.test(x));
+      const at = nn(v.scene || '');
+      if (mend && run.mendAt !== at) { run.mendAt = at; return { act: mend }; }
+    }
     const flagged = [];
-    for (const x of o) for (const [re, why] of BIG) if (re.test(x)) { flagged.push([x, why]); break; }
+    for (const x of o) for (const [re, why] of BIG) if (re.test(x) && !(/boss/.test(why) && /^visit /i.test(x))) { flagged.push([x, why]); break; }   // Claude Duet, 2026-12-25 (polish pass, fresh tester): "Visit Bay Boss Petra Lund" paused Autoplay as a boss fight
     const isFlagged = x => flagged.some(f => f[0] === x);
     const keyOn = why => (/boss/.test(why) && run.flags.boss) || (/alignment/.test(why) && run.flags.moral) || (/story/.test(why) && run.flags.story) || (/Spending/.test(why) && run.flags.spend) || (/somewhere new/.test(why) && run.flags.travel);
     const must = flagged.filter(f => keyOn(f[1]) && !(run.passed || []).includes(f[0]));
     const safe = o.find(x => !isFlagged(x) && SAFE.some(re => re.test(x)) && !(/^(bind wounds$|rest\b)/i.test(x) && v.hurt === false));   // Claude Duet, 2026-12-22 (playtest round 7): in town it rested and checked the board in turn forever instead of asking about the job
     // a fork where every way forward is a flagged choice is the player's
-    if (must.length && (!safe || must.length === o.length || /\b(boss|alignment)\b/.test(must[0][1]))) return { pause: must[0][1], opts: must.map(f => f[0]) };
+    if (must.length && (!safe || must.length === o.length || /\b(boss|alignment)\b/.test(must[0][1]))) return { pause: v.low && /Spending/.test(must[0][1]) && must.some(f => /\b(torch|ration|food|rice|bread)/i.test(f[0])) ? 'Torches or food are running low. Buy some here, or pick something else.' : must[0][1], opts: must.map(f => f[0]) };   // Claude Duet, 2026-12-25 (polish pass)
     /* Claude Duet, 2026-12-22 (playtest round 7): after a job was finished, Autoplay swapped "Bind wounds" (with nobody hurt) and
        "Press on" forever and never took "Return to <town>". Binding wounds is only worth it when someone is hurt, and with
        nothing left ahead (no Press on, hunt, boss or hidden map) it heads back to town. */
@@ -163,6 +186,8 @@
        presses on until one watch is left. A stairwell open with more than half the watches left means the boss is already down. */
     const stairsNow = x => !/^take the stairwell/i.test(x) || !v.dive || v.dive.left <= 1 || v.dive.left > v.dive.total / 2 || !o.some(y => /^press on\b/i.test(y));
     const goOn = !run.flags.travel && o.find(x => /^(head out\b|take the stairwell)/i.test(x) && stairsNow(x) && !(run.passed || []).includes(x)); // Claude Duet, 2026-12-23 (playtest round 8): in the Dive it pressed on past an open stairwell until the floor timer ran out and the torches burned down; it takes the stairs once they open
+    const shop = v.dive && v.low && !v.inCombat && o.find(x => /^visit (?!the healer)/i.test(x) && !/healer|wardrobe/i.test(x));
+    if (shop && run.shopFloor !== v.dive.floor) { run.shopFloor = v.dive.floor; return { act: shop }; }   // Claude Duet, 2026-12-25 (polish pass): restock at the Lobby's merchant once a floor
     if (goOn && !must.length) return { act: goOn };
     if (safe) return { act: safe };
     const free = o.find(x => !isFlagged(x));
@@ -191,7 +216,7 @@
       stops: { hp: Math.max(5, Math.min(90, +cfg.hp || 30)), bag: Math.max(5, +cfg.bag || 40), rare: cfg.rare !== false },
       flags: Object.assign({ boss: true, moral: true, story: true, spend: true, travel: false, risky: true }, cfg.flags || {}),
       area: null, townName: '', on: true, paused: null, n: 0, turns: 0, wins: 0, xp: 0, loot: [], crafted: 0, failed: 0,
-      start: Date.now(), startXp: c ? +c.xp || 0 : 0, startCp: c ? purseCp(c.inv) : 0, startLv: c ? c.level : 1, why: '', inFight: null
+      start: Date.now(), startXp: c ? +c.xp || 0 : 0, startCp: c ? purseCp(c.inv) : 0, startLv: c ? c.level : 1, heroName: c ? c.name : '', why: '', inFight: null
     };
   }
   // Claude Duet, 2026-12-13: is the party in the safe settlement? Town-only chips, or the scene is the town's name.
@@ -308,6 +333,19 @@
   }
 
   async function dmTurn() { S.chain = 0; await aiDM(); }
+  async function autoPicks(sub) {
+    if (sub === 1) { const b = document.querySelector('#modal [data-subpick]'); if (b) b.click(); return; }
+    for (let i = 0; i < 40; i++) {
+      const done = document.querySelector('#modal #lvDone');
+      if (!done) return;
+      if (!done.disabled) { done.click(); return; }
+      const btns = [...document.querySelectorAll('#modal [data-lvch]')], seen = new Set(), pick = [];
+      for (const b of btns) { const id = b.getAttribute('data-lvch'); if (seen.has(id)) continue; const grp = btns.filter(x => x.getAttribute('data-lvch') === id); if (!grp.some(x => x.getAttribute('aria-pressed') === 'true')) pick.push(grp[0]); seen.add(id); }
+      const next = pick[0] || btns.find(x => x.getAttribute('aria-pressed') !== 'true');
+      if (!next) return;
+      next.click(); await wait(120);
+    }
+  }
   async function act(text) {
     const g = g0(), c = hero(g);
     R.turns++;
@@ -397,7 +435,7 @@
     /* Claude Duet, 2026-12-14 (merged-main playtest): Auto started "Grind experience" for a hero who had died, then stopped at
        once with "is down". It now refuses up front, and a dead hero is called dead, not down. */
     { const h0 = hero(g); if (h0 && h0.hp <= 0) { S.koBox = h0.name; S.koSkip = ''; note(h0.name + (isDead(h0) ? ' has died.' : ' is knocked out.') + ' Take over a companion or start a new hero first.'); render(); return; } }   // Claude Duet, 2026-12-16: the choice box opens
-    R = newRun(cfg); LAST = null;
+    R = newRun(cfg); LAST = null; R.gid = (g || {}).id || '';
     if (DM_MODES[R.mode] && !started()) { R = null; note('Start the adventure first, then turn on Auto.'); return; }
     /* Claude Duet, 2026-12-13 (merged-main playtest): Auto opened mid-fight posted "Auto: Attune" and then stopped with
        "Not in the middle of a fight."; and below Floor 1 of a Dive the farming modes walked to a Floor 1 map area that isn't there. */
@@ -430,7 +468,9 @@
   async function stop(why, quiet) {
     const run = R; if (!run) return;
     run.on = false; R = null;
-    const c = hero(g0());
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester 3): after the player took over a companion, the summary set the companion's
+       purse against the first hero's ("+263 gp" for a stretch that found 40). Count against the hero the run started with. */
+    const g1 = g0(), c = (g1 && (g1.chars || []).find(x => x && x.name === run.heroName)) || hero(g1);
     const gotXp = c ? (+c.xp || 0) - run.startXp : run.xp;
     const gotCp = c ? purseCp(c.inv) - run.startCp : 0;
     const loot = group(run.loot.filter(x => !COINRE.test(x)));
@@ -443,7 +483,7 @@
       c && c.level > run.startLv ? 'level ' + run.startLv + ' → ' + c.level : '',
       run.count ? run.n + ' of ' + run.count + ' done' : '', mins + ' min'
     ].filter(Boolean);
-    LAST = { why, line: parts.join(' · '), loot, hp: c ? c.hp + '/' + c.maxhp : '' };
+    LAST = { why, line: parts.join(' · '), loot, hp: c ? c.hp + '/' + c.maxhp : '', gid: run.gid || (g0() || {}).id || '' };
     if (!quiet) { try { await post('sys', '🤖 Auto stopped', why + '\n' + LAST.line + (loot.length ? '\nLoot: ' + loot.join(', ') : '')) } catch (e) {} }
     render();
   }
@@ -585,9 +625,13 @@
     addCss();
     if (R && R.on) {
       if (R.paused) return `<div class="aubar pause"><b>⏸️ Autoplay is waiting for you</b><div class="sub">${E(R.paused.why)} ${R.paused.sub === 2 ? 'Make the picks in the box on screen (or press Later), and A' : R.paused.sub ? 'Choose the path in the box on screen, and A' : 'Pick what ' + E(hero(g).name) + ' does below, and A'}utoplay carries on after.</div><div class="row"><button class="chip" id="auGo">▶️ Let Autoplay choose</button><button class="chip" id="auStop">✋ Take control</button></div></div>`;
-      const sub = R.mode === 'auto' ? 'Playing on its own. It stops for big decisions.' : (R.count ? R.n + ' of ' + R.count + ' · ' : '') + (R.wins ? R.wins + (R.wins === 1 ? ' fight won · ' : ' fights won · ') : '') + (R.crafted ? R.crafted + ' made · ' : '') + R.turns + ' turns';
+      /* Claude Duet, 2026-12-25 (new-player polish, fresh tester): with Autoplay on, a Your move card with a Roll button still showed, and the tester didn't know whether to tap or wait */
+      const sub = R.mode === 'auto' ? 'Playing on its own, dice rolls too, so there is no need to tap Roll. It stops for big decisions.' : (R.count ? R.n + ' of ' + R.count + ' · ' : '') + (R.wins ? R.wins + (R.wins === 1 ? ' fight won · ' : ' fights won · ') : '') + (R.crafted ? R.crafted + ' made · ' : '') + R.turns + ' turns';
       return `<div class="aubar"><b>🤖 ${E(R.mode === 'auto' ? 'Autoplay' : label(R))}</b><div class="sub">${E(sub)}</div><div class="row"><button class="chip" id="auStop">✋ Take control</button></div></div>`;
     }
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester): "Auto stopped: The game closed" from the last run showed at the start of a new run.
+       The card belongs to the game it stopped in. */
+    if (LAST && LAST.gid && ((g0() || {}).id || '') !== LAST.gid) LAST = null;
     if (LAST) return `<div class="aubar"><b>🤖 Auto stopped: ${E(LAST.why)}</b><div class="sub">${E(LAST.line)}</div>${LAST.loot.length ? `<div class="sub">Loot: ${E(LAST.loot.join(', '))}</div>` : ''}<div class="row"><button class="chip" id="auDone">OK</button></div></div>`;
     return '';
   }
@@ -633,7 +677,13 @@ ${DM_MODES[cfg.mode] || cfg.mode === 'craft' ? `<label><input type="number" id="
     if (t.id === 'auPlay') { play(); return; }
     if (t.id === 'auDone') { LAST = null; render(); return; }
     if (t.id === 'auStop') { if (R) stop('You took control.'); return; }
-    if (t.id === 'auGo') { if (R && R.paused) { const o = R.paused.opts[0]; R.paused = null; render(); if (o) act(o).catch(() => {}); } return; }
+    if (t.id === 'auGo') {
+      /* Claude Duet, 2026-12-24 (polish pass, Grok's audit): "Let Autoplay choose" at a level-up or subclass pause did nothing (those
+         pauses have no chips), so Autoplay stayed stuck behind the box. It now makes the picks: the first path offered, or the first
+         open option in each level-up choice, then Done. */
+      if (R && R.paused && R.paused.sub) { const sub = R.paused.sub; R.paused = null; render(); autoPicks(sub).catch(() => {}); return; }
+      if (R && R.paused) { const o = R.paused.opts[0]; R.paused = null; render(); if (o) act(o).catch(() => {}); } return;
+    }
     if (!R || !R.on) return;
     if (R.paused && R.mode === 'auto') {
       /* Claude Duet, 2026-12-22 (playtest): Autoplay paused for "Face the boss" after every fight in an area with a boss, even after the

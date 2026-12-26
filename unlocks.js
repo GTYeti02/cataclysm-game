@@ -70,7 +70,12 @@
       const P = await pool(g, t), r = rng(g.id || g.title || 'run'), used = {};
       const who = t >= 2 ? heroes : heroes.filter(c => c.hero).slice(0, 1).concat(heroes.some(c => c.hero) ? [] : heroes.slice(0, 1));
       for (const c of who) {
-        const left = P.filter(x => !used[x.name] && !(W.gocBench.knows && W.gocBench.knows(c, x)));
+        /* Claude Duet, 2026-12-25 (polish, fresh tester): a level 1 hero got a Rare blueprint needing 10 Greater beast cores.
+           A starting blueprint now fits the hero's crafting grid, and Rare ones wait until the hero is level 5. */
+        const all = P.filter(x => !used[x.name] && !(W.gocBench.knows && W.gocBench.knows(c, x)));
+        let gn = 9; try { gn = W.gocBench.gridOf(W.gocBench.skill(c).lv).n; } catch (e) {}
+        const near = all.filter(x => (+x.units || 0) <= gn && ((+c.level || 1) >= 5 || !(/\brare\b/i.test(String(x.cat || '')) && !/very|uncommon/i.test(String(x.cat || '')))));
+        const left = near.length ? near : all.filter(x => (+x.units || 0) <= gn);
         if (!left.length) break;
         const pick = left[Math.floor(r() * left.length)]; used[pick.name] = 1;
         try { const k = W.gocBench.skill(c); if (!k.known.includes(pick.name)) k.known.push(pick.name); } catch (e) { continue; }
