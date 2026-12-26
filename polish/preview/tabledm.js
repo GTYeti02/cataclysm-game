@@ -595,9 +595,12 @@ function words(s, n) {
     if (n <= 14) return 3;
     return 4;
   }
+  const NORMAL_TILT = 1.2;
   function encounterBudget(level, count, solo, tilt) {
     const lv = Math.max(1, Math.min(20, level | 0));
-    const per = MED_XP[lv] || 50;
+    /* Claude Duet, 2026-12-26 (80% tuning, for Jonathan and Grok): Normal fights are a fifth over the 5e medium budget, so two heroes of
+       one class with no items win about 80% of three fights in a row; the rest is for companions and items. */
+    const per = (MED_XP[lv] || 50) * NORMAL_TILT;
     const base = (solo || count <= 1) ? per : per * Math.max(1, count);
     /* Claude Duet, 2026-12-21 (settings): the player's difficulty (Story 0.6, Normal 1, Hard 1.3, Deadly 1.6) from app/settings.js. */
     const dm = (typeof window !== 'undefined' && window.gocSettings && +window.gocSettings.dmul()) || 1;
@@ -608,7 +611,7 @@ function words(s, n) {
     const left = watchesLeft == null || watchesLeft === '' ? 99 : +watchesLeft;
     let t = 1 + Math.min(0.2, (f - 1) * 0.025);
     if (left <= 2) t *= 1.25;
-    return t;
+    return t / NORMAL_TILT; // Claude Duet, 2026-12-26: the Dive keeps its own budget (the fresh tester found it far from easy)
   }
   function onHit(m) { return numDice(m && m.dmg) * Math.max(1, (m && m.attacks) || 1); }
   function soloCeiling(level) {
@@ -710,7 +713,7 @@ function words(s, n) {
        5th level its Directorate Agent pairs deal about 36. Packs over half again the cap are now dropped; when that leaves
        none, the three best-fitting packs under the cap stand in (a lone Glitchfiend). Any level from 4th, any list length. */
     if (!alone && (level | 0) >= 4 && band.length) {
-      const dcap = (count || 1) * ((level | 0) + 6);
+      const dcap = (count || 1) * ((level | 0) + ((level | 0) <= 7 ? 6 : 8)); // Claude Duet, 2026-12-26 (80% tuning): level + 8 from 8th, so only the far-out packs go
       const ok = band.filter(c => onHit(c.m) * c.n <= dcap * 1.5);
       if (ok.length) band = ok;
       else { const fc = cands.filter(c => onHit(c.m) * c.n <= dcap); if (fc.length) band = fc.slice(0, 3); }
@@ -3182,6 +3185,7 @@ function words(s, n) {
       if (isK(c, /cultivator/i)) ac = Math.max(ac, 10 + mod(s.dex) + mod(s.con)); // Qi Body
       if (fx && fx[c.name + ':sapling']) ac = Math.max(ac, 16);
       if (fx && fx[c.name + ':hdemon']) ac += 2; // Claude Duet, 2026-12-25: Blood Moon Heavenly Demon Form // Claude Duet, 2026-12-25: Elder Tree Sapling Form
+      if (fx && fx[c.name + ':rage']) ac -= 2; // Claude Duet, 2026-12-26 (80% tuning, house rule for Jonathan): a raging Barbarian drops their guard
       if (isK(c, /gorger/i) && /hoarder/i.test(c.sub || '') && lv >= 6) ac += lv >= 14 ? 2 : 1; // Claude Duet, 2026-12-25: Gilded Hide
       if (isK(c, /^player$/i) && /gacha/i.test(c.sub || '') && hu[c.name + ':pull'] >= 5 && hu[c.name + ':pull'] <= 8) ac += 1; // Claude Duet, 2026-12-25: Daily Pull +1 AC
       if (isK(c, /wizard|sorcerer/i) && hu[c.name + ':armor']) ac = Math.max(ac, 13 + mod(s.dex)); // Mage Armor
@@ -4617,7 +4621,7 @@ function words(s, n) {
         if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd, reach: t => window.gocRows && foe.rows ? gocRows.heroReach(foe, c, living(), !!(t && t.spell), cantripOf(c)) : living() /* Claude Duet, 2026-12-21 (rows) */ }); if (!living().length) break; }
         if (isK(c, /barbarian/i) && !fx[n + ':rage'] && useCount(c, 'rage') < rageMax(c)) {
           fx[n + ':rage'] = true; useOne(c, 'rage');
-          lines.push(n + ' flies into a Rage: weapon blows do half damage to them this fight.');
+          lines.push(n + ' flies into a Rage: weapon blows do half damage to them this fight, but they drop their guard (-2 AC).');
         }
         if (isK(c, /sinful/i) && lv >= 2 && !fx[n + ':indulge'] && useCount(c, 'indulge') < indulgeMax(c)) {
           fx[n + ':indulge'] = true; useOne(c, 'indulge');
@@ -4640,8 +4644,9 @@ function words(s, n) {
         }
         /* Claude Duet, 2026-12-23 (class balance, for Grok): Second Wind is a bonus action too. A Fighter at half hit points or
            less uses it (1d10 + level, once a fight, the same use Help the wounded spends) and still attacks. */
-        if (isK(c, /fighter/i) && c.hp > 0 && c.max && c.hp <= c.max / 2 && !(foe.wind || {})[n]) {
-          (foe.wind || (foe.wind = {}))[n] = true;
+        /* Claude Duet, 2026-12-26 (80% tuning, for Grok): once a rest, as the book has it (it was once a fight). */
+        if (isK(c, /fighter/i) && c.hp > 0 && c.max && c.hp <= c.max / 2 && !(foe.wind || {})[n] && useCount(c, 'wind') < 1) {
+          (foe.wind || (foe.wind = {}))[n] = true; useOne(c, 'wind');
           const sw = await dice(tools, '1d10+' + lv, n + ' Second Wind');
           const now = Math.min(c.max, c.hp + Math.max(1, sw.total));
           changes.push({ who: n, hp: now - c.hp });
@@ -4817,6 +4822,8 @@ function words(s, n) {
           }
           fx[n + ':packHp'] = hu[n + ':packHp'];
           const beasts = fx[n + ':packHp'].filter(h => h > 0).length;
+          /* Claude Duet, 2026-12-26 (80% tuning, for Jonathan): commanding the pack costs the Ranger one of their own attacks. */
+          if (beasts) { const ix = attackRolls.map(r => r.who).lastIndexOf(n); if (ix >= 0) attackRolls.splice(ix, 1); }
           for (let i = 0; i < beasts && living().length; i++) {
             const m = living().sort((a, b) => a.hp - b.hp)[0];
             const a1 = await dice(tools, '1d20' + sg(atkB), n + ' companion ' + (i + 1) + ' bite'), a2 = await dice(tools, '1d20' + sg(atkB), n + ' companion ' + (i + 1) + ' bite (Pack Tactics)');
@@ -4868,6 +4875,8 @@ function words(s, n) {
             lines.push(n + ' spends 1 Mana and raises a fallen foe as a Legion ' + (elite ? 'Elite' : 'Soldier') + '.');
           }
           const hitL = [];
+          /* Claude Duet, 2026-12-26 (80% tuning, for Jonathan): commanding the legion costs the Player one of their own attacks. */
+          if (lg.some(y => y.hp > 0) && !rnd[n + ':raise']) { const ix = attackRolls.map(r => r.who).lastIndexOf(n); if (ix >= 0) attackRolls.splice(ix, 1); }
           for (const x of lg.filter(y => y.hp > 0)) for (let k = 0; k < (x.elite ? 2 : 1) && living().length; k++) {
             const m = living().sort((a, b) => a.hp - b.hp)[0];
             const la = await dice(tools, '1d20' + sg(prof(lv) + mod(s.int)), n + ' legion attack');

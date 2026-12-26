@@ -1,6 +1,10 @@
 {
   "notes": [
     {
+      "id": "2026-12-26-np-03",
+      "text": "Getting-started checkpoints, smoother: out of town, the crafting checkpoint picks the party member who has tools, so Combine isn't greyed out. The \"All four checkpoints done\" line now stays in the story, and checkpoint titles wrap on a phone instead of being cut off. A job from the quest board starts with \"Set out on the job\", which reads right wherever you sign up."
+    },
+    {
       "id": "2026-12-25-np-02",
       "text": "Clearer first hour: while Autoplay plays, its bar says it rolls the dice too, so there's no need to tap Roll. The adventure's danger pie now reads \"Trouble\", since it fills on setbacks, not wins. On your hero's page, the hero's own milestones are called \"This hero's deeds\", so they aren't mixed up with your profile's achievements."
     },
@@ -935,6 +939,10 @@
     {
       "id": "2026-12-26-pol-13",
       "text": "Retribution paladins can Denounce the Wicked, and Firewall paladins' Kill Code stuns constructs they smite. Sleep now really skips undead and constructs, as the spell says."
+    },
+    {
+      "id": "2026-12-26-tune-80",
+      "text": "Fights on Normal are a little tougher (the Dungeon Dive is unchanged). A raging Barbarian drops their guard (-2 AC), a Fighter's Second Wind comes back on a rest instead of every fight, and commanding a Way of the Pack pack or a Legion costs one of your own attacks."
     }
   ]
 }
