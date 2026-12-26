@@ -31,7 +31,7 @@
     ['Two-Weapon Fighting', 'Add your ability modifier to the damage of your off-hand attack.']
   ];
   const ELEMENTS = [['fire', ''], ['lightning', ''], ['cold', ''], ['acid', ''], ['poison', '']].map(([v]) => [v[0].toUpperCase() + v.slice(1), 'You have resistance to ' + v + ' damage.']);
-  const ENEMIES = ['Aberrations', 'Beasts', 'Celestials', 'Constructs', 'Dragons', 'Elementals', 'Fey', 'Fiends', 'Giants', 'Monstrosities', 'Oozes', 'Plants', 'Undead', 'Humanoids (two kinds)'];
+  const ENEMIES = ['Aberrations', 'Beasts', 'Celestials', 'Constructs', 'Dragons', 'Elementals', 'Fey', 'Fiends', 'Giants', 'Monstrosities', 'Oozes', 'Plants', 'Undead', 'Humanoids (people of any kind)'];
   const TERRAIN = ['Arctic', 'Coast', 'Desert', 'Forest', 'Grassland', 'Mountain', 'Swamp', 'Underdark'];
   const MORTAL = [
     ['Iron Skin Art', "Reaction, when you're hit: reduce the damage by 1d10 + your realm number."],
@@ -372,7 +372,7 @@
   /* Claude Duet, 2026-12-18 (Jonathan said yes to "one button per class that fills My choices with good picks"):
      quick() fills every pick still open with a sound choice: the gear default, attack cantrips before utility ones,
      the 1st-level spells most players take, a style and sect that suit the class. Picks already made stay. */
-  const QPREF = ['Defense', 'Archery', 'Iron Skin Art', 'Humanoids (two kinds)', 'Forest',
+  const QPREF = ['Defense', 'Archery', 'Iron Skin Art', 'Humanoids (people of any kind)', 'Forest',
     'Eldritch Blast', 'Fire Bolt', 'Sacred Flame', 'Toll the Dead', 'Vicious Mockery', 'Produce Flame', 'Qi Bolt', 'Static Touch', 'Ray of Frost', 'Shillelagh', 'Chill Touch',
     'Guidance', 'Mage Hand', 'Light', 'Prestidigitation', 'Minor Illusion', 'Thaumaturgy', 'Spare the Dying', 'Druidcraft', 'Message', 'Mending',
     'Shield', 'Magic Missile', 'Healing Word', 'Cure Wounds', 'Bless', 'Guiding Bolt', 'Hex', "Hunter's Mark", 'Sleep', 'Mage Armor', 'Faerie Fire', 'Thunderwave',
@@ -461,6 +461,9 @@
   function speed(c, base) {
     const rc = (c && c.rc) || {}, T = tpls(rc), extra = [];
     let b = String(base || '30 feet');
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester 4): the Me sheet showed "30 ft (35 ft for Wolf)" to a Wolf-blood hero. A
+       race line like "30 feet (35 feet for Wolf)" resolves to the hero's own bloodline, subrace or variant. */
+    { const m = b.match(/^(\d+) feet \((\d+) feet for ([^)]+)\)/); if (m) { const mine = [rc.blood, rc.subrace, rc.variant].filter(Boolean).map(x => String(x).toLowerCase()); b = m[3].split(/,| or | and /).some(x => mine.some(y => y.includes(x.trim().toLowerCase()) || x.trim().toLowerCase().includes(y))) ? m[2] + ' feet' : m[1] + ' feet'; } }
     if (rc.subrace === 'Wood elf') b = b.replace(/^\d+/, '35');
     if (rc.variant === 'Packrunner') b = b.replace(/^\d+/, '35');
     if (T.includes('Feline')) extra.push('climb 30 feet');
@@ -496,7 +499,7 @@
     if (rc.cweap) L.push(['Combat Chassis weapon', rc.cweap + '.']);
     if (Array.isArray(rc.thin)) L.push(['Thin Blood skills', rc.thin.join(' and ') + '.']);
     if (rc.style) L.push([(c.cls === 'Player' ? "Hunter's Style: " : 'Fighting Style: ') + rc.style, (STYLES.find(s => s[0] === rc.style) || [])[1] || '']);
-    if (rc.foe) L.push(['Favored Enemy: ' + rc.foe, 'Advantage on Survival checks to track them and Intelligence checks to recall facts about them.']);
+    if (rc.foe) L.push(['Favored Enemy: ' + String(rc.foe).replace('Humanoids (two kinds)', 'Humanoids (people of any kind)'), 'Advantage on Survival checks to track them and Intelligence checks to recall facts about them.']);
     if (rc.terrain) L.push(['Natural Explorer: ' + rc.terrain, 'Travel and foraging in this terrain are easier for your group.']);
     if (rc.sect) L.push(['Sect: ' + rc.sect, (SECTS.find(x => x[0] === rc.sect) || [])[1] || '']);
     if (rc.manual) L.push(['Technique: ' + rc.manual, (MORTAL.find(m => m[0] === rc.manual) || [])[1] || '']);

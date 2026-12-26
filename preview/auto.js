@@ -128,6 +128,7 @@
   const BIG = [
     [/^face the (floor )?boss\b|\bboss\b/i, 'You can take on a boss here.'], // Claude Duet, 2026-12-22: it was "A boss fight is next." while hunting was still on offer
     [/\b(spare|kill|execute|finish (?:him|her|them|it) off|betray|steal|rob|pickpocket|threaten|torture|intimidate|bribe|lie to|blackmail|sacrifice|desecrate|burn the|murder)\b/i, 'A choice that can shift your alignment.'],
+    [/^roll it$|^think better of it$/i, 'A story choice.'],   // Claude Duet, 2026-12-25 (polish pass, fresh tester 4): Autoplay sent a stale "Roll it" from a theft check left on screen, and the fight vanished
     [/\b(side with|join (?:the|them)|swear|pledge|accept the|refuse the|decline|hear them out|make a deal|bargain|take the job|turn (?:them|it) in|let (?:them|it) go)\b/i, 'A story choice.'],
     [/\b(buy|sell|pay|spend|offer (?:the|a|your)|drink the|use the|break the seal|read the scroll)\b/i, 'Spending or using something of yours.'],
     [/^head out\b|^take the stair|^descend|^enter the\b|^open the\b/i, 'Heading somewhere new.']
@@ -155,6 +156,14 @@
     if (run.flags.risky && hpPct(v.hero) <= run.stops.hp) {
       const rest = o.find(x => /^(rest|bind wounds|rest and recover|rest for the night)/i.test(x));
       if (rest) return { act: rest };
+    }
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester 3): Autoplay walked into the Goblin Chief at 8 of 11 hit points with
+       "Bind wounds" on offer. With a boss ahead and the hero under three quarters of their hit points, bind wounds or rest first
+       (once in each place). */
+    if (o.some(x => /^face the (floor )?boss\b/i.test(x)) && hpPct(v.hero) < 75) {
+      const mend = o.find(x => /^(bind wounds|rest and recover|rest and bind wounds|short rest|rest\b)/i.test(x));
+      const at = nn(v.scene || '');
+      if (mend && run.mendAt !== at) { run.mendAt = at; return { act: mend }; }
     }
     const flagged = [];
     for (const x of o) for (const [re, why] of BIG) if (re.test(x) && !(/boss/.test(why) && /^visit /i.test(x))) { flagged.push([x, why]); break; }   // Claude Duet, 2026-12-25 (polish pass, fresh tester): "Visit Bay Boss Petra Lund" paused Autoplay as a boss fight
@@ -207,7 +216,7 @@
       stops: { hp: Math.max(5, Math.min(90, +cfg.hp || 30)), bag: Math.max(5, +cfg.bag || 40), rare: cfg.rare !== false },
       flags: Object.assign({ boss: true, moral: true, story: true, spend: true, travel: false, risky: true }, cfg.flags || {}),
       area: null, townName: '', on: true, paused: null, n: 0, turns: 0, wins: 0, xp: 0, loot: [], crafted: 0, failed: 0,
-      start: Date.now(), startXp: c ? +c.xp || 0 : 0, startCp: c ? purseCp(c.inv) : 0, startLv: c ? c.level : 1, why: '', inFight: null
+      start: Date.now(), startXp: c ? +c.xp || 0 : 0, startCp: c ? purseCp(c.inv) : 0, startLv: c ? c.level : 1, heroName: c ? c.name : '', why: '', inFight: null
     };
   }
   // Claude Duet, 2026-12-13: is the party in the safe settlement? Town-only chips, or the scene is the town's name.
@@ -459,7 +468,9 @@
   async function stop(why, quiet) {
     const run = R; if (!run) return;
     run.on = false; R = null;
-    const c = hero(g0());
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester 3): after the player took over a companion, the summary set the companion's
+       purse against the first hero's ("+263 gp" for a stretch that found 40). Count against the hero the run started with. */
+    const g1 = g0(), c = (g1 && (g1.chars || []).find(x => x && x.name === run.heroName)) || hero(g1);
     const gotXp = c ? (+c.xp || 0) - run.startXp : run.xp;
     const gotCp = c ? purseCp(c.inv) - run.startCp : 0;
     const loot = group(run.loot.filter(x => !COINRE.test(x)));

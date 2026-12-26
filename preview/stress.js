@@ -39,7 +39,7 @@
     if (n > 0) { try { if (W.gocLadder) n = Math.round(n * W.gocLadder.stressMul()); } catch (e) {} } // Spotlight 3 (app/ladder.js)
     const was = +c.sv || 0, out = [];
     c.sv = Math.max(0, Math.min(100, was + n));
-    if (n > 0 && was < 50 && c.sv >= 50 && c.sv < 100) out.push(`${c.name} is on edge (stress ${c.sv}/100${why ? ', ' + why : ''}).`);
+    if (n > 0 && was < 50 && c.sv >= 50 && c.sv < 100) out.push(`${c.name} is on edge: stress rose to ${c.sv} of 100${why ? ' (' + why + ')' : ''}. Rest and wins bring it down.`);   // Claude Duet, 2026-12-25 (polish pass, fresh tester 3): "(stress 54/100, went down)" read as if the stress went down
     if (n > 0 && c.sv >= 100 && was < 100 && !c.sx) { // one break until a rest in town
       if (rnd(4) === 1) { c.sx = 'steeled'; c.sv = 50; out.push(`${c.name} reaches the breaking point and comes out Steeled: +1 to checks until a rest in town.`); }
       else { c.sx = 'shaken'; c.sv = 85; out.push(`${c.name} reaches the breaking point and is Shaken: -1 to checks until a rest in town.`); }
@@ -86,7 +86,7 @@
       if (!fight && !wasFight) downSeen = new Set();
       for (const c of hs) if (isDown(c) && !downSeen.has(c.name)) {
         downSeen.add(c.name);
-        say(add(c, 20, 'went down'));
+        say(add(c, 20, 'knocked out'));
         for (const f of hs) if (f !== c && !isDown(f)) say(add(f, 6, 'saw ' + c.name + ' fall'));
       }
       for (const c of hs) if (!isDown(c)) downSeen.delete(c.name);
