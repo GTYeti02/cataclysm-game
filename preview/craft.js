@@ -411,7 +411,7 @@
      Hand-made recipes always win: a mix that matches one makes that instead. Gods' relics can go in, but what comes out is
      never more than very rare and is never a relic. Inventions sell for less than their parts, so combining is not a gold mine. */
   const ELEM = [
-    ['fire', /fire|flame|ember|burn|ash|fuel|oil|coal|magma|blaze|heat|smold|scorch|pyre|cinder|phoenix|chili|pepper/i, ['Smoldering', 'Scorching', 'Ember-Kissed', 'Blazing'], 'fire'],
+    ['fire', /fire|flame|ember|burn|ash|fuel|oil|coal|magma|blaze|heat|smold|scorch|pyre|cinder|phoenix|chili|pepper|torch|flare|candle/i, ['Smoldering', 'Scorching', 'Ember-Kissed', 'Blazing'], 'fire'],
     ['cold', /ice|frost|cold|snow|chill|frozen|glacier|winter|rime|hail/i, ['Frostbitten', 'Rimed', 'Chilling', 'Glacial'], 'cold'],
     ['lightning', /shock|lightning|storm|\barc\b|spark|battery|volt|charge|electr|copper|lithium|coil|thunderbird|tesla/i, ['Crackling', 'Sparking', 'Storm-Wired', 'Arcing'], 'lightning'],
     ['acid', /acid|corros|slime|bile|ooze|caustic|vinegar/i, ['Corroded', 'Sizzling', 'Caustic', 'Dripping'], 'acid'],
@@ -506,7 +506,9 @@
     const others = parts.filter(p => p !== base);
     const eCount = {}; for (const p of parts) for (const e of Object.keys(p.elems)) eCount[e] = (eCount[e] || 0) + p.qty;
     let elems = Object.keys(eCount).sort((a, b) => eCount[b] - eCount[a] || a.localeCompare(b));
-    if (!elems.length) elems = [pick(ELEM)[0]];
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester Run 11): Javelin + Pine torch came out "Bone-Bound" with nothing bone in it,
+       because a mix with no element got a random one. A torch is fire now, and a mix with no element at all just hums (force). */
+    if (!elems.length) elems = ['force'];
     const E1 = ELEM.find(e => e[0] === elems[0]), E2 = elems[1] ? ELEM.find(e => e[0] === elems[1]) : null;
     const worth = parts.reduce((s, p) => s + p.gp * p.qty, 0), god = parts.some(p => p.god);
     let tier = Math.min(tierOf(worth), god ? 3 : 4); if (units >= 3 && tier < 1 && worth >= 40) tier = 1;
@@ -737,7 +739,8 @@
     const left = {}; for (const x of P) left[x.key] = x.q;
     /* Claude Duet, 2026-12-25 (polish pass, fresh tester): after a craft used up most of the mix, one Beast bone stayed on the grid by
        itself. When the hero can't make the whole mix again, the grid empties instead of keeping the leftovers. */
-    if (UI.justMade) { UI.justMade = false; const need = mixOf(UI.cells); if (Object.keys(need).some(key => (left[key] || 0) < need[key])) UI.cells = UI.cells.map(() => null); }
+    /* Claude Duet, 2026-12-25 (polish pass, fresh tester Runs 10-11): leaving a mix that could be made again still read as items stuck on the grid. After a craft the grid empties; a recipe tap fills it again. */
+    if (UI.justMade) { UI.justMade = false; UI.cells = UI.cells.map(() => null); }
     UI.cells = UI.cells.map(key => key && left[key] > 0 ? (left[key]--, key) : null);
     const mix = mixOf(UI.cells), placed = UI.cells.filter(Boolean).length;
     const match = placed ? list.find(r => matches(mix, r, P)) : null;

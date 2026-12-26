@@ -49,6 +49,16 @@
   function stacks(c) { try { return gItems(c).filter(t => !COINRE.test(t)).length } catch (e) { return 0 } }
 
   /* ---------- where are we? read from the DM's own chips ---------- */
+  /* Claude Duet, 2026-12-25 (polish pass, fresh tester Runs 10-11): Dives ran out of torches and food because Autoplay never went
+     to the Lobby's merchant. Torches or rations running low (fewer than one each per hero) count as low supplies. */
+  function supplyLow(g) {
+    try {
+      const k = g.dkit || {}; if (k.dark || (k.hungry || []).length) return true;
+      const ch = (g.chars || []).filter(c => c && c.name && !isDead(c)); if (!ch.length) return false;
+      const count = re => ch.reduce((a, c) => a + String(c.inv || '').split(';').reduce((b, it) => { const m = it.match(re); return m ? b + (+((it.match(/[×x]\s*(\d+)/) || [])[1]) || +((it.match(/^\s*(\d+)\s/) || [])[1]) || 1) : b; }, 0), 0);
+      return count(/\btorch(es)?\b/i) < ch.length || count(/\bration/i) < ch.length;
+    } catch (e) { return false; }
+  }
   function view(g) {
     const o = (g.options || []).map(String);
     const has = re => o.find(x => re.test(x));
@@ -61,7 +71,8 @@
       mapLeft: !!has(/^search the hidden map$/i),
       down: (g.chars || []).some(c => c && c.hp <= 0 && !isDead(c)),   // Claude Duet, 2026-12-22 (playtest round 7)
       hurt: (g.chars || []).some(c => c && c.hp > 0 && (+c.maxhp || +c.max || 0) > c.hp),   // Claude Duet, 2026-12-22 (playtest round 7)
-      dive: g.dive && g.dive.total ? { left: +g.dive.left, total: +g.dive.total } : null,   // Claude Duet, 2026-12-23 (playtest round 9)
+      dive: g.dive && g.dive.total ? { left: +g.dive.left, total: +g.dive.total, floor: +g.dive.floor || 1 } : null,   // Claude Duet, 2026-12-23 (playtest round 9)
+      low: supplyLow(g),   // Claude Duet, 2026-12-25 (polish pass)
       hero: hero(g)
     };
   }
@@ -146,13 +157,13 @@
       if (rest) return { act: rest };
     }
     const flagged = [];
-    for (const x of o) for (const [re, why] of BIG) if (re.test(x)) { flagged.push([x, why]); break; }
+    for (const x of o) for (const [re, why] of BIG) if (re.test(x) && !(/boss/.test(why) && /^visit /i.test(x))) { flagged.push([x, why]); break; }   // Claude Duet, 2026-12-25 (polish pass, fresh tester): "Visit Bay Boss Petra Lund" paused Autoplay as a boss fight
     const isFlagged = x => flagged.some(f => f[0] === x);
     const keyOn = why => (/boss/.test(why) && run.flags.boss) || (/alignment/.test(why) && run.flags.moral) || (/story/.test(why) && run.flags.story) || (/Spending/.test(why) && run.flags.spend) || (/somewhere new/.test(why) && run.flags.travel);
     const must = flagged.filter(f => keyOn(f[1]) && !(run.passed || []).includes(f[0]));
     const safe = o.find(x => !isFlagged(x) && SAFE.some(re => re.test(x)) && !(/^(bind wounds$|rest\b)/i.test(x) && v.hurt === false));   // Claude Duet, 2026-12-22 (playtest round 7): in town it rested and checked the board in turn forever instead of asking about the job
     // a fork where every way forward is a flagged choice is the player's
-    if (must.length && (!safe || must.length === o.length || /\b(boss|alignment)\b/.test(must[0][1]))) return { pause: must[0][1], opts: must.map(f => f[0]) };
+    if (must.length && (!safe || must.length === o.length || /\b(boss|alignment)\b/.test(must[0][1]))) return { pause: v.low && /Spending/.test(must[0][1]) && must.some(f => /\b(torch|ration|food|rice|bread)/i.test(f[0])) ? 'Torches or food are running low. Buy some here, or pick something else.' : must[0][1], opts: must.map(f => f[0]) };   // Claude Duet, 2026-12-25 (polish pass)
     /* Claude Duet, 2026-12-22 (playtest round 7): after a job was finished, Autoplay swapped "Bind wounds" (with nobody hurt) and
        "Press on" forever and never took "Return to <town>". Binding wounds is only worth it when someone is hurt, and with
        nothing left ahead (no Press on, hunt, boss or hidden map) it heads back to town. */
@@ -166,6 +177,8 @@
        presses on until one watch is left. A stairwell open with more than half the watches left means the boss is already down. */
     const stairsNow = x => !/^take the stairwell/i.test(x) || !v.dive || v.dive.left <= 1 || v.dive.left > v.dive.total / 2 || !o.some(y => /^press on\b/i.test(y));
     const goOn = !run.flags.travel && o.find(x => /^(head out\b|take the stairwell)/i.test(x) && stairsNow(x) && !(run.passed || []).includes(x)); // Claude Duet, 2026-12-23 (playtest round 8): in the Dive it pressed on past an open stairwell until the floor timer ran out and the torches burned down; it takes the stairs once they open
+    const shop = v.dive && v.low && !v.inCombat && o.find(x => /^visit (?!the healer)/i.test(x) && !/healer|wardrobe/i.test(x));
+    if (shop && run.shopFloor !== v.dive.floor) { run.shopFloor = v.dive.floor; return { act: shop }; }   // Claude Duet, 2026-12-25 (polish pass): restock at the Lobby's merchant once a floor
     if (goOn && !must.length) return { act: goOn };
     if (safe) return { act: safe };
     const free = o.find(x => !isFlagged(x));

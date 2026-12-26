@@ -112,6 +112,7 @@
         k.floor = floor; changed = true;
         const hungry = [];
         for (const c of g.chars || []) {
+          if ((c.conds || []).some(k => /^dead$/i.test(k))) continue;   // Claude Duet, 2026-12-25 (polish pass, fresh tester Run 11): the dead don't eat or go hungry
           if (takeOne(c, FOOD, NOTFOOD) || takeFrom(g, FOOD, NOTFOOD, c)) continue;
           hungry.push(c.name);
         }
@@ -123,7 +124,7 @@
           lines.push(`🍖 Nothing to eat for ${hungry.join(' and ')}: Hungry, -1 on checks until they eat.`);
           try { if (W.gocStress) for (const c of g.chars) if (hungry.includes(c.name)) for (const l of W.gocStress.add(c, 8, 'hunger')) lines.push(l); } catch (e) {}
         } else {
-          const r = count(g, FOOD, NOTFOOD), per = (g.chars || []).length || 1;
+          const r = count(g, FOOD, NOTFOOD), per = (g.chars || []).filter(c => !(c.conds || []).some(k => /^dead$/i.test(k))).length || 1;
           if (r < per * 2) lines.push(`🍖 Everyone eats. Food left: ${r} day${r === 1 ? '' : 's'} of rations for ${per}.`);
         }
       }
