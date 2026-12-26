@@ -1,6 +1,10 @@
 {
  "notes": [
   {
+   "id": "2026-12-25-art-14",
+   "text": "Monster pictures: a Scrap Pigeon Flock is now a flock of little birds instead of grey specks, and a Rad-Roach Swarm shows separate roaches with legs and feelers instead of green blobs."
+  },
+  {
    "id": "2026-12-25-pc-03",
    "text": "Crafting: a recipe search jumps to the tab that has the match, so it never looks empty while the answer sits under Ready. Achievements now say World or Pantheon where they used to say God mode, to match the home menu. Starting blueprints from your unlocks now fit your hero's crafting grid, and Rare ones wait until the hero reaches level 5."
   },
