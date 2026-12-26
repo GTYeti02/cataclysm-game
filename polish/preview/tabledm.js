@@ -676,8 +676,11 @@ function words(s, n) {
        have no Extra Attack yet, and full casters only just gain 2nd-level spells, so nearly every class lost at 3rd level.
        The XP stays medium (5e 2014 encounter building); among the pairs that fit, keep those whose damage a round is no more
        than about 7 per hero, so a 3rd-level fight hits about as hard as the fights just below and above it. */
+    /* Claude Duet, 2026-12-26 (80% tuning, for Grok): these early caps were set for a pair; a full party (the hero and two or more
+       companions, who share the blows) gets 2 more a hero, so its early fights stop being one-round walkovers (fresh tester 2). */
+    const party3 = (count | 0) >= 3 ? 2 : 0;
     if (!alone && (level | 0) === 3) {
-      const dcap = Math.max(7, Math.round((count || 1) * 7));
+      const dcap = Math.max(7, Math.round((count || 1) * (7 + party3)));
       const fair = cands.filter(c => onHit(c.m) * c.n <= dcap);
       if (fair.length) cands = fair;
     }
@@ -688,11 +691,11 @@ function words(s, n) {
        above the first fight's cap, so later fights stay a real threat). The XP budget is
        unchanged, so the fight stays a 5e 2014 medium encounter by XP; only the hardest-hitting packs are passed over. */
     if (!alone && (level | 0) <= 2) {
-      const dcap = Math.max(7, Math.round((count || 1) * ((level | 0) <= 1 ? 5 : 7)));
+      const dcap = Math.max(7, Math.round((count || 1) * (((level | 0) <= 1 ? 5 : 7) + party3)));
       let fair = cands.filter(c => onHit(c.m) * c.n <= dcap);
       /* Grok (Builder), 2026-12-20 (level 1 caster survival): as in Claude Duet's first-fight cap, one foe's blows land on one
          hero. At 1st level, later group fights also skip a foe that deals more than about 6 a round by itself. */
-      if ((level | 0) <= 1) { const one = fair.filter(c => onHit(c.m) <= 6); if (one.length) fair = one; }
+      if ((level | 0) <= 1) { const one = fair.filter(c => onHit(c.m) <= 6 + party3); if (one.length) fair = one; }
       if (fair.length) cands = fair;
     }
     cands.sort((a, b) => a.score - b.score);
