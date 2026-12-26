@@ -601,7 +601,8 @@
     addCss();
     if (R && R.on) {
       if (R.paused) return `<div class="aubar pause"><b>⏸️ Autoplay is waiting for you</b><div class="sub">${E(R.paused.why)} ${R.paused.sub === 2 ? 'Make the picks in the box on screen (or press Later), and A' : R.paused.sub ? 'Choose the path in the box on screen, and A' : 'Pick what ' + E(hero(g).name) + ' does below, and A'}utoplay carries on after.</div><div class="row"><button class="chip" id="auGo">▶️ Let Autoplay choose</button><button class="chip" id="auStop">✋ Take control</button></div></div>`;
-      const sub = R.mode === 'auto' ? 'Playing on its own. It stops for big decisions.' : (R.count ? R.n + ' of ' + R.count + ' · ' : '') + (R.wins ? R.wins + (R.wins === 1 ? ' fight won · ' : ' fights won · ') : '') + (R.crafted ? R.crafted + ' made · ' : '') + R.turns + ' turns';
+      /* Claude Duet, 2026-12-25 (new-player polish, fresh tester): with Autoplay on, a Your move card with a Roll button still showed, and the tester didn't know whether to tap or wait */
+      const sub = R.mode === 'auto' ? 'Playing on its own, dice rolls too, so there is no need to tap Roll. It stops for big decisions.' : (R.count ? R.n + ' of ' + R.count + ' · ' : '') + (R.wins ? R.wins + (R.wins === 1 ? ' fight won · ' : ' fights won · ') : '') + (R.crafted ? R.crafted + ' made · ' : '') + R.turns + ' turns';
       return `<div class="aubar"><b>🤖 ${E(R.mode === 'auto' ? 'Autoplay' : label(R))}</b><div class="sub">${E(sub)}</div><div class="row"><button class="chip" id="auStop">✋ Take control</button></div></div>`;
     }
     /* Claude Duet, 2026-12-25 (polish pass, fresh tester): "Auto stopped: The game closed" from the last run showed at the start of a new run.

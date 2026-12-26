@@ -1,6 +1,10 @@
 {
  "notes": [
   {
+   "id": "2026-12-25-np-02",
+   "text": "Clearer first hour: while Autoplay plays, its bar says it rolls the dice too, so there's no need to tap Roll. The adventure's danger pie now reads \"Trouble\", since it fills on setbacks, not wins. On your hero's page, the hero's own milestones are called \"This hero's deeds\", so they aren't mixed up with your profile's achievements."
+  },
+  {
    "id": "2026-12-25-art-14",
    "text": "Monster pictures: a Scrap Pigeon Flock is now a flock of little birds instead of grey specks, and a Rad-Roach Swarm shows separate roaches with legs and feelers instead of green blobs."
   },
