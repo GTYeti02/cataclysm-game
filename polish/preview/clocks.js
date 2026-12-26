@@ -29,7 +29,10 @@
   function active(g) { return !!(g && g.type !== 'god' && Array.isArray(g.chars) && g.chars.length); }
   const list = g => (Array.isArray(g.clocks) ? g.clocks : (g.clocks = []));
   const day = g => (g && +g.ckDay) || 0;
-  const advName = g => String((g.startArea && g.startArea.adv) || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '').replace(/^Free play.*$/i, '').trim();
+  /* Claude Duet, 2026-12-25 (polish pass, fresh tester): in a Dungeon Dive the clock kept the first floor's name ("Floor 1: The Mall
+     at Midnight 5/6") down to Floor 9. Each floor now gets its own clock, named for the floor the party is on. */
+  const diveFloor = g => (g && g.dive && +g.dive.floor) || 0;
+  const advName = g => diveFloor(g) > 1 ? 'Floor ' + diveFloor(g) : String((g.startArea && g.startArea.adv) || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '').replace(/^Free play.*$/i, '').trim();
   const townName = g => (g.town && g.town.name) || (g.startArea && g.startArea.name) || '';
   const inTown = g => { const t = townName(g); return !!t && g.scene === t; };
 
@@ -126,7 +129,12 @@
       const lines = []; let changed = false;
       const say = l => { if (l) lines.push(l); changed = true; };
       const adv = advName(g);
-      if (adv && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
+      if (adv && diveFloor(g) > 1) { const n0 = list(g).length; g.clocks = list(g).filter(c => !(c.kind === 'danger' && c.id !== 'adv:' + slug(adv))); if (g.clocks.length !== n0) changed = true; }
+      /* Claude Duet, 2026-12-25 (polish, Grok's and the fresh tester's runs): a finished adventure kept its danger clock, which
+         filled again and "struck" after the job was done. Once the quest log shows it done, its clock goes and isn't made again. */
+      const advDone = !!adv && (Array.isArray(g.quests) ? g.quests : []).some(q => q && (q.state === 'done' || q.state === 'failed') && slug(String(q.title || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '')) === slug(adv));
+      if (advDone && get(g, 'adv:' + slug(adv))) { g.clocks = list(g).filter(c => c.id !== 'adv:' + slug(adv)); changed = true; }
+      if (adv && !advDone && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
       const dc = list(g).find(c => c.kind === 'danger' && c.fill < c.size);
       if (p.rest) {
         g.ckDay = day(g) + 1; changed = true;
@@ -181,7 +189,8 @@
     const g = G(), host = document.querySelector('.optchips');
     let el = document.getElementById('ckStrip');
     if (!host || !active(g) || !list(g).length) { if (el) el.remove(); return; }
-    const html = list(g).map(c => `<button class="ckPie${c.fill >= c.size ? ' ckFull' : ''}" data-ck="${esc(c.id)}" aria-label="${esc(c.name)}: ${c.fill} of ${c.size}">${pie(c)}<span>${esc(c.kind === 'wanted' ? c.name + ' watch' : c.name)} ${c.fill}/${c.size}</span></button>`).join('');
+    /* Claude Duet, 2026-12-25 (new-player polish, fresh tester): "Floor 1 ... 0/6 stayed at 0 after winning both fights. Not sure what fills it": the danger pie says Trouble, so it reads as setbacks, not progress */
+    const html = list(g).map(c => `<button class="ckPie${c.fill >= c.size ? ' ckFull' : ''}" data-ck="${esc(c.id)}" aria-label="${c.kind === 'danger' ? 'Trouble clock, fills on setbacks: ' : ''}${esc(c.name)}: ${c.fill} of ${c.size}">${pie(c)}<span>${c.kind === 'danger' ? 'Trouble · ' : ''}${esc(c.kind === 'wanted' ? c.name + ' watch' : c.name)} ${c.fill}/${c.size}</span></button>`).join('');
     if (!el || el.nextElementSibling !== host) { if (el) el.remove(); el = document.createElement('div'); el.id = 'ckStrip'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Clocks'); host.parentNode.insertBefore(el, host); }
     // Compare with what we last wrote: the browser rewrites SVG markup, so innerHTML never matches the source string.
     if (el._ckHtml !== html) { el._ckHtml = html; el.innerHTML = html; }

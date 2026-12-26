@@ -62,6 +62,9 @@
     return mod(st.wis) + (survival && !/survival/.test(skillsTxt(c)) ? 0 : prof(c && c.level)) + bonusOf(k.lv);
   }
   const best = (list, survival) => (list || []).filter(Boolean).slice().sort((a, b) => checkMod(b, survival) - checkMod(a, survival))[0] || null;
+  /* Claude Duet, 2026-12-25 (polish, Grok's audit): the best scavenger still makes the roll, but when that's a companion the AI plays,
+     what they cut or find goes in the pack of a hero a player controls, so a Single Player hero can craft with it. */
+  const keeper = (h, list) => (h && h.ctrl === 'ai' && (list || []).find(c => c && c.ctrl && c.ctrl !== 'ai')) || h;
 
   /* ---------- tables from the books ---------- */
   function tableRows(x, head) {
@@ -266,9 +269,10 @@
     const real = realHero(h) || h, k0 = skill(real).lv;
     const up = addXP(real, xp);
     if (real !== h) await saveHero(real);
-    const loot = Object.keys(got).sort((a, b) => got[b] - got[a]).map(nm => ({ who: h.name, item: got[nm] + ' ' + nm }));
+    const kp = keeper(h, ctx.chars);
+    const loot = Object.keys(got).sort((a, b) => got[b] - got[a]).map(nm => ({ who: kp.name, item: got[nm] + ' ' + nm }));
     const lines = [];
-    if (loot.length) lines.push('Harvest (' + h.name + ', Scavenging ' + k0 + '): ' + listTxt(got) + '.' + (miss.length ? ' Not this time: ' + Array.from(new Set(miss)).slice(0, 3).join(', ') + '.' : ''));
+    if (loot.length) lines.push('Harvest (' + h.name + ', Scavenging ' + k0 + '): ' + listTxt(got) + '.' + (kp !== h ? ' ' + h.name + ' hands it to ' + kp.name + '.' : '') + (miss.length ? ' Not this time: ' + Array.from(new Set(miss)).slice(0, 3).join(', ') + '.' : ''));
     else if (miss.length) lines.push(h.name + ' works over the remains but can\'t cut anything clean out (' + Array.from(new Set(miss)).slice(0, 3).join(', ') + ').');
     if (up) lines.push(upLine(h.name, up));
     return { loot, lines, who: h.name, xp, hits, miss };
@@ -312,10 +316,11 @@
     }
     const up = addXP(real, xp);
     if (real !== h) await saveHero(real);
-    const loot = Object.keys(got).map(nm => ({ who: h.name, item: got[nm] + ' ' + nm }));
+    const kp = keeper(h, alive);
+    const loot = Object.keys(got).map(nm => ({ who: kp.name, item: got[nm] + ' ' + nm }));
     const how = 'Wisdom (Survival) ' + rolls.join(', ') + (adv ? ', with help' : '') + '; Scavenging ' + lv0;
     const text = loot.length
-      ? h.name + ' spends an hour gathering at ' + place + ' (' + how + ') and comes back with ' + listTxt(got) + '.'
+      ? h.name + ' spends an hour gathering at ' + place + ' (' + how + ') and comes back with ' + listTxt(got) + '.' + (kp !== h ? ' ' + h.name + ' hands it to ' + kp.name + '.' : '')
       : h.name + ' spends an hour gathering at ' + place + ' (' + how + '), but finds nothing worth keeping this time.';
     return { loot, text: text + (up ? ' ' + upLine(h.name, up) : ''), who: h.name, xp, rolls };
   }

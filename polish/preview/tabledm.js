@@ -2300,8 +2300,22 @@ function words(s, n) {
     const fightOver = /\b(?:fight|battle|combat)(?:'s| is| was)? (?:is |was )?(?:over|ended|done|won)\b|\b(?:fight|battle|combat) (?:ends|ended)\b|\b(?:is|are) (?:over|done)\b.{0,20}\b(?:fight|battle|combat)\b|\bno (?:more|longer) (?:enemies|foes|fighting)\b|\b(?:enemies|foes|monsters|goblins|raiders|bandits) (?:are |have been |lie |lay )?(?:defeated|dead|slain|driven off|routed)\b/i.test(dmLast);
     const askedInit = !hero && !human && /\b(roll (?:for )?initiative|initiative\b)/i.test(dmLast);
     const wantsInit = askedInit && !rolledInit;
-    const inDmCombat = !hero && !human && (askedInit ? (rolledInit || foughtSince) && !fightOver
-      : !fightOver && (!!encLine || /\b(attack|ambush|fight|combat|battle|leap|charge|lunge|strike|closes? in|monsters?|enem(?:y|ies)|foes?|raiders?|goblins?|wolves?|beasts?|bandits?|cultists?|assassins?|undead|hostile|roll to hit|your turn|initiative)\b/i.test(combatCtx)));
+    /* Grok (Builder), 2026-12-25 (polish): a calm line that only names creatures ("deal with the beasts raiding the stores")
+       made the AI party attack before any fight, and after "the fight is over" the next line ("Search the bodies and see
+       what the beasts carried") started the attacks again, because the last three DM lines were scanned for words like
+       "beasts". Combat now follows the DM's lines in order: it starts only when a line calls for initiative or describes a
+       fight starting, and it ends when a line says the fight is over. Lines in between leave it as it was. */
+    const OVER_RE = /\b(?:fight|battle|combat)(?:'s| is| was)? (?:is |was )?(?:over|ended|done|won)\b|\b(?:fight|battle|combat) (?:ends|ended)\b|\b(?:is|are) (?:over|done)\b.{0,20}\b(?:fight|battle|combat)\b|\bno (?:more|longer) (?:enemies|foes|fighting)\b|\b(?:enemies|foes|monsters|goblins|raiders|bandits) (?:are |have been |lie |lay )?(?:defeated|dead|slain|driven off|routed)\b/i;
+    const START_RE = /\binitiative\b|\broll to hit\b|\byour turn\b|\b(?:ambush(?:es|ed)?|attacks?|attacked|charges?|charged|lunges?|lunged|strikes?|leap(?:s|t)? out|spring(?:s)? (?:out|forth)|burst(?:s)? (?:out|in|through)|surround(?:s|ed)?|closes? in|closing in|opens? fire|draws? (?:a |their |its )?(?:weapons?|blades?|swords?))\b|\b(?:fight|battle|combat) (?:begins|starts|breaks out|erupts)\b|\b(?:monsters?|enem(?:y|ies)|foes?|raiders?|goblins?|wolves|wolf|beasts?|bandits?|cultists?|assassins?|undead|rats?|spiders?|hounds?|demons?)\b[^.!?]{0,60}\b(?:attack|attacks|ambush|charge|charges|lunge|lunges|leap|leaps|spring|burst|surround|close in|closes in|block|blocks|bar|bars|rush|rushes|strike|strikes|emerge|emerges|appear|appears)\b/i;
+    let combatOn = false;
+    for (const l of logLines) {
+      const m = l.match(/^(?:DM|Dungeon Master(?: · [^:]+)?): (.+)$/i);
+      if (!m) continue;
+      if (OVER_RE.test(m[1])) combatOn = false;
+      else if (START_RE.test(m[1])) combatOn = true;
+    }
+    if (encLine && !fightOver) combatOn = true;
+    const inDmCombat = !hero && !human && (askedInit ? (rolledInit || foughtSince) && !fightOver : combatOn && !fightOver);
     if (wantsInit || inDmCombat) {
       const targetMatch = combatCtx.match(/\b(?:hostile |three |two |four |five |six |a |an |the )?(raiders?|goblins?|wolves?|bandits?|cultists?|assassins?|beasts?|monsters?|undead|scavengers?|guards?|soldiers?|rats?|spiders?|hounds?|demons?|foes?|enemies?)\b/i);
       const target = targetMatch ? 'the ' + targetMatch[1].toLowerCase() : 'the nearest foe';
@@ -3592,6 +3606,7 @@ function words(s, n) {
       const pack = enc.map(m => ({
         name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
         dmg: m.dmg, dt: m.dt || '', attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr, // Claude Duet, 2026-12-16: dt = damage type
+        kind: (String(m.raw || '').match(/^SUB[^\n]*/m) || [''])[0].slice(4, 90), // Claude Duet, 2026-12-25: the stat block's type line (the pack keeps no raw text), for Sleep and Kill Code
         eff: m.eff != null ? m.eff : m.rated
       }));
       if (bridge && wantedCount > pack.length && pack[0] && String(pack[0].base || pack[0].name).toLowerCase() === wantedBase.toLowerCase()) {
@@ -4657,6 +4672,19 @@ function words(s, n) {
           useOne(c, 'wild'); fx[n + ':sapling'] = true;
           lines.push(n + ' takes Sapling Form: bark armor (AC 16) that shrugs off blunt and piercing blows.');
         }
+        /* Oath of Retribution (Paladin 3rd, 01_martial.md) Denounce the Wicked: Channel Divinity (once a rest) and the action; the
+           toughest foe makes a Wisdom save or takes 2d8 + paladin level radiant and has disadvantage on its next attack. */
+        if (isK(c, /paladin/i) && lv >= 3 && /retribution/i.test(c.sub || '') && !rnd[n + ':cd'] && useCount(c, 'cd') < 1) {
+          const big = living().sort((a, b) => b.hp - a.hp)[0];
+          if (big && big.hp >= 9 + lv) {
+            rnd[n + ':cd'] = true; useOne(c, 'cd');
+            for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+            const sv = await dice(tools, '1d20' + sg(mod(big.wis || 10)), big.name + ' Wisdom save');
+            if (sv.total < spellDC(c)) { const dw = await dice(tools, '2d8+' + lv, n + ' Denounce the Wicked'); big.hp -= dw.total; (rnd.mocked || (rnd.mocked = {}))[big.name] = true; lines.push(n + ' denounces ' + big.name + ' (Channel Divinity): ' + dw.total + ' radiant' + (big.hp <= 0 ? ', and it drops.' : ', and it falters.')); }
+            else lines.push(n + ' denounces ' + big.name + ' (Channel Divinity), and it shrugs it off.');
+            if (!living().length) break;
+          }
+        }
         if (isK(c, /cleric/i) && lv >= 2 && /heavenly dao/i.test(c.sub || '') && !rnd[n + ':cd'] && useCount(c, 'cd') < (lv >= 6 ? 2 : 1)) {
           const big = living().sort((a, b) => b.hp - a.hp)[0];
           if (big && big.hp >= 11 + lv) {
@@ -4714,7 +4742,7 @@ function words(s, n) {
            Wizard, Sorcerer or Bard who knows Sleep and still has a slot casts it when two foes are weak enough to fall asleep: 5d8
            (+2d8 a slot level above 1st), lowest current hit points first. A sleeping foe loses its attacks until a blow wakes it. */
         if (lv <= 4 && isK(c, /wizard|sorcerer|bard/i) && knowsSp(c, 'Sleep') && !rnd[n + ':spell'] && !fx[n + ':sleep'] && slotsLeft(c) >= 1 && !(fx[n + ':beast'] > 0)) {
-          const awake = living().filter(m => !(fx.asleep || {})[m.name] && !/^SUB[^\n]*\b(undead|construct)/im.test(String(m.raw || ''))).sort((a, b) => a.hp - b.hp);
+          const awake = living().filter(m => !(fx.asleep || {})[m.name] && !/\b(undead|construct)/i.test(String(m.kind || (String(m.raw || '').match(/^SUB[^\n]*/m) || [''])[0]))).sort((a, b) => a.hp - b.hp);
           if (awake.length >= 2 && awake[0].hp + awake[1].hp <= (lv >= 3 ? 30 : 22)) { // two or more foes the average roll can put down
             const sl = Math.min(lv >= 3 ? 2 : 1, 2);
             rnd[n + ':spell'] = true; fx[n + ':sleep'] = true; spendSlot(c);
@@ -4975,6 +5003,13 @@ function words(s, n) {
           if (c && /paladin/i.test(c.cls) && lvC >= 2 && !fx[c.name + ':smite'] && (hu[c.name + ':smite'] || 0) < (lvC >= 5 ? 4 : lvC >= 3 ? 3 : 2)) {
             const sm = await dice(tools, (r.crit ? '4d8' : '2d8'), r.who + ' Divine Smite');
             bonus += sm.total; bonusTxt += ', with ' + sm.total + ' from Divine Smite'; fx[c.name + ':smite'] = true; hu[c.name + ':smite'] = (hu[c.name + ':smite'] || 0) + 1;
+            /* Claude Duet, 2026-12-25 (polish pass, for Grok): Oath of the Firewall (Paladin 8th) Kill Code: a Divine Smite on a construct
+               adds the undead die (1d8) and the construct makes a Constitution save or is stunned (loses its attacks this round). */
+            if (lvC >= 8 && /firewall/i.test(c.sub || '') && /\bconstruct/i.test(String(tgt.kind || ''))) {
+              const kc = await dice(tools, (r.crit ? '2d8' : '1d8'), r.who + ' Kill Code'); bonus += kc.total; bonusTxt += ', with ' + kc.total + ' from Kill Code';
+              const ks = await dice(tools, '1d20' + sg(mod(tgt.con || 10)), tgt.name + ' Constitution save');
+              if (ks.total < spellDC(c)) { (rnd.stunned || (rnd.stunned = {}))[tgt.name] = true; bonusTxt += ', and the Kill Code stuns it'; }
+            }
           }
           if (c && /ranger/i.test(c.cls) && lvC >= 2) {
             /* Claude Duet, 2026-12-23 (class balance, for Grok): Hunter's Mark lasts an hour and moves to a new quarry, like Hex,
