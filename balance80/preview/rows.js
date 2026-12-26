@@ -94,8 +94,12 @@
     const s = styleOf(m), pool = foeReach(cb, m, heroes);
     if (!pool.length) return null;
     const back = h => rowOf(cb, h.name) === 'back';
-    const score = h => s === 'ranged' || s === 'spell' ? (+h.ac || 10) * 3 + h.hp * 0.5 - (back(h) ? 5 : 0)
-      : s === 'dive' ? h.hp - (back(h) ? 40 : 0) : h.hp;
+    /* Claude Duet, 2026-12-26 (80% tuning): foes spread out. Each hero another foe already means to hit counts as 12 more hit points, so a
+       pack no longer piles every blow onto the weakest hero (tester 2: every foe went for the 10 hit point hero, a wipe one fight and a
+       walkover the next). */
+    const taken = h => Object.entries(cb.intent || {}).filter(([k, v]) => k !== m.name && v && v.t === h.name).length * 12;
+    const score = h => (s === 'ranged' || s === 'spell' ? (+h.ac || 10) * 3 + h.hp * 0.5 - (back(h) ? 5 : 0)
+      : s === 'dive' ? h.hp - (back(h) ? 40 : 0) : h.hp) + taken(h);
     return pool.slice().sort((a, b) => score(a) - score(b) || String(a.name).localeCompare(String(b.name)))[0];
   }
 

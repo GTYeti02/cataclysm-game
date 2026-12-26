@@ -4433,7 +4433,9 @@ function words(s, n) {
        it has run out. */
     const homeTown = st.town && st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
     if (st.town && !st.combat && !opening && st.phase !== 'town' && st.phase !== 'area' && st.phase !== 'check' && st.phase !== 'attack' && (/\b(back to town|return to (?:town|the town)|head back|go back)\b/.test(said) || (homeTown && /\b(return|back)\b/.test(said) && normName(said).includes(homeTown)))) {
-      st.phase = 'town'; st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; remember();
+      /* Claude Duet, 2026-12-26 (80% tuning, for Grok): a quest keeps its place when the party goes back to town to rest; it used to
+         restart at Part 1, so tester 2 fought the same Hunters four times and never reached the boss. */
+      st.phase = 'town'; if (st.done) st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; remember();
       return finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply.' + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches }); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
     }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
@@ -4586,7 +4588,7 @@ function words(s, n) {
       return finishTable({ narration: String(st.adv || 'That job').replace(/\s*\(level[^)]*\)/, '') + ' is already done.' + mapLine + ' The quest board in ' + st.town.name + ' has new work.', scene: st.town.name, summary: 'Looking for new work in ' + st.town.name + '.', options: ['Look at the local map', 'Check the quest board', 'Rest for the night'], chars, hero, dive, watches });
     }
     const leftTown = st.phase === 'town' && leaving;
-    if (leftTown) { st.phase = ''; st.beat = 0; st.told = -1; }
+    if (leftTown) { st.phase = ''; if (st.done) st.beat = 0; st.told = -1; } // Claude Duet, 2026-12-26: an unfinished quest picks up where it left off
 
     if (opening || leftTown || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
       const narration = blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.';
