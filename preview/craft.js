@@ -757,7 +757,13 @@
     const workshopLocked = art ? [] : list.filter(r => r.kind === 'workshop' && pass(r));
     const hiddenAll = list.filter(r => r.kind === 'hidden'), found = hiddenAll.filter(r => knows(c, r)).length;
     const bps = gItems(c).filter(t => !COINRE.test(t) && isBlueprint(t));
-    const tab = UI.tab;
+    /* Claude Duet, 2026-12-25 (polish, fresh tester): a search stayed on Missing parts while its match sat under Ready, so the list
+       looked empty. With a search or category on, an empty tab gives way to the first tab that has a match. */
+    let tab = UI.tab;
+    if ((qf || catF) && !(tab === 'missing' ? missing.length : tab === 'locked' ? (locked.length + workshopLocked.length) : ready.length)) {
+      const alt = ready.length ? 'ready' : missing.length ? 'missing' : (locked.length + workshopLocked.length) ? 'locked' : '';
+      if (alt) { tab = alt; UI.tab = alt; }
+    }
     let status;
     if (!placed) status = '<span class="muted">Pick a recipe below to fill the grid, or tap your materials to try your own mix.</span>';
     else if (match && knows(c, match)) status = `<b>${esc(match.name)}</b> <span class="muted">· ${esc(match.ability)} DC ${match.dc} · ${match.hours} h · ${esc(match.value)}</span>`;

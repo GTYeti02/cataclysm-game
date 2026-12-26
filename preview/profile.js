@@ -27,7 +27,7 @@
   const num = n => (+n || 0).toLocaleString();
   const WN = { T: 'Machine Age', P: 'Primal Age' };
   const MN = { CORE: 'Classic', ASC: 'Ascension', DIVE: 'Dungeon Dive' };
-  const KN = { hero: ['🛡️', 'Single Player'], party: ['🗡️', 'Party mode'], dm: ['🎭', 'DM mode'], god: ['🌌', 'God mode'] };
+  const KN = { hero: ['🛡️', 'Single Player'], party: ['🗡️', 'Party mode'], dm: ['🎭', 'DM mode'], god: ['🌌', 'World and Pantheon'] };
 
   let P = null, PUID = null, loading = null, saveT = null, touchT = {}, queue = [], showing = false;
   const UI = { tab: 'stats', edit: false, av: null, name: '', open: '' };
@@ -309,8 +309,8 @@
     ['kHero', '🛡️', 'Main Character', 'Play a Single Player run.', 'Ways to play', T => [T.kind.hero || 0, 1]],
     ['kParty', '🗡️', 'Party Leader', 'Play a Party mode run.', 'Ways to play', T => [T.kind.party || 0, 1]],
     ['kDm', '🎭', 'Behind the Screen', 'Run a game as the Dungeon Master.', 'Ways to play', T => [T.kind.dm || 0, 1]],
-    ['kGod', '🌌', 'Eye Above', 'Watch over a world in God mode.', 'Ways to play', T => [T.kind.god || 0, 1]],
-    ['kAll', '🎲', 'Every Seat at the Table', 'Play all four ways: Single Player, Party, DM and God mode.', 'Ways to play', T => [T.kinds, 4]],
+    ['kGod', '🌌', 'Eye Above', 'Watch over a world in World or Pantheon mode.', 'Ways to play', T => [T.kind.god || 0, 1]],
+    ['kAll', '🎲', 'Every Seat at the Table', 'Play all four ways: Single Player, Party, DM, and World or Pantheon.', 'Ways to play', T => [T.kinds, 4]],
     ['lv5', '⭐', 'Seasoned', 'Take a hero to level 5.', 'Heroes', T => [Math.min(T.lv, 5), 5]],
     ['lv10', '🌟', 'Veteran', 'Take a hero to level 10.', 'Heroes', T => [Math.min(T.lv, 10), 10]],
     ['lv20', '👑', 'Legend of the Cataclysm', 'Take a hero to level 20.', 'Heroes', T => [Math.min(T.lv, 20), 20]],
@@ -338,11 +338,11 @@
     ['craft50', '⚒️', 'Master of the Bench', 'Craft 50 items.', 'Loot and crafting', T => [Math.min(T.crafted, 50), 50]],
     ['map1', '🗺️', 'Treasure Hunter', 'Hold an area\'s hidden map.', 'Loot and crafting', T => [Math.min(T.maps, 1), 1]],
     ['map5', '🧭', 'Cartographer', 'Hold 5 hidden maps.', 'Loot and crafting', T => [Math.min(T.maps, 5), 5]],
-    ['rule10', '⚖️', 'Divine Judge', 'Rule on 10 judgments in God mode.', 'God mode', T => [Math.min(T.rulings, 10), 10]],
-    ['pow10', '🌩️', 'Hand of the God', 'Use your powers 10 times in God mode.', 'God mode', T => [Math.min(T.powers, 10), 10]],
-    ['major5', '📜', 'Witness to History', 'See 5 major moments in your worlds.', 'God mode', T => [Math.min(T.majors, 5), 5]],
-    ['worlds3', '🌐', 'Many Heavens', 'Watch over 3 worlds.', 'God mode', T => [Math.min(T.worlds, 3), 3]],
-    ['godEnd', '🌅', 'The Last Page', 'See a God mode campaign to its end.', 'God mode', T => [Math.min(T.godDone, 1), 1]],
+    ['rule10', '⚖️', 'Divine Judge', 'Rule on 10 judgments as a god.', 'World and Pantheon', T => [Math.min(T.rulings, 10), 10]],
+    ['pow10', '🌩️', 'Hand of the God', 'Use your powers 10 times as a god.', 'World and Pantheon', T => [Math.min(T.powers, 10), 10]],
+    ['major5', '📜', 'Witness to History', 'See 5 major moments in your worlds.', 'World and Pantheon', T => [Math.min(T.majors, 5), 5]],
+    ['worlds3', '🌐', 'Many Heavens', 'Watch over 3 worlds.', 'World and Pantheon', T => [Math.min(T.worlds, 3), 3]],
+    ['godEnd', '🌅', 'The Last Page', 'See a World or Pantheon campaign to its end.', 'World and Pantheon', T => [Math.min(T.godDone, 1), 1]],
     ['runs5', '🔁', 'Regular', 'Play 5 runs.', 'Dedication', T => [Math.min(T.runs, 5), 5]],
     ['runs25', '🔥', 'Devoted', 'Play 25 runs.', 'Dedication', T => [Math.min(T.runs, 25), 25]],
     ['cx10', '📖', 'Field Notes', 'Slay 10 different kinds of monster.', 'Codex', T => [Math.min(T.kinds_slain, 10), 10]],
@@ -402,12 +402,12 @@
     ['ff10', '🧰', 'Quartermaster', 'Make 10 different Field Fusions.', 'Fusions', T => [Math.min(T.ffuse || 0, 10), 10]],
     ['inv9', '🔳', 'Grand Design', 'Invent something from 9 or more things on the grid.', 'Fusions', T => [Math.min(T.inv9 || 0, 1), 1]],
     ['inv16', '💠', 'Full Grid', 'Invent something from 16 or more things on the grid.', 'Fusions', T => [Math.min(T.inv16 || 0, 1), 1]],
-    ['rule50', '🏛️', 'Throne of Judgment', 'Rule on 50 judgments in God mode.', 'God mode', T => [Math.min(T.rulings, 50), 50]],
-    ['pow50', '☄️', 'Wrath and Mercy', 'Use your powers 50 times in God mode.', 'God mode', T => [Math.min(T.powers, 50), 50]],
-    ['major25', '🖋️', 'Chronicler of Ages', 'See 25 major moments in your worlds.', 'God mode', T => [Math.min(T.majors, 25), 25]],
-    ['worlds10', '🪐', 'Ten Thousand Heavens', 'Watch over 10 worlds.', 'God mode', T => [Math.min(T.worlds, 10), 10]],
-    ['tpk1', '🥀', 'Grim Harvest', 'See a whole party fall in one of your worlds.', 'God mode', T => [Math.min(T.tpk, 1), 1]],
-    ['deals10', '🤝', 'Broker of Fates', 'See 10 contracts finished in your worlds.', 'God mode', T => [Math.min(T.deals, 10), 10]],
+    ['rule50', '🏛️', 'Throne of Judgment', 'Rule on 50 judgments as a god.', 'World and Pantheon', T => [Math.min(T.rulings, 50), 50]],
+    ['pow50', '☄️', 'Wrath and Mercy', 'Use your powers 50 times as a god.', 'World and Pantheon', T => [Math.min(T.powers, 50), 50]],
+    ['major25', '🖋️', 'Chronicler of Ages', 'See 25 major moments in your worlds.', 'World and Pantheon', T => [Math.min(T.majors, 25), 25]],
+    ['worlds10', '🪐', 'Ten Thousand Heavens', 'Watch over 10 worlds.', 'World and Pantheon', T => [Math.min(T.worlds, 10), 10]],
+    ['tpk1', '🥀', 'Grim Harvest', 'See a whole party fall in one of your worlds.', 'World and Pantheon', T => [Math.min(T.tpk, 1), 1]],
+    ['deals10', '🤝', 'Broker of Fates', 'See 10 contracts finished in your worlds.', 'World and Pantheon', T => [Math.min(T.deals, 10), 10]],
     ['runs50', '♾️', 'Lifer', 'Play 50 runs.', 'Dedication', T => [Math.min(T.runs, 50), 50]],
     ['runs100', '🌞', 'Eternal Return', 'Play 100 runs.', 'Dedication', T => [Math.min(T.runs, 100), 100]],
     /* Claude Duet, 2026-12-22 (content round 2): hunts, trophies, item fusions and quests */
@@ -635,7 +635,7 @@
     const cell = (w, m) => { const n = T.wm[w + '|' + m] || 0; return `<td class="${n ? '' : 'pfzero'}">${n}</td>`; };
     const grid = `<table class="pftab"><thead><tr><th></th><th>Classic</th><th>Ascension</th><th>Dive</th></tr></thead><tbody>${['T', 'P'].map(w => `<tr><th>${WN[w]}</th>${cell(w, 'CORE')}${cell(w, 'ASC')}${cell(w, 'DIVE')}</tr>`).join('')}</tbody></table>`;
     const kinds = Object.entries(KN).map(([k, [i, n]]) => `<span class="tag">${i} ${n}: ${T.kind[k] || 0}</span>`).join('');
-    const god = T.kind.god ? `<div class="card"><h3>🌌 God mode</h3><div class="pfgrid">${big(T.worlds, 'Worlds watched')}${big(T.turns, 'World turns')}${big(T.rulings, 'Judgments')}${big(T.powers, 'Powers used')}${big(T.majors, 'Major moments')}${big(T.tpk, 'Parties fallen')}</div></div>` : '';
+    const god = T.kind.god ? `<div class="card"><h3>🌌 World and Pantheon</h3><div class="pfgrid">${big(T.worlds, 'Worlds watched')}${big(T.turns, 'World turns')}${big(T.rulings, 'Judgments')}${big(T.powers, 'Powers used')}${big(T.majors, 'Major moments')}${big(T.tpk, 'Parties fallen')}</div></div>` : '';
     return `<div class="card"><h3>Every run</h3><div class="pfgrid">${big(T.runs, 'Runs')}${big(T.fights, 'Fights won')}${big(T.foes, 'Foes defeated')}${big(T.lv || '—', 'Highest hero level')}${big(T.loot, 'Loot found')}${big(T.crafted, 'Items crafted')}${big(T.hach, 'Hero achievements')}${big(Math.max(T.floorW.T, T.floorW.P) || '—', 'Deepest Dive floor')}</div>
       <div class="pfgrid pfsmall">${big(T.lost, 'Fights lost')}${big(T.downs, 'Times knocked out')}${big(T.dmg, 'Damage taken')}${big(T.heal, 'Hit points healed')}${big(T.maps, 'Hidden maps held')}${big(T.clv || '—', 'Best crafting level')}</div>${T.foe ? `<div class="pffoe">💀 Hardest foe defeated: <b>${esc(T.foe)}</b> (challenge ${T.cr < 1 ? (T.cr === .5 ? '1/2' : T.cr === .25 ? '1/4' : '1/8') : T.cr})</div>` : ''}</div>
       <div class="card"><h3>Runs by story and mode</h3>${grid}<div style="margin-top:8px">${kinds}</div></div>${god}
