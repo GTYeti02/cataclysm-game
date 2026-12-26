@@ -616,7 +616,10 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
       if (!foes.length || !pool0.length) return;
       const rnd = ctx.rnd || {}; if (rnd[n + ':fu']) return;
       const hurt = (ctx.chars || []).filter(x => x.hp > 0 && x.hp < (x.max || x.maxhp || x.hp) * 0.5).sort((a, b) => a.hp - b.hp)[0];
-      const ready = pool0.map(id => get(real, id)).filter(t => t && !fx[n + ':fu:' + t.id] && (!t.spell || t.lvl === 0 || !ctx.slotsLeft || ctx.slotsLeft(c) >= 2));
+      /* Claude Duet, 2026-12-26 (80% tuning, Jonathan's "Try all balance fixes"): a healing technique (Rebirth Ember, Field Dressing and the
+         rest) heals once a rest, not once every fight; fresh tester 2's Rebirth Ember healed 5-6 every fight. */
+      const healSpent = ctx.useCount && ctx.useCount(c, 'fuheal') >= 1;
+      const ready = pool0.map(id => get(real, id)).filter(t => t && !fx[n + ':fu:' + t.id] && !(t.kind === 'heal' && healSpent) && (!t.spell || t.lvl === 0 || !ctx.slotsLeft || ctx.slotsLeft(c) >= 2));
       if (!ready.length) return;
       const score = t => t.kind === 'heal' ? (hurt ? 9 : -1) : t.kind === 'ward' ? (c.hp < (c.max || c.maxhp || 99) * .6 ? 7 : -1) : t.kind === 'aoe' ? (foes.length > 1 ? 6 + foes.length : 3) : t.kind === 'drain' ? (c.hp < (c.max || 99) ? 5 : 4) : 4;
       const t = ready.sort((a, b) => score(b) - score(a) || (b.tier - a.tier))[0];
@@ -637,6 +640,7 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
       /* Claude Duet, 2026-12-24 (polish pass, fresh tester): "I tapped Roll for my attack and the log says Vesk uses Rad Burst".
          A slotted technique fires by itself on top of the attack, so for the player's own hero the line now says it's a bonus move. */
       const pre = c.human || real.human || (real.ctrl && real.ctrl !== 'ai') ? 'Bonus move: ' : '';
+      if (t.kind === 'heal' && ctx.useOne) ctx.useOne(c, 'fuheal');
       if (t.kind === 'heal') { const got = await heal(hurt || c, dn); ctx.lines.push(pre + n + ' ' + tag + t.n + ': ' + (hurt || c).name + ' regains ' + got + ' hit points.'); }
       else if (t.kind === 'ward') { const got = await heal(c, dn); ctx.lines.push(pre + n + ' ' + tag + t.n + (got ? ' and steadies, regaining ' + got + ' hit points' : '') + (rid.length ? '; it ' + rid.join(' and ') : '') + '.'); }
       else if (t.kind === 'aoe') {

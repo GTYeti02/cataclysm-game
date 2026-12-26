@@ -406,7 +406,7 @@ button.gsl:hover{border-color:var(--acc)}
 <div id="modal"></div>
 <script src="errors.js?v=67da0ae5"></script><!-- Claude Duet, 2026-12-23: error reports from players, kept on this device -->
 <script src="settings.js?v=5c585292"></script><script src="choices.js?v=d12c8209"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
-<script src="tabledm.js?v=b8da0bdd"></script>
+<script src="tabledm.js?v=52c2db55"></script>
 <script src="rows.js?v=88c14446"></script><!-- Claude Duet, 2026-12-21: front and back rows in fights, and what each foe will do next -->
 <script src="starts.js?v=c846e093"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
@@ -436,7 +436,7 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="bondtales.js?v=6142b623"></script><!-- Claude Duet, 2026-12-24: Bond tales in the Companions sheet -->
 <script src="tales.js?v=83c2a130"></script><!-- Claude Duet, 2026-12-24: Tale codes, make and share adventures -->
 <script src="firsthour.js?v=0c73d329"></script><!-- Claude Duet, 2026-12-24: the first hour guide (polish pass) -->
-<script src="fusion.js?v=b0ce2e5c"></script><!-- Claude Duet, 2026-12-20: skill fusion and techniques -->
+<script src="fusion.js?v=cff7744d"></script><!-- Claude Duet, 2026-12-20: skill fusion and techniques -->
 <script src="gather.js?v=d7703f28"></script><!-- Claude Duet, 2026-12-14 (crafting everything): Scavenging -->
 <script src="worldmap.js?v=2e1fed64"></script><!-- Claude Duet, 2026-12-17: world map with fog of war -->
 <script src="quests.js?v=8a60b5aa"></script><!-- Claude Duet, 2026-12-21: quests, the Quests tab and quest map markers -->
@@ -462,7 +462,7 @@ const gmode=g=>(g&&MODES[g.mode])?g.mode:'CORE';
 const MB=(g,which)=>MODES[gmode(g)].books[g.world][which];
 const W={T:{name:'The Machine Age',voice:'the Scoreboard',pg:'TP',gm:'TG',races:['Rustborn','Glowkin','Scavkin','Ashborn','Synth','Vatborn','Swarmkin','Splicekin','Human','Elf','Dwarf','Halfling','Half-Orc','Tiefling'],special:'Player',pool:'Mana Points',tierName:['Awakened','E-Rank','D-Rank','C-Rank','B-Rank','A-Rank','S-Rank','SS-Rank','SSS-Rank']},
 P:{name:'The Primal Age',voice:'the Heavenly Ledger',pg:'PP',gm:'PG',races:['Surgeborn','Mycelid','Hollowborn','Tidecursed','Spawnling','Rootborn','Beastblood','Wyrmblood','Human','Elf','Dwarf','Halfling','Half-Orc','Tiefling'],special:'Cultivator',pool:'Qi Points',tierName:['Body Tempering','Qi Condensation','Foundation Establishment','Core Formation','Nascent Soul','Soul Transformation','Dao Comprehension','Sovereign','Heaven-Touched']}};
-const CL={Barbarian:[12,'str con dex',['str','con'],14],Bard:[8,'cha dex con',['dex','cha'],13],Cleric:[8,'wis con str',['wis','cha'],16],Druid:[8,'wis con dex',['int','wis'],14],Fighter:[10,'str con dex',['str','con'],17],Monk:[8,'dex wis con',['str','dex'],15],Paladin:[10,'str cha con',['wis','cha'],18],Ranger:[10,'dex wis con',['str','dex'],15],Rogue:[8,'dex int con',['dex','int'],14],Sorcerer:[6,'cha con dex',['con','cha'],12],Warlock:[8,'cha con dex',['wis','cha'],13],Wizard:[6,'int con dex',['int','wis'],12],Artificer:[8,'int con dex',['con','int'],15],'Sinful One':[10,'cha str con',['con','cha'],15],Gorger:[12,'con str dex',['str','con'],14]/* Claude Duet, 2026-12-22 (class balance): d12 hit die, as the Gorger chapter says */,Player:[8,'dex int con',['dex','int'],14],Cultivator:[8,'con dex wis',['con','wis'],15]};
+const CL={Barbarian:[12,'str con dex',['str','con'],14],Bard:[8,'cha dex con',['dex','cha'],13],Cleric:[8,'wis con str',['wis','cha'],16],Druid:[8,'wis con dex',['int','wis'],14],Fighter:[10,'str con dex',['str','con'],17],Monk:[8,'dex wis con',['str','dex'],15],Paladin:[10,'str cha con',['wis','cha'],18],Ranger:[10,'dex wis con',['str','dex'],15],Rogue:[8,'dex int con',['dex','int'],14],Sorcerer:[8,'cha con dex',['con','cha'],12],Warlock:[8,'cha con dex',['wis','cha'],13],Wizard:[8,'int con dex',['int','wis'],12],Artificer:[8,'int con dex',['con','int'],15],'Sinful One':[10,'cha str con',['con','cha'],15],Gorger:[12,'con str dex',['str','con'],14]/* Claude Duet, 2026-12-22 (class balance): d12 hit die, as the Gorger chapter says */,Player:[8,'dex int con',['dex','int'],14],Cultivator:[8,'con dex wis',['con','wis'],15]};
 const AB=['str','dex','con','int','wis','cha'],ABN={str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'};
 const SK={Acrobatics:'dex',Athletics:'str','Animal Handling':'wis',Arcana:'int',Deception:'cha',History:'int',Insight:'wis',Intimidation:'cha',Investigation:'int',Medicine:'wis',Nature:'int',Perception:'wis',Performance:'cha',Persuasion:'cha',Religion:'int','Sleight of Hand':'dex',Stealth:'dex',Survival:'wis'};
 const mod=v=>Math.floor((v-10)/2),sg=n=>(n>=0?'+':'')+n,prof=l=>2+Math.floor((l-1)/4);

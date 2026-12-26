@@ -642,7 +642,10 @@ function words(s, n) {
       const xp = xpOf(eff);
       /* Grok (Builder), 2026-12-20: solo fights already cap chosen HP at soloHpCap(level) below; filtering on raw HP dropped level-14 Machine solo fights to CR 4. */
       if (alone && onHit(m) > soloCeiling(level)) continue;
-      if (eff > Math.max(1, level) + ((level | 0) >= 15 ? 8 : 3)) continue; /* Grok (Builder), 2026-12-24 (polish): from 15th level, foes up to level + 8 (Broken Seasons CR 12-15, CR 20+ endgame) */
+      if (eff > Math.max(1, level) + ((level | 0) >= 15 ? 8 : 3)) continue;
+      /* Claude Duet, 2026-12-26 (80% tuning, Jonathan's "Try all balance fixes"): a foe of CR 4 or more doesn't come before 7th level.
+         At 5th-6th the bigger Normal budget let a lone Glitchfiend or Prime Converter Halcyon through, and most classes won 0-25%. */
+      if ((level | 0) <= 6 && (level | 0) >= 4 && eff >= 4 && list.some(x => (x.eff != null ? x.eff : effCR(x)) < 4)) continue; /* Grok (Builder), 2026-12-24 (polish): from 15th level, foes up to level + 8 (Broken Seasons CR 12-15, CR 20+ endgame) */
       /* Claude Duet, 2026-12-25 (polish pass, for Grok): a Notable Figure (a named person from the folk chapters, such as Prime
          Converter Halcyon) is one person, so never a pair. A Machine Rift Break scene named Halcyon in its outcome table, and a
          9th-level pair met "Prime Converter Halcyon 1 and Prime Converter Halcyon 2" (six scalpel blows a round): every Fighter,
@@ -3606,7 +3609,7 @@ function words(s, n) {
         const g = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
         if (g !== enc) enc = enc.map(m => Object.assign({}, m, { hp: Math.max(1, Math.ceil(m.hp / 2)) }));
       } else if (!st.fought && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
-      st.fought = true;
+      st.fought = true; if (!dive) st.sinceRest = (st.sinceRest || 0) + 1; // Claude Duet, 2026-12-26: fights since the last full rest
       const cat = await catalog(world);
       const lairHay = scn + ' ' + (enc[0].base || enc[0].name);
       const lair = lairFor(cat, enc[0], lairHay, level);
@@ -4339,7 +4342,17 @@ function words(s, n) {
       // Claude (Primal playtest), 2026-12-12: the town's own "Visit <merchant>" chip, "Visit the healer", plain attacks,
       // searches and looking around all got "goes about its day" back, word for word, every time.
       /* Grok (Builder), 2026-12-24 (polish): ensure healer restores full HP from any hurt/0 HP state (including Dive Floors 6 & 9). */
-      else if (/\b(healer|physician|apothecary|doctor|medic)\b/.test(said)) { narration = `A healer in ${T.name} cleans and binds your wounds. Everyone is back to full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' })); st.healUse = {}; }
+      /* Claude Duet, 2026-12-26 (80% tuning, Jonathan's "Try all balance fixes"): a full night's rest (and the healer's full mend) comes
+         once the party has had three fights since its last one. Sooner than that, the party binds wounds instead (half of what
+         was lost) and nothing else comes back. Fresh tester 2 got a free full rest after every two-fight quest. */
+      const restReady = st.sinceRest == null || st.sinceRest >= 3;
+      const halfHeal = () => chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
+      if (!opening && !restReady && /\b(healer|physician|apothecary|doctor|medic|rest|sleep|inn|bed|recover|camp)\b/.test(said) && !/\b(bind|bandage|tend|patch|first aid)\b/.test(said)) {
+        const again = st.patchedAt === st.sinceRest; st.patchedAt = st.sinceRest; // once between fights, or resting twice would heal it all
+        restHeal = again ? [] : halfHeal();
+        narration = again ? `You've already been patched up as well as ${T.name} can manage today. A full night's rest comes after a few more fights (${st.sinceRest} of 3 since the last one).` : `You're still wound tight from the road, and ${T.name} can only patch you up for now: everyone gets back about half of what they lost. A full night's rest comes after a few more fights (${st.sinceRest} of 3 since the last one).`;
+      }
+      else if (/\b(healer|physician|apothecary|doctor|medic)\b/.test(said)) { st.sinceRest = 0; narration = `A healer in ${T.name} cleans and binds your wounds. Everyone is back to full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' })); st.healUse = {}; }
       else if (/\bvisit\b/.test(said) && merch.some(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0]))) narration = `${merch.find(m => said.includes(m.replace(/\s*\(.*\)/, '').toLowerCase().split(' ').slice(-1)[0])).replace(/\s*\(([^)]*)\)/, ' ($1)')} spreads wares on the counter and names fair prices. ` + pick(['You can buy basic gear and food here at normal prices.', 'Name what you want, like "buy rope" or "sell a dagger", and you get a price.', 'Shops here pay half the listed price for anything you sell.']);
       else if (/\b(attack|fight|kill|charge|strike(?! (?:a|the) (?:deal|bargain))|draw (?:my|a) (?:weapon|blade|sword))\b/.test(said)) narration = `There is nothing here to fight: ${T.name} is a safe haven, and nobody is threatening you. Trouble waits out on the road.`;
       else if (/\b(search|loot|look around|look for|explore|scout|investigate)\b/.test(said)) narration = (st.townLooks = (st.townLooks || 0) + 1) % 2 === 0 && T.desc ? `You walk ${T.name} again and take in the place itself. ${words(blurb(T.desc, 2) || T.desc, 40)} If you want trouble, the local map shows where it waits.` /* Claude (Primal playtest), 2026-12-12: a second look no longer repeats the first word for word */ : `You take a good look around ${T.name}. ${merch.length ? 'Traders here: ' + merch.slice(0, 3).map(m => m.replace(/\s*\(.*\)/, '')).join(', ') + '. ' : ''}The talk is all about one thing: ${T.trouble}`;
@@ -4349,7 +4362,7 @@ function words(s, n) {
         restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
         narration = restHeal.length ? `You find a quiet corner of ${T.name} and bind each other's wounds. Everyone gets back about half of what they lost. A night's rest at the inn would heal the rest.` : `Nobody needs patching up right now. Everyone is at full hit points.`; }
       else if (/\b(rest|sleep|inn|bed|recover|camp)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: + camp // Claude (Primal playtest), 2026-12-12: \b, or "nearest" meant rest
-        narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested, at full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); st.healUse = {}; } // Claude, 2026-12-12 (playtest): healing uses come back
+        st.sinceRest = 0; narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested, at full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); st.healUse = {}; } // Claude, 2026-12-12 (playtest): healing uses come back
       else if (/\bstay (?:in|here|put|a while)\b/.test(said)) narration = `You stay in ${T.name} for now. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`]); // Claude (Primal playtest), 2026-12-12: the map's own "Stay in" chip was ignored
       else if (SNEAK_RE.test(said)) narration = `You keep to the shadows of ${T.name} for a while. Nobody here is hunting you: it is a safe haven. Out on the road, sneaking lets you strike first or slip past trouble.`; // Claude Duet, 2026-12-18 (tester bug)
       else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
@@ -4621,7 +4634,7 @@ function words(s, n) {
         const living = () => pack.filter(m => m.hp > 0);
         /* Claude Duet, 2026-12-20 (skill fusion, app/fusion.js): a slotted technique or woven spell, once a fight, one a turn.
            It only adds lines, hit point changes and foe damage; it never removes an attack. */
-        if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd, reach: t => window.gocRows && foe.rows ? gocRows.heroReach(foe, c, living(), !!(t && t.spell), cantripOf(c)) : living() /* Claude Duet, 2026-12-21 (rows) */ }); if (!living().length) break; }
+        if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd, useCount, useOne, reach: t => window.gocRows && foe.rows ? gocRows.heroReach(foe, c, living(), !!(t && t.spell), cantripOf(c)) : living() /* Claude Duet, 2026-12-21 (rows) */ }); if (!living().length) break; }
         if (isK(c, /barbarian/i) && !fx[n + ':rage'] && useCount(c, 'rage') < rageMax(c)) {
           fx[n + ':rage'] = true; useOne(c, 'rage');
           lines.push(n + ' flies into a Rage: weapon blows do half damage to them this fight, but they drop their guard (-2 AC).');
@@ -5013,7 +5026,10 @@ function words(s, n) {
           let bonus = 0, bonusTxt = '';
           const lvC = +((c && c.level) || 1), hu = st.healUse || (st.healUse = {}); // fx: the fight's power flags, set above
           if (c && /paladin/i.test(c.cls) && lvC >= 2 && !fx[c.name + ':smite'] && (hu[c.name + ':smite'] || 0) < (lvC >= 5 ? 4 : lvC >= 3 ? 3 : 2)) {
-            const sm = await dice(tools, (r.crit ? '4d8' : '2d8'), r.who + ' Divine Smite');
+            /* Claude Duet, 2026-12-26 (80% tuning, Jonathan's "Try all balance fixes"): 1d8 a slot level (the slot a Paladin of this level
+               spends: 1st at 2nd-4th, 2nd at 5th-8th, 3rd at 9th-12th, 4th at 13th-16th, 5th from 17th); it was 2d8 at every level. */
+            const smN = lvC >= 17 ? 5 : lvC >= 13 ? 4 : lvC >= 9 ? 3 : lvC >= 5 ? 2 : 1;
+            const sm = await dice(tools, (r.crit ? 2 * smN : smN) + 'd8', r.who + ' Divine Smite');
             bonus += sm.total; bonusTxt += ', with ' + sm.total + ' from Divine Smite'; fx[c.name + ':smite'] = true; hu[c.name + ':smite'] = (hu[c.name + ':smite'] || 0) + 1;
             /* Claude Duet, 2026-12-25 (polish pass, for Grok): Oath of the Firewall (Paladin 8th) Kill Code: a Divine Smite on a construct
                adds the undead die (1d8) and the construct makes a Constitution save or is stunned (loses its attacks this round). */
@@ -5437,6 +5453,10 @@ function words(s, n) {
         st.bodiesSearched = false;
         st.combat = null;
         finale = !dive && !geoPhase && beats.length > 1 && !st.done && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0);
+        /* Claude Duet, 2026-12-26 (80% tuning, Jonathan's "Try all balance fixes"): a quest takes at least three won fights. Fresh tester 2
+           found most quests were two short fights, then a free rest. */
+        if (!dive && !geoPhase) { if (st.qwAdv !== st.adv) { st.qwAdv = st.adv; st.questWins = 0; } st.questWins = (st.questWins || 0) + 1; }
+        if (finale && (st.questWins || 0) < 3) { finale = false; lines.push('It isn\'t over yet: more of them are still out there (' + (st.questWins || 0) + ' of 3 fights).'); }
         /* Grok (Builder), 2026-12-24 (polish batch 5): award quest completion story XP on high-tier quest finales (Lv 5+ / Lv 10-15 quests). */
         if (finale && st.town && st.town.board) {
           const bq = st.town.board.find(b => b.title === st.adv);
