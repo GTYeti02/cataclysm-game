@@ -292,7 +292,7 @@
       up = addXP(c, xp);
       recipeEvent(c, r, inv ? (fresh ? 'invented' : 'made') : exp ? 'discovered' : 'made');
       line = inv
-        ? c.name + ' combines ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' and makes ' + (fresh ? 'something new: ' : '') + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + '! (' + R.txt + ', ' + r.hours + ' h). ' + (fresh ? 'It is in the crafting list as one of ' + c.name + "'s inventions now. " : '') + '+' + xp + ' crafting XP.'
+        ? c.name + ' combines ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' and makes ' + (fresh ? 'something new: ' : '') + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + '! (' + R.txt + (r.abWhy ? (R.ab === r.ability ? ', ' + r.ability + ' for ' + r.abWhy : ', Intelligence, as an artificer') : '') + ', ' + r.hours + ' h). ' + (fresh ? 'It is in the crafting list as one of ' + c.name + "'s inventions now. " : '') + '+' + xp + ' crafting XP.'
         : exp
         ? c.name + ' experiments at the table and it works: ' + r.name + '! A new recipe, learned for good (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.'
         : c.name + ' makes ' + (batch > 1 ? 'a batch of ' + batch + ' ' + (Q.tier ? Q.tier.toLowerCase() + ' ' : '') : (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '')) + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
@@ -303,7 +303,7 @@
       if (exp) { k.near.push({ mix: r.mats.map(m => m.qty + ' ' + m.name).join('; '), hint: 'This mix is a real recipe. The check failed; try it again.' }); if (k.near.length > 12) k.near.shift(); }
       up = addXP(c, 2);
       line = inv
-        ? c.name + ' tries to combine ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' for ' + r.hours + ' h, and it falls apart in their hands (' + R.txt + '). The materials are kept. +2 crafting XP.'
+        ? c.name + ' tries to combine ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' for ' + r.hours + ' h, and it falls apart in their hands (' + R.txt + (r.abWhy ? (R.ab === r.ability ? ', ' + r.ability + ' for ' + r.abWhy : ', Intelligence, as an artificer') : '') + '). The materials are kept. +2 crafting XP.'
         : exp
         ? c.name + ' works the mix for ' + r.hours + ' h. It almost holds, and then it doesn\'t (' + R.txt + '). That mix is something real: try it again. The materials are kept. +2 crafting XP.'
         : c.name + ' works on ' + r.name + ' for ' + r.hours + ' h, but it does not come together (' + R.txt + '). The materials are kept. +2 crafting XP.';
@@ -414,12 +414,12 @@
      Hand-made recipes always win: a mix that matches one makes that instead. Gods' relics can go in, but what comes out is
      never more than very rare and is never a relic. Inventions sell for less than their parts, so combining is not a gold mine. */
   const ELEM = [
-    ['fire', /fire|flame|ember|burn|ash|fuel|oil|coal|magma|blaze|heat|smold|scorch|pyre|cinder|phoenix|chili|pepper|torch|flare|candle/i, ['Smoldering', 'Scorching', 'Ember-Kissed', 'Blazing'], 'fire'],
+    ['fire', /fire|flame|ember|burn|\bash(es|en)?\b|fuel|oil|coal|magma|blaze|heat|smold|scorch|pyre|cinder|phoenix|chili|pepper|torch|flare|candle/i, ['Smoldering', 'Scorching', 'Ember-Kissed', 'Blazing'], 'fire'],
     ['cold', /ice|frost|cold|snow|chill|frozen|glacier|winter|rime|hail/i, ['Frostbitten', 'Rimed', 'Chilling', 'Glacial'], 'cold'],
     ['lightning', /shock|lightning|storm|\barc\b|spark|battery|volt|charge|electr|copper|lithium|coil|thunderbird|tesla/i, ['Crackling', 'Sparking', 'Storm-Wired', 'Arcing'], 'lightning'],
     ['acid', /acid|corros|slime|bile|ooze|caustic|vinegar/i, ['Corroded', 'Sizzling', 'Caustic', 'Dripping'], 'acid'],
     ['poison', /poison|venom|toxin|toxic|gland|spore|\brad|fung|mushroom|sting|blight|rot\b/i, ['Venomous', 'Toxic', 'Festering', 'Sickly'], 'poison'],
-    ['radiant', /holy|radiant|\bsun|light\b|blessed|halo|gold|saint|sacred|dawn|prayer|jade/i, ['Hallowed', 'Gleaming', 'Sunlit', 'Shining'], 'radiant'],
+    ['radiant', /holy|radiant|\bsun\b|sunlight|daylight|starlight|\blight (stone|orb|crystal)|\blens|prism|blessed|halo|\bgold\b|saint|sacred|dawn|prayer|jade/i, ['Hallowed', 'Gleaming', 'Sunlit', 'Shining'], 'radiant'],
     ['necrotic', /bone|grave|death|necro|shadow|ghost|soul|blood|skull|corpse|wraith|crypt|tomb/i, ['Grave-Touched', 'Bone-Bound', 'Shadowed', 'Haunted'], 'necrotic'],
     ['psychic', /mind|dream|psych|brain|memory|whisper|eye\b|thought/i, ['Dreaming', 'Whispering', 'Mind-Bent', 'Staring'], 'psychic'],
     ['thunder', /thunder|boom|explos|powder|blast|bomb|grenade|drum|roar/i, ['Booming', 'Rumbling', 'Thundering', 'Loud'], 'thunder'],
@@ -458,7 +458,10 @@
     let gp = r ? r.gp : mat ? mat.gp : 0;
     if (!gp) { const m = raw.match(/(\d[\d,]*)\s*gp/i); gp = m ? +m[1].replace(/,/g, '') : /legendary/i.test(raw) ? 30000 : /very rare/i.test(raw) ? 8000 : /\brare\b/i.test(raw) ? 1500 : /uncommon|magic/i.test(raw) ? 300 : 5; }
     if (god) gp = Math.min(gp || 20000, 20000);
-    const elems = {}; for (const [k, re] of ELEM) if (re.test(t) || (mat && re.test(mat.type || ''))) elems[k] = 1;
+    /* Claude Duet, 2026-12-27 (polish, fresh tester 4: a cleaver and scrap came out radiant): a weapon's stat words ("slashing" held "ash",
+       the "light" property read as light) no longer count as elements */
+    const tE = t.replace(/\b(slashing|piercing|bludgeoning|light|heavy|finesse|thrown|versatile|reach|two-handed|loading|ammunition|special|range)\b/gi, ' ');
+    const elems = {}; for (const [k, re] of ELEM) if (re.test(tE) || (mat && re.test(mat.type || ''))) elems[k] = 1;
     /* Claude Duet, 2026-12-22 (combination simulation): the name decides the form first, so a Servo-arm backpack whose text
        mentions a shield is no longer read as a shield; the description is the fallback. */
     let form = 'stuff'; for (const [f, test] of FORM) if (test(name)) { form = f; break; }
@@ -555,7 +558,7 @@
     /* Claude Duet, 2026-12-23 (balance sim: a full grid printed 67 average a hit): extra damage dice in all stay within the fight's
        cap, 1d6 at odd and uncommon, 2d6 rare, 3d6 very rare, 4d6 legendary. The first element takes what the others leave; each
        other element takes one smaller die. Resistances still count every element. */
-    const budget = [1, 1, 2, 3, 4][tier], ELd = EL.slice(0, Math.max(1, budget + (prevE ? 1 : 0))) /* a re-fused invention keeps one more element die (2026-12-27) */, small = aU ? 'd6' : 'd4';
+    const budget = [1, 1, 2, 3, 4][tier], ELd = EL.slice(0, Math.max(1, budget + ((prevE || units >= 4) ? 1 : 0))) /* a re-fused invention keeps one more element die (2026-12-27) */, small = aU ? 'd6' : 'd4';
     const elDice = ELd.map((e, i) => (i === 0 ? (tier === 0 && !aU ? dmg : Math.max(1, budget - (ELd.length - 1)) + 'd6') : '1' + small) + ' ' + e).join(', ');
     const RIDE = { fire: 'it catches fire (1d4 fire at the start of each of its turns until it spends an action to put it out)', cold: 'its speed is halved until your next turn', lightning: "it can't take reactions until its next turn", acid: 'its AC drops by 1 until it washes off (up to 3)', poison: 'it makes a DC 13 Constitution save or is poisoned until the end of its next turn', radiant: "it glows for 1 minute and can't turn invisible", necrotic: "it can't regain hit points until your next turn", psychic: 'it has disadvantage on its next attack roll', thunder: 'it is pushed 5 feet away', force: 'a Medium or smaller target makes a DC 13 Strength save or falls prone' };
     const prevR = prev.reduce((m, p) => Math.max(m, Object.values(RIDE).filter(t => String(p.raw || '').toLowerCase().includes(String(t).slice(0, 24).toLowerCase())).length), 0);
@@ -582,9 +585,11 @@
     else stat = 'once per long rest: ' + (tier ? elDice + ' to a creature within 30 feet, or resistance to ' + el + ' for 1 minute' : 'a puff of ' + el + ' that does nothing much, but looks great');
     const tierWord = TIERN[tier] + (tier ? ' magic' : '') + ' invention';
     const full = name + ' (' + tierWord + ': ' + stat + (quirk ? '. ' + quirk.replace(/\.$/, '') : '') + ')';
-    const ability = out === 'weapon' && /finesse|bow|sling|dart|whip|dagger|shiv|ranged/i.test(baseNm + ' ' + base.dice) ? 'Dexterity' : out === 'drink' || out === 'food' ? 'Wisdom' : out === 'weapon' || out === 'armor' || out === 'shield' ? 'Strength' : 'Intelligence';
+    const ability = out === 'weapon' && /finesse|bow|sling|dart|whip|dagger|shiv|ranged/i.test(baseNm + ' ' + base.dice + ' ' + String(base.raw || '').replace(/\(([^)]*)\)/g, ' $1 ')) ? 'Dexterity' : out === 'drink' || out === 'food' ? 'Wisdom' : out === 'weapon' || out === 'armor' || out === 'shield' ? 'Strength' : 'Intelligence';
+    /* Claude Duet, 2026-12-27 (polish, fresh tester 4: "the stat each craft rolls changes with no explanation"): the reason goes with the roll */
+    const abWhy = ability === 'Dexterity' ? 'a finesse or ranged weapon' : ability === 'Wisdom' ? 'food and drink' : ability === 'Strength' ? (out === 'weapon' ? 'a heavy weapon' : 'armour and shields') : 'gadgets and charms';
     const gp = Math.max(1, Math.round(worth * .8));
-    return { name, full, note: tierWord + ': ' + stat + (quirk ? '. ' + quirk.replace(/\.$/, '') : ''), ability, dc: Math.min(25, 12 + 2 * tier + Math.floor(units / 3)) /* Claude Duet, 2026-12-26 (polish): base DC 12, was 10 */, hours: Math.max(1, Math.round(1 + tier * 2 + units / 2)),
+    return { name, full, note: tierWord + ': ' + stat + (quirk ? '. ' + quirk.replace(/\.$/, '') : ''), ability, abWhy, dc: Math.min(25, 12 + 2 * tier + Math.floor(units / 2)) /* Claude Duet, 2026-12-26/27 (polish): base DC 12 (was 10), +1 for every two things (was three), so bigger mixes are harder */, hours: Math.max(1, Math.round(1 + tier * 2 + units / 2)),
       value: gp.toLocaleString('en-US') + ' gp', gp, kind: 'combo', cat: 'My inventions', sig, tier, out, silly: !!silly,
       mats: parts.map(p => ({ qty: p.qty, name: p.name, key: p.key })), units };
   }
@@ -598,7 +603,7 @@
     const k = skill(c); k.combos = k.combos && typeof k.combos === 'object' ? k.combos : {};
     if (k.combos[r.sig]) return false;
     const keys = Object.keys(k.combos); if (keys.length >= 200) delete k.combos[keys[0]];
-    k.combos[r.sig] = { name: r.name, full: r.full, note: r.note, ability: r.ability, dc: r.dc, hours: r.hours, value: r.value, gp: r.gp, sig: r.sig, tier: r.tier, mats: r.mats, refine: !!r.refine, qTier: r.qTier || 0 };
+    k.combos[r.sig] = { name: r.name, full: r.full, note: r.note, ability: r.ability, abWhy: r.abWhy, dc: r.dc, hours: r.hours, value: r.value, gp: r.gp, sig: r.sig, tier: r.tier, mats: r.mats, refine: !!r.refine, qTier: r.qTier || 0 };
     return true;
   }
   // tell anything listening (the profile's Codex, when it is there) that a recipe was made, learned or invented
