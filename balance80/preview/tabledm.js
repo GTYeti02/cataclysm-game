@@ -2284,7 +2284,11 @@ function words(s, n) {
     if (/DANGER: GENTLE/.test(prompt)) return 'gentle';
     return 'deadly';
   }
-  function styleOf(prompt) {
+  /* Claude Duet, 2026-12-27 (World balance, for Grok): renamed from styleOf. A second styleOf(c) (a hero's fighting style,
+     added Dec 17) has the same name in this scope and replaced this one, so the World's play style (Encounters and loot,
+     Story) never reached the Table DM: loot worlds fought only about one turn in three, rested on the others, and testers 3
+     and 4 found every World run too easy. */
+  function playStyleOf(prompt) {
     if (/PLAY STYLE: ENCOUNTERS AND LOOT/.test(prompt)) return 'loot';
     if (/PLAY STYLE: STORY AND ROLEPLAY/.test(prompt)) return 'story';
     return 'balanced';
@@ -2312,7 +2316,7 @@ function words(s, n) {
     const chars = parseSheets(sheetBlock(prompt, 'YOUR PARTY:'));
     const scene = ((prompt.match(/\nSCENE: ([^\n]+)/) || [])[1] || 'the wilds').replace(/^—$/, 'the wilds');
     const goal0 = (prompt.match(/CURRENT GOAL: ([^\n]+)/) || [])[1] || '';
-    const st = styleOf(prompt);
+    const st = playStyleOf(prompt);
     const quest = (prompt.match(/THE GREAT QUEST every party has heard of: ([^\n]+)/) || [])[1] || '';
     const actions = (chars.length ? chars : [{ name: 'The scout', cls: 'Fighter' }]).slice(0, 8).map(c => ({
       who: c.name,
@@ -2756,11 +2760,12 @@ function words(s, n) {
     return { changes: changes.filter(x => x.hp || x.addCondition), lines, hits, dead, pos };
   }
 
+  const DANGER_TILT = { gentle: 1, deadly: 1.05, brutal: 1.1 }; // Claude Duet, 2026-12-27 (World balance, for Grok)
   async function godDM(prompt, tools) {
     const world = worldOf(prompt);
     try { useTown(world, modeOf(prompt), startAreaOf(prompt)); } catch (e) {} /* Claude Duet, 2026-12-19: starting areas */
     const mode = modeOf(prompt);
-    const style = styleOf(prompt);
+    const style = playStyleOf(prompt);
     const danger = dangerOf(prompt);
     const gated = askBlob(prompt);
     const opening = /Open this party's story/.test(prompt);
@@ -2780,7 +2785,10 @@ function words(s, n) {
     const solo = chars.length <= 1;
     const mons = await bestiary(world, mode);
     const level = chars.length ? Math.round(chars.reduce((a, c) => a + c.level, 0) / chars.length) : 1;
-    const tilt = mode === 'DIVE' ? diveTilt((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1, (prompt.match(/(\d+) of \d+ watches/) || [])[1]) : 1;
+    /* Claude Duet, 2026-12-27 (World balance, for Grok): World and Pantheon fights grow with the world's Danger (Deadly 1.1x,
+       Brutal 1.2x the budget); testers 3 and 4 found Deadly and Brutal worlds as easy as Gentle ones. */
+    const dangerTilt = DANGER_TILT[danger] || DANGER_TILT.deadly;
+    const tilt = mode === 'DIVE' ? diveTilt((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1, (prompt.match(/(\d+) of \d+ watches/) || [])[1]) : dangerTilt;
     const enc = pickEncounter(mons, level, chars.length || 1, solo, tilt);
     const foe = enc[0] || { name: 'a scavenger', ac: 12, hp: 8, atk: 3, dmg: '1d6+1', cr: '1/4', lore: '', attacks: 1 };
 
@@ -2849,7 +2857,13 @@ function words(s, n) {
       kind = 'open';  /* Claude, 2026-12-09: openings start in the starter town, no fight on turn one */
     } else if (walker) kind = 'walker';
     else if (/FACE TO FACE|crossover scene/.test(prompt)) kind = 'meet';
-    else if (forceFight && !ruling) kind = 'fight';
+    else if (forceFight && !ruling) {
+      /* Claude Duet, 2026-12-27 (World balance, for Grok): an Encounters and loot party fights every turn, so it now pulls back
+         to travel and rest once it is below half its hit points or someone is down (a Danger Check still forces the fight).
+         Before, with the play style lost, it rested most turns; with the style back and no rest it was wiped by 3rd level. */
+      const hpNow = chars.reduce((a, c) => a + Math.max(0, c.hp), 0), hpMax = chars.reduce((a, c) => a + (c.max || 0), 0);
+      kind = style === 'loot' && !/DANGER CHECK/.test(prompt) && hpMax && (hpNow * 2 < hpMax || chars.some(c => c.hp <= 0)) ? 'travel' : 'fight';
+    }
     else if (ruling) kind = 'ruling';
     else {
       const n = (section(prompt, 'RECENT EVENTS:', '') || '').split('\n').filter(Boolean).length;
@@ -3286,7 +3300,7 @@ function words(s, n) {
     if (dive && beat && beat.boss && st.bossDown === st.adv && st.adv) sceneName = st.adv;
     const solo = chars.length <= 1 || hero && chars.length <= 2;
 
-    const style = styleOf(prompt);
+    const style = playStyleOf(prompt);
     const level = chars.length ? Math.round(chars.reduce((a, c) => a + c.level, 0) / chars.length) : 1;
     const soloFight = chars.length <= 1;
     const beatBlob = beats.filter(b => !b.boss).map(b => (b.title || '') + '\n' + (b.text || '')).join('\n'); // Claude, 2026-12-12: a Dive floor boss only shows up at its own beat

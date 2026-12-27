@@ -1011,6 +1011,10 @@
     {
       "id": "2026-12-27-tune-80e",
       "text": "Resting in town before a full night's rest is ready now brings everyone up to half their hit points. The quest board shows each job's level, and taking a job above your party's level asks first."
+    },
+    {
+      "id": "2026-12-27-tune-80f",
+      "text": "World and Pantheon: a world's play style counts again, so Encounters and loot parties fight every turn until they need to rest, and Deadly and Brutal worlds bring slightly bigger fights."
     }
   ]
 }
