@@ -1717,7 +1717,7 @@ function words(s, n) {
     const stat = row.stat && room >= 20 ? shortDesc(statTxt, room) : '';
     return row.name + ' (' + tag + (stat ? ': ' + stat : '') + ')';
   }
-  async function rollHoard(world, cr, tools, seen) {
+  async function rollHoard(world, cr, tools, seen, pace) {
     // Claude (Primal playtest), 2026-12-12: Primal hoards handed out Machine Age stim-packs and gas masks. The Primal books
     // sell Blood Clotting Pills and herbal salves (p_06e_starter_town.md) for the same job.
     const primal = normWorld(world) === 'P';
@@ -1725,6 +1725,40 @@ function words(s, n) {
     const maskName = primal ? 'Herbal salve' : 'Gas mask';
     const cat = await catalog(world);
     const c = crNum(cr);
+    /* Grok (Builder), 2026-12-25 (early loot and gold pace, Jonathan: "Give it to Grok"): an ordinary won fight pays pocket
+       money, not a full treasure hoard. By challenge: 2d6 gp at CR 0-4, 2d6 x 10 at 5-10, 2d6 x 25 at 11-16, 2d6 x 100 at 17+.
+       Then a d10 for one item: 1-6 nothing, 7-8 one piece of gear, 9 one healing item, 10 one uncommon magic item only if the
+       party is level 3 or higher (otherwise a healing item). Bosses, quest finales, loot boxes and caches keep the full hoard. */
+    if (pace && pace.pocket) {
+      const mult = c < 5 ? 1 : c < 11 ? 10 : c < 17 ? 25 : 100;
+      const coins = Math.max(1, (await dice(tools, '2d6', 'pocket money')).total) * mult;
+      const d10 = (await dice(tools, '1d10', 'pocket item')).total;
+      const items = [];
+      const cat0 = await catalog(world);
+      if (d10 >= 7 && d10 <= 8) {
+        const g = cat0.gear && cat0.gear.length ? pick(cat0.gear) : null;
+        if (g) {
+          const qm = String(g.name).match(/\s*\(×\s*(\d+)\)\s*$/), nm = qm ? String(g.name).slice(0, qm.index) : g.name;
+          const pn = String(nm).match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+          items.push({ item: itemLine({ name: pn ? pn[1] : nm, stat: '' }, primal ? 'gear' : 'tech') + (qm ? ' ×' + qm[1] : ''), rarity: 'tech', needsGod: false });
+        }
+      } else if (d10 === 9 || (d10 === 10 && !(+pace.level >= 3))) {
+        items.push({ item: healName, rarity: 'tech', needsGod: false });
+      } else if (d10 === 10) {
+        const kind = (await dice(tools, '1d2', 'magic item kind')).total === 1 ? 'weapon' : 'wondrous';
+        const src0 = ((cat0.items || {})[kind] || {}).uncommon || [];
+        const fresh = Array.isArray(seen) ? src0.filter(x => x && x.name && !seen.includes(x.name)) : src0;
+        const w = (fresh.length ? fresh : src0).length ? pick(fresh.length ? fresh : src0) : null;
+        if (w) {
+          if (w.name && Array.isArray(seen) && !seen.includes(w.name)) seen.push(w.name);
+          items.push({ item: itemLine(w, kind === 'weapon' ? 'uncommon weapon' : 'uncommon'), rarity: 'uncommon', needsGod: false });
+        } else items.push({ item: healName, rarity: 'tech', needsGod: false });
+      }
+      const rank0 = { tech: 1, uncommon: 2 };
+      let rarity = '';
+      for (const it of items) if ((rank0[it.rarity] || 0) >= (rank0[rarity] || 0)) rarity = it.rarity;
+      return { coins, items, item: items.map(it => it.item).join(' and '), rarity, needsGod: false, pocket: true };
+    }
     const tier = c < 5 ? 0 : c < 11 ? 1 : c < 17 ? 2 : 3;
     const spec = [[2, 6, 10], [4, 6, 25], [4, 6, 100], [6, 6, 250]][tier];
     let coins = Math.max(1, (await dice(tools, spec[0] + 'd' + spec[1], 'coins')).total) * spec[2];
@@ -1819,6 +1853,9 @@ function words(s, n) {
     for (const it of hoard.items || []) {
       if (!it || !it.item || !itemWho) continue;
       if (gate && it.needsGod) held.push(it.item);
+      /* Grok (Builder), 2026-12-27 (tester 4): healing drops all went to the companion (itemWho is the other standing member), where
+         they sat unused. Healing items now go to the same hero as the coins: the human hero when up. */
+      else if (coinWho && /^(?:\d+\s+)?(?:stim-?packs?|healing potions?|potions? of (?:greater )?healing|blood clotting pills?|healing salves?|herbal salves?|old world painkillers?)\b/i.test(String(it.item).trim())) loot.push({ who: coinWho, item: it.item });
       else loot.push({ who: itemWho, item: it.item });
     }
     return held;
@@ -2069,6 +2106,16 @@ function words(s, n) {
     }
     return hits.map(s => ({ title: s.s, chapter: s.c, text: s.x || '', fellBack }));
   }
+  /* Grok (Builder), 2026-12-27 (Run 5): a failed Perception check outside a fight said "That does not land cleanly. Try
+     another approach.", which reads like a missed attack. Non-combat checks now fail in words that fit the skill. */
+  function checkFailLine(skill) {
+    const k = String(skill || '');
+    if (/Perception|Investigation|Insight|Survival|Nature|History|Arcana|Religion/i.test(k)) return pick(['You look carefully, but nothing new shows itself. Try another approach.', 'Nothing stands out. Whatever is here stays hidden for now. Try another approach.']);
+    if (/Persuasion|Deception|Intimidation|Performance/i.test(k)) return pick(['That does not win anyone over. Try another approach.', 'Your words do not land the way you hoped. Try another approach.']);
+    if (/Athletics|Acrobatics|Sleight|Strength|Dexterity/i.test(k)) return 'You try, but it does not work. Try another approach.';
+    if (/Stealth/i.test(k)) return 'You are not as quiet as you hoped. Try another approach.';
+    return 'That does not work. Try another approach.';
+  }
   function choicesFrom(text) {
     text = String(text || '').split(/The truth\s*:/i)[0];
     const opts = [];
@@ -2186,6 +2233,22 @@ function words(s, n) {
     if (!m) return [];
     return m[1].split(';').map(s => s.trim()).filter(Boolean);
   }
+  /* Grok (Builder), 2026-12-27 (Run 4, World mode): faction moves, faction world events and sub-god reports named book
+     settlements (Mossgate, Saltwind, Last Watch) that were not on the generated world's map. Use the world's own places. */
+  const basePlace = s => String(s || '').split(':')[0].trim();
+  const onMap = (places, name) => places.some(p => p.toLowerCase() === basePlace(name).toLowerCase());
+  function subgodPlaces(prompt) {
+    const listed = placesOf(prompt);
+    if (listed.length) return listed;
+    const out = [];
+    const add = x => { const b = basePlace(x); if (b && !/^(unknown|none|—|-)$/i.test(b) && !out.some(p => p.toLowerCase() === b.toLowerCase())) out.push(b); };
+    const parties = (prompt.split(/\nPARTIES:\n/)[1] || '').split(/\n(?:FACTIONS|OPEN EVENTS):/)[0];
+    for (const m of parties.matchAll(/\bat ([^:\n]+?):/g)) add(m[1]);
+    const events = (prompt.split('OPEN EVENTS:')[1] || '').split('\n')[0];
+    if (!/^\s*none\s*$/i.test(events)) for (const e of events.split(';')) { const m = e.match(/\bat ([^;]+)$/); if (m) add(m[1]); }
+    return out;
+  }
+  const endDot = s => String(s || '').replace(/[\s.]+$/, '');
   function snapPlace(places, cur) {
     const c = String(cur || '').split(':')[0].trim();
     if (!places.length) return c || 'the wilds';
@@ -2372,7 +2435,13 @@ function words(s, n) {
       const fresh = pool.filter(b => !recent.includes(b) && !(lastOwn[c.name] || '').includes(b));
       const bit = pick(fresh.length ? fresh : pool);
       // Claude, 2026-12-12 (playtest): every companion line opened "X stays with <hero> and", every turn.
-      const head = hero ? pick([c.name + ' stays with ' + hero + ' and ' + bit, c.name + ' ' + bit, 'At ' + hero + '\u2019s side, ' + c.name + ' ' + bit, c.name + ' keeps close to ' + hero + ' and ' + bit]) : c.name + ' ' + bit;
+      /* Grok (Builder), 2026-12-27 (Run 5): a quip that already joins two verbs with "and" ("cracks a knuckle and waits")
+         read "Han Jun stays with Rowan and cracks a knuckle and waits, then follows Rowan's lead." Such a quip now takes an
+         opening without its own "and". */
+      const heads = !hero ? [c.name + ' ' + bit]
+        : /\band\b/i.test(bit) ? [c.name + ' ' + bit, 'At ' + hero + '\u2019s side, ' + c.name + ' ' + bit, 'Beside ' + hero + ', ' + c.name + ' ' + bit]
+        : [c.name + ' stays with ' + hero + ' and ' + bit, c.name + ' ' + bit, 'At ' + hero + '\u2019s side, ' + c.name + ' ' + bit, c.name + ' keeps close to ' + hero + ' and ' + bit];
+      const head = pick(heads);
       // Claude (Primal playtest), 2026-12-12: companions used to quote the hero's whole action back ("backs Shen Yue as
       // they say, “I poison the well…”"). They now react to what the hero is doing, in their own words.
       const place = scene.split(':')[0].trim();
@@ -2421,7 +2490,10 @@ function words(s, n) {
     const evs = cat.events.length ? cat.events : [{ name: 'a rumor', text: 'Something old is moving.' }];
     const gods = (cat.gods || []).filter(g => normName(g.name) !== normName(name));
     const facBooks = cat.factions || [];
-    const settle = settles[(turn + 1) % settles.length];
+    let settle = settles[(turn + 1) % settles.length];
+    const wPlaces = subgodPlaces(prompt);
+    if (wPlaces.length && !(settle && onMap(wPlaces, settle.name))) settle = { name: wPlaces[(turn + 1) % wPlaces.length] };
+    else if (!wPlaces.length && /WORLD: .+turn \d+/.test(prompt) && /PARTIES:/.test(prompt)) settle = { name: 'the wider world' };
     const ev = evs[turn % evs.length];
     const god = gods.length ? gods[turn % gods.length] : null;
     const facName = factions[turn % Math.max(1, factions.length)] || (facBooks[turn % Math.max(1, facBooks.length)] || {}).name;
@@ -2843,13 +2915,14 @@ function words(s, n) {
       narration = openHook + (loreBit ? loreBit + ' ' : '') + partyName + ' fight ' + lead + ' at ' + here + '. ' + res.lines.slice(0, 6).join(' ') + (won ? ' The foe drops.' : ' It breaks off, bleeding.');
       headline = partyName + (won ? ' defeat ' : ' survive ') + (foe.base || foe.name);
       if (won || fled) {
-        const hoard = await rollHoard(world, foe.eff != null ? foe.eff : foe.cr, tools);
+        const bossFoe = !!((foe && foe.boss) || enc.some(m => m && m.boss)); // Grok (Builder), 2026-12-25 (loot pace): bosses keep the full hoard
+        const hoard = await rollHoard(world, foe.eff != null ? foe.eff : foe.cr, tools, null, bossFoe ? null : { pocket: true, level });
         const who = (party.find(c => c.hp > 0) || party[0] || {}).name;
         const held = takeHoard(loot, who, won ? who : '', hoard, gated.rewards);
         if (held.length) {
           decision = { kind: 'reward', question: partyName + ' found ' + held.join(', ') + ' on ' + (foe.base || foe.name) + '. Do you let them keep it?', options: ['They keep it', 'It crumbles to scrap', world === 'P' ? 'A rival sect claims it first' : 'A rival company claims it first'] };
         }
-        major = won && style !== 'loot' ? { title: partyName + ' slay ' + (foe.base || foe.name) } : null;
+        major = won && style !== 'loot' ? { title: 'Victory at ' + here } : null; /* Grok (Builder), 2026-12-27 (Run 4): "X slay Y" repeated the headline "X defeat Y" as a second log line */
       }
       if (flags.deathName && !decision) {
         decision = { kind: 'failure', question: flags.deathName + ' is one blow from death. What do you do?', options: ['Spare them at 1 hit point', 'Let the dice stand', 'Take them, but mark them cursed'] };
@@ -3038,7 +3111,19 @@ function words(s, n) {
       ['breakthrough', 'steps closer to its long goal']
     ][Math.max(0, Math.min(5, moveRoll - 1))];
     const settles = cat.settlements.length ? cat.settlements : [];
-    const settle = settles.length ? settles[(moveRoll + clock + power) % settles.length] : null;
+    let settle = settles.length ? settles[(moveRoll + clock + power) % settles.length] : null;
+    /* Grok (Builder), 2026-12-25: the checked-in Primal book data is older than books/src, so Primal faction headlines carried
+       Machine wording ("The radio array has picked up a signal from the Cathedral of Code"). In the Primal Age, swap in the
+       Primal Age's own trouble line for that settlement, from books/src/06bz_settlements.md. */
+    if (worldOf(prompt) === 'P' && settle && settle.trouble && /radio array|Cathedral of Code|Collective|Horde warlord|Oilback Eel|Splicekin|Neon Prophet|fuel cells|Free Synth|God-Machine/i.test(settle.trouble)) {
+      const PT = { 'Mossgate': 'Mycelid villagers have started sleepwalking toward the deep forest at night.', 'Neon Row': "The Moon-Devouring Fox's graffiti has started appearing on the market's walls, and shoppers keep forgetting what they came to buy.", "Lantern's Edge": "The lantern's fuel is running out, and the nearest spirit stones are in a Hollow City.", 'Rustmarket': 'A Blood Moon cultivator wants to break the truce and loot the market.', 'Signal Hill': 'The resonance spire has caught a spirit-call from the Thunder Altar that seems to be calling the party by name.', 'Saltwind': "The Spawn of Fathomrot has been spotted closer to shore than ever before." };
+      if (PT[settle.name]) settle = Object.assign({}, settle, { trouble: PT[settle.name] });
+    }
+    const wPlaces = placesOf(prompt);
+    if (wPlaces.length && !(settle && onMap(wPlaces, settle.name))) {
+      const pickFrom = onMap(wPlaces, home) && wPlaces.length > 1 && MOVE[0] !== 'expand' ? [basePlace(home)] : wPlaces;
+      settle = { name: pickFrom[(moveRoll + clock + power) % pickFrom.length] };
+    }
     const where = (settle && settle.name) || home;
     const ev = cat.events.length ? cat.events[(moveRoll + clock) % cat.events.length] : null;
     const recent = section(prompt, 'YOUR RECENT MOVES:', '\n\n');
@@ -3047,14 +3132,14 @@ function words(s, n) {
     if (MOVE[0] === 'recruit' && parties[0]) aim = parties[0];
     const agenda = bookFac && bookFac.agenda ? words(bookFac.agenda, 12).replace(/[.…]+$/, '') : '';
     let publicT = name + ' ' + MOVE[1] + ' at ' + where + (aim ? ', and the move is aimed at ' + aim : '') + '. ' + (win ? 'It lands.' : 'It is noticed and blunted.') + (agenda ? ' Their agenda is still ' + agenda + '.' : '') + (settle && settle.trouble ? ' Local trouble: ' + String(settle.trouble).replace(/\s*\(see [^)]*\)/gi, '').replace(/^The (an?) /i, (m, a) => a[0].toUpperCase() + a.slice(1) + ' ').replace(/[.\s]+$/, '') + '.' : ''); // Claude Duet, 2026-12-14: "The an Oilback Eel", "(see The Anvil Undercroft dungeon)" and no period before the next sentence
-    if (bookFac && bookFac.hook && moveRoll % 2 === 0) publicT += ' A hook from their own books: ' + words(bookFac.hook, 16) + '.';
+    if (bookFac && bookFac.hook && moveRoll % 2 === 0) publicT += ' A hook from their own books: ' + endDot(words(bookFac.hook, 16)) + '.';
     // Claude Duet, 2026-12-13: this read "The real work serves In the short term, ..."
     let secret = 'The real goal: ' + words(String(bookFac && bookFac.goals ? bookFac.goals : goal).split(/(?<=[.!?])\s/)[0], 26).replace(/[.…]+$/, '') + '. The plot (' + words(plot0, 12) + ') ' + (win ? 'ticks forward.' : 'stalls.') + ' Clock ' + clockNext + ' of 6. This move was ' + withArticle(MOVE[0]) + (recent ? '.' : '.');
     if (clockNext >= 6) {
       decision = { kind: 'big', question: name + (/s$/i.test(name) ? '\'' : '\'s') /* Claude Duet, 2026-12-14 */ + ' secret plot comes to a head: ' + words(plot0, 18).replace(/[.!?]+$/, '') + '. How does it end?', options: ['It succeeds, and the world changes', 'It fails at the last moment', 'It is exposed, and the faction is shamed', 'You twist it into something else'] };
       publicT += ' Their scheme is suddenly too large to hide.';
     } else if (MOVE[0] === 'recruit' && parties[0]) {
-      partyHook = name + ' send a quiet offer to ' + parties[0] + (bookFac && bookFac.hook ? ': ' + words(bookFac.hook, 14) : ': coin for a favor that serves ' + words(goal, 8)) + '.';
+      partyHook = name + ' send a quiet offer to ' + parties[0] + (bookFac && bookFac.hook ? ': ' + endDot(words(bookFac.hook, 14)) : ': coin for a favor that serves ' + words(goal, 8)) + '.';
     } else if (parties[0] && MOVE[0] === 'aggression') {
       partyHook = name + ' warn ' + parties[0] + ' to stay out of ' + where + '.';
     }
@@ -3062,13 +3147,56 @@ function words(s, n) {
       contract = { party: parties[0], kind: MOVE[0] === 'recruit' ? 'recruit' : 'job', task: words((bookFac && bookFac.hook) || ('Advance ' + goal), 12), pay: 50 + d(10) * 20, turns: 4 };
     }
     const places = placesOf(prompt);
-    const eventPlace = (settle && settle.name) || places[0] || home;
+    let eventPlace = (settle && settle.name) || places[0] || home;
+    if (places.length && !onMap(places, eventPlace)) eventPlace = places[0];
+    /* Grok (Builder), 2026-12-27 (Run 4): a faction intervention ("Force a truce") arrives as GOD'S RULING TO CARRY OUT NOW,
+       but the faction turn never read it, and the page clears the ruling afterwards, so it had no effect. Carry it out. */
+    const godRuling = (prompt.match(/GOD'S RULING TO CARRY OUT NOW: ([^\n]+)/) || [])[1] || '';
+    const relations = [];
+    let headlineOut = words(name + ' ' + MOVE[0] + (aim ? ' toward ' + aim : '') + ' at ' + where, 16);
+    let majorOut = null;
+    if (godRuling) {
+      const said = godRuling.replace(/^(?:THE GOD ANSWERED(?: your [^:]*)?|DIVINE INTERVENTION(?: \([^)]*\))?)\s*:?\s*/i, '').trim();
+      const stances = [...prompt.matchAll(/^- (.+?): power \d+\/10, home[^\n]*?\[stance toward you: ([a-z]+)\]/gm)].map(m => ({ name: m[1].replace(/ \(YOU\)$/, '').trim(), stance: m[2] })).filter(x => x.name !== name);
+      if (/\btruce\b/i.test(said)) {
+        const foe = stances.find(x => x.stance === 'hostile') || stances.find(x => x.stance === 'rival') || (rivals[0] ? { name: rivals[0].name } : null);
+        if (foe) {
+          relations.push({ with: foe.name, stance: 'neutral' });
+          publicT = 'The God forces a truce: ' + name + ' and ' + foe.name + ' lay down their open quarrel and hold to a wary peace.';
+          partyHook = null; contract = null; targetPowerDelta = 0; aim = foe.name;
+          headlineOut = words(name + ' and ' + foe.name + ' are forced into a truce by the God', 16);
+        } else {
+          publicT = 'The God forces a truce on ' + name + ', and it holds back from open conflict.';
+          partyHook = null; contract = null; targetPowerDelta = 0;
+          headlineOut = words('The God forces a truce on ' + name, 16);
+        }
+      } else if (/\bhasten\b/i.test(said) && /plot/i.test(said)) {
+        clockNext = Math.min(6, clockNext + 2);
+        if (clockNext >= 6 && !decision) decision = { kind: 'big', question: name + (/s$/i.test(name) ? "'" : "'s") + ' secret plot comes to a head: ' + words(plot0, 18).replace(/[.!?]+$/, '') + '. How does it end?', options: ['It succeeds, and the world changes', 'It fails at the last moment', 'It is exposed, and the faction is shamed', 'You twist it into something else'] };
+        publicT = 'The God hastens their secret plot: it advances swiftly toward its climax. ' + publicT;
+      } else if (/\bexpose\b/i.test(said) && /plot/i.test(said)) {
+        publicT = 'The God exposes ' + name + '\'s secret plot to the world. ' + publicT;
+        majorOut = { title: words(name + '\'s secret plot is exposed by the God', 12) };
+      } else if (/\bplague\b|disaster/i.test(said)) {
+        powerDelta = Math.min(powerDelta, 0) - 1;
+        publicT = 'The God sends a plague or disaster upon the home of ' + name + '. ' + publicT;
+      } else if (/\brelic\b/i.test(said)) {
+        powerDelta = Math.max(powerDelta, 0) + 1;
+        publicT = 'The God grants ' + name + ' a relic of great power. ' + publicT;
+      } else if (/\btraitor\b|turn an ally|against them/i.test(said)) {
+        clockNext = Math.max(0, clockNext - 1);
+        publicT = 'The God turns one of ' + name + '\'s own against them: a traitor rises within. ' + publicT;
+      } else if (said) {
+        publicT = 'The God intervenes: ' + endDot(words(said, 24)) + '. ' + name + ' must answer for it. ' + publicT;
+      }
+      secret = 'The God\'s will was carried out this turn. ' + secret;
+    }
     return {
       favor: favorObj,
-      headline: words(name + ' ' + MOVE[0] + (aim ? ' toward ' + aim : '') + ' at ' + where, 16),
-      public: words(publicT, 70),
+      headline: headlineOut,
+      public: godRuling ? words(publicT, 110) : words(publicT, 70),
       secret: words(secret, 70),
-      pub: words(MOVE[0] === 'setback' ? 'Quiet, after a setback at ' + where : MOVE[1], 12),
+      pub: godRuling && /\btruce\b/i.test(godRuling) ? 'Holding to a truce forced by the God' : words(MOVE[0] === 'setback' ? 'Quiet, after a setback at ' + where : MOVE[1], 12),
       plot: words(plot0, 20),
       clock: clockNext,
       target: aim,
@@ -3077,9 +3205,9 @@ function words(s, n) {
       expedition: null,
       contract,
       partyHook,
-      relations: [],
+      relations,
       event: MOVE[0] === 'breakthrough' && ev ? { title: ev.name, location: eventPlace, desc: words(ev.text || ('Stirred by ' + name), 28) } : null,
-      major: null,
+      major: majorOut,
       decision
     };
   }
@@ -3245,6 +3373,7 @@ function words(s, n) {
     /* Claude Duet, 2026-12-22 (playtest round 6): a Wizard, Fighter-less party with no healer and no potions was offered
        "Help the wounded" every round, and picking it only said "Nobody in the party can heal." Offer it only when someone
        can do something: a healing class still up, a carried healing item, an unused Second Wind, or a downed ally to stabilize. */
+    const HEALBAG = /^(?:\d+\s+)?(stim-packs?|healing potions?|potions? of healing|blood clotting pills?|healing salves?|herbal salves?)\b/i; // Grok (Builder), 2026-12-25 (bag healing)
     const canHelp = cs => {
       const hurt = cs.filter(c => c.max && c.hp < c.max);
       if (!hurt.length) return false;
@@ -3254,7 +3383,7 @@ function words(s, n) {
       if (hurt.some(c => c.hp <= 0 && !(dsC[c.name] && (dsC[c.name].stable || dsC[c.name].dead)))) return cs.some(c => c.hp > 0);
       const up = cs.filter(c => c.hp > 0);
       if (up.some(c => /cleric|druid|bard|paladin|artificer/i.test(String(c.cls || '')) || (/ranger/i.test(String(c.cls || '')) && (+c.level || 1) >= 2))) return true;
-      if (up.some(c => /(^|;\s*)(stim-pack|healing potion|potion of healing|blood clotting pills?|healing salve|herbal salve)\b/i.test(String(c.gear || '')))) return true;
+      if (up.some(c => String(c.gear || '').split(/;\s*/).some(x => /^(?:\d+\s+)?(stim-packs?|healing potions?|potions? of healing|blood clotting pills?|healing salves?|herbal salves?)\b/i.test(x.trim())))) return true; /* Grok (Builder), 2026-12-27 (tester 4): also "15 Blood Clotting Pills" and plurals */
       return up.some(c => /fighter/i.test(String(c.cls || '')) && c.hp < c.max && !((st.combat || {}).wind || {})[c.name]);
     };
     async function healTurn(force) { // force: { actor, target } when a companion runs to a downed hero
@@ -3295,9 +3424,9 @@ function words(s, n) {
           healL.push(actor.name + ' catches a Second Wind and regains ' + (now - actor.hp) + (now - actor.hp === 1 ? ' hit point (' : ' hit points (') + now + '/' + actor.max + ').');
           actor.hp = now;
         } else if (target && (() => { /* Claude Duet, 2026-12-21 (playtest): "Nobody in the party can heal" while a companion carried two stim-packs. Use a carried healing item first. */
-          const HEALIT = /^(stim-pack|healing potion|potion of healing|blood clotting pills?|healing salve|herbal salve)\b/i;
+          const HEALIT = /^(?:\d+\s+)?(stim-packs?|healing potions?|potions? of healing|blood clotting pills?|healing salves?|herbal salves?)\b/i; /* Grok (Builder), 2026-12-27 (tester 4): count first ("15 Blood Clotting Pills") and plurals were missed */
           const holders = (force ? [actor] : [actor, ...up]).filter(c => c && c.hp > 0);
-          for (const h of holders) { const it = String(h.gear || '').split(/;\s*/).map(x => x.trim()).find(x => HEALIT.test(x)); if (it) { st.healItem = { h, name: it.match(HEALIT)[0] }; return true; } }
+          for (const h of holders) { const it = String(h.gear || '').split(/;\s*/).map(x => x.trim()).find(x => HEALIT.test(x)); if (it) { st.healItem = { h, name: it.match(HEALIT)[1] }; return true; } }
           return false;
         })()) {
           const { h, name } = st.healItem; delete st.healItem;
@@ -3305,7 +3434,15 @@ function words(s, n) {
           const was = target.hp, now = Math.min(target.max, Math.max(0, was) + Math.max(1, r.total)), got = now - Math.max(0, was);
           healC.push({ who: target.name, hp: now - was, removeCondition: was <= 0 ? 'unconscious' : '' });
           healC.push({ who: h.name, useItem: name });
-          h.gear = String(h.gear).replace(new RegExp(name.replace(/[-]/g, '\\-') + '(\\s*×\\s*(\\d+))?', 'i'), (m0, _a, q) => q && +q > 2 ? name + ' ×' + (q - 1) : q && +q === 2 ? name : '');
+          h.gear = String(h.gear).split(/;\s*/).map(x => { /* Grok (Builder), 2026-12-27 (tester 4): take one from this entry only, including a count written first ("15 Blood Clotting Pills" became "15 ") */
+            const t = x.trim(), bare = t.replace(/^\d+\s+/, '');
+            if (!bare.toLowerCase().startsWith(String(name).toLowerCase())) return x;
+            const lead = t.match(/^(\d+)\s+/), tail = bare.match(/\s*[×x]\s*(\d+)\s*$/);
+            const q = lead ? +lead[1] : tail ? +tail[1] : 1;
+            if (q <= 1) return '';
+            const label = bare.replace(/\s*[×x]\s*\d+\s*$/, '').trim();
+            return q === 2 ? label : label + ' ×' + (q - 1);
+          }).filter(Boolean).join('; ');
           target.hp = now; if (was <= 0) delete dsH[target.name];
           healL.push((h === target ? h.name + ' uses ' + withArticle(name.toLowerCase()) + ' and regains ' : h.name + ' uses ' + withArticle(name.toLowerCase()) + ' on ' + target.name + ': ' + target.name + ' regains ') + got + (got === 1 ? ' hit point (' : ' hit points (') + now + '/' + target.max + ').');
         } else {
@@ -3355,7 +3492,9 @@ function words(s, n) {
       const alive = chars.filter(c => !isDead(ds, c));
       const roll = await dice(tools, '1d20', 'defeat: what happens to the fallen');
       const captured = roll.total <= 8;
-      const place = st.town ? st.town.name : 'the nearest safe camp';
+      /* Grok (Builder), 2026-12-25: after a Dive wipe the party is carried to that floor's Lobby, not back to The Gate. */
+      const diveLobby = dive ? ('the Lobby of Floor ' + (+((String(prompt || '').match(/DIVE: floor (\d+)/) || [])[1] || 1))) : '';
+      const place = diveLobby || (st.town ? st.town.name : 'the nearest safe camp');
       const foes = ((foe && foe.pack) || []).filter(m => m.hp > 0).map(m => m.name).join(', ') || 'The foes';
       lines.push('Every hero is down.');
       if (foe && foe.watch) lines.push('The watch hauls the party to the cells in ' + place + '. They wake behind bars with 1 hit point each, sit out a night and a stern lecture, and are let out at dawn with a warning.');
@@ -3782,6 +3921,38 @@ function words(s, n) {
       if (/different approach|another (?:approach|way)/.test(said)) return finishTable({ narration: 'You step back and look for another way to go about it.', scene: sceneName, summary: 'Looked for another way at ' + sceneName + '.', options: ['Sneak around it', 'Ask around', 'Press on'], chars, hero, dive, watches });
       return finishTable({ narration: 'You leave it alone for now and keep your distance.', scene: sceneName, summary: 'Backed away at ' + sceneName + '.', options: ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
     }
+    /* Grok (Builder), 2026-12-27 (tester 4): a typed free action mid-fight ("give Yan a Blood Clotting Pill") got "Your gear is on your
+       character sheet" and the fight was gone, so a rest then healed everyone. That reply only runs outside a fight, so the Table DM
+       had lost its saved fight while the page still showed it (INITIATIVE ORDER in the prompt). When the page lists foes in the
+       initiative order and no saved fight is left, the fight is rebuilt from those foes before anything else answers. */
+    if (!st.combat && !opening && chars.length) {
+      const initLine = (prompt.match(/^INITIATIVE ORDER: ([^\n]+)/m) || [])[1] || '';
+      const dmLines = String(recent || '').split('\n').filter(l => /^DM:/.test(l));
+      const lastDmLine = dmLines.length ? dmLines[dmLines.length - 1] : '';
+      const stillFighting = /\bstill in the fight\b|\brolls? to hit\b|\bin the middle of a fight\b/i.test(lastDmLine) && !/\b(drops|are both down|are all down|break off|fight is over)\b/i.test(lastDmLine);
+      if (initLine || stillFighting) {
+        const partyNames = charsAll.map(c => String(c.name || '').toLowerCase());
+        let foeNames = initLine.split(/,\s*/).map(x => x.replace(/^\s*>\s*/, '').replace(/\s+\d+\s*$/, '').trim()).filter(n => n && !partyNames.includes(n.toLowerCase()));
+        if (!foeNames.length && stillFighting) {
+          const fm = lastDmLine.replace(/^DM:\s*/, '').match(/^(?:.*?\.\s+)?(.+?)\s+(?:is|are) still in the fight/i);
+          if (fm) foeNames = fm[1].split(/,\s*|\s+and\s+/).map(x => x.trim()).filter(n => n && !partyNames.includes(n.toLowerCase()) && !/^(the|a)\b/i.test(n) === false || (n && !partyNames.includes(n.toLowerCase())));
+          if (!fm) { const cm = lastDmLine.match(/\b([A-Z][\w'-]+(?:\s+[A-Z\d][\w'-]*)*)\s+closes in/); if (cm) foeNames = [cm[1]]; }
+        }
+        foeNames = [...new Set(foeNames)];
+        if (foeNames.length) {
+          let mons = [];
+          try { mons = await bestiary(world, mode); } catch (e) { mons = []; }
+          const pack = foeNames.map(n => {
+            const base = n.replace(/\s+\d+$/, '').trim().toLowerCase();
+            const m = mons.find(x => String(x.name || '').toLowerCase() === base) || mons.find(x => base && String(x.name || '').toLowerCase().includes(base)) || { name: n, ac: 12, hp: 7, atk: 3, dmg: '1d6+1', cr: '1/4' };
+            return { name: n, base: m.name || n, hp: m.hp || 7, max: m.hp || 7, ac: m.ac || 12, atk: m.atk || 3, dmg: m.dmg || '1d6+1', dt: m.dt || '', attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr || '1/4', eff: m.eff != null ? m.eff : undefined };
+          });
+          st.combat = { pack, cr: pack[0].eff != null ? pack[0].eff : pack[0].cr, printed: pack[0].cr, round: 0, pos: layoutOf(chars, pack, prompt, {}), lair: null, pending: null, geo: null, watch: false, floorBoss: false, rankUp: false, surprise: false, restored: true };
+          if (st.phase === 'check') { st.phase = ''; st.check = null; }
+          remember();
+        }
+      }
+    }
     /* Claude, 2026-12-12 (playtest): questions about the party ("What level am I?", "I check my status window", "Who is
        in my party?", "I check my inventory") got "<town> goes about its day". The DM now answers from the sheets. */
     if (!st.combat && !opening && st.phase !== 'check' && !rolls.length && said) {
@@ -3806,7 +3977,7 @@ function words(s, n) {
           const held = kind ? gearList.find(x => kind.test(base(x)) && (/greater/.test(base(x)) === /greater/.test(want))) : null;
           const opts0 = st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'];
           if (kind && held) {
-            const itemName = base(held).replace(/\s*[×x]\s*\d+\s*$/, '').trim();
+            const itemName = base(held).replace(/^\d+\s+/, '').replace(/\s*[×x]\s*\d+\s*$/, '').trim(); /* Grok (Builder), 2026-12-27 (tester 4): drop a count written first ("15 Blood Clotting Pills"); the page matches useItem against the item name, so a leading count left the stack untouched */
             if (drinker.hp >= drinker.max) return finishTable({ narration: drinker.name + ' is already at full hit points (' + drinker.hp + '/' + drinker.max + '), so the ' + itemName.toLowerCase() + ' stays in the bag.', scene: here0, summary: 'No need to heal.', options: opts0, chars, hero, dive, watches });
             const healDie = /greater/i.test(itemName) ? '4d4+4' : /pill/i.test(itemName) ? '1d4+1' : /salve|painkiller/i.test(itemName) ? '1d4' : '2d4+2';
             const hr = await dice(tools, healDie, drinker.name + ' ' + itemName);
@@ -3817,7 +3988,7 @@ function words(s, n) {
           if (kind && gearList.length) return finishTable({ narration: drinker.name + ' has no ' + want + ' in the bag. Your gear is on your character sheet, under 🎒 Inventory.', scene: here0, summary: 'No ' + want + ' carried.', options: opts0, chars, hero, dive, watches });
         }
       }
-      if (/\b(inventory|my (?:pack|bag|gear|items)|what (?:do|am) (?:i|we) (?:have|carry|carrying)|(?:use|drink|quaff|eat|take|swallow|apply) (?:a|an|my|the|one of my|some) (?:[\w'-]+ ){0,2}(?:stim-?packs?|potions?|items?|pills?|grenades?|scrolls?|salves?|elixirs?|tonics?))\b/.test(said)) // Claude Duet, 2026-12-14: "I use a healing potion" moved the adventure on
+      if (!/\b(?:slip|slips|put|puts|place|tuck|stow|stuff|drop|slide)\b[^.]*\b(?:into|in) (?:my|our|the|his|her|their) (?:pack|bag|pocket)s?\b/.test(said) && /\b(inventory|my (?:pack|bag|gear|items)|what (?:do|am) (?:i|we) (?:have|carry|carrying)|(?:use|drink|quaff|eat|take|swallow|apply) (?:a|an|my|the|one of my|some) (?:[\w'-]+ ){0,2}(?:stim-?packs?|potions?|items?|pills?|grenades?|scrolls?|salves?|elixirs?|tonics?))\b/.test(said)) // Claude Duet, 2026-12-14: "I use a healing potion" moved the adventure on
         return finishTable({ narration: 'Your gear is on your character sheet, under 🎒 Inventory. Tap an item there to see it or use it.', scene: here0, summary: 'Asked about gear.', options: st.phase === 'town' ? ['Visit the shops', 'Check the quest board', 'Rest for the night'] : ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
     }
     const outOnJob = st.phase === '' && st.beat >= 1; // Claude Duet, 2026-12-14: out on a job the map still says town; a deed there brought the town watch "down the street"
@@ -3920,7 +4091,10 @@ function words(s, n) {
       });
     }
     if (deedHit) {
-      st.check = { skill: deedHit.skill, dc: deedHit.dc, deed: deedHit.kind, who: deedWho.name, back: st.phase, place: deedPlace };
+      /* Grok (Builder), 2026-12-25: "Steal the fur-lined boots" gave a purse. Remember the named thing so a success hands it over. */
+      const stolenM = deedHit.kind === 'steal' ? said.match(/\b(?:steal|swipe|pilfer|take|snatch|lift)\s+(?:the|a|an|some|those|these)?\s*([a-z][a-z' -]{1,40}?)(?:\s+(?:from|off|out of|belonging)\b.*)?$/) : null;
+      const stolen = stolenM && !/\b(purse|coin|coins|money|gold|silver|pouch|pocket|pockets|gp|scrip|something|anything|whatever)\b/.test(stolenM[1]) ? stolenM[1].trim() : '';
+      st.check = { skill: deedHit.skill, dc: deedHit.dc, deed: deedHit.kind, who: deedWho.name, back: st.phase, place: deedPlace, stolen };
       st.phase = 'check';
       remember();
       const what = { steal: 'lift it without being seen', threat: 'scare them into giving in', con: 'make the lie stick', betray: 'pull it off', pact: 'win their trust', slaver: 'strike the deal', sabotage: 'do it without being seen', vandal: 'do it without being seen', slander: 'make the story stick' }[deedHit.kind];
@@ -3943,8 +4117,13 @@ function words(s, n) {
       let narration;
       if (ok && (D.deed === 'steal' || D.deed === 'threat' || D.deed === 'con' || D.deed === 'slaver')) {
         const r = await dice(tools, (level >= 5 ? '4d10' : '2d6') + '+' + level, 'what ' + D.who + ' gets');
+        if (D.deed === 'steal' && D.stolen) {
+          loot.push({ who: D.who, item: D.stolen.replace(/^\w/, ch => ch.toUpperCase()) });
+          narration = D.who + ' slips the ' + D.stolen + ' away unseen and walks off as if nothing happened.';
+        } else {
         loot.push({ who: D.who, item: r.total + ' gp' });
         narration = D.who + (D.deed === 'steal' ? ' lifts a purse and walks off unseen' : D.deed === 'slaver' ? ' hands them over to the slavers in chains. The buyer pays without a word' : D.deed === 'threat' ? ' leans in, and they hand over what they have' : ' tells the lie well, and it pays') + ': ' + r.total + ' gp.';
+        }
         if (D.deed === 'threat') { const ru = await townRumor(world, mode, tools); if (ru) narration += ' They talk, too: ' + words(ru, 26); }
       } else if (ok && D.deed === 'pact') {
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
@@ -4658,6 +4837,27 @@ function words(s, n) {
       }
     }
 
+    /* Grok (Builder), 2026-12-27 (Run 5): the patron's altar / sponsor booth (see the Dive scene rooms). Dancing or singing
+       earns the offered coins; any other step walks past. */
+    if (st.patron && !st.combat && !rolls.length) {
+      const pt = st.patron; delete st.patron; remember();
+      const sings = pt.act === 'sings';
+      if ((sings ? /\b(sing|sings|singing|song|perform|dance)/ : /\b(danc|perform)/).test(said) || /\b(take|accept|claim) (the|their) offer\b/.test(said)) {
+        const who = (chars.find(c => c.human && c.hp > 0) || chars.find(c => c.hp > 0) || chars[0] || {}).name;
+        st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+        if (dive) watches = Math.max(0, watches - 1);
+        st.watches = watches;
+        remember();
+        const nb = beats[Math.min(st.beat, Math.max(0, beats.length - 1))];
+        return finishTable({
+          narration: (sings ? 'You sing for the camera, and the sponsor booth lights up and pays out ' : 'You dance in the paddy before the altar, and the patron\u2019s offering appears: ') + pt.n + ' ' + pt.coin + '.' + (nb && nb.text && nb !== beat ? ' ' + blurb(nb.text, 1) : ''),
+          scene: pt.scene, summary: (sings ? 'Sang for ' : 'Danced for ') + pt.n + ' ' + pt.coin + '.',
+          options: ['Press on', 'Search the area', 'Bind wounds'],
+          loot: who ? [{ who, item: pt.n + ' ' + pt.coin }] : [], chars, hero, dive, watches
+        });
+      }
+    }
+
     if (st.combat && chars.length && chars.every(downNow)) {
       const foe0 = st.combat;
       const ds0 = foe0.ds || (foe0.ds = {});
@@ -4666,6 +4866,72 @@ function words(s, n) {
       if (chars.every(c => c.hp <= 0)) return defeatScene(foe0, ds0, l0, c0);
       // someone rolled a 20 and is back up: carry the save lines into this turn
       foe0.savedLines = l0; foe0.savedChanges = c0;
+    }
+
+    /* Grok (Builder), 2026-12-27 (tester 4): mid-fight, "give Yan a Blood Clotting Pill", "I drink a salve" and the like were
+       played as a plain round and the item was never used. In a fight, giving or using a healing item on an ally or oneself now
+       uses it (useItem, so the page takes it from the bag) and heals, or says plainly that none is carried or none is needed.
+       The fight stays on either way. With no rolls yet the turn is the item, and the foes still strike; with rolls, the heal
+       joins the round. */
+    let itemHeal = null;
+    if (st.combat && leadAct && said && /\b(?:give|gives|hand|hands|pass|feed|administer|use|uses|drink|drinks|take|takes|swallow|quaff|apply|applies)\b/.test(said)
+        && /\b(?:stim-?packs?|potions?|pills?|salves?|painkillers?|elixirs?|tonics?)\b/.test(said) && !/\b(?:attack|strike|shoot|throw)\b/.test(said)) {
+      const actor = chars.find(c => c.name === leadAct.who) || chars.find(c => c.human) || chars[0];
+      const HEALANY = /^(?:\d+\s+)?(stim-?packs?|healing potions?|potions? of (?:greater )?healing|blood clotting pills?|healing salves?|herbal salves?|old world painkillers?|painkillers?)\b/i;
+      const wantKind = /stim/.test(said) ? /stim-?pack/i : /pill/.test(said) ? /pill/i : /salve/.test(said) ? /salve/i : /painkiller/.test(said) ? /painkiller/i : /greater/.test(said) ? /greater healing/i : /potion/.test(said) ? /potion/i : null;
+      const entries = c => String((c && c.gear) || '').split(/;\s*/).map(x => x.trim()).filter(Boolean);
+      const findItem = c => entries(c).find(x => HEALANY.test(x) && (!wantKind || wantKind.test(x)) && (/greater/i.test(x) === /greater/i.test(said) || !/potion/i.test(x)));
+      const others = chars.filter(c => c !== actor && c.hp > 0);
+      const named = chars.find(c => c !== actor && new RegExp('\\b' + String(c.name).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(said));
+      const give = /\b(?:give|gives|hand|hands|pass|feed|administer)\b/.test(said);
+      let target = named || (give ? (others.filter(c => c.hp < c.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0] || others[0] || actor) : actor);
+      const holder = findItem(actor) ? actor : (target && target !== actor && findItem(target) ? target : chars.find(c => c.hp > 0 && findItem(c)) || null);
+      const fightOpts = ['Press the attack', 'Fall back', chars.length < 2 ? null : canHelp(chars) ? 'Help the wounded' : 'Protect an ally'].filter(Boolean);
+      const liveFoes = (st.combat.pack || []).filter(m => m.hp > 0);
+      const combatants = liveFoes.map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac }));
+      const lines = [], changes = [];
+      if (!holder) {
+        lines.push(actor.name + ' has no healing item to ' + (give && target !== actor ? 'give ' + target.name : 'use') + '. The fight goes on.');
+      } else if (target.hp >= target.max) {
+        lines.push(target.name + ' is already at full hit points (' + target.hp + '/' + target.max + '), so the healing item stays in the bag. The fight goes on.');
+      } else {
+        const held = findItem(holder);
+        const itemName = held.replace(/^\d+\s+/, '').replace(/\s*\(.*$/, '').replace(/\s*[×x]\s*\d+\s*$/, '').trim();
+        const healDie = /greater/i.test(itemName) ? '4d4+4' : /pill/i.test(itemName) ? '1d4+1' : /salve|painkiller/i.test(itemName) ? '1d4' : '2d4+2';
+        const hr = await dice(tools, healDie, holder.name + ' ' + itemName);
+        const was = Math.max(0, target.hp), now = Math.min(target.max, was + Math.max(1, hr.total)), got = now - was;
+        target.hp = now;
+        changes.push({ who: target.name, hp: got, removeCondition: was <= 0 ? 'unconscious' : '' });
+        changes.push({ who: holder.name, useItem: itemName });
+        if (was <= 0 && st.combat.ds) delete st.combat.ds[target.name];
+        lines.push((holder === target ? target.name + ' uses ' + withArticle(itemName.toLowerCase()) + ' and regains ' : holder.name + ' gives ' + withArticle(itemName.toLowerCase()) + ' to ' + target.name + ': ' + target.name + ' regains ') + got + (got === 1 ? ' hit point (' : ' hit points (') + now + '/' + target.max + ').');
+      }
+      if (rolls.length) itemHeal = { lines, changes };
+      else {
+        for (const m of liveFoes) {
+          const ups = chars.filter(c => c.hp > 0);
+          if (!ups.length) break;
+          const t = ups[Math.floor(Math.random() * ups.length)];
+          const ar = await dice(tools, '1d20' + sg(m.atk || 0), m.name + ' attack');
+          if (ar.total >= t.ac) { const dr = await dice(tools, m.dmg || '1d6+1', m.name + ' damage'); const dmg = Math.max(1, dr.total); t.hp -= dmg; changes.push({ who: t.name, hp: -dmg, addCondition: t.hp <= 0 ? 'unconscious' : '' }); lines.push(m.name + ' hits ' + t.name + ' for ' + dmg + (t.hp <= 0 ? ', and ' + t.name + ' drops.' : '.')); }
+          else lines.push(m.name + ' attacks ' + t.name + ' and misses.');
+        }
+        if (chars.length && chars.every(downNow)) {
+          const l0 = [], c0 = [];
+          await rollDeathSaves(st.combat.ds || (st.combat.ds = {}), chars, l0, c0);
+          if (chars.every(c => c.hp <= 0)) return defeatScene(st.combat, st.combat.ds, lines.concat(l0), changes.concat(c0));
+          lines.push(...l0); changes.push(...c0);
+        }
+        const asks = attackAsks(chars, (liveFoes[0] || {}).ac || 12, 'Against ' + liveFoes.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
+        st.asked = asks.map(q => ({ who: q.who, roll: q.roll }));
+        remember();
+        return finishTable({
+          narration: lines.join(' ') + ' ' + (liveFoes.length > 1 ? liveFoes.map(m => m.name).slice(0, -1).join(', ') + ' and ' + liveFoes[liveFoes.length - 1].name + ' are' : (liveFoes[0] || { name: 'The foe' }).name + ' is') + ' still in the fight. Roll to hit.',
+          scene: sceneName, summary: 'Used a healing item while fighting at ' + sceneName + '.',
+          options: fightOpts, changes, requests: asks, combatants,
+          chars, hero, dive, watches
+        });
+      }
     }
 
     if (st.combat && rolls.length) {
@@ -4679,6 +4945,7 @@ function words(s, n) {
       const stealthRolls = [];
       const ds = foe.ds || (foe.ds = {});
       if (foe.savedLines) { lines.push(...foe.savedLines); changes.push(...foe.savedChanges); delete foe.savedLines; delete foe.savedChanges; }
+      if (itemHeal) { lines.push(...itemHeal.lines); changes.push(...itemHeal.changes); itemHeal = null; } // Grok (Builder), 2026-12-27 (tester 4): a healing item given or used this round
       else await rollDeathSaves(ds, chars.filter(downNow), lines, changes);
       if (window.gocRows && foe.rows) { try { await gocRows.round(foe, chars, prompt, { said, actions, dice, tools, sg, heroAC: c => heroAC(c, foe.fx || {}), lines, changes }); } catch (e) {} } // Claude Duet, 2026-12-21 (rows): row moves, parting swings, Protect an ally
       let healTried = false; // Claude Duet, 2026-12-19 (playtest): one try to help the downed per round, not the player's and then a companion's
@@ -5540,7 +5807,12 @@ function words(s, n) {
       }
       if (dead) {
         st.dropped = st.dropped || [];
-        const hoard = await rollHoard(world, foe.cr || 1, tools, st.dropped);
+        /* Grok (Builder), 2026-12-25 (loot pace): ordinary won fights pay pocket money; area bosses, Dive floor bosses,
+           rank-up trials and quest finales keep the full hoard. */
+        const fullHoard = !!((foe.geo && foe.geo.boss) || (dive && st.combat && st.combat.floorBoss) || foe.rankUp
+          || (!dive && beat && beat.boss && st.combat && st.combat.pack && st.combat.pack.some(m => m && m.boss))
+          || (!dive && !geoPhase && beats.length > 1 && !st.done && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what's next/i.test(beats[beats.length - 1].title) ? 1 : 0)));
+        const hoard = await rollHoard(world, foe.cr || 1, tools, st.dropped, fullHoard ? null : { pocket: true, level });
         const alive = chars.filter(c => c.hp > 0);
         /* Claude, 2026-12-12 (playtest): heroes left at 0 hp after a won fight walked into the next fight still down and had to
            roll death saves again. Once the fight is over, a standing ally steadies them and they come to with 1 hit point. */
@@ -5761,11 +6033,11 @@ function words(s, n) {
         delete st.combat.savedLines; delete st.combat.savedChanges;
         remember();
         return finishTable({
-          narration: (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
+          narration: (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (itemHeal && itemHeal.lines.length ? itemHeal.lines.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', chars.length < 2 ? null : canHelp(chars) ? 'Help the wounded' : 'Protect an ally'].filter(Boolean), // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
-          changes: svC.concat(rowC, healC),
+          changes: svC.concat(rowC, healC, itemHeal ? itemHeal.changes : []),
           requests: again,
           positions: pos,
           ...(window.gocRows ? gocRows.out(st.combat) : {}), // Claude Duet, 2026-12-21 (rows)
@@ -5820,6 +6092,7 @@ function words(s, n) {
          fight like any other, with no edge, and a sneak past was never a way past. Now a pass on a sneak past moves on with
          no fight, a pass on a sneak attack or hide gives the party the first round, and a fail means the foes find you. */
       const sneakWas = st.check && st.check.sneak;
+      const checkSkill = String((st.check && st.check.skill) || '');
       if (sneakWas) {
         st.check = null;
         const fightOK = !(dive && beat && beat.room && beat.room !== 'fight');
@@ -5854,7 +6127,7 @@ function words(s, n) {
          the floor's description said a second time in a row. Say what the check meant for the fight instead. */
       if (style === 'loot' && !(dive && beat && beat.room && beat.room !== 'fight')) return startFight(ok ? 'You see them before they see you.' : 'You miss the signs, and they are already on you.'); // Grok, 2026-12-12 (Dive rooms): a merchant or a hidden room is not an ambush
       return finishTable({
-        narration: ok ? 'That works. ' + follow : 'That does not land cleanly. Try another approach.',
+        narration: ok ? 'That works. ' + follow : checkFailLine(checkSkill),
         scene: ((nb && nb.title) || sceneName).replace(/^Part \d+:\s*/, '').slice(0, 48),
         summary: words((ok ? 'A step forward: ' : 'A setback: ') + ((nb && nb.title) || sceneName), 24),
         options: choicesFrom(nb && nb.text),
@@ -5925,10 +6198,16 @@ function words(s, n) {
          now offers them, and the next step plays out the one picked. */
       const rivals = /\bfighting a monster\b/i.test(beat.text || '');
       if (rivals) { st.rivals = { scene: sceneName }; remember(); }
+      /* Grok (Builder), 2026-12-27 (Run 5): "A patron's altar offering 100 Merit Coins to anyone who dances in the paddy" (and the
+         Machine Age sponsor booth that pays anyone who sings on camera) came with Look around / Press on / Attack, so the one
+         thing the offer asked for could not be picked. The room now offers it, and the next step plays it out. */
+      const patronM = String(beat.text || '').match(/\boffering (\d+) (Merit Coins|Dive Coins) to anyone who (dances|sings)\b/i);
+      const patron = !!patronM && !rivals;
+      if (patron) { st.patron = { n: +patronM[1], coin: patronM[2], act: patronM[3].toLowerCase(), scene: sceneName }; remember(); }
       return finishTable({
         narration: plain + (beat.rewind ? ' The floor jerks, and the last stretch happens again. The timer loses a watch.' : ''),
         scene: sceneName, summary: words(sceneName + ': ' + plain, 20),
-        options: rivals ? ['Help them fight', 'Watch from cover', 'Pick over what they leave'] : offer ? ['Hear them out', 'Press on', 'Attack'] : ['Look around', 'Press on', 'Attack'],
+        options: rivals ? ['Help them fight', 'Watch from cover', 'Pick over what they leave'] : patron ? [patronM[3].toLowerCase() === 'sings' ? 'Sing for the sponsor' : 'Dance for the patron', 'Press on', 'Look around'] : offer ? ['Hear them out', 'Press on', 'Attack'] : ['Look around', 'Press on', 'Attack'],
         chars, hero, dive, watches
       });
     }
@@ -5974,7 +6253,9 @@ function words(s, n) {
 
     // Claude (Primal playtest), 2026-12-12: in a story-style game "I attack the closest enemy" moved the story on with no fight.
     if ((style !== 'story' && !(dive && beat && beat.room && beat.room !== 'fight')) || attackSaid) { // Grok, 2026-12-12 (Dive rooms): a scene room moves on instead
-      const bridge = blurb(beat.text, 1);
+      let bridge = blurb(beat.text, 1);
+      /* Grok (Builder), 2026-12-25: after the floor boss died, the next fight still opened with "The floor boss waits ahead: ...". */
+      if (dive && beat && beat.boss && st.bossDown === st.adv) bridge = '';
       return startFight(bridge && !/Lair Actions|Regional Effects/.test(bridge) ? bridge : '');
     }
 
@@ -6036,6 +6317,9 @@ function words(s, n) {
   function finishTable(o) {
     const names = (o.chars || []).map(c => c.name).join(', ');
     const summary = o.summary || words(o.narration, 24);
+    /* Grok (Builder), 2026-12-25: "Rest for the night" was offered in the morning (10:00). Before evening, the chip says "Take a rest" instead. */
+    const tm = LAST_PROMPT.match(/^TIME: day \d+, (\d\d):\d\d/m);
+    if (tm && +tm[1] < 18 && Array.isArray(o.options)) o = Object.assign({}, o, { options: o.options.map(x => x === 'Rest for the night' ? 'Take a rest' : x) });
     const body = {
       narration: fixArticles(words(o.narration, 140)),
       requests: o.requests || [],
@@ -6223,7 +6507,9 @@ function words(s, n) {
     return obj;
   }
 
+  let LAST_PROMPT = ''; // Grok (Builder), 2026-12-25: the turn's prompt, so finishTable can read the TIME line
   async function respond(prompt, tools) {
+    LAST_PROMPT = String(prompt || '');
     if (/Write the epilogue/.test(prompt)) return { text: epilogue(prompt) };
     let obj;
     if (/Design a balanced party/.test(prompt)) obj = designParty(prompt);

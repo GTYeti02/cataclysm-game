@@ -465,7 +465,7 @@
     if (form === 'stuff') for (const [f, test] of FORM) if (test(t) && ((f !== 'shield' && f !== 'armor') || /\bAC\b/.test(t))) { form = f; break; } // a description that only mentions a shield ("a shield's worth of scrap") doesn't make one
     if (mat && form === 'stuff') form = 'material';
     const dice = ((raw + ' ' + (r ? r.note : '')).match(/\b(\d+d\d+)\s+(slashing|piercing|bludgeoning)\b/i) || []);
-    return { name: baseOf(name), form, elems, gp, god, dice: dice[1] ? dice[1] + ' ' + dice[2].toLowerCase() : '', ac: +(((raw + ' ' + (r ? r.note : '')).match(/\bAC\s*(\d+)/i) || [])[1] || 0), r };
+    return { raw, name: baseOf(name), form, elems, gp, god, dice: dice[1] ? dice[1] + ' ' + dice[2].toLowerCase() : '', ac: +(((raw + ' ' + (r ? r.note : '')).match(/\bAC\s*(\d+)/i) || [])[1] || 0), r };
   }
   /* Claude Duet, 2026-12-23 (Jonathan: "making sure everything has a fusion or something of the sort"): reforging. Two
      copies of the same finished thing (weapon, armor, potion, tool, trophy piece, gear) on the grid, with any materials as polish, fuse into one copy a quality step
@@ -540,14 +540,26 @@
        4 for 12 or more, but never more than the tier allows (2 for odd and uncommon, 3 rare, 4 very rare and up). Each extra element adds its own smaller die. Riders (debuffs) on a weapon or ammunition: 1 for every 5
        things, +1 when ammunition went in, at most 2, taken from the elements in the mix. Extra weapons add dice: +1 die for every
        two more weapons, at most +1 (caps from the balance sim, 2026-12-23). */
-    const nE = Math.min(4, 1 + Math.floor(units / 4), [2, 2, 3, 4, 4][tier]), EL = elems.slice(0, nE).map(k => ELEM.find(e => e[0] === k)[3]);
+    /* Claude Duet, 2026-12-27 (polish, fresh tester 4; Jonathan Dec 22: "more elemental or debuffs stacked on to the attack"): fusing an
+       invention again kept only the new top element, so the old effect was lost. A part that is already an invention brings its elements
+       and riders along: the new one keeps at least as many, plus one more when something new went in, within the tier's caps. */
+    const prev = parts.filter(p => /\binvention\b/i.test(String(p.raw || '')));
+    const prevE = prev.reduce((m, p) => Math.max(m, Object.keys(p.elems).length), 0);
+    let nE = Math.min(4, 1 + Math.floor(units / 4), [2, 2, 3, 4, 4][tier]);
+    if (prevE) {
+      nE = Math.min([2, 2, 3, 4, 4][tier], Math.max(nE, prevE + (elems.length > prevE ? 1 : 0)));
+      const old = new Set(prev.flatMap(p => Object.keys(p.elems)));   // what it already did goes first, so a cap drops the new, not the old
+      elems = elems.filter(k => old.has(k)).concat(elems.filter(k => !old.has(k)));
+    }
+    const EL = elems.slice(0, nE).map(k => ELEM.find(e => e[0] === k)[3]);
     /* Claude Duet, 2026-12-23 (balance sim: a full grid printed 67 average a hit): extra damage dice in all stay within the fight's
        cap, 1d6 at odd and uncommon, 2d6 rare, 3d6 very rare, 4d6 legendary. The first element takes what the others leave; each
        other element takes one smaller die. Resistances still count every element. */
-    const budget = [1, 1, 2, 3, 4][tier], ELd = EL.slice(0, Math.max(1, budget)), small = aU ? 'd6' : 'd4';
+    const budget = [1, 1, 2, 3, 4][tier], ELd = EL.slice(0, Math.max(1, budget + (prevE ? 1 : 0))) /* a re-fused invention keeps one more element die (2026-12-27) */, small = aU ? 'd6' : 'd4';
     const elDice = ELd.map((e, i) => (i === 0 ? (tier === 0 && !aU ? dmg : Math.max(1, budget - (ELd.length - 1)) + 'd6') : '1' + small) + ' ' + e).join(', ');
     const RIDE = { fire: 'it catches fire (1d4 fire at the start of each of its turns until it spends an action to put it out)', cold: 'its speed is halved until your next turn', lightning: "it can't take reactions until its next turn", acid: 'its AC drops by 1 until it washes off (up to 3)', poison: 'it makes a DC 13 Constitution save or is poisoned until the end of its next turn', radiant: "it glows for 1 minute and can't turn invisible", necrotic: "it can't regain hit points until your next turn", psychic: 'it has disadvantage on its next attack roll', thunder: 'it is pushed 5 feet away', force: 'a Medium or smaller target makes a DC 13 Strength save or falls prone' };
-    const nR = Math.min(2, Math.floor(units / 5) + (aU ? 1 : 0)), riders = EL.slice(0, nR).map(e => RIDE[e]).filter(Boolean);
+    const prevR = prev.reduce((m, p) => Math.max(m, Object.values(RIDE).filter(t => String(p.raw || '').toLowerCase().includes(String(t).slice(0, 24).toLowerCase())).length), 0);
+    const nR = Math.min(2, Math.max(Math.floor(units / 5) + (aU ? 1 : 0), prevR + (prevR && elems.length > prevE ? 1 : 0))), riders = EL.slice(0, nR).map(e => RIDE[e]).filter(Boolean);
     /* Claude Duet, 2026-12-24 (element chains): two elements in a weapon or ammunition that react make a chain, named, with a
        small effect on a hit and no extra dice (the damage caps stay as they are) */
     const CHAIN = { 'cold+fire': ['Thermal shock', "the target's AC drops by 1 until your next turn"], 'fire+poison': ['Toxic smoke', 'each other creature within 5 feet of the target takes 1d4 poison damage'],

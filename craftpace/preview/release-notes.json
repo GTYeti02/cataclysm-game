@@ -2,7 +2,19 @@
  "notes": [
   {
    "id": "2026-12-26-pc-04",
-   "text": "Crafting is harder to master: Fine quality now needs crafting level 3, your own mixes start at DC 12 instead of 10, and an artificer's advantage is on experiments only, as the rules say. Fused names stay short (an invention fused again keeps only its root, like \"Light hammer\")."
+   "text": "Crafting is harder to master: Fine quality now needs crafting level 3, your own mixes start at DC 12 instead of 10, and an artificer's advantage is on experiments only, as the rules say. Fused names stay short (an invention fused again keeps only its root, like \"Light hammer\"). Fusing an invention again keeps what it already did and adds the new effect, so fire arrows fused with a thunder mix push and burn."
+  },
+  {
+   "id": "2026-12-27-03",
+   "text": "Dungeon Dive fixes: the patron's altar that offers 100 Merit Coins to anyone who dances (and the sponsor booth that pays anyone who sings) now offers \"Dance for the patron\" or \"Sing for the sponsor\", and doing it pays the coins. A failed Perception, Persuasion or other check outside a fight no longer says \"That does not land cleanly\", and reads like a missed attack; it now says what went wrong in words that fit the check. Companion lines no longer string two \"and\" phrases together, like \"stays with Rowan and cracks a knuckle and waits\"."
+  },
+  {
+   "id": "2026-12-27-02",
+   "text": "World mode fixes: faction moves, faction world events and sub-god reports now name places from your world's own map instead of book towns like Mossgate, Saltwind or Last Watch. A faction intervention such as \"Force a truce\" is now carried out on the faction's next turn, and a forced truce makes the two factions neutral. Faction hooks from the books no longer end in a double period, and a won fight no longer logs \"slay\" right after \"defeat\"."
+  },
+  {
+   "id": "2026-12-27-01",
+   "text": "Fight fixes: giving or using a healing item in a fight now uses it and the fight keeps going, even if the saved fight was lost. Healing items from a won fight go to your hero, and healing items written with the count first, like \"15 Blood Clotting Pills\", are found and used up one at a time."
   },
   {
    "id": "2026-12-26-pp7",
@@ -975,6 +987,14 @@
   {
    "id": "2026-12-26-01",
    "text": "After you finish a job, heading out from town to look for trouble no longer replays that finished job. A hero with no companions is no longer offered \"Protect an ally\" or \"Help the wounded\". The starter town's rumor is not repeated every time you come back, and the line about a foe still standing varies from round to round. \"Search the bodies\" after the fight that ends a job now finds something once."
+  },
+  {
+   "id": "2026-12-26-pp8",
+   "text": "Polish: the DM no longer waits for your dice to finish, the story feed has more room on a phone in a fight and stops jumping to the bottom while you read, Roll it rolls the check, and smaller fixes."
+  },
+  {
+   "id": "2026-12-25-loot1",
+   "text": "Ordinary fights now pay pocket money and fewer magic items early on, while bosses, quest finales, caches and loot boxes keep their full treasure. Help the wounded can use healing pills and salves carried in the bag, a successful theft hands over the item you named, and a few Dungeon Dive and town wording fixes."
   }
  ]
 }

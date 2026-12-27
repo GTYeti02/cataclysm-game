@@ -68,7 +68,7 @@
     if (!o || typeof o !== 'object') return;
     const p = pend || { rest: false, deeds: [], clocks: [] };
     if (typeof o.narration === 'string' && REST.test(o.narration)) p.rest = true;
-    if (o.deed && o.deed.kind && CRIME[o.deed.kind]) p.deeds.push(o.deed.kind);
+    if (o.deed && o.deed.kind && CRIME[o.deed.kind] && !/\bgot away with it\b/i.test(String(o.summary || ''))) p.deeds.push(o.deed.kind);   // Claude Duet, 2026-12-26 (fresh tester 4, Grok's note): a theft nobody saw no longer fills the watch clock
     if (o.clock && o.clock.name) p.clocks.push(o.clock);
     if (o.xp && o.xp.total) p.won = true; // Claude Duet, 2026-12-22 (playtest round 6): see the fall-back tick below
     pend = p; afterTurn();
