@@ -527,12 +527,12 @@
     /* Claude Duet, 2026-12-22 (combination simulation): two pills made "Qi-Bright Pill" for 26 different mixes; when the second
        thing's word is the base's own noun, use its first word instead ("Spirit-gathering"). */
     if (others.length && nn(part) === nn(wordOf(base.name))) { const fw = cap1(String(others[0].name).split(/\s+/)[0]); if (nn(fw) !== nn(part)) part = fw; }
-    const JOIN = { weapon: ['Hilted', 'Bound', 'Studded', 'Wrapped'], armor: ['Lined', 'Plated', 'Stitched', 'Studded'], shield: ['Faced', 'Rimmed', 'Studded'], drink: ['Infused', 'Steeped', 'Laced'], food: ['Stuffed', 'Glazed', 'Crusted'] };
+    const JOIN = { weapon: ['Hilted', 'Bound', 'Tipped', 'Wrapped'], armor: ['Lined', 'Plated', 'Stitched', 'Studded'], shield: ['Faced', 'Rimmed', 'Banded'], /* Claude Duet, 2026-12-27 (tester 4: a "Fuel-Studded" bow equipped as leather armour): no armour words on weapons and shields */ drink: ['Infused', 'Steeped', 'Laced'], food: ['Stuffed', 'Glazed', 'Crusted'] };
     /* Claude Duet, 2026-12-26 (polish, fresh tester 4): an invention fused again kept its whole name, so names snowballed
        ("Fine Ill-Advised Sickly Torch-Studded Gleaming Dagger-Bound Light hammer"). A part that is itself an invention, or carries
        a quality or size word, gives only its root noun ("Light hammer"). */
     const ADJW = new Set([].concat(...ELEM.map(e => e[2]), SILLY, ['Fine', 'Masterwork', 'Exquisite', 'Great', 'Grand', 'Paragon']).map(w => nn(w)));
-    const rootOf = n0 => { let w = String(n0).split(/\s+/).filter(Boolean); const j = w.map(x => /-(Hilted|Bound|Studded|Wrapped|Lined|Plated|Stitched|Faced|Rimmed|Infused|Steeped|Laced|Stuffed|Glazed|Crusted|Fused|Wired)$/i.test(x)).lastIndexOf(true); if (j >= 0 && j < w.length - 1) w = w.slice(j + 1); while (w.length > 1 && ADJW.has(nn(w[0]))) w = w.slice(1); return w.join(' '); };
+    const rootOf = n0 => { let w = String(n0).split(/\s+/).filter(Boolean); const j = w.map(x => /-(Hilted|Bound|Studded|Tipped|Banded|Wrapped|Lined|Plated|Stitched|Faced|Rimmed|Infused|Steeped|Laced|Stuffed|Glazed|Crusted|Fused|Wired)$/i.test(x)).lastIndexOf(true); if (j >= 0 && j < w.length - 1) w = w.slice(j + 1); while (w.length > 1 && ADJW.has(nn(w[0]))) w = w.slice(1); return w.join(' '); };
     const baseNm = rootOf(base.name);
     const noun = out === 'charm' ? pick(['Charm', 'Trinket', 'Contraption', 'Doohickey', 'Fetish', 'Gizmo', 'Bauble', 'Totem', 'Widget', 'Curio', 'Whatsit', 'Thingamajig', 'Oddment', 'Gadget', 'Knickknack']) : out === 'drink' ? (/pill/i.test(base.name) ? 'Pill' : pick(['Tonic', 'Brew', 'Draught', 'Concoction'])) : out === 'food' ? pick(['Snack', 'Stew', 'Ration', 'Bite', 'Loaf']) : cap1(baseNm);
     const SIZE = units >= 16 ? 'Paragon ' : units >= 9 ? 'Grand ' : units >= 6 ? 'Great ' : ''; // Claude Duet, 2026-12-23: big mixes read big
@@ -903,6 +903,11 @@
         // Claude Duet, 2026-12-19: no recipe matches, so the mix makes an invention (see "combining anything" above)
         const k = skill(c), h = hint(c, mix, list, P, gridOf(k.lv));
         let D = null; try { if (W.gocGather) D = await W.gocGather.data(g.world, gmode(g)); } catch (e) {}
+        /* Claude Duet, 2026-12-27 (polish, fresh tester 4: Combine used up a Holo-Projector with no warning, while Salvage asks first): a mix
+           with a magic item in it asks once; pressing Combine again goes ahead */
+        const magicIn = Object.keys(mix).map(k => P.find(p => p.key === k)).filter(p => p && /\b(uncommon|rare|very rare|legendary|artifact|relic|magic|attunement)\b|\+\d\b/i.test(String(p.raw || p.name))).map(p => p.name);
+        if (magicIn.length && UI.combConfirm !== mixSig(mix)) { UI.combConfirm = mixSig(mix); UI.msg = '⚠️ This mix uses up ' + magicIn.join(' and ') + ' (magic). Press Combine again to go ahead, or take it off the grid.'; busy = false; return draw(); }
+        UI.combConfirm = null;
         const inv = invent(g, mix, P, list, D);
         if (!inv) UI.msg = 'Put at least two things on the grid to combine them.';
         else {
