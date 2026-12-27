@@ -24,7 +24,9 @@
 
   const LASTING = /\b(lantern|flashlight|head ?lamp|spirit lamp|light ?stone|glow ?lamp|everburning)\b/i;
   const TORCH = /\btorch(es)?\b/i;
-  const FOOD = /\b(rations?|day'?s rations|trail food|spirit buns|glow jerky|crackers|mres?|meal packs?)\b/i;
+  // Claude Duet, 2026-12-27 (fresh tester 1: Rice cakes ×5, "One day of food", and the party sat Hungry with 0 rations): more of the books' foods count, and so does anything whose note says it is rations or a day of food
+  const FOOD = /\b(rations?|day'?s rations|trail food|spirit buns|glow jerky|crackers|mres?|meal packs?|rice cakes?|rice balls?|dumplings?|steamed buns?|jerky|hardtack|dried (meat|fish|fruit)|travel(l)?ers?'? (bread|food)|canned food|tinned food|food cans?)\b/i;
+  const FOODNOTE = /\b(rations?|one day of food|a day'?s food|day of food)\b/i;
   const NOTFOOD = /\b(bag|box|case|pack)\b/i;
 
   function isDive(g) {
@@ -35,7 +37,7 @@
   const unpacked = c => { try { return H().packUnpack(items(c)); } catch (e) { return items(c); } };
   function count(g, re, no) {
     let n = 0;
-    for (const c of g.chars || []) for (const t of unpacked(c)) { const p = parse(t); if (re.test(p.name) && !(no && no.test(p.name))) n += +p.q || 1; }
+    for (const c of g.chars || []) for (const t of unpacked(c)) { const p = parse(t); if ((re.test(p.name) || (re === FOOD && FOODNOTE.test(p.note || p.stats || ''))) && !(no && no.test(p.name))) n += +p.q || 1; }
     return n;
   }
   const hasLasting = g => (g.chars || []).some(c => items(c).some(t => LASTING.test(parse(t).name)));
@@ -43,7 +45,7 @@
   // take one matching item from a hero, opening a pack if that's where it is
   function takeOne(c, re, no) {
     const L = items(c);
-    let t = L.find(x => { const p = parse(x); return re.test(p.name) && !(no && no.test(p.name)); });
+    let t = L.find(x => { const p = parse(x); return (re.test(p.name) || (re === FOOD && FOODNOTE.test(p.note || p.stats || ''))) && !(no && no.test(p.name)); });
     if (!t) {
       const pk = L.find(x => { try { const inside = H().packOf(x); return inside && inside.some(y => re.test(parse(y).name)); } catch (e) { return false; } });
       if (!pk) return false;
@@ -238,5 +240,14 @@
     try { strip(); } catch (e) {}
     return lines;
   }
-  W.gocDiveKit = { mod, line, count: re => count(G() || {}, re), afterTurn, lean, unlean, passHours };
+  // a hero who eats food from the pack (the item's Use one) is fed until the next floor
+  async function eat(c) {
+    const g = G(); if (!isDive(g) || !g.dkit || !c) return false;
+    const was = (g.dkit.hungry || []).includes(c.name); if (!was) return false;
+    g.dkit.hungry = g.dkit.hungry.filter(n => n !== c.name);
+    try { await H().saveGame({ dkit: g.dkit }); } catch (e) {}
+    try { strip(); } catch (e) {}
+    return true;
+  }
+  W.gocDiveKit = { mod, line, count: re => count(G() || {}, re), afterTurn, lean, unlean, passHours, eat };
 })();
