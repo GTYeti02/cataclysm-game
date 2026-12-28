@@ -199,7 +199,10 @@
        kept the table shut with "Finish the fight first". The options on screen decide: fight options mean a fight; peaceful
        options (Search the bodies, Press on...) mean it is over. With no options, the initiative list decides. */
     const opts = (g.options || []).map(String), fightOpt = opts.some(o => /^(press the attack|fall back|protect an ally|help the wounded)$/i.test(o));
-    const inFight = fightOpt || (!opts.length && Array.isArray(g.init) && g.init.length > 0);
+    /* Claude Duet, 2026-12-26 (polish pass, fresh tester 4): Craft still made a talisman mid-fight when the fight's chips weren't the
+       usual four. A fight in the initiative list now counts unless the chips are plainly peaceful (after-fight or town ones). */
+    const peaceful = opts.some(o => /^(search the bodies|search the area|press on|bind wounds|return to |rest\b|rest for the night|look around|visit |check the quest board|head out)/i.test(o));
+    const inFight = fightOpt || (Array.isArray(g.init) && g.init.length > 0 && !peaceful) || (Array.isArray(g.pending) && g.pending.some(p => /attack|damage|initiative/i.test(String((p && (p.roll || p.what)) || ''))));
     if (inFight) return { ok: false, why: 'Finish the fight first.' };
     let town = { ok: false, town: '' };
     try { if (W.gocAuto && W.gocAuto.atTown) town = (await W.gocAuto.atTown(g)) || town; } catch (e) {}
