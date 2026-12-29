@@ -6166,7 +6166,27 @@ function words(s, n) {
        the job moves on, and the deed is mercy. A boss, a Dive floor or a job's last fight won't take the offer; that fight goes on. */
     const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight|hold (?:your|our|my|the) (?:blows|fire)|stop fighting|cease ?fire|power (?:it|them|him|her) down|power down|shut (?:it|them) (?:down|off)|switch (?:it|them) off|turn (?:it|them) off|unplug|pull the plug|yank the (?:cable|wire|power)|cut (?:its|the) power|disable (?:it|them|the))\b/.test(said) // Claude Duet, 2026-12-29 (tester 3): machines are spared by switching them off
       && !/\b(?:don't|do not|never|won't|will not|no)\s+(?:spare|show mercy|let (?:them|him|her|it) (?:go|live))\b/.test(said);
-    if (st.combat && spareSaid && !rolls.some(r => leadAct && r.startsWith(leadAct.who + ': '))) { // companions' own rolls this round don't stop it
+    /* Claude Duet, 2026-12-29 (tester 3): "Drop the blade and walk away and I won't kill you" always failed, and a companion killed
+       the foe right after. A threat or an order to leave is now a Charisma roll (DC 10 plus 2 a foe, easier when they are hurt); on a
+       success the foe gives up and goes, as with mercy. Beasts and machines don't take orders. */
+    let threatWon = false, threatLine = '';
+    const threatSaid = !!st.combat && !spareSaid && leadAct && (toOthers || /\b(drop (?:the|your) (?:blade|weapon|gun|sword)|walk away|or (?:i|we)(?:'ll| will) kill|back off|clear off|get lost|last chance|leave now|surrender|yield)\b/.test(said))
+      && !/\b(?:i|we) (?:surrender|yield|give up)\b/.test(said) && !rolls.some(r => r.startsWith(leadAct.who + ': '));
+    if (threatSaid) {
+      const tp = (st.combat.pack || []).filter(m => m.hp > 0);
+      const talker = tp.length && tp.every(m => /\b(bandit|raider|hunter|guard|cultist|soldier|thug|scav|goblin|brigand|outlaw|merc|knight|acolyte|thief|smuggler|warden|enforcer|deserter|pirate|duelist|ganger|zealot|agent|captain|kobold|orc|shaman|man|woman|scavenger|poacher|slaver|tribesman|warrior)/i.test(m.base || m.name));
+      const hurt = tp.length ? tp.reduce((a, m) => a + m.hp / Math.max(1, m.max || m.hp), 0) / tp.length : 1;
+      const bossT = tp.some(m => m && m.boss) || (beat && beat.boss) || st.combat.floorBoss;
+      if (talker && !bossT) {
+        const tc = chars.find(x => x.name === leadAct.who) || chars[0];
+        const r = await dice(tools, '1d20', leadAct.who + ' Intimidation');
+        const total = r.total + Math.max(mod(((tc || {}).stats || {}).cha), mod(((tc || {}).stats || {}).str));
+        const dcT = 10 + tp.length * 2 - (hurt < 0.5 ? 4 : 0);
+        if (total >= dcT) threatWon = true;
+        else threatLine = leadAct.who + "'s threat (" + total + ' against ' + dcT + ') does not land. ' + tp[0].name + ' spits and keeps coming.';
+      }
+    }
+    if (st.combat && (spareSaid || threatWon) && !rolls.some(r => leadAct && r.startsWith(leadAct.who + ': '))) { // companions' own rolls this round don't stop it
       const sp = (st.combat.pack || []).filter(m => m.hp > 0);
       const bossy = sp.some(m => m && m.boss) || (beat && beat.boss) || st.combat.floorBoss || st.combat.watch || (!dive && beats.length > 1 && st.beat >= beats.length - 1); /* Claude Duet, 2026-12-29 (live preview): a Dive floor's stray beasts can be spared too; its boss can't */
       if (sp.length && !bossy) {
@@ -6183,7 +6203,7 @@ function words(s, n) {
         const end = many ? pick([' back away, then turn and go.', ' hold a moment, then slip off the way they came.', ' do not wait to be asked twice. They are gone.', ' scatter into cover and do not come back.'])
           : pick([' backs away, then turns and goes.', ' holds a moment, then slips off the way it came.', ' does not wait to be asked twice. It is gone.', ' scrambles into cover and does not come back.']);
         return finishTable({
-          narration: /\b(power|shut|switch|turn (?:it|them) off|unplug|plug|yank|cut (?:its|the) power|disable)\b/.test(said) ? who + ' cuts the power. ' + them + (many ? ' grind to a halt and go still.' : ' grinds to a halt and goes still.') : who + ' lowers the weapon. ' + them + end,
+          narration: threatWon ? who + "'s warning lands. " + them + (many ? ' look at each other, drop back and are gone.' : ' weighs it, lowers its weapon and backs away.') : /\b(power|shut|switch|turn (?:it|them) off|unplug|plug|yank|cut (?:its|the) power|disable)\b/.test(said) ? who + ' cuts the power. ' + them + (many ? ' grind to a halt and go still.' : ' grinds to a halt and goes still.') : who + ' lowers the weapon. ' + them + end,
           scene: sceneName, summary: words(who + ' spared ' + them + ' at ' + sceneName + '.', 16),
           options: ['Press on', 'Look around', 'Bind wounds'],
           deed: { who, kind: 'mercy' }, xp, endCombat: true, chars, hero, dive, watches
@@ -6192,10 +6212,30 @@ function words(s, n) {
     }
     /* Claude Duet, 2026-12-29 (testers 1 and 3): a typed line in a fight that isn't an attack, a spell, an item or a chip was
        dropped without a word. Say what came of it before the round. */
+    /* Claude Duet, 2026-12-29 (tester 3): typed combat tricks (grit in the eyes, a tin of gunpowder, a gift tossed to the shaman,
+       tripping, a feint) all got "the fight leaves no room for it". A trick is now a Dexterity roll (DC 12, Charisma for a gift or
+       a lure); on a success the foe loses its attacks this round. */
+    let trickLine = '';
+    if (st.combat && leadAct && said && !threatSaid && !rolls.some(r => r.startsWith(leadAct.who + ': '))
+      && /\b(grit|sand|dirt|dust|ash|powder|gunpowder|smoke|flash|flare|blind|distract|feint|trip|tangle|lure|bait|startle|decoy|throw (?:food|meat|scraps|a gift)|toss (?:food|meat|scraps|a gift|it)|offer (?:it |them |the \w+ )?(?:food|a gift|meat|scraps)|gift|shout to startle|bang|clang|kick (?:over|up))\b/.test(said)) {
+      const tf = (st.combat.pack || []).find(m => m.hp > 0);
+      const tc = chars.find(x => x.name === leadAct.who) || chars[0];
+      if (tf && tc) {
+        const social = /\b(gift|offer|lure|bait|food|meat|scraps)\b/.test(said);
+        const r = await dice(tools, '1d20', leadAct.who + (social ? ' Persuasion' : ' Dexterity'));
+        const total = r.total + mod(((tc.stats || {})[social ? 'cha' : 'dex']));
+        if (total >= 12 && !(tf.boss || st.combat.floorBoss)) {
+          st.combat.trickStun = tf.name;
+          trickLine = leadAct.who + (social ? ' makes the offer (' + total + ' against 12). ' + tf.name + ' hesitates, distracted, and holds back this round.' : "'s trick works (" + total + ' against 12). ' + tf.name + ' reels, half-blind, and loses its attacks this round.');
+        } else trickLine = leadAct.who + (social ? ' makes the offer (' + total + ' against 12), but ' + tf.name + ' wants none of it.' : ' tries it (' + total + ' against 12), but ' + tf.name + ' shakes it off.') + (tf.boss || st.combat.floorBoss ? ' Something this strong does not fall for tricks.' : '');
+      }
+    }
     const fightAck = (() => {
       if (!st.combat || !leadAct || !said || rolls.some(r => r.startsWith(leadAct.who + ': '))) return '';
       if (/^(press the attack|fall back|protect an ally|help the wounded|roll it|attack)\b/.test(said)) return '';
       const fn0 = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe';
+      if (threatLine) return threatLine;
+      if (trickLine) return trickLine;
       if (spareSaid) return pick([leadAct.who + ' offers to let ' + fn0 + ' go. ' + fn0 + ' will not take it. This one fights to the end.', leadAct.who + ' holds back a blow, but ' + fn0 + ' only presses harder. There is no walking away from this fight.']); // Claude Duet, 2026-12-29 (tester 1): a boss or last fight won't take mercy; say so
       if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back)\b/.test(said)) return '';
       const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
@@ -6599,6 +6639,7 @@ function words(s, n) {
          Rage, Indulge, Gorge, Mage Armor, area spells (Fireball, Spirit Guardians), and extra strikes the DM rolls itself:
          Action Surge, Flurry of Blows, Glutton's Surge. */
       const fx = foe.fx || (foe.fx = {}), rnd = {};
+      if (st.combat && st.combat.trickStun) { (rnd.stunned = rnd.stunned || {})[st.combat.trickStun] = true; delete st.combat.trickStun; } // Claude Duet, 2026-12-29: a typed trick that worked
       for (const c of chars) {
         if (!pack.some(m => m.hp > 0)) break; // an area spell already ended the fight
         if (c.hp <= 0 || !attackRolls.some(r => r.who === c.name)) continue;
