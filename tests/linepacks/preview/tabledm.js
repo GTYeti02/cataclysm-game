@@ -5409,7 +5409,7 @@ function words(s, n) {
        moment, the story waits, and no god's view of it is narrated (the game has no morals of its own). */
     if (!st.combat && !opening && st.phase !== 'check' && !rolls.length && !deedHit && !goodHit && !deedTown()
         && /\b(pray(?:s|ing|ers?)?|give thanks|meditate|bow (?:my|our) heads?)\b/.test(said) && !/\b(spell|cast|sacred flame|guiding bolt)\b/.test(said)) {
-      const pw = deedWho.name, godNm = ((said.match(/\b(?:to|before|for) ((?:the )?[a-z][a-z' -]{2,30}?)(?:[.,!?]|$| for | and )/) || [])[1] || '').replace(/^the (god|gods|goddess)$/, '').trim().replace(/\b\w/g, c => c.toUpperCase()).replace(/^The /, 'the ');
+      const pw = deedWho.name, godNm = ((said.match(/\b(?:to|before|for) ((?:the )?[a-z][a-z' -]{2,30}?)(?=[.,!?]|$| (?:for|and|before|after|so|then|while|as|that|with|to|in|at|on|now|again|today|tonight)\b)/) || [])[1] || '').replace(/^the (god|gods|goddess)$/, '').trim().replace(/\b\w/g, c => c.toUpperCase()).replace(/^The /, 'the ');
       remember();
       return finishTable({
         narration: pick([
