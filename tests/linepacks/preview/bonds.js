@@ -184,10 +184,17 @@
   /* ---------- the DM's turns ---------- */
   let pend = null; // what the latest DM reply said: { deed, endCombat, rest }
   const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
+  let seenDeed = [];
   function saw(o) {
     if (!o || typeof o !== 'object') return;
     const p = pend || { deeds: [], end: false, rest: false };
-    if (o.deed && o.deed.who && DEED[o.deed.kind]) p.deeds.push({ who: o.deed.who, kind: o.deed.kind });
+    /* Claude Duet, 2026-12-29 (tester 3): one bandage and its check paid Krait's "+4 helping people" three times, because the
+       check's follow-up replies carry the same deed. A deed counts once per action: same hero and kind inside 60 seconds is the same deed. */
+    if (o.deed && o.deed.who && DEED[o.deed.kind]) {
+      const dk = o.deed.who + '|' + o.deed.kind, now = Date.now();
+      seenDeed = seenDeed.filter(x => now - x.t < 60000);
+      if (!p.deeds.some(d => d.who === o.deed.who && d.kind === o.deed.kind) && !seenDeed.some(x => x.k === dk)) { p.deeds.push({ who: o.deed.who, kind: o.deed.kind }); seenDeed.push({ k: dk, t: now }); }
+    }
     if ((o.endCombat || (o.combat && o.combat.end)) && !o.defeat && !/\b(break off|flee|fled|retreat|escape)/i.test(String(o.narration || '') + ' ' + String(o.summary || ''))) p.end = true; // Claude Duet, 2026-12-29 (tester 3): Fall back gave +2 closer
     if (typeof o.narration === 'string' && REST.test(o.narration)) p.rest = true;
     pend = p; afterTurn();

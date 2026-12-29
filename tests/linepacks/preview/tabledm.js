@@ -4370,8 +4370,11 @@ function words(s, n) {
       if (hits.length === 1) { key = hits[0]; st = states[key]; }
     }
     if (!st) st = { beat: 0, combat: null, adv: stamp };
-    if (opening) { st.beat = 0; st.stepsDone = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; st.done = false; st.campaignWon = false; }
+    if (opening) { const wasDone = !!(advName && ((st.doneJobs || []).some(j => qcSame(j, advName)) || (st.done && st.adv && qcSame(st.adv, advName)))); st.beat = 0; st.stepsDone = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; st.done = wasDone; st.campaignWon = false; if (wasDone) st.doneJobs = (st.doneJobs || []).filter(j => !qcSame(j, advName)).concat(advName).slice(-40); } // Claude Duet, 2026-12-29 (tester 3): reopening a finished job doesn't make it unfinished
     const beats = await adventureBeats(world, mode, st.adv || advName || ((prompt.match(/SCENE: ([^\n]+)/) || [])[1] || ''));
+    /* Claude Duet, 2026-12-29 (tester 3): the finished Dimwater job replayed and paid 90 gp and a Frag Grenade a second time. A job
+       already in doneJobs never pays its finale again. */
+    const jobPaid = !!(st.adv && (st.doneJobs || []).some(j => qcSame(j, st.adv)));
     const beat = beats.length ? beats[Math.min(st.beat, beats.length - 1)] : { title: 'The road', chapter: '', text: 'The wastes are open. Something nearby is already wrong.' };
     const recent = section(prompt, 'RECENT LOG:', '') || section(prompt, 'RECENT EVENTS:', '');
     const lastDm = recent.lastIndexOf('\nDM:');
@@ -5394,8 +5397,28 @@ function words(s, n) {
       if (/\b(turn (?:him|her|them|it) in|hand (?:him|her|them) over to the (?:watch|guards?|law|council|elders?)|report (?:him|her|them|it|the \w+) to the (?:watch|guards?|council|elders?|authorities)|pay (?:the|my|our) fine|turn (?:myself|ourselves) in|bring (?:him|her|them) to justice|obey the law|follow the law)\b/.test(said)) return { kind: 'law' };
       if (/\b(free|rescue|save|untie|unchain|release)\b/.test(said) && /\b(prisoners?|captives?|hostages?|slaves?|villagers?|children|child|survivors?|people)\b/.test(said)) return { kind: 'help' };
       if (/\b(help|aid|give|donate|share|feed|carry|escort|protect|heal|tend to|patch up|comfort|pay for)\b/.test(said) && person.test(said)) return { kind: 'help' };
+      /* Claude Duet, 2026-12-29 (tester 3): bandaging a downed enemy or calming a scared NPC ("I calm Wire down") started the next
+         fight. Tending to someone or calming them is a kindness whoever it is, so a name or "him/her/them" is enough. */
+      if (/\b(bandage|bind (?:his|her|their|the) wounds?|stabili[sz]e|splint|calm|soothe|reassure|settle (?:him|her|them) down|steady (?:him|her|them))\b/.test(said) && !/\b(myself|my own|ourselves|my (?:arm|leg|hand|wounds?|side|head|nerves)|(?:stay|keep|remain) calm)\b/.test(said)) return { kind: 'help' };
       return null;
     })();
+    /* Claude Duet, 2026-12-29 (tester 3): a quiet prayer out on the road was skipped, or the next fight started. It now gets its own
+       moment, the story waits, and no god's view of it is narrated (the game has no morals of its own). */
+    if (!st.combat && !opening && st.phase !== 'check' && !rolls.length && !deedHit && !goodHit && !deedTown()
+        && /\b(pray(?:s|ing|ers?)?|give thanks|meditate|bow (?:my|our) heads?)\b/.test(said) && !/\b(spell|cast|sacred flame|guiding bolt)\b/.test(said)) {
+      const pw = deedWho.name, godNm = ((said.match(/\b(?:to|before|for) (?:the )?([a-z][a-z' -]{2,30}?)(?:[.,!?]|$| for | and )/) || [])[1] || '').replace(/\b(god|gods|goddess)\b/g, '').trim();
+      remember();
+      return finishTable({
+        narration: pick([
+          pw + ' bows their head' + (godNm ? ' and prays to ' + godNm.replace(/\b\w/g, c => c.toUpperCase()) : ' and prays') + '. For a breath the world is quiet. Then the road is waiting again.',
+          pw + ' stops and says the words' + (godNm ? ' meant for ' + godNm.replace(/\b\w/g, c => c.toUpperCase()) : '') + ', low enough that only the party hears. Nothing answers. Nothing needs to.',
+          pw + ' kneels for a moment and prays. The others give them the quiet, and keep watch while they do.'
+        ]),
+        scene: sceneName, summary: words(pw + ' prayed.', 8),
+        options: ['Press on', 'Search the area', 'Look around'],
+        chars, hero, dive, watches
+      });
+    }
     if (goodHit) {
       const gw = deedWho.name;
       const line = { mercy: gw + ' shows mercy. Word of it will travel, and not everyone will understand it.', law: gw + ' does it by the law. The people in charge will remember that.', help: gw + ' helps. It costs a little time, and someone will not forget it.' }[goodHit.kind];
@@ -6047,13 +6070,15 @@ function words(s, n) {
     /* Claude Duet, 2026-12-29 (tester 3): typing a job's name ("we'll take Rust in the Wells") didn't take it; only the chip did. */
     if (!jobPick && st.phase === 'town' && !opening && G && G.town && /\b(take|accept|do|sign up for|go for|pick|choose)\b/.test(said)) {
       const sn = ' ' + normName(said) + ' ';
-      const bj = (G.town.board || []).find(b => { const t = normName(b.title.replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => !/^(the|a|an|of|in|at|on)$/.test(w)); return t.length && t.slice(0, 3).every(w => sn.includes(' ' + w + ' ')); });
+      // "I accept the Slag Road job" names two of the title's words: the notice with the most title words said wins, two at least
+      const score = b => { const t = normName(b.title.replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => w.length > 1 && !/^(the|a|an|of|in|at|on|to|and|for|job|run)$/.test(w)); const hit = t.filter(w => sn.includes(' ' + w + ' ')).length; return t.length && hit >= Math.min(2, t.length) ? hit / t.length + hit : 0; };
+      const bj = (G.town.board || []).map(b => [b, score(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0];
       if (bj) jobPick = bj.title.toLowerCase();
     }
     if (jobPick && G && G.town && (G.town.board || []).length && !st.jobTry) {
       const want = jobPick.replace(/…$/, '').trim();
       const job = G.town.board.find(b => b.title.toLowerCase().startsWith(want.slice(0, 24)) || want.startsWith(b.title.toLowerCase().slice(0, 24)));
-      if (job && job.title === st.adv && st.done) {
+      if (job && ((job.title === st.adv && st.done) || (st.doneJobs || []).some(j => qcSame(j, job.title)))) { // Claude Duet, 2026-12-29: a finished job can't be taken again
         return finishTable({ narration: 'You already finished ' + job.title + '. The board has nothing more to pay you for it.', scene: st.town.name, summary: 'That job is already done.', options: ['Check the quest board', 'Look at the local map', 'Rest for the night'], chars, hero, dive, watches });
       }
       if (job && job.title !== st.adv) {
@@ -6240,6 +6265,7 @@ function words(s, n) {
       if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back)\b/.test(said)) return '';
       const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
       if (toOthers || /\b(or (?:i|we)(?:'ll| will) kill|back off|clear off|get lost|last chance|leave now)\b/.test(said)) return pick([who + ' orders ' + fn + ' to clear off. ' + fn + ' hesitates, weighing it, then comes on anyway.', who + ' tells ' + fn + ' to go while it still can. ' + fn + ' only answers with the next blow.', fn + ' hears the warning from ' + who + ' and wavers. Not enough. It keeps coming, if a little warier.']); // Claude Duet, 2026-12-29 (tester 3): a threat to a foe is not travel
+      if (/\b(pray(?:s|ing|ers?)?|give thanks)\b/.test(said) && !/\b(spell|sacred flame|guiding bolt)\b/.test(said)) return pick([who + ' gets a prayer out between blows. The fight does not wait for it.', who + ' says the words under their breath and sets their feet.', who + ' prays, short and fast, and ' + fn + ' keeps coming.']); // Claude Duet, 2026-12-29
       if (/\b(surrender|give up|yield|drop (?:my|our) weapons?)\b/.test(said)) return who + ' raises empty hands. ' + fn + ' does not take the surrender and keeps coming.';
       if (/\b(talk|say|shout|yell|call out|ask|tell|plead|reason|negotiate|parley|taunt)\b/.test(said)) { // Claude Duet, 2026-12-29 (tester 3): one line every time read as ignored
         const person = /\b(bandit|raider|hunter|guard|watch|cultist|soldier|thug|scav|goblin|brigand|outlaw|merc|knight|acolyte|priest|thief|smuggler|warden|enforcer|deserter|pirate|duelist|ganger|zealot|agent|captain|boss|man|woman|kobold|orc|human)/i.test(fn);
@@ -7465,7 +7491,7 @@ function words(s, n) {
            rank-up trials and quest finales keep the full hoard. */
         const fullHoard = !!((foe.geo && foe.geo.boss) || (dive && st.combat && st.combat.floorBoss) || foe.rankUp
           || (!dive && beat && beat.boss && st.combat && st.combat.pack && st.combat.pack.some(m => m && m.boss))
-          || (!dive && !geoPhase && beats.length > 1 && !st.done && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what's next/i.test(beats[beats.length - 1].title) ? 1 : 0)));
+          || (!dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what's next/i.test(beats[beats.length - 1].title) ? 1 : 0)));
         const beastPack = pack.length > 0 && pack.every(m => /\bbeasts?\b/i.test(String(m.kind || '')) || /(?:moths?|rats?|wol(?:f|ves)|hounds?|crows?|swarms?)\b/i.test(String(m.base || m.name || ''))); // Grok (Builder), 2026-12-28 (Batch B)
         const hoard = await rollHoard(world, foe.cr || 1, tools, st.dropped, fullHoard ? (dive ? { diveFloor: +((String(prompt || '').match(/DIVE: floor (\d+)/) || [])[1] || 1) } : null) : { pocket: true, level, beast: beastPack });
         const alive = chars.filter(c => c.hp > 0);
@@ -7522,7 +7548,7 @@ function words(s, n) {
         else if (!dive && beat && beat.boss && st.combat && st.combat.pack && st.combat.pack.some(m => m && m.boss)) st.bossDown = st.adv + '#' + st.beat;
         st.bodiesSearched = false;
         st.combat = null;
-        finale = !dive && !geoPhase && beats.length > 1 && !st.done && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0);
+        finale = !dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0);
         /* Grok (Builder), 2026-12-24 (polish batch 5): award quest completion story XP on high-tier quest finales (Lv 5+ / Lv 10-15 quests). */
         if (finale && st.town && st.town.board) {
           const bq = st.town.board.find(b => b.title === st.adv);
