@@ -4698,7 +4698,7 @@ function words(s, n) {
         await rollDeathSaves(ds0, chars, l0, c0);
         if (chars.every(c => c.hp <= 0)) return defeatScene(null, ds0, l0, c0);
       }
-      const mons = await bestiary(world, mode);
+      const mons = (await bestiary(world, mode)).filter(m => mode === 'ASC' || !/\b(?:[A-Z]|S{2,3})-Rank\b/.test(String(m.name || ''))); // Claude Duet, 2026-12-29 (tester 3): no Hunter ranks outside Ascension
       const diveFloor = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
       const diveLeft = (prompt.match(/(\d+) of \d+ watches/) || [])[1];
       let tilt = dive ? diveTilt(diveFloor, diveLeft == null ? watches : diveLeft) : 1;
@@ -5118,6 +5118,12 @@ function words(s, n) {
       if (/different approach|another (?:approach|way)/.test(said)) return finishTable({ narration: 'You step back and look for another way to go about it.', scene: sceneName, summary: 'Looked for another way at ' + sceneName + '.', options: ['Sneak around it', 'Ask around', 'Press on'], chars, hero, dive, watches });
       return finishTable({ narration: 'You leave it alone for now and keep your distance.', scene: sceneName, summary: 'Backed away at ' + sceneName + '.', options: ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
     }
+    /* Claude Duet, 2026-12-29 (Grok out, tester 3): a check waiting for its roll swallowed every typed action and asked for the
+       same check again, an hour each time. A new action that isn't the roll or help with it lets the check go and is answered. */
+    if (st.phase === 'check' && st.check && !st.check.deed && !st.check.room && !rolls.length && said && !st.combat
+      && !/\b(roll|help with the check|try again|again)\b/.test(said) && !/\b(check|search|look|investigate|listen|sneak|hide|climb|persuade)\b/.test(said)) {
+      st.phase = ''; st.check = null; remember();
+    }
     /* Grok (Builder), 2026-12-27 (tester 4): a typed free action mid-fight ("give Yan a Blood Clotting Pill") got "Your gear is on your
        character sheet" and the fight was gone, so a rest then healed everyone. That reply only runs outside a fight, so the Table DM
        had lost its saved fight while the page still showed it (INITIATIVE ORDER in the prompt). When the page lists foes in the
@@ -5521,7 +5527,8 @@ function words(s, n) {
         /* Grok (Builder), 2026-12-26 (hand-played run 2): "Steward Bai Ning, what work is posted on the Snow Mission Board?"
            matched the keeper's name and listed the wares again. A question about work, jobs, missions or the board is not shopping. */
         const asksWork = /\b(work|jobs?|quests?|missions?|contracts?|board|posted)\b/.test(said) && !/\b(buy|purchase|sell|price|wares)\b/.test(said);
-        if (!asksWork && !headingOut && !healerVisit && tn.shops.length && (anyBuy || !/\b(buy|purchase|sell|price|cost|how much|haggle|bargain)\b/.test(said)) && (named || more || generic || person || anyBuy)) {
+        const travelish = /\b(toward|towards|road|path|trail|keep(?:ing)? to|stick(?:ing)? to|follow(?:ing)?|travel|journey|walk(?:ing)?|head(?:ing)?)\b/.test(said) && !/\b(shops?|stores?|buy|sell|wares|visit|market)\b/.test(said); // Claude Duet, 2026-12-29 (tester 3): "keeping to the shade" opened a shop named Shade
+        if (!travelish && !asksWork && !headingOut && !healerVisit && tn.shops.length && (anyBuy || !/\b(buy|purchase|sell|price|cost|how much|haggle|bargain)\b/.test(said)) && (named || more || generic || person || anyBuy)) {
           const listOf = (sh, from, n) => sh.items.slice(from, from + n).map(i => i.name + ' ' + i.price).join(', ');
           const sh = more || named;
           if (sh) {
@@ -7838,13 +7845,13 @@ function words(s, n) {
       let lead = blurb(ruleBeat.text, 2) || '';
       { const cb = lead.split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); if (cb && cb === st.lastBridge) lead = /\b(ask|talk|persuade|question|speak)\b/.test(said) ? 'You look for someone who will talk.' : /\b(sneak|hide)\b/.test(said) ? 'You keep low and pick your moment.' : /\b(climb|force|break)\b/.test(said) ? 'You set your hands and brace.' : 'You take a careful look around.'; else if (cb) st.lastBridge = cb; } // Claude Duet, 2026-12-20 (playtest): the scene a check just described isn't told again when the fight starts
       remember();
-      const who = (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
+      const who = (leadAct && chars.find(c => c.name === leadAct.who) && leadAct.who) || (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
       return finishTable({
         narration: (lead || 'You look closer.') + ' This calls for ' + withArticle(skill.toLowerCase()) + '.',
         scene: sceneName,
         summary: words(sceneName + ': ' + withArticle(skill) + ' at DC ' + dc, 24),
         options: ['Try a different approach', 'Help with the check', 'Back away'],
-        requests: [{ who, roll: skill, dc, adv: null, reason: (rule && rule.sentence) || ('DC ' + dc + '.') }],
+        requests: [{ who, roll: skill, dc, adv: null, reason: 'DC ' + dc + '.' }], // Claude Duet, 2026-12-29 (tester 3): the book's rule sentence is the DM's hidden note ("spots a tripwire... alerts the Tin Soldiers in area 3")
         chars, hero, dive, watches
       });
     }

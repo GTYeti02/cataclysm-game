@@ -1,6 +1,11 @@
 {
  "notes": [
   {
+   "id": "2026-12-29-15",
+   "date": "2026-12-29",
+   "text": "Table DM: telling your hero to spare a foe (\"let them go\", \"hold your blows\") now ends the fight as mercy instead of running away. Asking a named townsperson something gets their own answer instead of their shop list. Leaving town for a job gets a line on the road before the first fight, and \"I head out toward...\" no longer opens a shop. In a fight, typed words that aren't attacks (talking, surrendering, taking cover) now get an answer, and talk and job quotes always say who is speaking."
+  },
+  {
    "id": "2026-12-29-14",
    "date": "2026-12-29",
    "text": "Table DM: what you type now moves your hero's alignment (helping, sparing, stealing, killing and more, with \"don't kill\" read as mercy), and the alignment drift shows in the story and on the Me tab. Townsfolk greet your lead hero by reputation, from warm thanks to open fear."
