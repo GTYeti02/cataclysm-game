@@ -122,8 +122,8 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
 .gsc.walkin .gscs.l .gu{animation:gscinL var(--wd,1.6s) cubic-bezier(.25,.6,.35,1) both;animation-delay:calc(var(--wi,0) * .12s)}
 .gsc.walkin .gscs.r .gu{animation:gscinR var(--wd,1.6s) cubic-bezier(.25,.6,.35,1) both;animation-delay:calc(var(--wi,0) * .12s)}
 .gsc.walkin .gu .gsp{animation:gscstep .22s steps(2) 7}
-@keyframes gscinL{0%{transform:translateX(calc(-1 * min(34vw,220px)));opacity:0}8%{opacity:1}100%{transform:none}}
-@keyframes gscinR{0%{transform:translateX(min(34vw,220px));opacity:0}8%{opacity:1}100%{transform:none}}
+@keyframes gscinL{0%{transform:translateX(calc(-1 * min(16vw,96px)));opacity:.55}10%{opacity:1}100%{transform:none}}
+@keyframes gscinR{0%{transform:translateX(min(16vw,96px));opacity:.55}10%{opacity:1}100%{transform:none}}
 @keyframes gscstep{50%{transform:translateY(-3px)}}
 .gsc.slowmo::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,#0000 45%,#000b 100%);z-index:4;pointer-events:none;animation:gscvig .4s ease-out both}
 @keyframes gscvig{from{opacity:0}}
@@ -208,6 +208,7 @@ html.hc .gu .gbf{box-shadow:0 0 0 2.5px var(--bfc);background:#000}
       const fs = foeSizes(d.foes); root.querySelector('.gscs.r').innerHTML = d.foes.map((u, i) => unitHTML(u, true, fs[i])).join('');
       /* Claude Duet, 2026-12-22 (Jonathan: "walking in combat when the combat screen pops up"): the party walks in from the
          left and the foes from the right, about 1.6 s, once per fight; not at 4x speed or with animations off. */
+      // Claude Duet, 2026-12-26 (fresh testers 1 and 4: the foes were missing from the picture for the first seconds of a fight): the walk-in now starts a short step off and half seen, not off the stage and invisible
       if (!walked[names] && !calm() && spd() < 4 && !(d.log || []).some(e => e.k === 'dm' && / (hits|misses|strikes) /.test(e.text || '') && Date.now() - (e.ts || 0) > 60000)) {
         walked[names] = 1; const r0 = root;
         r0.style.setProperty('--wd', (1.6 / spd()).toFixed(2) + 's');

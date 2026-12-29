@@ -174,6 +174,7 @@
     const r = {
       id: g.id, title: String(g.title || 'Untitled').slice(0, 80), k, w: g.world === 'P' ? 'P' : 'T', m: modeOf(g),
       at: g.created || Date.now(), last: g.updated || Date.now(),
+      played: god ? (+g.turnNo || 0) > 0 : !!String(g.summary || '').trim() || ev.length > 0, // Claude Duet, 2026-12-26 (fresh tester 4): "Both Sides of the Veil" and "Survivor" unlocked when the worlds were only created; a run counts once it has been played
       fights: by('win').length, foes: by('win').reduce((x, e) => x + (+e.n || 0), 0), lost: by('lose').length,
       dmg: god ? 0 : add(by('dmg')), heal: god ? 0 : add(by('heal')), downs: god ? 0 : by('dmg').reduce((x, e) => x + (+e.down || 0), 0),
       deaths: team.filter(isDead).length, loot: god ? 0 : by('loot').length,
@@ -258,6 +259,7 @@
     T.lv = R.reduce((x, r) => Math.max(x, +r.lv || 0), 0); T.clv = R.reduce((x, r) => Math.max(x, +r.clv || 0), 0);
     T.godDone = R.filter(r => r.k === 'god' && r.done).length; T.heroDead = R.reduce((x, r) => x + (r.heroes || []).filter(h => h.dead).length, 0);
     for (const r of R) {
+      if (r.played === false) continue;
       T.kind[r.k] = (T.kind[r.k] || 0) + 1; T.world[r.w] = (T.world[r.w] || 0) + 1; T.wm[r.w + '|' + r.m] = (T.wm[r.w + '|' + r.m] || 0) + 1;
       if (r.m === 'DIVE') T.floorW[r.w] = Math.max(T.floorW[r.w], +r.floor || 0);
       T.lvW[r.w] = Math.max(T.lvW[r.w], +r.lv || 0); T.lvM[r.m] = Math.max(T.lvM[r.m] || 0, +r.lv || 0);
@@ -373,7 +375,7 @@
     ['craft10', '🔨', 'Apprentice of the Bench', 'Craft 10 items.', 'Loot and crafting', T => [Math.min(T.crafted, 10), 10]],
     ['craft150', '🏭', 'Forge-Born', 'Craft 150 items.', 'Loot and crafting', T => [Math.min(T.crafted, 150), 150]],
     ['craft500', '♨️', 'Thousand Hammers', 'Craft 500 items.', 'Loot and crafting', T => [Math.min(T.crafted, 500), 500]],
-    ['qfine1', '⭐', 'Fine Work', 'Craft a Fine item (beat the DC by 5).', 'Loot and crafting', T => [Math.min(T.qfine || 0, 1), 1]],
+    ['qfine1', '⭐', 'Fine Work', 'Craft a Fine item (crafting level 3, beat the DC by 5).', 'Loot and crafting', T => [Math.min(T.qfine || 0, 1), 1]],
     ['qmw1', '✨', "Maker's Mark", 'Craft a Masterwork item (crafting level 8).', 'Loot and crafting', T => [Math.min(T.qmw || 0, 1), 1]],
     ['qmw10', '🏅', 'Workshop Pride', 'Craft 10 Masterwork or Exquisite items.', 'Loot and crafting', T => [Math.min(T.qmw || 0, 10), 10]],
     ['qex1', '💎', 'Exquisite', 'Craft an Exquisite item (crafting level 14).', 'Loot and crafting', T => [Math.min(T.qex || 0, 1), 1]],
@@ -391,7 +393,7 @@
     ['fuS10', '🌌', 'Loom of Stars', 'Find 10 different fused spells.', 'Fusions', T => [Math.min(T.fusS, 10), 10]],
     ['fuL1', '🌟', 'The Old Pairing', 'Find one of the known legendary pairings.', 'Fusions', T => [Math.min(T.fusL, 1), 1]],
     ['fuL10', '📿', 'Keeper of Pairings', 'Find 10 of the known legendary pairings.', 'Fusions', T => [Math.min(T.fusL, 10), 10]],
-    ['fuT3', '🔺', 'Third Form', 'Make a fusion of a fusion (tier 3 or higher).', 'Fusions', T => [Math.min(T.fusT, 3), 3]],
+    ['fuT3', '🔺', 'Third Form', 'Fuse a technique or spell that is already a fusion (tier 3 or higher). Items on the crafting grid count elsewhere.', 'Fusions', T => [Math.min(T.fusT, 3), 3]],
     ['fuS3', '🧵', 'Third Thread', 'Weave three spells into one (School of Fusion, 10th level).', 'Fusions', T => [Math.min(T.fus3 || 0, 1), 1]],
     ['fuS4', '🪢', 'Four in One', 'Weave two woven spells together (School of Fusion, 14th level).', 'Fusions', T => [Math.min(T.fus4 || 0, 1), 1]],
     ['gf1', '🧩', 'Grand Fusion', 'Make one of the named Grand Fusions.', 'Fusions', T => [Math.min(T.gfuse || 0, 1), 1]],
@@ -418,8 +420,8 @@
     ['seasP6', '🌸', 'Keeper of the Seasons', 'Slay all 6 Broken Seasons monsters of the Primal Age.', 'Hunts and trophies', T => [Math.min(T.seasP, 6), 6]],
     ['trophy1', '🏺', 'First Trophy', 'Make a piece of Trophy Craft gear.', 'Hunts and trophies', T => [Math.min(T.trophy, 1), 1]],
     ['trophy10', '🗿', 'Trophy Hall', 'Make 10 different pieces of Trophy Craft gear.', 'Hunts and trophies', T => [Math.min(T.trophy, 10), 10]],
-    ['ifuse1', '🔗', 'Better Together', 'Make an Item Fusion.', 'Hunts and trophies', T => [Math.min(T.ifuse, 1), 1]],
-    ['ifuse8', '⛓️', 'Master Joiner', 'Make 8 different Item Fusions.', 'Hunts and trophies', T => [Math.min(T.ifuse, 8), 8]],
+    ['ifuse1', '🔗', 'Better Together', 'Make one of the named Item Fusions (Crafting, Item Fusions recipes, like a Shock flail). Your own free mixes from the grid do not count here.', 'Hunts and trophies', T => [Math.min(T.ifuse, 1), 1]],
+    ['ifuse8', '⛓️', 'Master Joiner', 'Make 8 different named Item Fusions.', 'Hunts and trophies', T => [Math.min(T.ifuse, 8), 8]],
     ['bb1', '🐾', 'First Bond', 'Bind a beast you beat in a fight.', 'Hunts and trophies', T => [Math.min(T.bb || 0, 1), 1]],
     ['bb6', '🎒', 'Full Pouch', 'Bind 6 beasts.', 'Hunts and trophies', T => [Math.min(T.bb || 0, 6), 6]],
     ['bf1', '🧬', 'Beastfuser', 'Fuse two bound beasts into one.', 'Hunts and trophies', T => [Math.min(T.bf || 0, 1), 1]],

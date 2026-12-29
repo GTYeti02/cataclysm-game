@@ -250,7 +250,7 @@
     const lv = skill(c).lv;
     // Claude Duet, 2026-12-22 (content batch 2, Jonathan: "At a higher crafting skill you can make a better quality of the same item"):
     // Exquisite, by 15 or more at crafting level 14+ ("+2" on weapons and armor, heals or hurts 6 more). See app/quality.js.
-    return { tier: by >= 15 && lv >= 14 ? 'Exquisite' : by >= 10 && lv >= 8 ? 'Masterwork' : by >= 5 ? 'Fine' : '', qk };
+    return { tier: by >= 15 && lv >= 14 ? 'Exquisite' : by >= 10 && lv >= 8 ? 'Masterwork' : by >= 5 && lv >= 3 ? 'Fine' : '', qk }; // Claude Duet, 2026-12-26 (polish, fresh tester 4: everything came out Fine at level 1): Fine from crafting level 3
   }
   /* Claude Duet, 2026-12-23: gear (tools, trophies, trinkets, kits) only gets quality by reforging two of the same; what the
      quality does is written into its description, since there is no +N to read */
@@ -263,7 +263,7 @@
     if (r.units > grid.n) return { stop: r.name + ' needs ' + r.units + ' squares; your grid has ' + grid.n + '. Crafting level ' + lvForUnits(r.units) + ' unlocks it.' };
     if (makeable(c, r) <= 0) return { stop: 'Out of materials for ' + r.name + ' (needs ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' };
     if (r.refine && k.lv < QLV[r.qTier]) return { stop: 'Reforging into ' + QN[r.qTier] + ' quality needs crafting level ' + QLV[r.qTier] + '.' };
-    const exp = !!opts.experiment, inv = !!opts.invent, R = roll(c, r, { experiment: exp, adv: (exp || inv) && isArt(c), dis: where && where.dis });
+    const exp = !!opts.experiment, inv = !!opts.invent, R = roll(c, r, { experiment: exp, adv: exp && isArt(c), dis: where && where.dis }); // Claude Duet, 2026-12-26 (polish, fresh tester 4: free mixes were near-automatic): an artificer's advantage is on experiments, as the book says, not on inventions
     let line, up = 0, made = false, batch = 1;
     const Q = r.refine ? { tier: R.ok ? QN[r.qTier] : '', qk: r.qk || qualityKind(r) || 'gear' } : qualityOf(c, r, R);
     if (R.ok) {
@@ -292,7 +292,7 @@
       up = addXP(c, xp);
       recipeEvent(c, r, inv ? (fresh ? 'invented' : 'made') : exp ? 'discovered' : 'made');
       line = inv
-        ? c.name + ' combines ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' and makes ' + (fresh ? 'something new: ' : '') + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + '! (' + R.txt + ', ' + r.hours + ' h). ' + (fresh ? 'It is in the crafting list as one of ' + c.name + "'s inventions now. " : '') + '+' + xp + ' crafting XP.'
+        ? c.name + ' combines ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' and makes ' + (fresh ? 'something new: ' : '') + (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '') + r.name + '! (' + R.txt + (r.abWhy ? (R.ab === r.ability ? ', ' + r.ability + ' for ' + r.abWhy : ', Intelligence, as an artificer') : '') + ', ' + r.hours + ' h). ' + (fresh ? 'It is in the crafting list as one of ' + c.name + "'s inventions now. " : '') + '+' + xp + ' crafting XP.'
         : exp
         ? c.name + ' experiments at the table and it works: ' + r.name + '! A new recipe, learned for good (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.'
         : c.name + ' makes ' + (batch > 1 ? 'a batch of ' + batch + ' ' + (Q.tier ? Q.tier.toLowerCase() + ' ' : '') : (Q.tier ? 'a ' + Q.tier.toLowerCase() + ' ' : '')) + r.name + (where && !where.table ? ' in the field' : ' at the crafting table') + ' (' + R.txt + ', ' + r.hours + ' h). +' + xp + ' crafting XP.';
@@ -303,13 +303,20 @@
       if (exp) { k.near.push({ mix: r.mats.map(m => m.qty + ' ' + m.name).join('; '), hint: 'This mix is a real recipe. The check failed; try it again.' }); if (k.near.length > 12) k.near.shift(); }
       up = addXP(c, 2);
       line = inv
-        ? c.name + ' tries to combine ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' for ' + r.hours + ' h, and it falls apart in their hands (' + R.txt + '). The materials are kept. +2 crafting XP.'
+        ? c.name + ' tries to combine ' + r.mats.map(m => m.qty + ' ' + m.name).join(' + ') + ' for ' + r.hours + ' h, and it falls apart in their hands (' + R.txt + (r.abWhy ? (R.ab === r.ability ? ', ' + r.ability + ' for ' + r.abWhy : ', Intelligence, as an artificer') : '') + '). The materials are kept. +2 crafting XP.'
         : exp
         ? c.name + ' works the mix for ' + r.hours + ' h. It almost holds, and then it doesn\'t (' + R.txt + '). That mix is something real: try it again. The materials are kept. +2 crafting XP.'
         : c.name + ' works on ' + r.name + ' for ' + r.hours + ' h, but it does not come together (' + R.txt + '). The materials are kept. +2 crafting XP.';
     }
     if (up) line += '\n⬆️ Crafting level ' + up + '!' + (gridOf(up).n > grid.n ? ' The grid grows to ' + gridOf(up).cols + ' × ' + gridOf(up).rows + '.' : '') + (checkBonus(up) > checkBonus(up - 1) ? ' +' + checkBonus(up) + ' to crafting checks.' : '');
     await saveHero(c);
+    /* Claude Duet, 2026-12-26 (fresh tester 4: a failed combine cost nothing and 8 hours of crafting moved no time): every attempt,
+       made or not, spends its hours, as the book says ("On a failure, the time passes but nothing is lost"). In the Dive that is the
+       floor's watches and torches (app/divekit.js). The day's clock outside the Dive is the content thread's change (gocDayNight.saw). */
+    try {
+      const tl = W.gocDiveKit && W.gocDiveKit.passHours && G() && gmode(G()) === 'DIVE' ? await W.gocDiveKit.passHours(r.hours) : [];
+      if (tl && tl.length) line += '\n' + tl.join(' ');
+    } catch (e) {}
     try { if (W.gocSound) W.gocSound.craft(made, Q.tier); } catch (e) {} // Claude Duet, 2026-12-21 (sound)
     try { await post('sys', '🛠️ Crafting', line); } catch (e) {}
     return { made, line, up, tier: Q.tier, batch };
@@ -414,12 +421,12 @@
      Hand-made recipes always win: a mix that matches one makes that instead. Gods' relics can go in, but what comes out is
      never more than very rare and is never a relic. Inventions sell for less than their parts, so combining is not a gold mine. */
   const ELEM = [
-    ['fire', /fire|flame|ember|burn|ash|fuel|oil|coal|magma|blaze|heat|smold|scorch|pyre|cinder|phoenix|chili|pepper|torch|flare|candle/i, ['Smoldering', 'Scorching', 'Ember-Kissed', 'Blazing'], 'fire'],
+    ['fire', /fire|flame|ember|burn|\bash(es|en)?\b|fuel|oil|coal|magma|blaze|heat|smold|scorch|pyre|cinder|phoenix|chili|pepper|torch|flare|candle/i, ['Smoldering', 'Scorching', 'Ember-Kissed', 'Blazing'], 'fire'],
     ['cold', /ice|frost|cold|snow|chill|frozen|glacier|winter|rime|hail/i, ['Frostbitten', 'Rimed', 'Chilling', 'Glacial'], 'cold'],
     ['lightning', /shock|lightning|storm|\barc\b|spark|battery|volt|charge|electr|copper|lithium|coil|thunderbird|tesla/i, ['Crackling', 'Sparking', 'Storm-Wired', 'Arcing'], 'lightning'],
     ['acid', /acid|corros|slime|bile|ooze|caustic|vinegar/i, ['Corroded', 'Sizzling', 'Caustic', 'Dripping'], 'acid'],
     ['poison', /poison|venom|toxin|toxic|gland|spore|\brad|fung|mushroom|sting|blight|rot\b/i, ['Venomous', 'Toxic', 'Festering', 'Sickly'], 'poison'],
-    ['radiant', /holy|radiant|\bsun|light\b|blessed|halo|gold|saint|sacred|dawn|prayer|jade/i, ['Hallowed', 'Gleaming', 'Sunlit', 'Shining'], 'radiant'],
+    ['radiant', /holy|radiant|\bsun\b|sunlight|daylight|starlight|\blight (stone|orb|crystal)|\blens|prism|blessed|halo|\bgold\b|saint|sacred|dawn|prayer|jade/i, ['Hallowed', 'Gleaming', 'Sunlit', 'Shining'], 'radiant'],
     ['necrotic', /bone|grave|death|necro|shadow|ghost|soul|blood|skull|corpse|wraith|crypt|tomb/i, ['Grave-Touched', 'Bone-Bound', 'Shadowed', 'Haunted'], 'necrotic'],
     ['psychic', /mind|dream|psych|brain|memory|whisper|eye\b|thought/i, ['Dreaming', 'Whispering', 'Mind-Bent', 'Staring'], 'psychic'],
     ['thunder', /thunder|boom|explos|powder|blast|bomb|grenade|drum|roar/i, ['Booming', 'Rumbling', 'Thundering', 'Loud'], 'thunder'],
@@ -458,20 +465,23 @@
     let gp = r ? r.gp : mat ? mat.gp : 0;
     if (!gp) { const m = raw.match(/(\d[\d,]*)\s*gp/i); gp = m ? +m[1].replace(/,/g, '') : /legendary/i.test(raw) ? 30000 : /very rare/i.test(raw) ? 8000 : /\brare\b/i.test(raw) ? 1500 : /uncommon|magic/i.test(raw) ? 300 : 5; }
     if (god) gp = Math.min(gp || 20000, 20000);
-    const elems = {}; for (const [k, re] of ELEM) if (re.test(t) || (mat && re.test(mat.type || ''))) elems[k] = 1;
+    /* Claude Duet, 2026-12-27 (polish, fresh tester 4: a cleaver and scrap came out radiant): a weapon's stat words ("slashing" held "ash",
+       the "light" property read as light) no longer count as elements */
+    const tE = t.replace(/\b(slashing|piercing|bludgeoning|light|heavy|finesse|thrown|versatile|reach|two-handed|loading|ammunition|special|range)\b/gi, ' ');
+    const elems = {}; for (const [k, re] of ELEM) if (re.test(tE) || (mat && re.test(mat.type || ''))) elems[k] = 1;
     /* Claude Duet, 2026-12-22 (combination simulation): the name decides the form first, so a Servo-arm backpack whose text
        mentions a shield is no longer read as a shield; the description is the fallback. */
     let form = 'stuff'; for (const [f, test] of FORM) if (test(name)) { form = f; break; }
     if (form === 'stuff') for (const [f, test] of FORM) if (test(t) && ((f !== 'shield' && f !== 'armor') || /\bAC\b/.test(t))) { form = f; break; } // a description that only mentions a shield ("a shield's worth of scrap") doesn't make one
     if (mat && form === 'stuff') form = 'material';
     const dice = ((raw + ' ' + (r ? r.note : '')).match(/\b(\d+d\d+)\s+(slashing|piercing|bludgeoning)\b/i) || []);
-    return { name: baseOf(name), form, elems, gp, god, dice: dice[1] ? dice[1] + ' ' + dice[2].toLowerCase() : '', ac: +(((raw + ' ' + (r ? r.note : '')).match(/\bAC\s*(\d+)/i) || [])[1] || 0), r };
+    return { raw, name: baseOf(name), form, elems, gp, god, dice: dice[1] ? dice[1] + ' ' + dice[2].toLowerCase() : '', ac: +(((raw + ' ' + (r ? r.note : '')).match(/\bAC\s*(\d+)/i) || [])[1] || 0), r };
   }
   /* Claude Duet, 2026-12-23 (Jonathan: "making sure everything has a fusion or something of the sort"): reforging. Two
      copies of the same finished thing (weapon, armor, potion, tool, trophy piece, gear) on the grid, with any materials as polish, fuse into one copy a quality step
      above the lowest copy: Fine, then Masterwork (crafting level 8), then Exquisite (14). So every craftable thing has a
      fusion. Gear with no +N says what its quality does in its description (one more use a day, +N to checks with a tool). Worth at most 90% of what went in, so it is never a money maker. */
-  const QN = ['', 'Fine', 'Masterwork', 'Exquisite'], QLV = [0, 1, 8, 14];
+  const QN = ['', 'Fine', 'Masterwork', 'Exquisite'], QLV = [0, 3, 8, 14]; // Fine from crafting level 3 (2026-12-26)
   const qTierOf = n => { const m = String(n || '').match(/^(fine|masterwork|exquisite)\s/i); return m ? QN.findIndex(q => q.toLowerCase() === m[1].toLowerCase()) : 0; };
   function refineOf(parts, P) {
     const fin = parts.filter(p => p.form !== 'material' && p.form !== 'stuff' || (p.r && p.form === 'stuff'));
@@ -524,8 +534,14 @@
     /* Claude Duet, 2026-12-22 (combination simulation): two pills made "Qi-Bright Pill" for 26 different mixes; when the second
        thing's word is the base's own noun, use its first word instead ("Spirit-gathering"). */
     if (others.length && nn(part) === nn(wordOf(base.name))) { const fw = cap1(String(others[0].name).split(/\s+/)[0]); if (nn(fw) !== nn(part)) part = fw; }
-    const JOIN = { weapon: ['Hilted', 'Bound', 'Studded', 'Wrapped'], armor: ['Lined', 'Plated', 'Stitched', 'Studded'], shield: ['Faced', 'Rimmed', 'Studded'], drink: ['Infused', 'Steeped', 'Laced'], food: ['Stuffed', 'Glazed', 'Crusted'] };
-    const noun = out === 'charm' ? pick(['Charm', 'Trinket', 'Contraption', 'Doohickey', 'Fetish', 'Gizmo', 'Bauble', 'Totem', 'Widget', 'Curio', 'Whatsit', 'Thingamajig', 'Oddment', 'Gadget', 'Knickknack']) : out === 'drink' ? (/pill/i.test(base.name) ? 'Pill' : pick(['Tonic', 'Brew', 'Draught', 'Concoction'])) : out === 'food' ? pick(['Snack', 'Stew', 'Ration', 'Bite', 'Loaf']) : cap1(base.name);
+    const JOIN = { weapon: ['Hilted', 'Bound', 'Tipped', 'Wrapped'], armor: ['Lined', 'Plated', 'Stitched', 'Studded'], shield: ['Faced', 'Rimmed', 'Banded'], /* Claude Duet, 2026-12-27 (tester 4: a "Fuel-Studded" bow equipped as leather armour): no armour words on weapons and shields */ drink: ['Infused', 'Steeped', 'Laced'], food: ['Stuffed', 'Glazed', 'Crusted'] };
+    /* Claude Duet, 2026-12-26 (polish, fresh tester 4): an invention fused again kept its whole name, so names snowballed
+       ("Fine Ill-Advised Sickly Torch-Studded Gleaming Dagger-Bound Light hammer"). A part that is itself an invention, or carries
+       a quality or size word, gives only its root noun ("Light hammer"). */
+    const ADJW = new Set([].concat(...ELEM.map(e => e[2]), SILLY, ['Fine', 'Masterwork', 'Exquisite', 'Great', 'Grand', 'Paragon']).map(w => nn(w)));
+    const rootOf = n0 => { let w = String(n0).split(/\s+/).filter(Boolean); const j = w.map(x => /-(Hilted|Bound|Studded|Tipped|Banded|Wrapped|Lined|Plated|Stitched|Faced|Rimmed|Infused|Steeped|Laced|Stuffed|Glazed|Crusted|Fused|Wired)$/i.test(x)).lastIndexOf(true); if (j >= 0 && j < w.length - 1) w = w.slice(j + 1); while (w.length > 1 && ADJW.has(nn(w[0]))) w = w.slice(1); return w.join(' '); };
+    const baseNm = rootOf(base.name);
+    const noun = out === 'charm' ? pick(['Charm', 'Trinket', 'Contraption', 'Doohickey', 'Fetish', 'Gizmo', 'Bauble', 'Totem', 'Widget', 'Curio', 'Whatsit', 'Thingamajig', 'Oddment', 'Gadget', 'Knickknack']) : out === 'drink' ? (/pill/i.test(base.name) ? 'Pill' : pick(['Tonic', 'Brew', 'Draught', 'Concoction'])) : out === 'food' ? pick(['Snack', 'Stew', 'Ration', 'Bite', 'Loaf']) : cap1(baseNm);
     const SIZE = units >= 16 ? 'Paragon ' : units >= 9 ? 'Grand ' : units >= 6 ? 'Great ' : ''; // Claude Duet, 2026-12-23: big mixes read big
     const name = SIZE + (silly ? pick(SILLY) + ' ' : '') + adj + ' ' + (part && out !== 'charm' && nn(part) !== nn(noun) ? part + '-' + pick(JOIN[out] || ['Bound', 'Fused', 'Wired', 'Laced']) + ' ' : part && out === 'charm' ? (nn(wordOf(base.name)) !== nn(part) ? wordOf(base.name) + '-and-' : '') + part + ' ' : '') + noun; // Claude Duet, 2026-12-22: a charm names both main parts ("Staring Eye Gizmo" came from 31 different mixes)
     // what it does, by form and tier (bonuses stay small: +1 at rare, +2 at very rare, +3 legendary)
@@ -534,14 +550,26 @@
        4 for 12 or more, but never more than the tier allows (2 for odd and uncommon, 3 rare, 4 very rare and up). Each extra element adds its own smaller die. Riders (debuffs) on a weapon or ammunition: 1 for every 5
        things, +1 when ammunition went in, at most 2, taken from the elements in the mix. Extra weapons add dice: +1 die for every
        two more weapons, at most +1 (caps from the balance sim, 2026-12-23). */
-    const nE = Math.min(4, 1 + Math.floor(units / 4), [2, 2, 3, 4, 4][tier]), EL = elems.slice(0, nE).map(k => ELEM.find(e => e[0] === k)[3]);
+    /* Claude Duet, 2026-12-27 (polish, fresh tester 4; Jonathan Dec 22: "more elemental or debuffs stacked on to the attack"): fusing an
+       invention again kept only the new top element, so the old effect was lost. A part that is already an invention brings its elements
+       and riders along: the new one keeps at least as many, plus one more when something new went in, within the tier's caps. */
+    const prev = parts.filter(p => /\binvention\b/i.test(String(p.raw || '')));
+    const prevE = prev.reduce((m, p) => Math.max(m, Object.keys(p.elems).length), 0);
+    let nE = Math.min(4, 1 + Math.floor(units / 4), [2, 2, 3, 4, 4][tier]);
+    if (prevE) {
+      nE = Math.min([2, 2, 3, 4, 4][tier], Math.max(nE, prevE + (elems.length > prevE ? 1 : 0)));
+      const old = new Set(prev.flatMap(p => Object.keys(p.elems)));   // what it already did goes first, so a cap drops the new, not the old
+      elems = elems.filter(k => old.has(k)).concat(elems.filter(k => !old.has(k)));
+    }
+    const EL = elems.slice(0, nE).map(k => ELEM.find(e => e[0] === k)[3]);
     /* Claude Duet, 2026-12-23 (balance sim: a full grid printed 67 average a hit): extra damage dice in all stay within the fight's
        cap, 1d6 at odd and uncommon, 2d6 rare, 3d6 very rare, 4d6 legendary. The first element takes what the others leave; each
        other element takes one smaller die. Resistances still count every element. */
-    const budget = [1, 1, 2, 3, 4][tier], ELd = EL.slice(0, Math.max(1, budget)), small = aU ? 'd6' : 'd4';
+    const budget = [1, 1, 2, 3, 4][tier], ELd = EL.slice(0, Math.max(1, budget + ((prevE || units >= 4) ? 1 : 0))) /* a re-fused invention keeps one more element die (2026-12-27) */, small = aU ? 'd6' : 'd4';
     const elDice = ELd.map((e, i) => (i === 0 ? (tier === 0 && !aU ? dmg : Math.max(1, budget - (ELd.length - 1)) + 'd6') : '1' + small) + ' ' + e).join(', ');
     const RIDE = { fire: 'it catches fire (1d4 fire at the start of each of its turns until it spends an action to put it out)', cold: 'its speed is halved until your next turn', lightning: "it can't take reactions until its next turn", acid: 'its AC drops by 1 until it washes off (up to 3)', poison: 'it makes a DC 13 Constitution save or is poisoned until the end of its next turn', radiant: "it glows for 1 minute and can't turn invisible", necrotic: "it can't regain hit points until your next turn", psychic: 'it has disadvantage on its next attack roll', thunder: 'it is pushed 5 feet away', force: 'a Medium or smaller target makes a DC 13 Strength save or falls prone' };
-    const nR = Math.min(2, Math.floor(units / 5) + (aU ? 1 : 0)), riders = EL.slice(0, nR).map(e => RIDE[e]).filter(Boolean);
+    const prevR = prev.reduce((m, p) => Math.max(m, Object.values(RIDE).filter(t => String(p.raw || '').toLowerCase().includes(String(t).slice(0, 24).toLowerCase())).length), 0);
+    const nR = Math.min(2, Math.max(Math.floor(units / 5) + (aU ? 1 : 0), prevR + (prevR && elems.length > prevE ? 1 : 0))), riders = EL.slice(0, nR).map(e => RIDE[e]).filter(Boolean);
     /* Claude Duet, 2026-12-24 (element chains): two elements in a weapon or ammunition that react make a chain, named, with a
        small effect on a hit and no extra dice (the damage caps stay as they are) */
     const CHAIN = { 'cold+fire': ['Thermal shock', "the target's AC drops by 1 until your next turn"], 'fire+poison': ['Toxic smoke', 'each other creature within 5 feet of the target takes 1d4 poison damage'],
@@ -564,9 +592,11 @@
     else stat = 'once per long rest: ' + (tier ? elDice + ' to a creature within 30 feet, or resistance to ' + el + ' for 1 minute' : 'a puff of ' + el + ' that does nothing much, but looks great');
     const tierWord = TIERN[tier] + (tier ? ' magic' : '') + ' invention';
     const full = name + ' (' + tierWord + ': ' + stat + (quirk ? '. ' + quirk.replace(/\.$/, '') : '') + ')';
-    const ability = out === 'weapon' && /finesse|bow|sling|dart|whip|dagger|shiv|ranged/i.test(base.name + ' ' + base.dice) ? 'Dexterity' : out === 'drink' || out === 'food' ? 'Wisdom' : out === 'weapon' || out === 'armor' || out === 'shield' ? 'Strength' : 'Intelligence';
+    const ability = out === 'weapon' && /finesse|bow|sling|dart|whip|dagger|shiv|ranged/i.test(baseNm + ' ' + base.dice + ' ' + String(base.raw || '').replace(/\(([^)]*)\)/g, ' $1 ')) ? 'Dexterity' : out === 'drink' || out === 'food' ? 'Wisdom' : out === 'weapon' || out === 'armor' || out === 'shield' ? 'Strength' : 'Intelligence';
+    /* Claude Duet, 2026-12-27 (polish, fresh tester 4: "the stat each craft rolls changes with no explanation"): the reason goes with the roll */
+    const abWhy = ability === 'Dexterity' ? 'a finesse or ranged weapon' : ability === 'Wisdom' ? 'food and drink' : ability === 'Strength' ? (out === 'weapon' ? 'a heavy weapon' : 'armour and shields') : 'gadgets and charms';
     const gp = Math.max(1, Math.round(worth * .8));
-    return { name, full, note: tierWord + ': ' + stat + (quirk ? '. ' + quirk.replace(/\.$/, '') : ''), ability, dc: Math.min(25, 10 + 2 * tier + Math.floor(units / 3)), hours: Math.max(1, Math.round(1 + tier * 2 + units / 2)),
+    return { name, full, note: tierWord + ': ' + stat + (quirk ? '. ' + quirk.replace(/\.$/, '') : ''), ability, abWhy, dc: Math.min(25, 12 + 2 * tier + Math.floor(units / 2)) /* Claude Duet, 2026-12-26/27 (polish): base DC 12 (was 10), +1 for every two things (was three), so bigger mixes are harder */, hours: Math.max(1, Math.round(1 + tier * 2 + units / 2)),
       value: gp.toLocaleString('en-US') + ' gp', gp, kind: 'combo', cat: 'My inventions', sig, tier, out, silly: !!silly,
       mats: parts.map(p => ({ qty: p.qty, name: p.name, key: p.key })), units };
   }
@@ -580,7 +610,7 @@
     const k = skill(c); k.combos = k.combos && typeof k.combos === 'object' ? k.combos : {};
     if (k.combos[r.sig]) return false;
     const keys = Object.keys(k.combos); if (keys.length >= 200) delete k.combos[keys[0]];
-    k.combos[r.sig] = { name: r.name, full: r.full, note: r.note, ability: r.ability, dc: r.dc, hours: r.hours, value: r.value, gp: r.gp, sig: r.sig, tier: r.tier, mats: r.mats, refine: !!r.refine, qTier: r.qTier || 0 };
+    k.combos[r.sig] = { name: r.name, full: r.full, note: r.note, ability: r.ability, abWhy: r.abWhy, dc: r.dc, hours: r.hours, value: r.value, gp: r.gp, sig: r.sig, tier: r.tier, mats: r.mats, refine: !!r.refine, qTier: r.qTier || 0 };
     return true;
   }
   // tell anything listening (the profile's Codex, when it is there) that a recipe was made, learned or invented
@@ -746,7 +776,7 @@
     if (UI.justMade) { UI.justMade = false; UI.cells = UI.cells.map(() => null); }
     UI.cells = UI.cells.map(key => key && left[key] > 0 ? (left[key]--, key) : null);
     const mix = mixOf(UI.cells), placed = UI.cells.filter(Boolean).length;
-    const match = placed ? list.find(r => matches(mix, r, P)) : null;
+    const match = placed ? ((UI.picked && list.find(r => r.name === UI.picked && matches(mix, r, P))) || list.find(r => matches(mix, r, P))) : null;
     const nm = {}; for (const x of P) nm[x.key] = x.name;
     const lo = xpAt(k.lv), hi = k.lv >= MAXLV ? lo : xpAt(k.lv + 1), pct = k.lv >= MAXLV ? 100 : Math.round(100 * (k.xp - lo) / Math.max(1, hi - lo));
     const ng = nextGridLv(k.lv);
@@ -838,6 +868,7 @@
   }
   async function fillFor(name) {
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), r = list.find(x => x.name === name); if (!r) return;
+    UI.picked = r.name;
     const k = skill(c), grid = gridOf(k.lv), P = pantry(c);
     if (r.units > grid.n) { UI.msg = r.name + ' needs ' + r.units + ' squares. Crafting level ' + lvForUnits(r.units) + ' unlocks a big enough grid.'; return draw(); }
     const cells = []; let short2 = [];
@@ -861,7 +892,9 @@
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), P = pantry(c), where = await place(g, c);
     if (!where.ok) { UI.msg = where.why; return draw(); }
     const mix = mixOf(UI.cells); if (!Object.keys(mix).length) { UI.msg = 'Put some materials on the grid first.'; return draw(); }
-    const r = list.find(x => matches(mix, x, P));
+    /* Claude Duet, 2026-12-28 (polish, tester 4: picking Longsword made 5 Sickles): several recipes can share the same parts (Scrap bundle +
+       Tough hide makes a Longsword, a Battleaxe, a Shortsword, a Handaxe or a Sickle), so the recipe you picked wins when the grid still fits it */
+    const r = (UI.picked && list.find(x => x.name === UI.picked && matches(mix, x, P))) || list.find(x => matches(mix, x, P));
     busy = true; UI.msg = '';
     try {
       if (r && knows(c, r)) {
@@ -880,6 +913,11 @@
         // Claude Duet, 2026-12-19: no recipe matches, so the mix makes an invention (see "combining anything" above)
         const k = skill(c), h = hint(c, mix, list, P, gridOf(k.lv));
         let D = null; try { if (W.gocGather) D = await W.gocGather.data(g.world, gmode(g)); } catch (e) {}
+        /* Claude Duet, 2026-12-27 (polish, fresh tester 4: Combine used up a Holo-Projector with no warning, while Salvage asks first): a mix
+           with a magic item in it asks once; pressing Combine again goes ahead */
+        const magicIn = Object.keys(mix).map(k => P.find(p => p.key === k)).filter(p => p && /\b(uncommon|rare|very rare|legendary|artifact|relic|magic|attunement)\b|\+\d\b/i.test(String(p.raw || p.name))).map(p => p.name);
+        if (magicIn.length && UI.combConfirm !== mixSig(mix)) { UI.combConfirm = mixSig(mix); UI.msg = '⚠️ This mix uses up ' + magicIn.join(' and ') + ' (magic). Press Combine again to go ahead, or take it off the grid.'; busy = false; return draw(); }
+        UI.combConfirm = null;
         const inv = invent(g, mix, P, list, D);
         if (!inv) UI.msg = 'Put at least two things on the grid to combine them.';
         else {
@@ -932,7 +970,7 @@
     if (a === 'pick') { if (t.getAttribute('aria-disabled') === 'true') { UI.msg = 'Your grid is too small for that one yet.'; return draw(); } return fillFor(t.dataset.name); }
     if (a === 'add') { const i = UI.cells.indexOf(null); if (i >= 0) UI.cells[i] = t.dataset.key; UI.msg = ''; return draw(); }
     if (a === 'cell') { const i = +t.dataset.i; if (UI.cells[i]) { UI.cells[i] = null; UI.msg = ''; return draw(); } return; }
-    if (a === 'clear') { UI.cells = UI.cells.map(() => null); UI.msg = ''; return draw(); }
+    if (a === 'clear') { UI.picked = ''; UI.cells = UI.cells.map(() => null); UI.msg = ''; return draw(); }
     if (a === 'go') return go();
     if (a === 'study') {
       if (busy) return; busy = true;
