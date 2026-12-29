@@ -5409,12 +5409,12 @@ function words(s, n) {
        moment, the story waits, and no god's view of it is narrated (the game has no morals of its own). */
     if (!st.combat && !opening && st.phase !== 'check' && !rolls.length && !deedHit && !goodHit && !deedTown()
         && /\b(pray(?:s|ing|ers?)?|give thanks|meditate|bow (?:my|our) heads?)\b/.test(said) && !/\b(spell|cast|sacred flame|guiding bolt)\b/.test(said)) {
-      const pw = deedWho.name, godNm = ((said.match(/\b(?:to|before|for) (?:the )?([a-z][a-z' -]{2,30}?)(?:[.,!?]|$| for | and )/) || [])[1] || '').replace(/\b(god|gods|goddess)\b/g, '').trim();
+      const pw = deedWho.name, godNm = ((said.match(/\b(?:to|before|for) ((?:the )?[a-z][a-z' -]{2,30}?)(?:[.,!?]|$| for | and )/) || [])[1] || '').replace(/^the (god|gods|goddess)$/, '').trim().replace(/\b\w/g, c => c.toUpperCase()).replace(/^The /, 'the ');
       remember();
       return finishTable({
         narration: pick([
-          pw + ' bows their head' + (godNm ? ' and prays to ' + godNm.replace(/\b\w/g, c => c.toUpperCase()) : ' and prays') + '. For a breath the world is quiet. Then the road is waiting again.',
-          pw + ' stops and says the words' + (godNm ? ' meant for ' + godNm.replace(/\b\w/g, c => c.toUpperCase()) : '') + ', low enough that only the party hears. Nothing answers. Nothing needs to.',
+          pw + ' bows their head' + (godNm ? ' and prays to ' + godNm : ' and prays') + '. For a breath the world is quiet. Then the road is waiting again.',
+          pw + ' stops and says the words' + (godNm ? ' meant for ' + godNm : '') + ', low enough that only the party hears. Nothing answers. Nothing needs to.',
           pw + ' kneels for a moment and prays. The others give them the quiet, and keep watch while they do.'
         ]),
         scene: sceneName, summary: words(pw + ' prayed.', 8),
