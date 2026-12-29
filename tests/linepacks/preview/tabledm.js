@@ -5480,10 +5480,15 @@ function words(s, n) {
             const job = st.adv && !st.done ? String(advChip(st.adv) || st.adv) : '';
             const bq = job && (tn.board || []).find(b => qcSame(b.title, st.adv));
             const trouble = String(st.town.trouble || '').trim();
+            const stem6 = w => w.slice(0, 6);
+            const tw = new Set(normName(trouble).split(' ').filter(w => w.length >= 6).map(stem6));
+            const aboutTrouble = /\b(trouble|worry|worried|happening|going on|wrong)\b/.test(said) || normName(said).split(' ').some(w => w.length >= 6 && tw.has(stem6(w)));
+            const roleArt = r => { const x = String(r || '').trim().replace(/\.$/, ''); return (/^(the|a|an|one|his|her|their)\b/i.test(x) ? x.replace(/^\w/, c => c.toLowerCase()) : 'the ' + x.replace(/^\w/, c => c.toLowerCase())) + '.'; };
             const listen = pick([' listens, then answers.', ' thinks it over before answering.', ' looks you over, then answers.', ' lowers their voice to answer.', ' answers without hurrying.']);
             let body;
             if (asksJob && job) body = 'About ' + job + ': ' + (bq && bq.pitch ? words(bq.pitch, 30) : 'the notice on the Council Board still stands, and whoever sees it through is paid when they come back with proof.') + (/\bpay|paid|reward|coin|gold\b/.test(said) ? ' The pay is set on the notice and paid on your return.' : '');
-            else if (npc && npc.hook) body = (npc.role ? npc.name + ' is ' + String(npc.role).replace(/\.$/, '').replace(/^\w/, c => c.toLowerCase()) + '. ' : '') + String(npc.hook).trim();
+            else if (npc && npc.hook && !aboutTrouble) body = (npc.role ? npc.name + ' is ' + roleArt(String(npc.role).split(/(?<=\.)\s/)[0]) + ' ' : '') + String(npc.hook).trim();
+            else if (aboutTrouble && trouble) body = '"It\u2019s what everyone here is afraid of." ' + trouble + (npc && npc.hook ? ' ' + String(npc.hook).trim() : '');
             else body = trouble ? 'The worry here is the same as everywhere in ' + st.town.name + ': ' + trouble : 'Nothing much has changed in ' + st.town.name + ' lately.';
             remember();
             return say({
@@ -6108,7 +6113,7 @@ function words(s, n) {
        the job moves on, and the deed is mercy. A boss, a Dive floor or a job's last fight won't take the offer; that fight goes on. */
     const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight)\b/.test(said)
       && !/\b(?:don't|do not|never|won't|will not|no)\s+(?:spare|show mercy|let (?:them|him|her|it) (?:go|live))\b/.test(said);
-    if (st.combat && spareSaid && !rolls.length && !dive) {
+    if (st.combat && spareSaid && !dive && !rolls.some(r => leadAct && r.startsWith(leadAct.who + ': '))) { // companions' own rolls this round don't stop it
       const sp = (st.combat.pack || []).filter(m => m.hp > 0);
       const bossy = sp.some(m => m && m.boss) || (beat && beat.boss) || st.combat.floorBoss || (beats.length > 1 && st.beat >= beats.length - 1);
       if (sp.length && !bossy) {
