@@ -1031,6 +1031,10 @@
     {
       "id": "2026-12-28-tune-80g",
       "text": "World and Pantheon: letting the dice stand on a dying hero now rolls death saves, so a hero can die; a badly hurt hero makes the party stop and rest; and World levels come a little more slowly."
+    },
+    {
+      "id": "2026-12-28-tune-80h",
+      "text": "Only your run's very first fight is the gentle one; new jobs at 1st and 2nd level no longer open on a single weak foe."
     }
   ]
 }

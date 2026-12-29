@@ -4014,7 +4014,7 @@ function words(s, n) {
       let tilt = dive ? diveTilt(diveFloor, diveLeft == null ? watches : diveLeft) : 1;
       /* Grok (Builder), 2026-12-21 (danger clocks): a FULL adventure danger clock makes this fight a step harder (~1.25x budget).
          Not the watch, not a first fight at level 1-2 (gentleFirst still caps it below), and once per full clock. */
-      const qcHard = !!(qcDangerNow && !opts.watch && !st.qcHard && !(!st.fought && level <= 2) && st.phase !== 'town');
+      const qcHard = !!(qcDangerNow && !opts.watch && !st.qcHard && !(!st.fought && !st.firstFightDone && level <= 2) && st.phase !== 'town');
       if (qcHard) tilt *= 1.25;
       const bud = encounterBudget(level, Math.max(1, chars.length), soloFight, tilt);
       /* Grok (Builder), 2026-12-22: a monster the current scene names stays in, even when one of it is over the budget (a lone
@@ -4223,22 +4223,22 @@ function words(s, n) {
       /* Claude (Primal playtest), 2026-12-12: a boss as the very first fight was swapped for a random gentle beast (a
          Spirit Rabbit stood in for the Iron-Backed Boar and still "dropped" the boss's map). Keep the boss, alone and at half
          health, so the fight stays gentle and is still the boss. */
-      if (!st.fought && level <= 2 && enc[0] && enc[0].boss && ((opts && opts.geo && opts.geo.boss) || bossFight)) {
+      if (!st.fought && !st.firstFightDone && level <= 2 && enc[0] && enc[0].boss && ((opts && opts.geo && opts.geo.boss) || bossFight)) {
         const bb = Object.assign({}, enc[0]);
         bb.hp = Math.max(1, Math.ceil(bb.hp / 2));
         enc = [bb];
-      } else if (!st.fought && level <= 2 && huntSet) {
+      } else if (!st.fought && !st.firstFightDone && level <= 2 && huntSet) {
         /* Grok (Builder), 2026-12-25 (polish): a level 1-2 party's first fight on a hunt keeps the hunt's own foes (gentleFirst swapped
            them for unrelated weak monsters); if the pack is too hard for a first fight, it keeps them at half hit points instead. */
         const g = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
         if (g !== enc) enc = enc.map(m => Object.assign({}, m, { hp: Math.max(1, Math.ceil(m.hp / 2)) }));
-      } else if (!st.fought && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
+      } else if (!st.fought && !st.firstFightDone && level <= 2) enc = gentleFirst(mons, enc, level, Math.max(1, chars.length), soloFight);
       /* Grok (Builder), 2026-12-28 (Batch B, Dive difficulty curve): Dive rooms fight the weak foes their table rows name
          (Scrap Drones, Ash Crows, Talisman Ghosts, Collective Converts), so Floors 1-5 stayed walkovers even for a party above
          1st level. On Dive Floors 1-5, a non-boss pack worth well under the party's medium budget is reinforced with more of the
          same foe (up to 6) toward about 80% of that budget, never past it. Floor 1 stays gentle for a level 1-2 party, and so does
          any level 1-2 party's first fight. Packs at or above the budget are left alone. */
-      if (dive && enc.length && !bossFight && !(beat && beat.boss) && !(diveFloor <= 1 && level <= 2) && !(!st.fought && level <= 2)) {
+      if (dive && enc.length && !bossFight && !(beat && beat.boss) && !(diveFloor <= 1 && level <= 2) && !(!st.fought && !st.firstFightDone && level <= 2)) {
         const foeXp = m => { const e = m.eff != null ? m.eff : effCR(m); return e === 0 ? 10 : xpOf(e); }; // xpOf reads a numeric 0 as CR 1
         const xpEach = foeXp(enc[0]);
         const packXp = () => enc.reduce((n, m) => n + foeXp(m), 0);
@@ -4249,7 +4249,10 @@ function words(s, n) {
           if (enc.length > 1) enc = enc.map((m, i) => Object.assign({}, m, { name: (m.base || m.name).replace(/ \d+$/, '') + ' ' + (i + 1) }));
         }
       }
-      st.fought = true; if (!dive) st.sinceRest = (st.sinceRest || 0) + 1; // Claude Duet, 2026-12-26: fights since the last full rest
+      /* Claude Duet, 2026-12-28 (balance, tester 4): the gentle first fight is the run's first fight only. st.fought starts over
+         with every new adventure, so each new job at 1st-2nd level opened on one weak foe ("Mossgate, After Dark": the same
+         10 HP Rift Goblin, dead in one hit, for 100 XP). */
+      st.fought = true; st.firstFightDone = true; if (!dive) st.sinceRest = (st.sinceRest || 0) + 1; // Claude Duet, 2026-12-26: fights since the last full rest
       const cat = await catalog(world);
       const lairHay = scn + ' ' + (enc[0].base || enc[0].name);
       const lair = lairFor(cat, enc[0], lairHay, level);
@@ -4519,7 +4522,7 @@ function words(s, n) {
       const unit = lv >= 5 ? { name: 'Watch Veteran', ac: 17, hp: 45, atk: 5, dmg: '1d8+3', attacks: 2, dex: 13, cr: '3', eff: 3 }
         : { name: 'Town Watch', ac: 16, hp: 11, atk: 3, dmg: '1d6+1', attacks: 1, dex: 12, cr: '1/8', eff: 0.125 };
       const pack = Array.from({ length: lv >= 5 ? Math.max(1, n - 1) : n }, (_, i) => Object.assign({}, unit, { base: unit.name, name: unit.name + ' ' + (i + 1), lore: '' }));
-      st.fought = true;
+      st.fought = true; st.firstFightDone = true;
       return startFight(lead, { watch: true, pack, scene: (deedPlace || sceneName) + ': the watch', geo: st.geo && deedPlace ? { travelTo: 'town', from: 'town' } : null });
     };
     /* Grok (Builder), 2026-12-21 (danger clocks, app/clocks.js): a FULL town watch clock ("Mossgate (town watch) 6/6 FULL") means the
@@ -4570,7 +4573,7 @@ function words(s, n) {
         const g = level >= 5 ? { name: 'Veteran Guard', ac: 17, hp: 45, atk: 5, dmg: '1d8+3', attacks: 2, dex: 13, cr: '3', eff: 3 }
           : { name: 'Guard', ac: 16, hp: 11, atk: 3, dmg: '1d6+1', attacks: 1, dex: 12, cr: '1/8', eff: 0.125 };
         const n = Math.min(3, Math.max(1, chars.length - 1));
-        st.fought = true;
+        st.fought = true; st.firstFightDone = true;
         return startFight(deedWho.name + ' goes for the guard. Steel comes out, and the guard shouts for help.', { pack: Array.from({ length: n }, (_, i) => Object.assign({}, g, { base: g.name, name: g.name + ' ' + (i + 1), lore: '' })), scene: sceneName });
       }
       st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
