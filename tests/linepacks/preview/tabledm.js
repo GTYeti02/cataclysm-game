@@ -519,6 +519,7 @@
         sl = Object.assign({}, sl, { npc: roleW ? 'The ' + roleW[1] : named[1].replace(/\b\w/g, ch => ch.toUpperCase()) });
       }
       if (ctx.talkBeat) return;
+      if (globalThis.GOC_TDM_FIGHT) return; // Claude Duet, 2026-12-29: talk lines are for townsfolk, not a foe in a fight (a rat said "Strangers, eh?")
       const leave = /\b(leave|goodbye|farewell|bye|walk away)\b/i.test(act) || moment === 'depart';
       const rs = String(s || '').replace(/[’‘]/g, "'");
       /* Grok (Builder), 2026-12-29 (batch 6): only a refusal in the DM's reply counts. "Mossgate will not forget this" is not one. */
@@ -5493,6 +5494,17 @@ function words(s, n) {
             const listen = pick([' listens, then answers.', ' thinks it over before answering.', ' looks you over, then answers.', ' lowers their voice to answer.', ' answers without hurrying.']);
             let body;
             if (asksJob && job) body = 'About ' + job + ': ' + (bq && bq.pitch ? words(bq.pitch, 30) : 'the notice on the Council Board still stands, and whoever sees it through is paid when they come back with proof.') + (/\bpay|paid|reward|coin|gold\b/.test(said) ? ' The pay is set on the notice and paid on your return.' : '');
+            /* Claude Duet, 2026-12-29 (tester 1): asked about his sister, Wren answered in a book note ("Wren Ashby is the general store
+               owner...") instead of speaking. A hook that starts with He/She/They is turned into the person's own words. */
+            const voiced = h => { let x = String(h || '').trim(); if (!/^(he|she|they)\b/i.test(x)) return '';
+              x = x.replace(/^(?:he|she|they)(?:'ll| will)\b/i, "I'll").replace(/^(?:he|she|they)(?:'s| is)\b/i, "I'm").replace(/^(?:he|she|they) (\w+?)s\b/i, 'I $1').replace(/^(?:he|she|they)\b/i, 'I')
+                .replace(/\bthe party\b/gi, 'you').replace(/\b(?:they|the heroes) (promise|agree|swear|bring|help|find|pay)\b/gi, 'you $1').replace(/\b(?:his|her|their)\b/gi, 'my').replace(/\b(?:him|her|them)self\b/gi, 'myself')
+                .replace(/\b(and|but|or) (want|need|know|keep|ask|hope|blame|fear|say|think|believe|pay|offer|trade|sell|run|wait|watch)s\b/g, '$1 $2');
+              return '"' + x.replace(/\s*$/, '') + '"'; };
+            const vh = npc && npc.hook ? voiced(npc.hook) : '';
+            const greetOnly = !/\b(about|why|what|where|who|how|when|sister|brother|son|daughter|wife|husband|missing|help)\b/.test(said);
+            if (asksJob && job) {}
+            else if (vh && !aboutTrouble) body = (greetOnly && npc.role ? npc.name + ' is ' + roleArt(String(npc.role).split(/(?<=\.)\s/)[0]) + ' ' : '') + vh;
             else if (npc && npc.hook && !aboutTrouble) body = (npc.role ? npc.name + ' is ' + roleArt(String(npc.role).split(/(?<=\.)\s/)[0]) + ' ' : '') + String(npc.hook).trim();
             else if (aboutTrouble && trouble) body = '"It\u2019s what everyone here is afraid of." ' + trouble + (npc && npc.hook ? ' ' + String(npc.hook).trim() : '');
             else body = trouble ? 'The worry here is the same as everywhere in ' + st.town.name + ': ' + trouble : 'Nothing much has changed in ' + st.town.name + ' lately.';
@@ -6148,14 +6160,23 @@ function words(s, n) {
     const fightAck = (() => {
       if (!st.combat || !leadAct || !said || rolls.some(r => r.startsWith(leadAct.who + ': '))) return '';
       if (/^(press the attack|fall back|protect an ally|help the wounded|roll it|attack)\b/.test(said)) return '';
+      const fn0 = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe';
+      if (spareSaid) return pick([leadAct.who + ' offers to let ' + fn0 + ' go. ' + fn0 + ' will not take it. This one fights to the end.', leadAct.who + ' holds back a blow, but ' + fn0 + ' only presses harder. There is no walking away from this fight.']); // Claude Duet, 2026-12-29 (tester 1): a boss or last fight won't take mercy; say so
       if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back)\b/.test(said)) return '';
       const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
       if (/\b(surrender|give up|yield|drop (?:my|our) weapons?)\b/.test(said)) return who + ' raises empty hands. ' + fn + ' does not take the surrender and keeps coming.';
-      if (/\b(talk|say|shout|yell|call out|ask|tell|plead|reason|negotiate|parley|taunt)\b/.test(said)) return who + ' calls out to ' + fn + '. No answer comes back, only the next blow.';
+      if (/\b(talk|say|shout|yell|call out|ask|tell|plead|reason|negotiate|parley|taunt)\b/.test(said)) { // Claude Duet, 2026-12-29 (tester 3): one line every time read as ignored
+        const person = /\b(bandit|raider|hunter|guard|watch|cultist|soldier|thug|scav|goblin|brigand|outlaw|merc|knight|acolyte|priest|thief|smuggler|warden|enforcer|deserter|pirate|duelist|ganger|zealot|agent|captain|boss|man|woman|kobold|orc|human)/i.test(fn);
+        const taunt = /\btaunt|mock|insult\b/.test(said);
+        if (person) return pick(taunt ? [who + ' jeers at ' + fn + '. ' + fn + ' bares teeth and comes in harder.', fn + ' snarls back at ' + who + ' and swings wide with anger.', who + "'s words land. " + fn + ' spits and keeps coming.']
+          : [who + ' calls out to ' + fn + '. "Too late for talk," ' + fn + ' says, and keeps coming.', fn + ' hears ' + who + ' out for half a breath, then shakes their head. "Not today."', who + ' tries to reason with ' + fn + '. ' + fn + ' laughs once and raises a weapon.', fn + ' shouts back over the noise: "Drop it and walk away, then!" The fight goes on.', who + ' calls for a truce. ' + fn + ' glances at the others, unsure, but does not lower a weapon yet.']);
+        return pick([who + ' calls out to ' + fn + '. It only bristles and keeps coming.', fn + ' pauses at ' + who + "'s voice, head cocked, then lunges anyway.", who + ' speaks low and steady. ' + fn + ' circles, wary, but does not back off.', fn + ' snaps at the sound of ' + who + "'s voice. Words mean nothing to it.", who + "'s shout makes " + fn + ' flinch, but only for a moment.']);
+      }
       if (/\b(hide|duck|take cover)\b/.test(said)) return who + ' gets low behind what cover there is.';
       if (/\b(carry|drag|pull|lift)\b/.test(said)) return who + ' gets a grip and starts hauling, but there is no time to get clear this round.';
       return who + ' tries it, but the fight leaves no room for it this round.';
     })();
+    globalThis.GOC_TDM_FIGHT = !!st.combat;
     const fleeMe = (leadAct && leadAct.who) || (actions[0] && actions[0].who); // Claude Duet, 2026-12-29: the player's own line, not the first companion's
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r) && (!/^[^:]{1,40}: /.test(r) || (fleeMe && r.startsWith(fleeMe + ': '))))) {
       const gn = (st.combat.pack || []).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
@@ -8159,7 +8180,7 @@ function words(s, n) {
   let PENDING_LEAD = ''; // Claude Duet, 2026-12-29: a line finishTable puts before this turn's narration (leaving town)
   let LAST_PROMPT = ''; // Grok (Builder), 2026-12-25: the turn's prompt, so finishTable can read the TIME line
   async function respond(prompt, tools) {
-    LAST_PROMPT = String(prompt || ''); PENDING_LEAD = '';
+    LAST_PROMPT = String(prompt || ''); PENDING_LEAD = ''; globalThis.GOC_TDM_FIGHT = false;
     if (/Write the epilogue/.test(prompt)) return { text: epilogue(prompt) };
     let obj;
     if (/Design a balanced party/.test(prompt)) obj = designParty(prompt);
@@ -8212,7 +8233,7 @@ function words(s, n) {
           /* Claude Duet, 2026-12-29 (Grok out): the typed deed goes through the page's own deed path (obj.deed -> heroDeed), so the
              Me tab and the "Alignment drifts" note show it. One deed per turn, the strongest hit. Skipped when the engine already set a
              deed this turn, or when it asked for a roll to attempt the deed (the roll's success sets the deed). */
-          const KIND = { 'harm-victim': 'kill', atrocity: 'kill', enslave: 'slaver', 'harm-lawmen': 'assault', cruel: 'threat', theft: 'steal', swindle: 'con', deceive: 'con',
+          const KIND = { 'harm-victim': 'kill', atrocity: 'kill', enslave: 'slaver', 'harm-lawmen': 'assault', cruel: 'threat', rough: 'assault', theft: 'steal', swindle: 'con', deceive: 'con',
             betray: 'betray', desecrate: 'vandal', arson: 'arson', chaos: 'vandal', order: 'law', help: 'help', heal: 'help', give: 'help', mercy: 'mercy' };
           const hit = (r.hits || []).slice().sort((a, b) => (Math.abs(b.ge) + Math.abs(b.lc)) - (Math.abs(a.ge) + Math.abs(a.lc)))[0];
           let actor = '';

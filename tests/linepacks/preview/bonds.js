@@ -188,7 +188,7 @@
     if (!o || typeof o !== 'object') return;
     const p = pend || { deeds: [], end: false, rest: false };
     if (o.deed && o.deed.who && DEED[o.deed.kind]) p.deeds.push({ who: o.deed.who, kind: o.deed.kind });
-    if (o.endCombat || (o.combat && o.combat.end)) p.end = true;
+    if ((o.endCombat || (o.combat && o.combat.end)) && !o.defeat && !/\b(break off|flee|fled|retreat|escape)/i.test(String(o.narration || '') + ' ' + String(o.summary || ''))) p.end = true; // Claude Duet, 2026-12-29 (tester 3): Fall back gave +2 closer
     if (typeof o.narration === 'string' && REST.test(o.narration)) p.rest = true;
     pend = p; afterTurn();
   }
