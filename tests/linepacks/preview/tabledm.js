@@ -4382,7 +4382,7 @@ function words(s, n) {
        actions[0] was the AI's idle line and the human's command ("Head out: Floor 2: Rave Tunnel") was ignored.
        Prefer the human player's latest action when one is present, falling back to actions[0]. */
     const partySec = section(prompt, 'PARTY:\n', '\n\nRECENT');
-    const humanNames = new Set([...partySec.matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the )?human\b/gmi)].map(m => m[1].trim()));
+    const humanNames = new Set([...partySec.matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the |a )?human\b/gmi)].map(m => m[1].trim()));
     const humanActs = actions.filter(a => humanNames.has(a.who));
     const leadAct = humanActs.length ? humanActs[humanActs.length - 1] : actions[0];
     const said = ((leadAct && leadAct.text) || '').toLowerCase();
@@ -6142,8 +6142,9 @@ function words(s, n) {
         const who = (actions[0] && actions[0].who) || (chars[0] && chars[0].name) || 'The party';
         const nm = sp.map(m => m.name), them = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0];
         const xp = partyXP(sp, chars);
+        const spGeo = st.combat.geo; // Claude Duet, 2026-12-29 (tester 3): a spared job fight put the party back in town; only a map fight returns to the map
         st.combat = null; st.phase = ''; st.bodiesSearched = true;
-        if (st.geo) st.phase = st.geo.at === 'town' ? 'town' : 'area';
+        if (st.geo && spGeo) st.phase = st.geo.at === 'town' ? 'town' : 'area';
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
         if (dive) { watches = Math.max(0, watches - 1); st.watches = watches; } // a spared fight still costs the watch
         remember();
@@ -8214,7 +8215,7 @@ function words(s, n) {
         const log = (String(prompt).split(/RECENT (?:LOG|EVENTS):/)[1] || '');
         const lines = log.split('\n').map(x => x.trim()).filter(Boolean);
         let act = '';
-        const humansA = new Set([...String(prompt).matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the )?human\b/gmi)].map(m => m[1].trim()));
+        const humansA = new Set([...String(prompt).matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the |a )?human\b/gmi)].map(m => m[1].trim()));
         for (let i = lines.length - 1; i >= 0; i--) {
           const m = lines[i].match(/^([^:]{1,40}): (.+)$/);
           if (!m || /^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)$/i.test(m[1].trim())) continue;
