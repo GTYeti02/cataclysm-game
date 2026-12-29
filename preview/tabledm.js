@@ -503,6 +503,8 @@
       const heroes = (((o && o.chars) || []).map(c => c && c.name).filter(Boolean)).concat(ctx.heroes || []);
       text = text.replace(/\. Natural (20|1)\./g, ', a natural $1.');
       const parts = text.split(/(?<=[.!?])\s+/);
+      /* Claude Duet, 2026-12-29 (Jonathan: "Fix them"; agreed in NOTES): a part that is only a dice detail, like "(8 vs AC 12)", stays with the sentence before it, so the built line comes after the numbers. */
+      for (let i = parts.length - 1; i > 0; i--) if (/^\([^()]*\)[.!?]?$/.test(parts[i])) { parts[i - 1] += ' ' + parts[i]; parts.splice(i, 1); }
       const out = [];
       const bud = { n: 6 }; // at most six built lines per reply, so replies stay short and under the word caps
       let budget = 6;
