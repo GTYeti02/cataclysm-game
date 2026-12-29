@@ -567,7 +567,10 @@
       }
       // reputation: first line in a town or shop, then while walking through town. Skipped until rep context exists.
       if (sl.rep == null && ctx.slots && ctx.slots.rep) sl = Object.assign({}, sl, { rep: ctx.slots.rep }); // Claude Duet, 2026-12-29 (Grok out)
-      if (sl.rep != null && sl.rep !== '' && townish) {
+      /* Claude Duet, 2026-12-29 (tester 3): "Dex Ferro beams. Folk crowd the door" played at a boss out in the wastes. Town
+         reputation lines need a town scene with no fight in it. */
+      const wild = /\b(roll to hit|close in|closes in|boss|lair|attacks?|strikes?|tunnels?|wastes?|ruins?|dungeon|floor \d|the road|on the road|camp)\b/i.test(s);
+      if (sl.rep != null && sl.rep !== '' && townish && !wild) {
         const key = place || 'town';
         if (g.repAt !== key) { if (push('repGreet')) g.repAt = key; }
         else if (/\b(walk|wander|through|street|square|stroll)\b/i.test(act + ' ' + s)) push('repReact');
