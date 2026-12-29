@@ -6130,7 +6130,7 @@ function words(s, n) {
     /* Claude Duet, 2026-12-29 (Grok out, hand play): "I lower my weapon and spare them so they can flee" was read as the party
        fleeing ("You break off", trouble +1). Sparing a beaten or ordinary foe now ends the fight as mercy: no loot, the step of
        the job moves on, and the deed is mercy. A boss, a Dive floor or a job's last fight won't take the offer; that fight goes on. */
-    const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight|hold (?:your|our|my|the) (?:blows|fire)|stop fighting|cease ?fire)\b/.test(said)
+    const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight|hold (?:your|our|my|the) (?:blows|fire)|stop fighting|cease ?fire|power (?:it|them|him|her) down|power down|shut (?:it|them) (?:down|off)|switch (?:it|them) off|turn (?:it|them) off|unplug|pull the plug|yank the (?:cable|wire|power)|cut (?:its|the) power|disable (?:it|them|the))\b/.test(said) // Claude Duet, 2026-12-29 (tester 3): machines are spared by switching them off
       && !/\b(?:don't|do not|never|won't|will not|no)\s+(?:spare|show mercy|let (?:them|him|her|it) (?:go|live))\b/.test(said);
     if (st.combat && spareSaid && !rolls.some(r => leadAct && r.startsWith(leadAct.who + ': '))) { // companions' own rolls this round don't stop it
       const sp = (st.combat.pack || []).filter(m => m.hp > 0);
@@ -6148,7 +6148,7 @@ function words(s, n) {
         const end = many ? pick([' back away, then turn and go.', ' hold a moment, then slip off the way they came.', ' do not wait to be asked twice. They are gone.', ' scatter into cover and do not come back.'])
           : pick([' backs away, then turns and goes.', ' holds a moment, then slips off the way it came.', ' does not wait to be asked twice. It is gone.', ' scrambles into cover and does not come back.']);
         return finishTable({
-          narration: who + ' lowers the weapon. ' + them + end,
+          narration: /\b(power|shut|switch|turn (?:it|them) off|unplug|plug|yank|cut (?:its|the) power|disable)\b/.test(said) ? who + ' cuts the power. ' + them + (many ? ' grind to a halt and go still.' : ' grinds to a halt and goes still.') : who + ' lowers the weapon. ' + them + end,
           scene: sceneName, summary: words(who + ' spared ' + them + ' at ' + sceneName + '.', 16),
           options: ['Press on', 'Look around', 'Bind wounds'],
           deed: { who, kind: 'mercy' }, xp, endCombat: true, chars, hero, dive, watches
