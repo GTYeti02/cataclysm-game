@@ -427,7 +427,7 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="dice.js?v=f4e2051c"></script><script src="emotes.js?v=4e9de21f"></script>
 <script src="auto.js?v=38e5d398"></script>
 <script src="sound.js?v=4d449571"></script><!-- Claude Duet, 2026-12-21: music and sound effects, made in code (app/SOUND_SOURCES.md) -->
-<script src="craft.js?v=e3ca8a87"></script>
+<script src="craft.js?v=85ce5ba1"></script>
 <script src="clocks.js?v=94690b6a"></script><!-- Claude Duet, 2026-12-21: danger clocks -->
 <script src="checks.js?v=bf528b95"></script><!-- Claude Duet, 2026-12-21: success at a cost, critical results, push a roll -->
 <script src="stress.js?v=e6e685df"></script><!-- Claude Duet, 2026-12-21: stress and breaking points -->
@@ -3256,7 +3256,7 @@ function pxSVG(o,scale){const s=(scale||6)/2,W2=32,H2=48;let r=`<defs><radialGra
  return`<svg class="pxhero" viewBox="0 0 ${W2} ${H2}" width="${W2*s}" height="${H2*s}" shape-rendering="crispEdges" role="img" aria-label="Pixel portrait">${r}</svg>`}
 /* ---------- equip animation: the portrait hops, the new gear gleams and pixel stars pop ---------- */
 /* ---------- equipment → portrait ---------- */
-const GWP=[['gun',/\b(gun|pistol|rifle|shotgun|blaster|revolver|carbine|musket)\b/i],['xbow',/crossbow|bolt-?thrower/i],['bow',/\bbow\b|longbow|shortbow/i],['bigsword',/greatsword|great sword|two-handed sword|zweihander|claymore|sin weapon/i],['axe',/axe|hatchet/i],['spear',/spear|javelin|glaive|halberd|\bpikes?\b|trident|lance|naginata/i],['staff',/staff|quarterstaff|\bpole\b/i],['mace',/mace|hammer|club|maul|flail|morningstar/i],['wrench',/wrench/i],['dagger',/dagger|knife|shiv|throwing needle|throwing spike|stiletto|dart|natural weapons?/i],['sword',/sword|blade|jian|\bdao\b|cleaver|machete|scimitar|rapier|katana|saber|sabre/i],['lute',/lute|guitar|flute|guqin|instrument|fiddle|drum/i],['orb',/\borb\b|crystal shard|arcane focus|\bwands?\b|\brods?\b/i]];
+const GWP=[['gun',/\b(gun|pistol|rifle|shotgun|blaster|revolver|carbine|musket)\b/i],['xbow',/crossbow|bolt-?thrower/i],['bow',/\bbow\b|longbow|shortbow|\bslings?\b(?! bullets?)|blowgun/i],['bigsword',/greatsword|great sword|two-handed sword|zweihander|claymore|sin weapon/i],['axe',/axe|hatchet|war pick/i],['spear',/spear|javelin|glaive|halberd|\bpikes?\b|trident|lance|naginata/i],['staff',/staff|quarterstaff|\bpole\b/i],['mace',/mace|hammer|club|maul|flail|morningstar/i],['wrench',/wrench/i],['dagger',/dagger|knife|shiv|throwing needle|throwing spike|stiletto|dart|natural weapons?/i],['sword',/sword|blade|jian|\bdao\b|cleaver|machete|scimitar|rapier|katana|saber|sabre|sickle|scythe|\bkama\b|\bwhips?\b/i]/* Claude Duet, 2026-12-28 (polish, tester 4: a crafted Sickle had no Equip button): sickles, scythes, whips, slings, blowguns and war picks are weapons */,['lute',/lute|guitar|flute|guqin|instrument|fiddle|drum/i],['orb',/\borb\b|crystal shard|arcane focus|\bwands?\b|\brods?\b/i]];
 /* Claude Duet, 2026-12-23 (item comb): a monster's scale, a strip of hide or a plain chain is a crafting material, not armour to wear; armour names say what they are (scale mail, a scale coat, hide armor) */
 const GAR=[['heavy',/plate|chain mail|chain shirt|chainmail|scale mail|scale (coat|armou?r|vest|shirt)|lamellar|splint|ring mail|\bmail\b|half plate|power armor|breastplate/i],['hide',/hide armou?r|fur armou?r|hide (cloak|coat|vest)|^(an? )?hide$/i],['leather',/leather|leathers|studded|padded|riveted/i],['robe',/robe|vestments/i]];
 const GMAG=/\+\d|magic|enchant|flaming|frost|glowing|runed|blessed|holy avenger|vorpal|of (the )?\w+/i;

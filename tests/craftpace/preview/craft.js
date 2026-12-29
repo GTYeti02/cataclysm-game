@@ -769,7 +769,7 @@
     if (UI.justMade) { UI.justMade = false; UI.cells = UI.cells.map(() => null); }
     UI.cells = UI.cells.map(key => key && left[key] > 0 ? (left[key]--, key) : null);
     const mix = mixOf(UI.cells), placed = UI.cells.filter(Boolean).length;
-    const match = placed ? list.find(r => matches(mix, r, P)) : null;
+    const match = placed ? ((UI.picked && list.find(r => r.name === UI.picked && matches(mix, r, P))) || list.find(r => matches(mix, r, P))) : null;
     const nm = {}; for (const x of P) nm[x.key] = x.name;
     const lo = xpAt(k.lv), hi = k.lv >= MAXLV ? lo : xpAt(k.lv + 1), pct = k.lv >= MAXLV ? 100 : Math.round(100 * (k.xp - lo) / Math.max(1, hi - lo));
     const ng = nextGridLv(k.lv);
@@ -861,6 +861,7 @@
   }
   async function fillFor(name) {
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), r = list.find(x => x.name === name); if (!r) return;
+    UI.picked = r.name;
     const k = skill(c), grid = gridOf(k.lv), P = pantry(c);
     if (r.units > grid.n) { UI.msg = r.name + ' needs ' + r.units + ' squares. Crafting level ' + lvForUnits(r.units) + ' unlocks a big enough grid.'; return draw(); }
     const cells = []; let short2 = [];
@@ -884,7 +885,9 @@
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), P = pantry(c), where = await place(g, c);
     if (!where.ok) { UI.msg = where.why; return draw(); }
     const mix = mixOf(UI.cells); if (!Object.keys(mix).length) { UI.msg = 'Put some materials on the grid first.'; return draw(); }
-    const r = list.find(x => matches(mix, x, P));
+    /* Claude Duet, 2026-12-28 (polish, tester 4: picking Longsword made 5 Sickles): several recipes can share the same parts (Scrap bundle +
+       Tough hide makes a Longsword, a Battleaxe, a Shortsword, a Handaxe or a Sickle), so the recipe you picked wins when the grid still fits it */
+    const r = (UI.picked && list.find(x => x.name === UI.picked && matches(mix, x, P))) || list.find(x => matches(mix, x, P));
     busy = true; UI.msg = '';
     try {
       if (r && knows(c, r)) {
@@ -960,7 +963,7 @@
     if (a === 'pick') { if (t.getAttribute('aria-disabled') === 'true') { UI.msg = 'Your grid is too small for that one yet.'; return draw(); } return fillFor(t.dataset.name); }
     if (a === 'add') { const i = UI.cells.indexOf(null); if (i >= 0) UI.cells[i] = t.dataset.key; UI.msg = ''; return draw(); }
     if (a === 'cell') { const i = +t.dataset.i; if (UI.cells[i]) { UI.cells[i] = null; UI.msg = ''; return draw(); } return; }
-    if (a === 'clear') { UI.cells = UI.cells.map(() => null); UI.msg = ''; return draw(); }
+    if (a === 'clear') { UI.picked = ''; UI.cells = UI.cells.map(() => null); UI.msg = ''; return draw(); }
     if (a === 'go') return go();
     if (a === 'study') {
       if (busy) return; busy = true;
