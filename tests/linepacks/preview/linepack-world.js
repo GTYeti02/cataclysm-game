@@ -464,9 +464,9 @@
     '{npc} {act} {how}. "{need} {dest}. {pay}" {close}',
     '"{need} {dest}," {npc} {says} {how}. "{pay}" {close}',
     '{npc} {act}. "{need} {dest}. {pay}" {close}',
-    '"{need} {dest}. {pay}"',
+    '{npc}: "{need} {dest}. {pay}"',
     '{npc} {act} {how}. "{need} {dest}. {pay} {extra}"',
-    '"{pay} {extra}" {close}'
+    '{npc}: "{pay} {extra}" {close}'
   ], {
     how: MANNER,
     act: ['unrolls a worn map', 'slides a note across the table', 'beckons the party closer', 'taps a mark on the map', 'clears a space on the table', 'pulls up a stool',
@@ -484,7 +484,7 @@
       'Do it quick and I\u2019ll double it.', 'No questions asked, either way.', 'Payment on proof.', 'Nobody else will take it.', 'Others tried; they didn\u2019t come back.',
       'It has to be done soon.', 'Before the next full moon.', 'Quietly, if you can.', 'Loudly, if you must.', 'You look capable.', 'I\u2019ve heard about you.',
       'It\u2019s dangerous, I won\u2019t lie.', 'Easy work, mostly.', 'Your terms, within reason.'],
-    extra: ['Don\u2019t tell the guards.', 'Watch the roads.', 'Bring a light.', 'Trust nobody there.', 'Keep it between us.', 'Mind the locals.', 'Ask for Old Jarl if you get stuck.',
+    extra: ['Don\u2019t tell the guards.', 'Watch the roads.', 'Bring a light.', 'Trust nobody there.', 'Keep it between us.', 'Mind the locals.', 'Keep your head down.',
       'Avoid the east side.', 'There may be others after it.', 'Don\u2019t open what you find.', 'Come back, at least.', 'Take extra water.', 'Burn the evidence.', 'No witnesses, if you can help it.',
       'Leave no one hurt, if you can.', 'Do it however you like.', 'Fast is better than clean.', 'Clean is better than fast.', 'I\u2019ll know if you lie.', 'Good luck.',
       'Night is safer.', 'Day is safer.', 'Watch the sky.', 'Count your arrows.'],
@@ -528,7 +528,7 @@
     '{npc} {take} {how}. "{thanks} {pay} {extra}" {close}',
     '"{thanks}" {npc} {take}. "{pay}" {close}',
     '{npc} {take} {how}. "{thanks}" {close}',
-    '"{thanks} {pay}"',
+    '{npc}: "{thanks} {pay}"',
     '{npc} {take} {how}. "{pay} {extra}" {close}'
   ], {
     how: MANNER,
@@ -634,7 +634,7 @@
     '{npc} {act} {how}. "{hello} {more}" {trait}',
     '"{hello}" {npc} {act} {how}. "{more}" {trait}',
     '{npc} {act}. "{hello} {more}"',
-    '"{hello} {more}"',
+    '{npc}: "{hello} {more}"',
     '{scene} {npc} {act} {how}, {trait2}. "{hello}"'
   ], {
     scene: TOWN,
@@ -649,7 +649,7 @@
     trait: ['The voice is barely above a whisper.', 'A pipe juts from the corner of the mouth.', 'One eye is clouded white.', 'A scar runs the length of one arm.',
       'Rings glint on every finger.', 'The accent is from somewhere far off.', 'There is ink on every fingertip.', 'A small animal peeks from a pocket.', 'The grip of a hidden blade shows.',
       'Every word comes out precise.', 'Laughter comes easy.', 'Nothing seems to surprise this one.', 'The clothes are patched but clean.', 'A charm hangs at the throat.',
-      'The stare is direct and unblinking.', 'The hands never stop moving.', 'The face is weathered and kind.', 'A limp slows every step.', 'The voice booms.', 'An old wound aches in the cold, plainly.',
+      'The stare is direct and unblinking.', 'The hands never stop moving.', 'The face is weathered and kind.', 'A limp slows every step.', 'The voice booms.', 'An old wound seems to ache in the cold.',
       'The words come slow and careful.', 'Grease darkens every knuckle.', 'The eyes keep flicking to the door.', 'A song is half hummed between words.'],
     trait2: ['voice soft', 'pipe in mouth', 'one eye clouded', 'scarred arm folded', 'rings glinting', 'accent thick', 'inky fingers drumming', 'pet peeking from a pocket',
       'hand near a blade', 'words precise', 'laughing easily', 'unsurprised', 'patched coat buttoned', 'charm swinging', 'gaze unblinking', 'hands busy', 'kind-faced',
@@ -660,7 +660,7 @@
     '{npc} {think} {how}. "{answer} {more}" {close}',
     '"{answer}" {npc} {think} {how}. "{more}" {close}',
     '{npc} {think}, then: "{answer} {more}" {close}',
-    '"{answer} {more}"',
+    '{npc}: "{answer} {more}"',
     '{scene} {npc} {think} {how}. "{answer} {more}"'
   ], {
     scene: TOWN,
@@ -684,7 +684,7 @@
     '{npc} {act} {how}. "{bye} {wish}" {close}',
     '"{bye}" {npc} {act} {how}. "{wish}" {close}',
     '{npc} {act}. "{bye}" {close}',
-    '"{bye} {wish}"',
+    '{npc}: "{bye} {wish}"',
     '{scene} {npc} {act} {how}. "{bye} {wish}"'
   ], {
     scene: TOWN,
@@ -707,7 +707,7 @@
     '{npc} {act} {how}. "{no} {why}" {close}',
     '"{no}" {npc} {act} {how}. "{why}" {close}',
     '{npc} {act}. "{no}" {close}',
-    '"{no} {why}"',
+    '{npc}: "{no} {why}"',
     '{scene} {npc} {act} {how}. "{no} {why}"'
   ], {
     scene: TOWN,
