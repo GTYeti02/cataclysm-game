@@ -6135,6 +6135,19 @@ function words(s, n) {
         });
       }
     }
+    /* Claude Duet, 2026-12-29 (testers 1 and 3): a typed line in a fight that isn't an attack, a spell, an item or a chip was
+       dropped without a word. Say what came of it before the round. */
+    const fightAck = (() => {
+      if (!st.combat || !leadAct || !said || rolls.some(r => r.startsWith(leadAct.who + ': '))) return '';
+      if (/^(press the attack|fall back|protect an ally|help the wounded|roll it|attack)\b/.test(said)) return '';
+      if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back)\b/.test(said)) return '';
+      const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
+      if (/\b(surrender|give up|yield|drop (?:my|our) weapons?)\b/.test(said)) return who + ' raises empty hands. ' + fn + ' does not take the surrender and keeps coming.';
+      if (/\b(talk|say|shout|yell|call out|ask|tell|plead|reason|negotiate|parley|taunt)\b/.test(said)) return who + ' calls out to ' + fn + '. No answer comes back, only the next blow.';
+      if (/\b(hide|duck|take cover)\b/.test(said)) return who + ' gets low behind what cover there is.';
+      if (/\b(carry|drag|pull|lift)\b/.test(said)) return who + ' gets a grip and starts hauling, but there is no time to get clear this round.';
+      return who + ' tries it, but the fight leaves no room for it this round.';
+    })();
     const fleeMe = (leadAct && leadAct.who) || (actions[0] && actions[0].who); // Claude Duet, 2026-12-29: the player's own line, not the first companion's
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r) && (!/^[^:]{1,40}: /.test(r) || (fleeMe && r.startsWith(fleeMe + ': '))))) {
       const gn = (st.combat.pack || []).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
@@ -6430,19 +6443,7 @@ function words(s, n) {
       const ds = foe.ds || (foe.ds = {});
       if (foe.savedLines) { lines.push(...foe.savedLines); changes.push(...foe.savedChanges); delete foe.savedLines; delete foe.savedChanges; }
       if (typedAct) { lines.push(...typedAct.lines); changes.push(...typedAct.changes); typedAct = null; }
-      /* Claude Duet, 2026-12-29 (testers 1 and 3): a typed line in a fight that isn't an attack, a spell, an item or a chip was
-         dropped without a word while the companions' rolls played out. Say what came of it before the round. */
-      else if (leadAct && said && !rolls.some(r => r.startsWith(leadAct.who + ': ')) && !/^(press the attack|fall back|protect an ally|help the wounded|roll it|attack)\b/.test(said)
-        && !/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield)\b/.test(said)) {
-        const fn = ((pack.find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
-        let l;
-        if (/\b(surrender|give up|yield|drop (?:my|our) weapons?)\b/.test(said)) l = who + ' raises empty hands. ' + fn + ' does not take the surrender and keeps coming.';
-        else if (/\b(talk|say|shout|yell|call out|ask|tell|plead|reason|negotiate|parley|taunt)\b/.test(said)) l = who + ' calls out to ' + fn + '. No answer comes back, only the next blow.';
-        else if (/\b(hide|duck|take cover|cover)\b/.test(said)) l = who + ' gets low behind what cover there is.';
-        else if (/\b(carry|drag|pull|lift)\b/.test(said)) l = who + ' gets a grip and starts hauling, but there is no time to get clear this round.';
-        else l = who + ' tries it, but the fight leaves no room for it this round.';
-        lines.push(l);
-      }
+      else if (fightAck) lines.push(fightAck); // Claude Duet, 2026-12-29 (testers 1 and 3)
       if (itemHeal) { lines.push(...itemHeal.lines); changes.push(...itemHeal.changes); itemHeal = null; } // Grok (Builder), 2026-12-27 (tester 4): a healing item given or used this round
       else await rollDeathSaves(ds, chars.filter(downNow), lines, changes);
       if (window.gocRows && foe.rows) { try { await gocRows.round(foe, chars, prompt, { said, actions, dice, tools, sg, heroAC: c => heroAC(c, foe.fx || {}), lines, changes }); } catch (e) {} } // Claude Duet, 2026-12-21 (rows): row moves, parting swings, Protect an ally
@@ -7622,7 +7623,7 @@ function words(s, n) {
         delete st.combat.savedLines; delete st.combat.savedChanges;
         remember();
         return finishTable({
-          narration: (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (itemHeal && itemHeal.lines.length ? itemHeal.lines.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
+          narration: (fightAck ? fightAck + ' ' : '') + (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (itemHeal && itemHeal.lines.length ? itemHeal.lines.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', chars.length < 2 ? null : canHelp(chars) ? 'Help the wounded' : 'Protect an ally'].filter(Boolean), // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
