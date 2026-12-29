@@ -1,6 +1,10 @@
 {
  "notes": [
   {
+   "id": "2026-12-29-13",
+   "text": "Table DM fight openings no longer say the foe's name twice: after the foe closes in, the line is about the party getting ready."
+  },
+  {
    "id": "2026-12-29-12",
    "text": "Table DM fight lines are shorter: a hit or miss now gets one or two sentences instead of a pile of scenery, and a few odd lines are gone (\"The swing tells dead center\", a Machine Age line in the Primal Age). Shop lines always say who is speaking, and arrival lines no longer end on \"What now?\"."
   },

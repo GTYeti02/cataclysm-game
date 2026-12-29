@@ -230,13 +230,16 @@
   });
 
   add('open', [
-    '{tension} {foe} {appear} {at}. {scene} {close}',
-    '{tension} {party} {ready}, and {foe} {appear}. {close}',
-    '{scene} {foe} {appear} {at}, and {party} {ready}.',
-    '{foe} {appear}. {tension} {close}',
-    '{party} {ready} {at}. {tension} {close}',
+    '{tension} {party} {ready} {how2}. {close}',
+    '{tension} {party} {ready}. {scene} {close}',
+    '{scene} {party} {ready} {how2}.',
+    '{party} {ready} {how2}. {tension} {close}',
+    '{party} {ready}. {tension}',
     '{tension} {close}'
   ], {
+    how2: ['without a word', 'in a heartbeat', 'shoulder to shoulder', 'back to back', 'with steady hands', 'on instinct', 'quickly', 'without hurry',
+      'in silence', 'with a shared look', 'at once', 'eyes forward', 'grim and ready', 'with practiced ease', 'out of habit', 'before anyone speaks',
+      'while the dust settles', 'feet wide', 'weapons low', 'in a tight knot', 'all business', 'with a grunt', 'breathing slow', 'without being told'],
     tension: ['The air goes tight.', 'Everyone tenses.', 'A hush falls.', 'Breath catches.', 'Nobody speaks.', 'Knuckles whiten.', 'Weapons come up.', 'Steel comes out.',
       'The moment snaps.', 'Dust kicks up.', 'Eyes narrow.', 'Feet find their stance.', 'There is no backing down now.', 'Time to fight.', 'Talking is over.',
       'The quiet breaks.', 'Hearts kick hard.', 'Nerves sing.', 'Here we go.', 'It starts.', 'No more waiting.', 'Trouble, right on time.', 'The waiting ends.', 'Hands drift toward weapons.'],
@@ -414,7 +417,7 @@
       'The air hums.', 'Hair stands on end.', 'Shadows lean away.', 'The weave tightens.', 'A low chant rises.', 'Fingertips burn.', 'The world bends a little.',
       'Something listens and obeys.', 'A sign is drawn in the air.', 'Raw power wakes.', 'The cast is clean.'],
     surge2: ['The magic', 'The spell', 'The power', 'The working', 'The force of it', 'The charm', 'The release', 'The cast', 'The burst', 'The conjured force', 'Everything called up',
-      'The energy', 'The whole of it', 'Raw power', 'The incantation', 'The arcane strike', 'The weave', 'The answer', 'The surge', 'The pulse', 'The bolt', 'The wave',
+      'The energy', 'The whole of it', 'Raw power', 'The incantation', 'The arcane strike', 'The weave', 'The answer', 'The flare', 'The pulse', 'The bolt', 'The wave',
       'The blast', 'The current'],
     fly: ['streaks', 'roars', 'arcs', 'cuts', 'lances', 'blooms', 'crashes', 'snakes', 'lashes', 'thunders', 'flows', 'sweeps', 'spirals', 'whips', 'rolls', 'darts',
       'surges', 'howls', 'shrieks', 'hisses', 'rushes', 'barrels', 'leaps', 'races'],
