@@ -568,7 +568,7 @@
     how: ['with a sigh', 'gratefully', 'stiffly', 'carefully', 'heavily', 'slowly', 'with relief', 'wincing', 'quietly', 'gingerly', 'in silence', 'with a grunt', 'tiredly', 'easily', 'warily', 'loosely'],
     doing: ['binding a cut', 'catching breath', 'checking gear', 'sipping water', 'rubbing sore feet', 'wiping a blade clean', 'eating a strip of jerky', 'eyes closed', 'stretching a stiff arm',
       'counting supplies', 'humming', 'tightening straps', 'retying a boot', 'letting the heart slow', 'mending a strap', 'chewing on a ration'],
-    doing2: ['Breath slows.', 'Aches ease a little.', 'Wounds get bandaged.', 'Water goes round.', 'Gear gets checked.', 'Muscles loosen.', 'Hands stop shaking.', 'Nobody talks much.',
+    doing2: ['Breath slows.', 'Aches ease a little.', 'Wounds get bandaged.', 'Water goes round.', 'Gear gets checked.', 'Muscles loosen.', 'Hands stop shaking.', 'Few words pass.',
       'Someone cracks a joke.', 'The quiet helps.', 'Strength trickles back.', 'Food is shared.', 'Eyes close for a moment.', 'The pain dulls.', 'A canteen makes the rounds.', 'Weapons are cleaned.'],
     close: ['Ready to go again, mostly.', 'A short rest does wonders.', 'Strength returns.', 'Better.', 'On their feet soon enough.', 'Breather taken.', 'Not quite fresh, but close.',
       'Time to move.', 'Enough rest.', 'Recovered, a little.', 'The road waits.', 'Back on the clock.', 'Rested.', 'Feeling it less.', 'Good enough.', 'Up and on.']
