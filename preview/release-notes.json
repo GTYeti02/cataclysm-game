@@ -1,6 +1,38 @@
 {
   "notes": [
     {
+      "id": "2026-12-28-05",
+      "text": "Table DM variety, batch 1: combat now gets built-in lines assembled from hand-written pieces, so fights, hits, misses, natural 20s, natural 1s, boss kills, downed heroes, death saves and deaths read differently from game to game. There are about 14.1 million distinct combat lines across the Machine and Primal ages. The dice results stay exactly as written, and the new line follows them. Recent lines and pieces are not reused, and each new game gets its own seed. No new delays were added. Rulings, shops, travel, quests, rests and talk come in later batches."
+    },
+    {
+      "id": "2026-12-28-04",
+      "text": "Crafting and World danger fixes: recipes that Batch C split apart with plain filler parts now use fitting materials, such as Carpenter's tools taking extra Deadwood or Hardwood planks instead of Rad-moss, and weapons and kits taking scrap, wood, hide, bone, sinew, cloth or wire, while every recipe still needs its own set of materials. In World and Pantheon, Deadly and Brutal fights now hurt: heroes can drop to 0 hit points and roll death saves instead of always stopping at 1, and Deadly foes are a little stronger. On Brutal, death saves happen without asking, foes are matched to the heroes still alive, and surviving heroes bind their wounds after a fight. If the whole party falls on Brutal, it is lost only if every hero dies; otherwise the survivors retreat and recover to three quarters of their hit points. On Deadly, the God is asked before a hero dies. Gentle stays safe."
+    },
+    {
+      "id": "2026-12-28-03",
+      "text": "World and Pantheon fixes: a Dungeon Dive world now plays like a Dive, with each turn showing the floor, the watches left on the timer, and the party's Hype or Acclaim, and parties descend to the next floor as the timer runs down. The God's own written rulings now do what they say: Curse marks the target cursed and costs hit points, \"Strike them\" deals real damage, gifts of gold or items arrive as loot, healing and blessings help the named hero, and \"Take them, but mark them cursed\" takes the dying hero (such as one one blow from death) out of the party and marks them cursed. A faction told \"Strike them\" loses power. Crafting recipes: \"Day's rations\" is merged into \"Rations (1 day)\", the Herbalism kit and Healer's kit now take different materials, and recipes that shared exactly the same materials, such as Sickle, Dagger, Handaxe, Battleaxe, Shortsword and Longsword, now each take their own parts."
+    },
+    {
+      "id": "2026-12-28-02",
+      "text": "Dungeon Dive and loot fixes: Dive Floors 1-5 now send tougher packs of their foes instead of walkovers, and Floor 6 no longer opens with three Veilwarden Wardens. A weakened Dive floor boss gives XP in proportion to the hit points it kept, never more than twice a medium fight for the party, split across the whole party, and Dive floor bosses before Floor 8 drop a very rare item instead of a Divine Relic. After a lost fight the party wakes at dawn, so the day clock moves on, and the foes take about a quarter to a third of each survivor's coins (heroes with no coin find their purse empty). Ordinary fights with beasts like moths, rats, wolves and hounds no longer drop uncommon weapons, and uncommon items from other ordinary fights are rarer."
+    },
+    {
+      "id": "2026-12-28-01",
+      "text": "Combat and item fixes: Fighting Style: Archery now adds +2 to ranged attack rolls in both ages. Invention weapons name their extra element dice in the fight log, and crafted ammunition (like Rumbling Gunpowder-Laced Arrows) adds its extra dice and riders and spends one piece per shot. Empty bows and crossbows now warn you instead of firing with no ammo. \"Help the wounded\" with a Stim-Pack or healing spell mid-fight no longer skips the foes' attacks. Companions now heal or stabilize any dying ally, not just the lead hero. Typed combat actions like throwing a bottle grenade or using Self-Repair now resolve in the fight, and \"Catch your breath\" after \"Fall back\" heals as a short rest instead of restarting the fight."
+    },
+    {
+      "id": "2026-12-27-03",
+      "text": "Dungeon Dive fixes: the patron's altar that offers 100 Merit Coins to anyone who dances (and the sponsor booth that pays anyone who sings) now offers \"Dance for the patron\" or \"Sing for the sponsor\", and doing it pays the coins. A failed Perception, Persuasion or other check outside a fight no longer says \"That does not land cleanly\", and reads like a missed attack; it now says what went wrong in words that fit the check. Companion lines no longer string two \"and\" phrases together, like \"stays with Rowan and cracks a knuckle and waits\"."
+    },
+    {
+      "id": "2026-12-27-02",
+      "text": "World mode fixes: faction moves, faction world events and sub-god reports now name places from your world's own map instead of book towns like Mossgate, Saltwind or Last Watch. A faction intervention such as \"Force a truce\" is now carried out on the faction's next turn, and a forced truce makes the two factions neutral. Faction hooks from the books no longer end in a double period, and a won fight no longer logs \"slay\" right after \"defeat\"."
+    },
+    {
+      "id": "2026-12-27-01",
+      "text": "Fight fixes: giving or using a healing item in a fight now uses it and the fight keeps going, even if the saved fight was lost. Healing items from a won fight go to your hero, and healing items written with the count first, like \"15 Blood Clotting Pills\", are found and used up one at a time."
+    },
+    {
       "id": "2026-12-26-pp7",
       "text": "Polish: a judge card in World mode clears once you rule, and crafting waits until the fight is over."
     },
@@ -975,6 +1007,14 @@
     {
       "id": "2026-12-26-pp8",
       "text": "Polish: the DM no longer waits for your dice to finish, the story feed has more room on a phone in a fight and stops jumping to the bottom while you read, Roll it rolls the check, and smaller fixes."
+    },
+    {
+      "id": "2026-12-25-loot1",
+      "text": "Ordinary fights now pay pocket money and fewer magic items early on, while bosses, quest finales, caches and loot boxes keep their full treasure. Help the wounded can use healing pills and salves carried in the bag, a successful theft hands over the item you named, and a few Dungeon Dive and town wording fixes."
+    },
+    {
+      "id": "2026-12-27-pp9",
+      "text": "Polish batch 8: the Party tab's rest buttons can't heal everyone mid-fight any more (with the Table DM, rest from the story choices), and boots, gloves or belts no longer count as armor. Found armor goes on only when it beats your hero's own defense, like a Cultivator's Qi armor. Crafting in a Dungeon Dive spends the floor's time: every 4 hours of work is a watch and a torch, made or not. In World and Pantheon, a party earns its next level from deeds (a fight won, a job done, a big moment), and one judgment no longer stops every world; Play all waits for your ruling and carries on. Mode achievements count a run once you have played it. Rice cakes and other food you carry count as rations in the Dive, and eating one feeds a hungry hero. Autoplay asks the Lobby merchant for torches or food when they run low, keeps helping a dying ally, and isn't stopped by 2x battle speed. Auto-assign puts your race's movable bonus on your class's main abilities. In World mode the Judge panel no longer redraws every second, the phone's Judge button keeps its count, and the toolbar says when every party is waiting on you; at the end the campaign waits for your last judgments, settles the finale and the great quest, and closes with how every party ended. A Divine Command mission sticks, and worlds no longer share party names. Continue on Home can show more saves. A bow is a weapon, not ammunition, and the arrows or bolts that came with it are their own item. Raise the Fallen can reach a wiped-out party, and a power on several targets checks you can pay for all of them first. A separate ?profile= save greets you by that profile's name, and Continue labels god worlds as World mode. In a fight, everyone walks in already half in view."
     }
   ]
 }

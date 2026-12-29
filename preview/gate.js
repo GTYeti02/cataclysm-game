@@ -48,6 +48,8 @@ function askTag(pre){const show=()=>{let d=document.getElementById('gocLock');if
  if(/\/preview\//.test(location.pathname)&&role!=='owner'){lock('This is the private preview build. <a style="color:#2fb5b0" href="'+location.pathname.replace(/preview\/.*$/,'')+'">Open the game</a> instead.');return}
  localStorage.setItem(K,code);const link=m[1].split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');let tag='';try{tag=tagOk(localStorage.getItem(TK)||'')}catch(e){}
  window.gocTester={slug:m[1],link,tag,name:tag||link,owner:role==='owner',signed:!/^[a-z0-9-]+\.[0-9a-f]{10}/.test(code)};
+ /* Claude Duet, 2026-12-26 (fresh testers 3 and 4): a ?profile= save opened with the owner's link (to reach the preview) greeted every tester as the owner ("Welcome back, Rust Queen! This is your owner view"). In a profile the game shows a tester's view under the profile's own name; the link still opens the build. */
+ if(window.gocProfileName){const T=window.gocTester;T.owner=false;T.profile=true;if(!T.tag){T.tag=String(window.gocProfileName).slice(0,24);T.name=T.tag}}
  if(p){u.searchParams.delete('invite');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash)}
  /* Gamer tags (Claude Duet, 2026-12-19): a tester picks a gamer tag the first time the game opens on a device; the game shows that.
     The link keeps its own name (first/last, or a server name for a shared link), which only the owner sees: in "Links you've made",

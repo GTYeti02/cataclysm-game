@@ -3,7 +3,7 @@
 and write release.json (the What's new pop-up reads it)."""
 import json, os, shutil, datetime, pathlib
 R = pathlib.Path('.').resolve(); P = R / 'preview'
-KEEP = {'.git', '.github', 'preview', 'tests', 'README.md', '.nojekyll'}  # Claude Duet, 2026-12-27: test copies live under tests/ so a tester push no longer deletes them
+KEEP = {'.git', '.github', 'preview', 'README.md', '.nojekyll'}
 if not (P / 'index.html').exists(): raise SystemExit('No preview build to push.')
 prev = json.loads((R / 'release.json').read_text()) if (R / 'release.json').exists() else {}
 for x in R.iterdir():

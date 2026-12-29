@@ -310,6 +310,13 @@
     }
     if (up) line += '\n⬆️ Crafting level ' + up + '!' + (gridOf(up).n > grid.n ? ' The grid grows to ' + gridOf(up).cols + ' × ' + gridOf(up).rows + '.' : '') + (checkBonus(up) > checkBonus(up - 1) ? ' +' + checkBonus(up) + ' to crafting checks.' : '');
     await saveHero(c);
+    /* Claude Duet, 2026-12-26 (fresh tester 4: a failed combine cost nothing and 8 hours of crafting moved no time): every attempt,
+       made or not, spends its hours, as the book says ("On a failure, the time passes but nothing is lost"). In the Dive that is the
+       floor's watches and torches (app/divekit.js). The day's clock outside the Dive is the content thread's change (gocDayNight.saw). */
+    try {
+      const tl = W.gocDiveKit && W.gocDiveKit.passHours && G() && gmode(G()) === 'DIVE' ? await W.gocDiveKit.passHours(r.hours) : [];
+      if (tl && tl.length) line += '\n' + tl.join(' ');
+    } catch (e) {}
     try { if (W.gocSound) W.gocSound.craft(made, Q.tier); } catch (e) {} // Claude Duet, 2026-12-21 (sound)
     try { await post('sys', '🛠️ Crafting', line); } catch (e) {}
     return { made, line, up, tier: Q.tier, batch };

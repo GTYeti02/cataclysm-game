@@ -174,6 +174,7 @@
     const r = {
       id: g.id, title: String(g.title || 'Untitled').slice(0, 80), k, w: g.world === 'P' ? 'P' : 'T', m: modeOf(g),
       at: g.created || Date.now(), last: g.updated || Date.now(),
+      played: god ? (+g.turnNo || 0) > 0 : !!String(g.summary || '').trim() || ev.length > 0, // Claude Duet, 2026-12-26 (fresh tester 4): "Both Sides of the Veil" and "Survivor" unlocked when the worlds were only created; a run counts once it has been played
       fights: by('win').length, foes: by('win').reduce((x, e) => x + (+e.n || 0), 0), lost: by('lose').length,
       dmg: god ? 0 : add(by('dmg')), heal: god ? 0 : add(by('heal')), downs: god ? 0 : by('dmg').reduce((x, e) => x + (+e.down || 0), 0),
       deaths: team.filter(isDead).length, loot: god ? 0 : by('loot').length,
@@ -258,6 +259,7 @@
     T.lv = R.reduce((x, r) => Math.max(x, +r.lv || 0), 0); T.clv = R.reduce((x, r) => Math.max(x, +r.clv || 0), 0);
     T.godDone = R.filter(r => r.k === 'god' && r.done).length; T.heroDead = R.reduce((x, r) => x + (r.heroes || []).filter(h => h.dead).length, 0);
     for (const r of R) {
+      if (r.played === false) continue;
       T.kind[r.k] = (T.kind[r.k] || 0) + 1; T.world[r.w] = (T.world[r.w] || 0) + 1; T.wm[r.w + '|' + r.m] = (T.wm[r.w + '|' + r.m] || 0) + 1;
       if (r.m === 'DIVE') T.floorW[r.w] = Math.max(T.floorW[r.w], +r.floor || 0);
       T.lvW[r.w] = Math.max(T.lvW[r.w], +r.lv || 0); T.lvM[r.m] = Math.max(T.lvM[r.m] || 0, +r.lv || 0);

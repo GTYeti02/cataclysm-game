@@ -53,10 +53,13 @@
      to the Lobby's merchant. Torches or rations running low (fewer than one each per hero) count as low supplies. */
   function supplyLow(g) {
     try {
-      const k = g.dkit || {}; if (k.dark || (k.hungry || []).length) return true;
+      const k = g.dkit || {}; if (k.dark) return 'torch'; if ((k.hungry || []).length) return 'food';
       const ch = (g.chars || []).filter(c => c && c.name && !isDead(c)); if (!ch.length) return false;
       const count = re => ch.reduce((a, c) => a + String(c.inv || '').split(';').reduce((b, it) => { const m = it.match(re); return m ? b + (+((it.match(/[×x]\s*(\d+)/) || [])[1]) || +((it.match(/^\s*(\d+)\s/) || [])[1]) || 1) : b; }, 0), 0);
-      return count(/\btorch(es)?\b/i) < ch.length || count(/\bration/i) < ch.length;
+      /* Claude Duet, 2026-12-27 (fresh tester 1: out of torches and food on Floor 4 with 1,100 gp): one torch a hero was not enough,
+         since every watch burns one; low now means fewer torches than a floor's watches, or under two days of food each. Says which. */
+      const watches = +((g.dive || {}).total) || 6;
+      return count(/\btorch(es)?\b/i) < watches ? 'torch' : count(/\b(ration|rice cakes?|jerky|spirit buns?|trail food|hardtack|dumplings?)/i) < ch.length * 2 ? 'food' : '';
     } catch (e) { return false; }
   }
   function view(g) {
@@ -187,7 +190,15 @@
     const stairsNow = x => !/^take the stairwell/i.test(x) || !v.dive || v.dive.left <= 1 || v.dive.left > v.dive.total / 2 || !o.some(y => /^press on\b/i.test(y));
     const goOn = !run.flags.travel && o.find(x => /^(head out\b|take the stairwell)/i.test(x) && stairsNow(x) && !(run.passed || []).includes(x)); // Claude Duet, 2026-12-23 (playtest round 8): in the Dive it pressed on past an open stairwell until the floor timer ran out and the torches burned down; it takes the stairs once they open
     const shop = v.dive && v.low && !v.inCombat && o.find(x => /^visit (?!the healer)/i.test(x) && !/healer|wardrobe/i.test(x));
-    if (shop && run.shopFloor !== v.dive.floor) { run.shopFloor = v.dive.floor; return { act: shop }; }   // Claude Duet, 2026-12-25 (polish pass): restock at the Lobby's merchant once a floor
+    if (shop && run.shopFloor !== v.dive.floor) { run.shopFloor = v.dive.floor; return { act: shop }; }
+    /* Claude Duet, 2026-12-27 (fresh tester 1): Autoplay visited the merchant and walked out, because a shop only offers its first two
+       wares as chips. With supplies low it now asks for torches or food by name and takes "Buy it" (or asks first when the player set
+       Autoplay to ask before spending). Four tries a floor at most. */
+    if (run.buyFloor !== (v.dive && v.dive.floor)) { run.buyFloor = v.dive && v.dive.floor; run.buyTries = 0; run.buyAsk = null; }
+    const buyIt = o.find(x => /^buy it$/i.test(x));
+    if (v.dive && v.low && !v.inCombat && buyIt && run.buyAsk) { run.buyAsk = null; if (run.flags.spend) return { pause: 'Torches or food are running low. Buy them here?', opts: [buyIt] }; return { act: buyIt }; }
+    const inShop = o.some(x => /^(see more wares|buy something else)$/i.test(x) || /^buy (?!it$)/i.test(x));
+    if (v.dive && v.low && !v.inCombat && inShop && (run.buyTries || 0) < 4) { run.buyTries = (run.buyTries || 0) + 1; const want = v.low === 'food' ? 'Buy rations' : 'Buy torches'; run.buyAsk = want; return { act: want }; }   // Claude Duet, 2026-12-25 (polish pass): restock at the Lobby's merchant once a floor
     if (goOn && !must.length) return { act: goOn };
     if (safe) return { act: safe };
     const free = o.find(x => !isFlagged(x));
@@ -398,6 +409,8 @@
         await saveGame({ pending: (g.pending || []).filter(p => !pend.includes(p)) });
         await act(helpC); await wait(900); continue;
       }
+      // Claude Duet, 2026-12-27 (fresh tester 1: a companion lay dying for three rounds and nobody helped): after two helps in a row Autoplay attacks once, then may help again, instead of never helping again while someone is still down
+      if (me.mode === 'auto' && v.inCombat && v.down && (me.helps || 0) >= 2) me.helps = 0;
       if (pend.length) { for (const p of pend) { if (!me.on) return; await doRoll(p, p.adv); } if (!me.on) return; await dmTurn(); await wait(me.mode === 'auto' ? 900 : 350); continue; }
       /* Claude Duet, 2026-12-14 (merged-main playtest): Auto and Autoplay never pressed Level up, so a hero ran whole sessions
          at level 1 with enough XP for level 3. Out of a fight, a hero with the XP now levels up the way the Me tab's button does.
@@ -673,6 +686,8 @@ ${DM_MODES[cfg.mode] || cfg.mode === 'craft' ? `<label><input type="number" id="
     if (!bind()) return;
     const t = e.target.closest && e.target.closest('#auOpen,#auPlay,#auStop,#auGo,#auDone,#send,#dmGo,#queue,[data-opt],[data-roll]');
     if (!t) return;
+    // Claude Duet, 2026-12-27 (fresh tester 1: "Auto stopped: You took control" mid-fight at 2x battle speed with nothing touched): the 2x speed setting (app/qol.js) presses the hero's Roll buttons itself, and those presses counted as the player taking over. Only a real tap or click does now.
+    if (!e.isTrusted && !/^au/.test(t.id || '')) return;
     if (t.id === 'auOpen') { openMenu(); return; }
     if (t.id === 'auPlay') { play(); return; }
     if (t.id === 'auDone') { LAST = null; render(); return; }
