@@ -561,6 +561,7 @@
         push('talkReply');
       }
       // reputation: first line in a town or shop, then while walking through town. Skipped until rep context exists.
+      if (sl.rep == null && ctx.slots && ctx.slots.rep) sl = Object.assign({}, sl, { rep: ctx.slots.rep }); // Claude Duet, 2026-12-29 (Grok out)
       if (sl.rep != null && sl.rep !== '' && townish) {
         const key = place || 'town';
         if (g.repAt !== key) { if (push('repGreet')) g.repAt = key; }
@@ -676,6 +677,7 @@
       const place = ((p.match(/^SCENE: ([^\n]+)/m) || [])[1] || '').trim();
       const town = ((p.match(/STARTER TOWN: ([^.\n]+)/) || [])[1] || '').trim();
       ctx.slots = { place: place || undefined, town: town || undefined, danger, god: 'the God', el: 'force' };
+      { const rp = (p.match(/^REPUTATION: ([a-z]+)/m) || [])[1]; if (rp) ctx.slots.rep = rp; } // Claude Duet, 2026-12-29 (Grok out): index.html sends it
       ctx.action = '';
       {
         const log = (p.split(/RECENT (?:LOG|EVENTS):/)[1] || '');
@@ -8100,7 +8102,18 @@ function words(s, n) {
           cur.lc = Math.max(-100, Math.min(100, cur.lc + lc));
           store[who] = cur;
           try { localStorage.setItem('goc-tdm-align', JSON.stringify(store)); } catch (e) {}
-          if (obj && Array.isArray(obj.chars)) { const c = obj.chars.find(x => x && x.name === who) || obj.chars[0]; if (c) c.align = { ge: cur.ge, lc: cur.lc }; }
+          /* Claude Duet, 2026-12-29 (Grok out): the typed deed goes through the page's own deed path (obj.deed -> heroDeed), so the
+             Me tab and the "Alignment drifts" note show it. One deed per turn, the strongest hit. Skipped when the engine already set a
+             deed this turn, or when it asked for a roll to attempt the deed (the roll's success sets the deed). */
+          const KIND = { 'harm-victim': 'kill', atrocity: 'kill', enslave: 'slaver', 'harm-lawmen': 'assault', cruel: 'threat', theft: 'steal', swindle: 'con', deceive: 'con',
+            betray: 'betray', desecrate: 'vandal', arson: 'arson', chaos: 'vandal', order: 'law', help: 'help', heal: 'help', give: 'help', mercy: 'mercy' };
+          const hit = (r.hits || []).slice().sort((a, b) => (Math.abs(b.ge) + Math.abs(b.lc)) - (Math.abs(a.ge) + Math.abs(a.lc)))[0];
+          let actor = '';
+          for (let i = lines.length - 1; i >= 0 && !actor; i--) { const m = lines[i].match(/^([^:]{1,40}): (.+)$/); if (m && m[2] === act) actor = m[1].trim(); }
+          const heroesIn = [...String(prompt).matchAll(/^(.+?) \([^()]+, level \d+, [^)]+\) HP/gm)].map(m => m[1].trim());
+          const doer = heroesIn.includes(actor) ? actor : who;
+          const dmTurn = /You are the Dungeon Master/.test(prompt) && !/shared world/.test(prompt); // not the companions' or a god's prompt
+          if (dmTurn && hit && KIND[hit.rule] && obj && !obj.deed && !/tries something underhanded/.test(String(obj.summary || '')) && heroesIn.length) obj.deed = { who: doer, kind: KIND[hit.rule] };
         }
       }
     } catch (e) {}
