@@ -164,7 +164,7 @@
   add('nat1', [
     '{groan} {lead}, {hero} {botch}. {scene} {close}',
     '{groan} {botch2} {mess}, and {foe} {notice}. {close}',
-    '{lead}, {hero} {botch} {mess}. {close}',
+    '{lead}, {hero} {botch}. {botch2} {mess}. {close}',
     '{groan} {botch2} {mess}.'
   ], {
     groan: ['One on the die.', 'The lowest face.', 'A one, staring up.', 'The die betrays.', 'A lonely pip.', 'Not the number anyone wants.', 'The worst roll.',
@@ -201,7 +201,7 @@
     '{scene} {aftermath2} {close}'
   ], {
     fall: ['falls', 'crashes down', 'topples', 'collapses', 'is brought low', 'goes down hard', 'crumbles', 'sinks into the dirt', 'drops', 'is beaten',
-      'folds in on itself', 'gives way', 'breaks apart', 'stops moving', 'staggers and falls', 'is finished', 'goes still', 'hits the ground with a boom', 'comes down like a wall',
+      'folds in on itself', 'gives way', 'sags and falls', 'stops moving', 'staggers and falls', 'is finished', 'goes still', 'hits the ground with a boom', 'comes down like a wall',
       'keels over', 'slumps', 'buckles and falls', 'pitches forward and lies still', 'goes down for good'],
     end: ['with a roar that cuts off short', 'in a cloud of dust', 'never to rise', 'with one last shudder', 'in a heap', 'like a felled tree', 'after a long, terrible moment',
       'without another sound', 'all at once', 'with the whole ground shaking', 'in pieces', 'like a struck bell', 'as the strength runs out', 'with a long, low groan',
@@ -243,7 +243,7 @@
     appear: ['shows itself', 'comes into view', 'steps out', 'bursts out', 'rises up', 'lunges into the open', 'blocks the way', 'charges', 'drops from above', 'emerges',
       'is suddenly there', 'closes in', 'cuts off the retreat', 'circles into sight', 'looms', 'stalks forward', 'barrels in', 'unfolds from hiding', 'creeps closer',
       'answers the noise', 'pushes through', 'squares off', 'comes hunting', 'makes a move'],
-    at: ['from the shadows', 'without warning', 'from behind cover', 'across the open ground', 'out of the gloom', 'from the far side', 'right ahead', 'too close for comfort',
+    at: ['from the shadows', 'without warning', 'from behind cover', 'across the open ground', 'out of the gloom', 'from the far side', 'without a sound', 'too close for comfort',
       'from an unexpected angle', 'at a run', 'with a clatter', 'in silence', 'from higher ground', 'out of the dust', 'from the left flank', 'from the right flank',
       'at the worst moment', 'faster than expected', 'all at once', 'in plain sight', 'with deadly purpose', 'out of nowhere', 'between the heroes and the exit', 'slowly'],
     party: ['The party', 'The group', 'The company', 'The little band', 'The crew', 'The band', 'The fellowship', 'The outfit', 'The team', 'The column',
@@ -274,7 +274,7 @@
       'clears out', 'beats a retreat', 'dashes off'],
     how: ['in a hurry', 'low and fast', 'without looking back', 'through the dust', 'in a zigzag', 'with lungs burning', 'at a dead run', 'scattering debris', 'faster than ever',
       'heart pounding', 'one step ahead', 'by a narrow margin', 'in a blur', 'with everything left', 'half stumbling', 'for the far side', 'toward cover',
-      'through a gap', 'into the haze', 'out of reach', 'breathing hard', 'flat out', 'clutching wounds', 'and does not stop'],
+      'through a gap', 'into the haze', 'out of reach', 'breathing hard', 'flat out', 'clutching wounds', 'not stopping'],
     chase: ['snapping at the heels', 'right behind', 'giving chase', 'lunging after', 'roaring in pursuit', 'too slow to follow', 'staying put', 'letting it happen',
       'howling behind', 'closing the gap', 'falling behind', 'hesitating', 'watching it go', 'grabbing at nothing', 'losing the trail', 'stopping short', 'losing interest',
       'stumbling after', 'cutting across', 'not far behind', 'held back', 'baffled', 'too late', 'one reach short'],
@@ -413,7 +413,7 @@
       'Fingers snap.', 'Energy coils and leaps.', 'The spell takes shape.', 'Focus narrows.', 'The pattern locks in.', 'A breath, a word, a gesture.', 'Something answers the call.',
       'The air hums.', 'Hair stands on end.', 'Shadows lean away.', 'The weave tightens.', 'A low chant rises.', 'Fingertips burn.', 'The world bends a little.',
       'Something listens and obeys.', 'A sign is drawn in the air.', 'Raw power wakes.', 'The cast is clean.'],
-    surge2: ['The magic', 'The spell', 'The power', 'The working', 'The force of it', 'The charm', 'The release', 'The cast', 'The burst', 'The effect', 'Everything called up',
+    surge2: ['The magic', 'The spell', 'The power', 'The working', 'The force of it', 'The charm', 'The release', 'The cast', 'The burst', 'The conjured force', 'Everything called up',
       'The energy', 'The whole of it', 'Raw power', 'The incantation', 'The arcane strike', 'The weave', 'The answer', 'The surge', 'The pulse', 'The bolt', 'The wave',
       'The blast', 'The current'],
     fly: ['streaks', 'roars', 'arcs', 'cuts', 'lances', 'blooms', 'crashes', 'snakes', 'lashes', 'thunders', 'flows', 'sweeps', 'spirals', 'whips', 'rolls', 'darts',
@@ -443,9 +443,9 @@
       'a grunt escapes', 'ribs complain', 'the ground comes up fast', 'balance goes', 'the blow echoes in the skull', 'the strap snaps', 'sweat stings the eyes',
       'focus wavers', 'the next breath hurts', 'everything shakes'],
     after: ['driving the breath out', 'sending pain flaring', 'knocking the guard wide', 'leaving a mark', 'spinning the defender halfway round', 'forcing a step back',
-      'drawing blood', 'rattling bones', 'making the next breath hurt', 'forcing a stagger', 'denting armor', 'opening a cut', 'and pressing in', 'without mercy',
-      'hard enough to hear', 'with ugly force', 'and keeps coming', 'and the party sees it', 'too hard to shrug off', 'and backs off, waiting', 'and snarls',
-      'and circles again', 'with a wet crack', 'and does not stop'],
+      'drawing blood', 'rattling bones', 'making the next breath hurt', 'forcing a stagger', 'denting armor', 'opening a cut', 'pressing in', 'without mercy',
+      'hard enough to hear', 'with ugly force', 'still coming', 'in full view of the party', 'too hard to shrug off', 'then backing off to wait', 'snarling',
+      'circling again', 'with a wet crack', 'and does not stop'],
     close: ['That hurts.', 'Painful.', 'The fight turns ugly.', 'The heroes feel that.', 'Hold the line.', 'Grit through it.', 'A heavy blow.', 'That will bruise.',
       'Not good.', 'Breathe through it.', 'The foe means business.', 'Danger.', 'Ouch.', 'Brutal.', 'Watch out.', 'Keep standing.', 'Brace.', 'Respect that reach.',
       'The pressure mounts.', 'One more like that is trouble.', 'Bleeding now.', 'Tough.', 'Rough exchange.', 'Rattled.']

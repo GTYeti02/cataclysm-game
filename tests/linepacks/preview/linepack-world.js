@@ -260,7 +260,7 @@
   ], {
     scene: TOWN, how: MANNER,
     look: ['turns over', 'squints at', 'weighs', 'inspects', 'sniffs', 'taps', 'holds up to the light', 'tests', 'pokes at', 'shakes', 'examines', 'studies', 'prods',
-      'looks over', 'peers at', 'turns around', 'hefts', 'checks', 'flips', 'tugs at', 'listens to', 'measures', 'considers', 'eyes'],
+      'looks over', 'peers at', 'turns around', 'hefts', 'checks', 'flips', 'tugs at', 'runs a thumb over', 'measures', 'considers', 'eyes'],
     judge: ['frowning', 'lips pursed', 'clicking the tongue', 'humming', 'unimpressed', 'pleasantly surprised', 'doing sums', 'one eye shut', 'slowly', 'carefully',
       'muttering a figure', 'brows up', 'nodding a little', 'with a sniff', 'not giving much away', 'hiding a smile', 'tapping a tooth', 'sighing', 'thinking',
       'stone-faced', 'scratching the chin', 'grudgingly', 'interested', 'pretending not to care'],
