@@ -21,7 +21,7 @@
   const STARS = ['', '★', '★★', '★★★'];
   const PLUS = [0, 0, 1, 2];           // what quality itself adds to a weapon's or armor's name
   const USE = [0, 2, 4, 6];            // extra healing or damage on a consumable
-  const LV = [0, 1, 8, 14];            // crafting level each tier needs
+  const LV = [0, 3, 8, 14];            // crafting level each tier needs (Claude Duet, 2026-12-26, polish: Fine from level 3, was 1)
   const BY = [0, 5, 10, 15];           // how far over the DC the check must land
   const RE = /^(fine|masterwork|exquisite)\s+/i;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,6 +41,7 @@
   // the next quality step a crafter can reach, in plain words (for the crafting table's hints)
   function nextHint(lv) {
     lv = lv | 0;
+    if (lv < LV[1]) return 'At crafting level ' + LV[1] + ', beating a recipe\'s DC by 5 makes a ★ Fine item.';
     if (lv < LV[2]) return 'Beat a recipe\'s DC by 5 for a ★ Fine item. At crafting level ' + LV[2] + ', beating it by 10 makes ★★ Masterwork.';
     if (lv < LV[3]) return 'Beat the DC by 10 for ★★ Masterwork. At crafting level ' + LV[3] + ', beating it by 15 makes ★★★ Exquisite.';
     return 'Beat the DC by 15 for ★★★ Exquisite, the best a crafter can make.';
