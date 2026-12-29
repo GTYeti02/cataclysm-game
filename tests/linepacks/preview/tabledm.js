@@ -6120,9 +6120,9 @@ function words(s, n) {
        the job moves on, and the deed is mercy. A boss, a Dive floor or a job's last fight won't take the offer; that fight goes on. */
     const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight|hold (?:your|our|my|the) (?:blows|fire)|stop fighting|cease ?fire)\b/.test(said)
       && !/\b(?:don't|do not|never|won't|will not|no)\s+(?:spare|show mercy|let (?:them|him|her|it) (?:go|live))\b/.test(said);
-    if (st.combat && spareSaid && !dive && !rolls.some(r => leadAct && r.startsWith(leadAct.who + ': '))) { // companions' own rolls this round don't stop it
+    if (st.combat && spareSaid && !rolls.some(r => leadAct && r.startsWith(leadAct.who + ': '))) { // companions' own rolls this round don't stop it
       const sp = (st.combat.pack || []).filter(m => m.hp > 0);
-      const bossy = sp.some(m => m && m.boss) || (beat && beat.boss) || st.combat.floorBoss || (beats.length > 1 && st.beat >= beats.length - 1);
+      const bossy = sp.some(m => m && m.boss) || (beat && beat.boss) || st.combat.floorBoss || st.combat.watch || (!dive && beats.length > 1 && st.beat >= beats.length - 1); /* Claude Duet, 2026-12-29 (live preview): a Dive floor's stray beasts can be spared too; its boss can't */
       if (sp.length && !bossy) {
         const who = (actions[0] && actions[0].who) || (chars[0] && chars[0].name) || 'The party';
         const nm = sp.map(m => m.name), them = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0];
@@ -6130,6 +6130,7 @@ function words(s, n) {
         st.combat = null; st.phase = ''; st.bodiesSearched = true;
         if (st.geo) st.phase = st.geo.at === 'town' ? 'town' : 'area';
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+        if (dive) { watches = Math.max(0, watches - 1); st.watches = watches; } // a spared fight still costs the watch
         remember();
         const many = nm.length > 1;
         const end = many ? pick([' back away, then turn and go.', ' hold a moment, then slip off the way they came.', ' do not wait to be asked twice. They are gone.', ' scatter into cover and do not come back.'])
