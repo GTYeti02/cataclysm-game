@@ -1,6 +1,10 @@
 {
  "notes": [
   {
+   "id": "2026-12-29-12",
+   "text": "Table DM fight lines are shorter: a hit or miss now gets one or two sentences instead of a pile of scenery, and a few odd lines are gone (\"The swing tells dead center\", a Machine Age line in the Primal Age). Shop lines always say who is speaking, and arrival lines no longer end on \"What now?\"."
+  },
+  {
    "id": "2026-12-29-05",
    "text": "Table DM variety, batch 6: offering help gets a warm reply, and refusals come only from an actual refusal. Long rests work in town and on the map, even at full hit points. Fight introductions and dice details are no longer cut off mid-sentence, and foe names lose a capital article in the middle of a sentence. Typed cantrips cast the spell you name at the foe you choose. Killing a named towns person brings the town watch."
   },

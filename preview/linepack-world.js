@@ -189,7 +189,7 @@
     '{scene} {npc} {act} {how}. "{greet} {pitch}"',
     '{npc} {act} {how}. "{greet} {pitch}" {close}',
     '"{greet}" {npc} {act} {how}. "{pitch}" {scene}',
-    '"{greet} {pitch}"',
+    '"{greet} {pitch}" {npc} {act}.',
     '{scene} "{greet} Welcome to {town}." {npc} {act}.'
   ], {
     scene: TOWN, act: SHOPACT, how: MANNER,
@@ -227,7 +227,7 @@
     '"{price} for {item}," {npc} {says} {how}, {gesture}. "{sayBuy}" {close}',
     '{scene} {item} changes hands for {price}.',
     '{npc} {hand} {item}. "{sayBuy}"',
-    '{scene} "{sayBuy}" {close}'
+    '{scene} "{sayBuy}" {npc} {coins}.'
   ], {
     scene: TOWN, how: MANNER, coins: COINS.concat(['clinks the coins together', 'sorts the coins by size', 'holds a coin to the light', 'nods at the payment',
       'checks the coins twice', 'scrapes the coins into a drawer', 'jingles the purse', 'flips one coin, catches it', 'counts under the breath', 'snaps the cashbox shut',
@@ -255,8 +255,7 @@
     '"{price} for {item}," {npc} {says} {how}, {judge}. "{sayEnd}" {close}',
     '{npc} {look} {item}. "{offer} {price}." {close}',
     '{scene} {npc} {look} {item}, {judge}. "{offer} {price}. {sayEnd}"',
-    '{scene} "{offer} {price}," says {npc}.',
-    '{scene} "{sayEnd}" {close}'
+    '{scene} "{offer} {price}," says {npc}.'
   ], {
     scene: TOWN, how: MANNER,
     look: ['turns over', 'squints at', 'weighs', 'inspects', 'sniffs', 'taps', 'holds up to the light', 'tests', 'pokes at', 'shakes', 'examines', 'studies', 'prods',
@@ -271,7 +270,7 @@
     sayEnd: ['Take it or leave it.', 'That\u2019s honest.', 'Nobody else will pay more.', 'I\u2019m doing you a favor.', 'Deal?', 'Don\u2019t haggle, I\u2019m tired.',
       'That\u2019s more than fair.', 'Shake on it?', 'Up to you.', 'Coin\u2019s ready when you are.', 'Hard times, low prices.', 'I have three of these already.',
       'Clean it next time.', 'Where\u2019d you find this, anyway?', 'Don\u2019t tell me the story.', 'I won\u2019t ask.', 'Fine work, that.', 'Somebody will want it.',
-      'Could be worse.', 'Final.', 'Well?', 'It\u2019s a fair number.', 'Ask anyone.', 'Done thinking.'],
+      'Could be worse.', 'That\u2019s my number.', 'Well?', 'It\u2019s a fair number.', 'Ask anyone.', 'Done thinking.'],
     close: ['The coins wait on the counter.', 'The decision is the seller\u2019s.', 'A fair offer, by market standards.', 'Haggling is an option.', 'The shopkeeper waits.',
       'The scale tips.', 'Trade goes on.', 'Silence while sums are done.', 'Somewhere a clock ticks.', 'Coins glint.', 'The ledger is ready.', 'An honest number, probably.',
       'A deal is close.', 'The till stands open.', 'Hands hover over the coins.', 'Negotiations begin.', 'The price hangs in the air.', 'Take the money or walk.',
@@ -284,7 +283,7 @@
     '"{refuse}" {npc} {shake} {how}. "{sayEnd}" {scene}',
     '{npc} {shake}. "{refuse}"',
     '{scene} {npc} {look} the coins {how}. "{refuse}" {close}',
-    '"{refuse} {sayEnd}" {close}'
+    '"{refuse} {sayEnd}" {npc} {shake}.'
   ], {
     scene: TOWN, how: MANNER,
     look: ['glances at', 'counts', 'eyes', 'sizes up', 'frowns at', 'squints at', 'looks from', 'regards', 'considers', 'stares at', 'studies', 'peers at'],
@@ -431,7 +430,7 @@
     react: ['Hands move to weapons.', 'Everyone stops.', 'It could be trouble or opportunity.', 'A choice waits.', 'Curiosity tugs.', 'Caution says wait.', 'Nobody moves at first.',
       'Eyes meet.', 'Somebody swears softly.', 'Worth a look, maybe.', 'The party slows.', 'Instinct prickles.', 'Ears strain.', 'Breath held.', 'A decision is needed.',
       'Interesting.', 'This could change the day.', 'The road holds surprises.', 'Danger, or loot.', 'Nothing is ever simple.'],
-    close: ['What now?', 'Investigate or move on.', 'The choice is the party\u2019s.', 'Fortune or folly waits.', 'Careful.', 'Stay sharp.', 'Every detour costs time.',
+    close: ['Worth a look, maybe.', 'Investigate or move on.', 'The choice is the party\u2019s.', 'Fortune or folly waits.', 'Careful.', 'Stay sharp.', 'Every detour costs time.',
       'Opportunity rarely knocks twice.', 'Trouble finds travelers.', 'Decide.', 'The road tests everyone.', 'Something is up.', 'Keep eyes open.', 'Mind the trap.',
       'Could be nothing.', 'Could be everything.', 'Quiet now.', 'Watch closely.', 'Approach, or not.', 'The wilds are never empty.']
   });
@@ -456,7 +455,7 @@
     feel: ['weapons ready', 'tired to the bone', 'curious', 'on edge', 'relieved', 'wary', 'hungry', 'quiet', 'thirsty', 'alert', 'hopeful', 'grim', 'excited', 'uneasy',
       'battered but whole', 'ready for anything', 'eyes wide', 'packs heavy', 'boots muddy', 'nerves humming'],
     close: ['The journey is done; the work begins.', 'Here, then.', 'Arrived.', 'Time to see what waits.', 'Destination reached.', 'Now the real trouble starts.',
-      'The road ends here.', 'Look around.', 'Careful steps from here.', 'What now?', 'This is the place.', 'Eyes open.', 'Made it.', 'Safe, for now.', 'Let\u2019s see.',
+      'The road ends here.', 'Look around.', 'Careful steps from here.', 'Journey over, for now.', 'This is the place.', 'Eyes open.', 'Made it.', 'Safe, for now.', 'Let\u2019s see.',
       'Explore, or rest first.', 'Every place has secrets.', 'No turning back now.', 'The wait is over.', 'Here at last.']
   });
 
@@ -569,7 +568,7 @@
     how: ['with a sigh', 'gratefully', 'stiffly', 'carefully', 'heavily', 'slowly', 'with relief', 'wincing', 'quietly', 'gingerly', 'in silence', 'with a grunt', 'tiredly', 'easily', 'warily', 'loosely'],
     doing: ['binding a cut', 'catching breath', 'checking gear', 'sipping water', 'rubbing sore feet', 'wiping a blade clean', 'eating a strip of jerky', 'eyes closed', 'stretching a stiff arm',
       'counting supplies', 'humming', 'tightening straps', 'retying a boot', 'letting the heart slow', 'mending a strap', 'chewing on a ration'],
-    doing2: ['Breath slows.', 'Aches ease a little.', 'Wounds get bandaged.', 'Water goes round.', 'Gear gets checked.', 'Muscles loosen.', 'Hands stop shaking.', 'Nobody talks much.',
+    doing2: ['Breath slows.', 'Aches ease a little.', 'Wounds get bandaged.', 'Water goes round.', 'Gear gets checked.', 'Muscles loosen.', 'Hands stop shaking.', 'Few words pass.',
       'Someone cracks a joke.', 'The quiet helps.', 'Strength trickles back.', 'Food is shared.', 'Eyes close for a moment.', 'The pain dulls.', 'A canteen makes the rounds.', 'Weapons are cleaned.'],
     close: ['Ready to go again, mostly.', 'A short rest does wonders.', 'Strength returns.', 'Better.', 'On their feet soon enough.', 'Breather taken.', 'Not quite fresh, but close.',
       'Time to move.', 'Enough rest.', 'Recovered, a little.', 'The road waits.', 'Back on the clock.', 'Rested.', 'Feeling it less.', 'Good enough.', 'Up and on.']
