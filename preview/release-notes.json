@@ -1,6 +1,22 @@
 {
  "notes": [
   {
+   "id": "2026-12-29-10",
+   "text": "The Table DM has far more to say without an AI key: new line packs for the Machine Age and the Primal Age cover fights, God rulings and curses, shops and rumors, travel, quests, rests and talking with townsfolk, with millions of lines for each kind of moment so games don't repeat. Each game gets its own townsfolk names and habits. Dark and holy deeds are told the same way, with no judgment. What you type can shift your hero's alignment (\"spare him\" and \"don't kill him\" read as mercy, harming captives or bystanders does not go unnoticed, and killing monsters is neutral), and townsfolk lines are ready for reputation, from feared to revered."
+  },
+  {
+   "id": "2026-12-29-03",
+   "text": "Table DM variety, batch 4: built lines avoid reusing pieces from the last 30 lines even across different moments, and built-in combat lines name the foe, or the hero when a foe attacks, instead of saying \"the target\"."
+  },
+  {
+   "id": "2026-12-29-02",
+   "text": "Table DM variety, batch 3: when a line pack is loaded, its sentence shapes are used about 80% of the time, and the older age details are left out when they would clash with a spell's element or with a pack line. Foes are read from \"fight\" and \"casts ... at\" sentences, and a spell's element comes from the spell. A book rumor gets only a framing line, never a second rumor. Shop lines name the item, the price and the keeper. A boss line can use the foe named when the fight opened. Talking to someone, asking, refusing and saying goodbye can add talk lines when a pack supplies them. Recently used pieces are remembered for fewer turns when a pool is small, so fewer builds are rejected."
+  },
+  {
+   "id": "2026-12-29-01",
+   "text": "Table DM variety, batch 2: the line builder can now read optional line packs, use several sentence shapes per moment, fill in names and places, expand a pool inside a fragment, and follow tags for element, weapon, foe, voice and danger. Reputation greetings use only lines for the matching reputation, or are skipped. Repeated words and recently used lines and pieces are rejected. Shops, travel, quests, rests, talk, healing, fleeing and divine rulings get a built line only when a pack supplies one. If an alignment reader is present, the player's typed action can shift that hero's alignment by at most 2 per turn."
+  },
+  {
    "id": "2026-12-26-pc-04",
    "text": "Crafting is harder to master: Fine quality now needs crafting level 3, your own mixes start at DC 12 instead of 10, and an artificer's advantage is on experiments only, as the rules say. Fused names stay short (an invention fused again keeps only its root, like \"Light hammer\"). Fusing an invention again keeps what it already did and adds the new effect, so fire arrows fused with a thunder mix push and burn. Better Together and Third Form now say plainly what counts: a named Item Fusion recipe, and a technique or spell fused from a fusion. Bigger mixes are harder (+1 to the check for every two things), a weapon's own words like \"light\" or \"slashing\" no longer give it radiant or fire powers, a mix of four or more things gets a small second element die, and the result line says which stat the craft rolls and why. Combining a mix that would use up a magic item now asks first, like salvage does, and fused weapons no longer get armour words in their names. The recipe you pick is the one you make, even when other recipes use the same parts, and crafted sickles, whips, slings, blowguns and war picks can be equipped. An amulet or charm whose power mentions a bolt is no longer filed as ammunition, and the goblin rift-eye amulet takes two eyes."
   },

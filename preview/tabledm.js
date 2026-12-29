@@ -137,7 +137,7 @@
     };
     const VOICES = ['grim', 'wry', 'vivid', 'terse', 'warm', 'epic'];
     const KEY = 'goc-tdm-lines';
-    let log = null;
+    let log = null, stats = null;
     let mem = null, cur = null, ctx = { game: '', world: 'T', opening: false };
     const load = () => { if (mem) return mem; try { mem = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { mem = {}; } return mem; };
     const save = () => { try { const ks = Object.keys(mem.games || {}); if (ks.length > 12) ks.sort((a, b) => (mem.games[a].t || 0) - (mem.games[b].t || 0)).slice(0, ks.length - 12).forEach(k => delete mem.games[k]); localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} };
@@ -163,45 +163,350 @@
       a = Math.imul(a ^ (a >>> 15), a | 1); a ^= a + Math.imul(a ^ (a >>> 7), a | 61);
       return ((a ^ (a >>> 14)) >>> 0) / 4294967296;
     }
-    const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-    function build(moment, s, idx) {
-      const m = P[moment], age = ctx.world === 'P' ? m.ageP : m.ageT;
-      const pools = moment === 'open' ? [m.a, m.b, m.c, age] : [m.a, m.b, m.c, m.d, age];
-      const f = idx.map((k, i) => pools[i][k]);
-      let text;
-      if (moment === 'open') text = f[0] + ' ' + f[1] + '. ' + f[3] + ' ' + f[2];
-      else if (moment === 'nat20' || moment === 'nat1') text = f[0] + ' ' + f[1] + ' ' + f[2] + '. ' + f[4] + ' ' + f[3];
-      else text = f[0] + ' ' + f[1] + ' ' + f[2] + '. ' + f[4] + ' ' + f[3];
-      return { text: text.replace(/\s+/g, ' ').trim(), frags: idx.map((k, i) => moment + i + ':' + k) };
+    /* Grok (Builder), 2026-12-29 (variety batch 2): shapes, line packs, slots, nested pools, tags, repeat rules. */
+    const ENGINE_SLOTS = ['hero', 'foe', 'weapon', 'el', 'place', 'god', 'npc', 'item', 'price', 'town', 'dest'];
+    const TAGS = ['el', 'weapon', 'foe', 'voice', 'danger', 'rep'];
+    const STOP = new Set(['that', 'with', 'from', 'this', 'they', 'them', 'their', 'there', 'then', 'than', 'into', 'onto', 'over', 'under', 'have', 'been', 'were', 'will', 'would', 'what', 'when', 'while', 'your', 'yours', 'here', 'some', 'more', 'most', 'only', 'just', 'also', 'very', 'each', 'both', 'does', 'about', 'after', 'before', 'again', 'still', 'away', 'back', 'down', 'through', 'around', 'every', 'nothing', 'something', 'another', 'other', 'these', 'those', 'where', 'which', 'whose', 'itself', 'himself', 'herself']);
+    const BASE_SHAPES = {
+      open: ['{a} {b}. {age} {c}'],
+      hit: ['{a} {b} {c}. {age} {d}'], miss: ['{a} {b} {c}. {age} {d}'],
+      nat20: ['{a} {b} {c}. {age} {d}'], nat1: ['{a} {b} {c}. {age} {d}'],
+      boss: ['{a} {b} {c}. {age} {d}'], down: ['{a} {b} {c}. {age} {d}'],
+      save: ['{a} {b} {c}. {age} {d}'], death: ['{a} {b} {c}. {age} {d}']
+    };
+    /* Extra built-in shapes reuse the batch 1 pools in a different order, so the rhythm changes. */
+    const EXTRA_SHAPES = {
+      hit: ['{a} {b} {c}. {d} {age}', '{age} {a} {b} {c}. {d}', '{d} {a} {b} {c}. {age}', '{a} {b} {c}. {age} {d}', '{d} {age} {a} {b} {c}.'],
+      miss: ['{a} {b} {c}. {d} {age}', '{age} {a} {b} {c}. {d}', '{d} {a} {b} {c}. {age}', '{d} {age} {a} {b} {c}.', '{age} {d} {a} {b} {c}.'],
+      nat20: ['{a} {b} {c}. {d} {age}', '{a} {d} {b} {c}. {age}'],
+      nat1: ['{a} {b} {c}. {d} {age}', '{a} {d} {b} {c}. {age}'],
+      boss: ['{a} {b} {c}. {d} {age}', '{age} {a} {b} {c}. {d}', '{d} {a} {b} {c}. {age}'],
+      open: ['{age} {a} {b}. {c}', '{a} {b}. {c} {age}'],
+      down: ['{a} {b} {c}. {d} {age}', '{age} {a} {b} {c}. {d}'],
+      save: ['{a} {b} {c}. {d} {age}', '{age} {a} {b} {c}. {d}'],
+      death: ['{a} {b} {c}. {d} {age}', '{age} {a} {b} {c}. {d}']
+    };
+    let merged = null, mergedSrc = null;
+    const fragText = f => typeof f === 'string' ? f : String((f && f.t) || '');
+    const fragTags = f => (f && typeof f === 'object') ? f : null;
+    function packFor(world) {
+      try { const g = (typeof window !== 'undefined' && window.GOC_LINES) || null; return g && g[world] && typeof g[world] === 'object' ? g[world] : null; } catch (e) { return null; }
     }
-    function line(moment) {
-      if (!P[moment]) return '';
-      const s = game(), m = P[moment], age = ctx.world === 'P' ? m.ageP : m.ageT;
-      const sizes = moment === 'open' ? [m.a.length, m.b.length, m.c.length, age.length] : [m.a.length, m.b.length, m.c.length, m.d.length, age.length];
-      let best = null;
-      for (let tries = 0; tries < 24; tries++) {
-        const idx = sizes.map(n => Math.floor(next(s) * n));
-        const b = build(moment, s, idx);
-        const fullHit = s.recent.includes(b.text);
-        const fragHits = b.frags.filter(f => (s.frag[moment] || []).includes(f)).length;
-        if (!fullHit && fragHits === 0) { best = b; break; }
-        if (!best || (fullHit ? 99 : fragHits) < best.score) best = Object.assign({ score: fullHit ? 99 : fragHits }, b);
+    function moments() {
+      const world = ctx.world === 'P' ? 'P' : 'T';
+      const pack = packFor(world);
+      const src = world + '|' + (pack ? 'pack' : 'none');
+      if (merged && mergedSrc === src && merged.pack === pack) return merged.m;
+      const out = {};
+      for (const [k, p] of Object.entries(P)) {
+        const m = { shapes: (BASE_SHAPES[k] || []).concat(EXTRA_SHAPES[k] || []) };
+        for (const [pk, pv] of Object.entries(p)) if (Array.isArray(pv)) m[pk] = pv.slice();
+        out[k] = m;
       }
+      if (pack) for (const [k, pm] of Object.entries(pack)) {
+        if (!pm || typeof pm !== 'object' || Array.isArray(pm)) continue;
+        const m = out[k] || (out[k] = { shapes: [] });
+        if (Array.isArray(pm.shapes)) { const ps = pm.shapes.filter(x => typeof x === 'string'); m.shapes = m.shapes.concat(ps); m.packShapes = (m.packShapes || []).concat(ps); }
+        for (const [pk, pv] of Object.entries(pm)) {
+          if (pk === 'shapes' || !Array.isArray(pv)) continue;
+          m[pk] = (m[pk] || []).concat(pv);
+        }
+      }
+      merged = { m: out, pack }; mergedSrc = src;
+      return out;
+    }
+    function poolOf(m, name) {
+      if (name === 'age') return ctx.world === 'P' ? m.ageP : m.ageT;
+      return m[name];
+    }
+    function fits(f, c, repMoment) {
+      const t = fragTags(f);
+      if (repMoment) return !!(t && t.rep != null && c.rep != null && String(t.rep) === String(c.rep));
+      if (!t) return true;
+      for (const k of TAGS) {
+        if (k === 'rep' || t[k] == null) continue;
+        const want = [].concat(t[k]).map(String);
+        const have = c[k] == null ? null : String(c[k]);
+        if (!have || !want.includes(have)) return false;
+      }
+      return true;
+    }
+    function candidates(pool, c, repMoment, voice) {
+      const ok = [];
+      pool.forEach((f, i) => { if (fits(f, c, repMoment)) ok.push(i); });
+      if (!repMoment && voice) {
+        const voiced = ok.filter(i => { const t = fragTags(pool[i]); return t && t.voice != null && [].concat(t.voice).map(String).includes(voice); });
+        if (voiced.length) return { list: ok, prefer: voiced };
+      }
+      return { list: ok, prefer: null };
+    }
+    function expand(text, m, c, s, used, depth, repMoment, voice, noAge, texts) {
+      let missing = false;
+      const out = String(text).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name) => {
+        if (ENGINE_SLOTS.includes(name)) {
+          const v = c[name];
+          if (v == null || v === '') { missing = true; return ''; }
+          return String(v);
+        }
+        if (name === 'age' && noAge) return '';
+        const pool = poolOf(m, name);
+        if (!Array.isArray(pool) || !pool.length) { missing = true; return ''; }
+        const cand = candidates(pool, c, repMoment, voice);
+        if (!cand.list.length) { missing = true; return ''; }
+        let i;
+        if (cand.prefer && next(s) < 0.7) i = cand.prefer[Math.floor(next(s) * cand.prefer.length)];
+        else i = cand.list[Math.floor(next(s) * cand.list.length)];
+        used.push(name + ':' + i);
+        let t = fragText(pool[i]);
+        if (depth < 2 && /\{[A-Za-z0-9_]+\}/.test(t)) {
+          const inner = expand(t, m, c, s, used, depth + 1, repMoment, voice, noAge, texts);
+          if (inner.missing) missing = true;
+          t = inner.text;
+        } else if (depth >= 2) t = t.replace(/\{[A-Za-z0-9_]+\}/g, '');
+        if (texts) { const n = normFrag(t); if (n) texts.push(n); }
+        return t;
+      });
+      return { text: out, missing };
+    }
+    /* Grok (Builder), 2026-12-29 (variety batch 3): fragment memory per pool is min(20, floor(pool size / 3)). */
+    function memLen(m, pn) {
+      const pool = poolOf(m, pn);
+      const size = Array.isArray(pool) ? pool.length : 0;
+      return Math.min(20, Math.floor(size / 3));
+    }
+    const ENGINE_RE = /\{(hero|foe|weapon|el|place|god|npc|item|price|town|dest)\}/;
+    function framingShape(sh, m, depth) {
+      if (ENGINE_RE.test(sh)) return false;
+      if ((depth || 0) > 2) return true;
+      for (const mm of sh.matchAll(/\{([A-Za-z0-9_]+)\}/g)) {
+        const pool = poolOf(m, mm[1]);
+        if (!Array.isArray(pool)) return false;
+        for (const f of pool) if (!framingShape(fragText(f), m, (depth || 0) + 1)) return false;
+      }
+      return true;
+    }
+    /* Grok (Builder), 2026-12-29 (variety batch 4): fragments remembered across moments by their full text. */
+    const normFrag = t => String(t || '').toLowerCase().replace(/[^a-z0-9']+/g, ' ').trim();
+    function targetName(n) {
+      const t = String(n || '').trim();
+      if (!t || /^(you|your|it|they|them)$/i.test(t)) return '';
+      if (/^(the|a|an) /i.test(t)) return t.replace(/^\S+/, w => w.toLowerCase());
+      if (/^[a-z]/.test(t)) return 'the ' + t;
+      return t;
+    }
+    function tidy(t) {
+      t = t.replace(/\s+/g, ' ').replace(/\s+([.,!?;:])/g, '$1').replace(/,\s*\./g, '.').replace(/\.\s*\./g, '.').trim();
+      return t.replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+    }
+    function doubled(text) {
+      const seen = new Set();
+      for (const w of text.toLowerCase().match(/[a-z']+/g) || []) {
+        const x = w.replace(/'s$/, '');
+        if (x.length < 4 || STOP.has(x)) continue;
+        if (seen.has(x)) return true;
+        seen.add(x);
+      }
+      return false;
+    }
+    function line(moment, extra) {
+      const all = moments();
+      const m = all[moment];
+      if (!m || !Array.isArray(m.shapes) || !m.shapes.length) return '';
+      const s = game();
+      const c = Object.assign({}, ctx.slots || {}, extra || {});
+      if (!c.voice) c.voice = s.voice;
+      const repMoment = moment === 'repGreet' || moment === 'repReact';
+      if (repMoment && (c.rep == null || c.rep === '')) return '';
+      const recentFrags = s.frag2 || (s.frag2 = {});
+      let best = null, bestScore = Infinity, tries = 0, rejected = 0;
+      const cross = new Set((s.fragText4 || []).flat());
+      const target = targetName((extra && extra.target) || ((moment === 'foehit' || moment === 'foemiss') ? c.hero : c.foe));
+      let shapes = m.shapes;
+      const packShapes = m.packShapes || [];
+      if (moment === 'rumor' && c.bookRumor) {
+        // after a book rumor only slot-free framing shapes, never a second rumor
+        shapes = shapes.filter(sh => framingShape(sh, m));
+        if (!shapes.length) return '';
+      }
+      const builtIn = shapes.filter(sh => !packShapes.includes(sh));
+      const packHere = shapes.filter(sh => packShapes.includes(sh));
+      const elKnown = !!(extra && extra.elKnown);
+      for (let k = 0; k < 24; k++) {
+        tries++;
+        let shape, fromPack = false;
+        if (packHere.length && (!builtIn.length || next(s) < 0.8)) { shape = packHere[Math.floor(next(s) * packHere.length)]; fromPack = true; }
+        else { const pool = builtIn.length ? builtIn : shapes; shape = pool[Math.floor(next(s) * pool.length)]; fromPack = packShapes.includes(shape); }
+        const used = [], texts = [];
+        const b = expand(shape, m, c, s, used, 0, repMoment, s.voice, !fromPack && (elKnown || packShapes.length > 0) && /\{age\}/.test(shape), texts);
+        if (b.missing) { rejected++; continue; }
+        const built = !fromPack && target ? b.text.replace(/\bthe target\b/gi, () => target) : b.text;
+        const text = tidy(built);
+        if (!text) { rejected++; continue; }
+        let score = 0;
+        if (doubled(text)) score += 4;
+        if ((s.recent || []).includes(text)) score += 8;
+        for (const u of used) {
+          const pn = u.split(':')[0];
+          const key = moment + '|' + pn;
+          const mem = memLen(m, pn);
+          if (mem > 0 && (recentFrags[key] || []).slice(-mem).includes(u)) score += 1;
+        }
+        const inLine = new Set();
+        for (const t of texts) {
+          if (cross.has(t) || inLine.has(t)) score += 1;
+          inLine.add(t);
+        }
+        if (score === 0) { best = { text, used, texts }; bestScore = 0; break; }
+        rejected++;
+        if (score < bestScore) { bestScore = score; best = { text, used, texts }; }
+      }
+      if (stats) stats({ moment, tries, rejected, ok: bestScore === 0 });
+      if (!best) return '';
+      s.recent = s.recent || [];
       s.recent.push(best.text); if (s.recent.length > 80) s.recent.shift();
-      const fr = s.frag[moment] = s.frag[moment] || [];
-      best.frags.forEach(f => fr.push(f)); while (fr.length > 12) fr.shift();
+      for (const u of best.used) {
+        const key = moment + '|' + u.split(':')[0];
+        const fr = recentFrags[key] = recentFrags[key] || [];
+        fr.push(u); while (fr.length > 20) fr.shift();
+      }
+      s.fragText4 = s.fragText4 || [];
+      s.fragText4.push(best.texts || []);
+      while (s.fragText4.length > 30) s.fragText4.shift();
       if (log) log({ moment, text: best.text });
       return best.text;
     }
     /* Find combat sentences and follow each with a built line. Mechanical text is never changed. */
+
+    const SPELL_EL = [
+      [/\b(fire bolt|fireball|burning hands|scorching ray|produce flame|flame|fire|hellish rebuke|immolation)\b/i, 'fire'],
+      [/\b(ray of frost|frost|ice|cold|sleet|freez\w*)\b/i, 'cold'],
+      [/\b(lightning|shocking grasp|shock|storm)\b/i, 'lightning'],
+      [/\b(acid|corros\w*|vitriol)\b/i, 'acid'],
+      [/\b(poison|venom|toxic)\b/i, 'poison'],
+      [/\b(necrotic|chill touch|toll the dead|blight|vampiric|inflict wounds)\b/i, 'necrotic'],
+      [/\b(radiant|sacred flame|guiding bolt|moonbeam|sunbeam|holy)\b/i, 'radiant'],
+      [/\b(psychic|vicious mockery|dissonant|mind)\b/i, 'psychic'],
+      [/\b(thunder|sonic)\b/i, 'thunder'],
+      [/\b(force|eldritch blast|magic missile)\b/i, 'force']
+    ];
+    const spellEl = name => { for (const [re, el] of SPELL_EL) if (re.test(name)) return el; return null; };
+    const cleanName = n => String(n || '').replace(/^(?:the|a|an) /i, '').replace(/[.,!?;:]+$/, '').trim();
+    const NOT_FOE = /^(You|Your|Yours|The|A|An|Natural|Roll|Every|Company|It|Its|They|He|She|His|Her|Their|This|That|There|Then|But|And|With|From|Into|On|At|In|Of|To|For|As|By|So|If|When|While|No|Not|Now|One|Two|Three|Both|All|Each|Some)$/;
+    function withArt(x) {
+      const t = String(x || '').trim().replace(/[.!,]+$/, '');
+      if (!t) return '';
+      if (/^(?:a|an|the|some|\d+)\b/i.test(t)) return t.replace(/^\w/, w => w.toLowerCase());
+      return (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
+    }
+    function slotsFrom(s, heroes) {
+      const c = {};
+      const hs = heroes.filter(h => s.includes(h)).sort((a, b) => s.indexOf(a) - s.indexOf(b));
+      if (hs[0]) c.hero = hs[0];
+      const names = [...s.matchAll(/\b([A-Z][\w'-]+(?: [A-Z][\w'-]+)*)\b/g)].map(m => m[1]).filter(n => !heroes.includes(n) && !NOT_FOE.test(n));
+      if (names.length) c.foe = names.find(n => n !== c.hero) || names[0];
+      // "You fight Ash Wolf at the old ford."
+      const fm = s.match(/\bfights? (?:the )?(.+?)(?: at | near | in | on |\.|,|$)/);
+      if (fm) { const f = cleanName(fm[1].split(/,? and |, /)[0]); if (f && !/^(You|Your)$/i.test(f)) c.foe = f; }
+      // "Mira casts Frost Bolt at Rust Hound." the foe is the name after "at", never the spell
+      const cm = s.match(/\bcasts? (.+?) (?:at|toward|towards|against) (?:the )?(.+?)(?:[.!,;]|$| for | and )/);
+      if (cm) {
+        const f = cleanName(cm[2]);
+        if (f) c.foe = f;
+        const se = spellEl(cm[1]);
+        if (se) { c.el = se; c.elKnown = true; }
+        c.weapon = 'spell';
+      } else if (/\bcasts?\b/i.test(s)) {
+        const sp = (s.match(/\bcasts? (.+?)(?:[.!,]|$)/) || [])[1];
+        const se = sp && spellEl(sp);
+        if (se) { c.el = se; c.elKnown = true; }
+        if (c.foe && sp && c.foe === cleanName(sp)) delete c.foe;
+        c.weapon = 'spell';
+      }
+      const el = (s.match(/\b(fire|cold|lightning|acid|poison|necrotic|radiant|force|psychic|thunder)\b/i) || [])[1];
+      if (el && !c.elKnown) { c.el = el.toLowerCase(); c.elKnown = true; }
+      if (ctx.slots) { const own = Object.assign({}, c); Object.assign(c, ctx.slots, own); }
+      // shop slots
+      const money = '(\\d+(?:\\.\\d+)?\\s*(?:gp|sp|cp|gold|silver|copper)\\b)';
+      let bm = s.match(new RegExp('\\b(?:you buy|buys|bought)\\s+(.+?)\\s+for\\s+' + money, 'i'));
+      let km = s.match(new RegExp('^(.+?) sets (.+?) on the counter and waits for ' + money, 'i'));
+      if (!bm && km) { c.npc = cleanName(km[1]) || c.npc; bm = [km[0], km[2], km[3]]; }
+      if (bm) { c.item = withArt(bm[1]); c.price = bm[2].replace(/\s+/g, ' '); }
+      let sm = s.match(new RegExp('\\b(?:you sell|sells|sold)\\s+(.+?)\\s+for\\s+' + money, 'i'));
+      km = s.match(new RegExp('^(.+?) looks (?:the |a |an )?(.+?) over and counts out ' + money, 'i'));
+      if (!sm && km) { c.npc = cleanName(km[1]) || c.npc; sm = [km[0], km[2], km[3]]; }
+      if (sm) { c.item = withArt(sm[1]); c.price = sm[2].replace(/\s+/g, ' '); }
+      const wm = s.match(/^(.+?) at .+? (?:shows you the wares|sells)\b/);
+      if (wm) { c.npc = cleanName(wm[1]) || c.npc; try { game().keeper = c.npc; } catch (e) {} }
+      else if (/\b(?:you buy|buys|bought|you sell|sells|sold)\b/i.test(s) || /on the counter and waits for|over and counts out/.test(s)) { try { const k = game().keeper; if (k) c.npc = k; } catch (e) {} }
+      return c;
+    }
+    function hasMoment(k) { const m = moments()[k]; return !!(m && Array.isArray(m.shapes) && m.shapes.length); }
+    function extraMoment(s, heroes) {
+      const heroStarts = heroes.some(h => s.startsWith(h));
+      if (/\bregains \d+/i.test(s)) return 'heal';
+      if (/\b(falls back|fall back|flees|flee|breaks off|retreats?)\b/i.test(s)) return 'flee';
+      if (/\bcasts\b/i.test(s) && !/regains/i.test(s)) return 'spell';
+      if (/\bstrikes\b/i.test(s) && /\bfor \d+/.test(s) && !heroStarts) return 'foehit';
+      if (/\bmisses\b/i.test(s) && !heroStarts && heroes.some(h => s.includes(h))) return 'foemiss';
+      if (/\b(curse|cursed)\b/i.test(s)) return 'curse';
+      if (/\b(bless|blessing|blessed)\b/i.test(s)) return 'blessing';
+      if (/\b(judgment|judgement)\b/i.test(s)) return 'judgment';
+      if (/\b(the god|divine|ruling)\b/i.test(s) && /\b(answers|rules|decrees|grants|ruling)\b/i.test(s)) return 'ruling';
+      if (/\bnot enough (gold|coin|money)|can't afford|cannot afford|too poor\b/i.test(s)) return 'shopNoMoney';
+      if (/\b(buys|you buy|bought)\b/i.test(s)) return 'shopBuy';
+      if (/\b(sells|you sell|sold)\b/i.test(s)) return 'shopSell';
+      if (/\b(shop|merchant|stall|keeper)\b/i.test(s) && /\b(welcome|greets?|browse)\b/i.test(s)) return 'shopGreet';
+      if (/\b(rumou?r|word is|talk in town)\b/i.test(s)) return 'rumor';
+      if (/\b(sets out|set out|leaves town|head out)\b/i.test(s)) return 'depart';
+      if (/\b(arrives?|reached|you are back inside)\b/i.test(s)) return 'arrive';
+      if (/\b(on the road|travels?|journey|makes? for)\b/i.test(s)) return 'travel';
+      if (/\b(quest board|job posted|new job|contract offered)\b/i.test(s)) return 'questOffer';
+      if (/\b(quest complete|job is done|contract is done|settles their job)\b/i.test(s)) return 'questDone';
+      if (/\b(short rest|bind wounds|quiet hour|catch your breath)\b/i.test(s)) return 'restShort';
+      if (/\b(night's rest|long rest|wakes rested|rest in)\b/i.test(s)) return 'restLong';
+      if (/\bcamp\b/i.test(s)) return 'camp';
+      return null;
+    }
+    /* Grok (Builder), 2026-12-29 (variety batch 3): talk and reputation moments, only when a pack supplies them. */
+    function talkAfter(s, moment, sl, heroes, g, out, bud) {
+      if (bud.n <= 0) return;
+      const act = String(ctx.action || '');
+      const push = (m) => {
+        if (bud.n <= 0 || !hasMoment(m)) return false;
+        const l = line(m, sl);
+        if (!l) return false;
+        out.push(l); bud.n--; return true;
+      };
+      const shopEnter = moment === 'shopGreet' || /\b(shows you the wares|spreads wares)\b/i.test(s);
+      const talkAct = /\b(talk|speak|ask|greet|chat)\b/i.test(act) && !/\b(rumou?rs?|news|gossip)\b/i.test(act);
+      const leave = /\b(leave|goodbye|farewell|bye|walk away)\b/i.test(act) || moment === 'depart';
+      const refused = /\b(refuses?|declines?|won't|will not|says no|shakes? (?:his|her|their) head)\b/i.test(s);
+      const place = String(sl.place || sl.town || '');
+      const townish = moment && /^(shop|rumor|arrive|rest|quest|depart)/.test(moment) || /\b(town|market|shop|street|square|tavern|gate)\b/i.test(s + ' ' + place);
+      if (leave && g.talk) { push('talkFarewell'); g.talk = ''; return; }
+      if (refused && (g.talk || talkAct || shopEnter)) { push('talkRefuse'); return; }
+      if (talkAct || shopEnter) {
+        if (g.talk && !shopEnter) push('talkReply');
+        else { push('talkGreet'); g.talk = sl.npc || 'npc'; }
+      } else if (g.talk && moment && /^talk/.test(moment) === false && /\b(says|answers|replies|tells)\b/i.test(s)) {
+        push('talkReply');
+      }
+      // reputation: first line in a town or shop, then while walking through town. Skipped until rep context exists.
+      if (sl.rep != null && sl.rep !== '' && townish) {
+        const key = place || 'town';
+        if (g.repAt !== key) { if (push('repGreet')) g.repAt = key; }
+        else if (/\b(walk|wander|through|street|square|stroll)\b/i.test(act + ' ' + s)) push('repReact');
+      }
+    }
     function decorate(text, o) {
       if (!text || typeof text !== 'string') return text;
       const heroes = (((o && o.chars) || []).map(c => c && c.name).filter(Boolean)).concat(ctx.heroes || []);
       text = text.replace(/\. Natural (20|1)\./g, ', a natural $1.');
       const parts = text.split(/(?<=[.!?])\s+/);
       const out = [];
-      let budget = 6; // at most six built lines per reply, so replies stay short and under the word caps
-      const add = (s, moment) => { out.push(s); if (budget > 0) { const l = line(moment); if (l) { out.push(l); budget--; } } };
+      const bud = { n: 6 }; // at most six built lines per reply, so replies stay short and under the word caps
+      let budget = 6;
+      const add = (s, moment, extra) => { out.push(s); if (budget > 0) { const l = line(moment, extra); if (l) { out.push(l); budget--; } } };
       const bossy = /\b(boss|tyrant|dragon|wyrm|lich|matriarch|patriarch|warlord|overlord|colossus|behemoth|leviathan|sovereign|king|queen|lord)\b/i;
       for (let i = 0; i < parts.length; i++) {
         const s = parts[i];
@@ -211,12 +516,55 @@
         else if (/\bhas died\.|\bdies\.|\bis dead\./i.test(s) && heroes.some(h => s.startsWith(h))) moment = 'death';
         else if (/\blands a critical hit on\b|\bcritical hit\b|\ba natural 20\b/i.test(s)) moment = 'nat20';
         else if (/\bnatural 1\b/i.test(s) && /\bmiss/i.test(s)) moment = 'nat1';
-        else if (/\bmisses\b/i.test(s) && /\(|misses .+\.$/.test(s)) moment = 'miss';
+        else if (/\bmisses\b/i.test(s) && /\(|misses .+\.$/.test(s)) moment = (!heroes.some(h => s.startsWith(h)) && heroes.some(h => s.includes(h))) ? 'foemiss' : 'miss';
+        else if (/\bstrikes\b/i.test(s) && /\bfor \d+/.test(s) && !heroes.some(h => s.startsWith(h))) moment = 'foehit';
         else if (/\bhits\b|\bstrikes\b/i.test(s) && /\bfor \d+|\(\d+ vs AC/i.test(s)) moment = 'hit';
         else if (/\b(close in|closes in)\.$/.test(s) || /The first round is yours\.$/.test(s)) moment = 'open';
         else if (/ fight .+ at [^.]+\.$/.test(s) && s.length < 140) moment = 'open';
         else if (/\b(floor boss is down|boss (falls|is down|drops))\b/i.test(s) || (/\bdrops\.$|\bare (both|all) down\.$/.test(s) && bossy.test(s))) moment = 'boss';
-        if (moment) add(s, moment); else out.push(s);
+        if (!moment) moment = extraMoment(s, heroes);
+        if (moment === 'foehit' && !hasMoment('foehit')) moment = 'hit';
+        if (moment === 'foemiss' && !hasMoment('foemiss')) moment = 'miss';
+        if (moment) {
+          const sl = slotsFrom(s, heroes);
+          const g = game();
+          // remember the foe named when the fight opens, for "The boss drops."
+          const op = s.match(/\bfights? (?:the )?(.+?) at /);
+          if (moment === 'open' && op) g.foe = cleanName(op[1].split(/,? and |, /)[0]);
+          if (moment === 'boss' && (!sl.foe || /^(The|A|An)$/.test(sl.foe) || /\bboss\b/i.test(sl.foe))) {
+            const named = (s.match(/\b([A-Z][\w'-]+(?: [A-Z][\w'-]+)*)\b/g) || []).map(cleanName).find(n => n && !NOT_FOE.test(n) && !heroes.includes(n) && !/boss/i.test(n));
+            if (named) sl.foe = named; else if (g.foe) sl.foe = g.foe; else delete sl.foe;
+          }
+          if (moment === 'rumor') {
+            sl.bookRumor = true;
+            const here = [sl.town, sl.place, g.town].filter(Boolean).map(x => String(x).toLowerCase());
+            const cand = (s.match(/\b(?:from|near|at|toward|towards|beyond|outside) (?:the )?([A-Z][\w'-]+(?: [A-Z][\w'-]+)*)/g) || []).map(x => cleanName(x.replace(/^\S+ (?:the )?/i, '')));
+            const other = cand.find(n => n && !here.includes(n.toLowerCase()) && !heroes.includes(n));
+            if (other) sl.dest = other; else if (sl.dest && here.includes(String(sl.dest).toLowerCase())) delete sl.dest;
+            else if (!sl.dest || here.includes(String(sl.dest).toLowerCase())) delete sl.dest;
+          }
+          if (/^(depart|travel|arrive|questOffer|questProgress)$/.test(moment)) {
+            const here = [sl.town, sl.place].filter(Boolean).map(x => String(x).toLowerCase());
+            if (sl.dest && here.includes(String(sl.dest).toLowerCase())) delete sl.dest;
+          }
+          if (/^(hit|miss|nat20|nat1|foehit|foemiss)$/.test(moment)) {
+            // the one struck or missed: the hero when a foe attacks, otherwise the foe
+            const am = s.match(/^(.*?)\s+(?:lands a critical hit on|hits|strikes|misses)\s+(.+?)(?=\s+for\s|\s*\(|,|[.!?]+$|$)/);
+            if (am) {
+              let who = am[2].trim();
+              const attacker = am[1].trim();
+              const foeAttack = !heroes.some(h => attacker === h || attacker.startsWith(h + "'s ") || attacker.startsWith(h + ' ')) && heroes.some(h => who === h || who.startsWith(h));
+              if (foeAttack) who = heroes.filter(h => who === h || who.startsWith(h)).sort((a, b) => b.length - a.length)[0];
+              if (who) sl.target = who;
+            } else if (moment === 'foehit' || moment === 'foemiss') sl.target = sl.hero || '';
+            else if (moment === 'nat20' && sl.hero && !heroes.some(h => s.startsWith(h)) && /\b(?:strikes|hits)\b/i.test(s)) sl.target = sl.hero;
+          }
+          add(s, moment, sl);
+          bud.n = budget; talkAfter(s, moment, sl, heroes, g, out, bud); budget = bud.n;
+        } else {
+          out.push(s);
+          bud.n = budget; talkAfter(s, null, slotsFrom(s, heroes), heroes, game(), out, bud); budget = bud.n;
+        }
         // a hero knocked unconscious by the blow just described
         if (moment === 'hit' && o && Array.isArray(o.changes)) {
           const down = o.changes.find(c => c && c.addCondition === 'unconscious' && heroes.includes(c.who) && s.includes(c.who) && !out.includes(c.who + ' falls.'));
@@ -235,8 +583,36 @@
       ctx.heroes = [...p.matchAll(/^(.+?) \([^()]+, level \d+, [^)]+\) HP \d+\/\d+/gm)].map(m => m[1].trim());
       ctx.game = ctx.world + '|' + (party || names || 'party');
       if (ctx.opening) { fresh(ctx.game); ctx.opening = false; save(); } // a new game gets a new seed even if its opening turn has no fight
+      const danger = /DANGER: BRUTAL/.test(p) ? 'brutal' : /DANGER: GENTLE/.test(p) ? 'gentle' : 'deadly';
+      const place = ((p.match(/^SCENE: ([^\n]+)/m) || [])[1] || '').trim();
+      const town = ((p.match(/STARTER TOWN: ([^.\n]+)/) || [])[1] || '').trim();
+      ctx.slots = { place: place || undefined, town: town || undefined, danger, god: 'the God', el: 'force' };
+      ctx.action = '';
+      {
+        const log = (p.split(/RECENT (?:LOG|EVENTS):/)[1] || '');
+        const lines = log.split('\n').map(x => x.trim()).filter(Boolean);
+        for (let i = lines.length - 1; i >= 0; i--) {
+          const m = lines[i].match(/^([^:]{1,40}): (.+)$/);
+          if (!m || /^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)$/i.test(m[1].trim())) continue;
+          if (/d20|\d+d\d+/.test(m[2])) continue;
+          ctx.action = m[2]; break;
+        }
+        if (!ctx.action) { const t = p.match(/THIS TURN THEY DO:\s*\n([^\n]+)/); if (t) ctx.action = t[1].replace(/^[^:]+:\s*/, ''); }
+      }
+      // per-game townsfolk: the seed picks names and traits when a pack supplies them
+      try {
+        const pack = packFor(ctx.world === 'P' ? 'P' : 'T');
+        const namesPool = pack && Array.isArray(pack.npcNames) ? pack.npcNames : null;
+        const traits = pack && Array.isArray(pack.npcTraits) ? pack.npcTraits : null;
+        if (namesPool && namesPool.length) {
+          const g = game();
+          const nm = fragText(namesPool[g.seed % namesPool.length]);
+          ctx.slots.npc = nm;
+          if (traits && traits.length) ctx.slots.npcTrait = fragText(traits[(g.seed >>> 3) % traits.length]);
+        }
+      } catch (e) {}
     }
-    return { P, line, decorate, begin, VOICES, setLog: f => { log = f; }, state: () => load(), setCtx: c => { ctx = Object.assign(ctx, c); } };
+    return { P, line, decorate, begin, VOICES, moments, ENGINE_SLOTS, setStats: f => { stats = f; }, setLog: f => { log = f; }, state: () => load(), setCtx: c => { ctx = Object.assign(ctx, c); } };
   })();
   function mod(v) { return Math.floor(((+v || 10) - 10) / 2); }
   function prof(l) { return 2 + Math.floor(((+l || 1) - 1) / 4); }
@@ -7457,6 +7833,35 @@ function words(s, n) {
     else obj = { narration: 'The wind moves. Say what you do next.', options: ['Look around', 'Call out', 'Ready a weapon'], scene: 'the wastes', summary: 'The moment waits.' };
     if (obj && obj.favor === null) delete obj.favor;
     try { if (obj && typeof obj.narration === 'string') { VL.begin(prompt, obj); obj.narration = VL.decorate(obj.narration, obj); } } catch (e) {} /* Grok (Builder), 2026-12-28: variety batch 1 */
+    try {
+      const A = (typeof window !== 'undefined' && window.GOC_ALIGN) || null;
+      if (A && typeof A.read === 'function') {
+        const log = (String(prompt).split(/RECENT (?:LOG|EVENTS):/)[1] || '');
+        const lines = log.split('\n').map(x => x.trim()).filter(Boolean);
+        let act = '';
+        for (let i = lines.length - 1; i >= 0; i--) {
+          const m = lines[i].match(/^([^:]{1,40}): (.+)$/);
+          if (!m || /^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)$/i.test(m[1].trim())) continue;
+          if (/\bd20\b|\d+d\d+/.test(m[2])) continue;
+          act = m[2]; break;
+        }
+        if (!act) { const t = String(prompt).match(/THIS TURN THEY DO:\s*\n([^\n]+)/); if (t) act = t[1].replace(/^[^:]+:\s*/, ''); }
+        if (act) {
+          const r = A.read(act) || {};
+          const clamp = v => Math.max(-2, Math.min(2, +v || 0));
+          const ge = clamp(r.ge), lc = clamp(r.lc);
+          const who = ((String(prompt).match(/^(.+?) \([^()]+, level \d+, [^)]+\) HP/m) || [])[1] || 'party').trim();
+          let store = {};
+          try { store = JSON.parse(localStorage.getItem('goc-tdm-align') || '{}') || {}; } catch (e) { store = {}; }
+          const cur = store[who] || { ge: 0, lc: 0 };
+          cur.ge = Math.max(-100, Math.min(100, cur.ge + ge));
+          cur.lc = Math.max(-100, Math.min(100, cur.lc + lc));
+          store[who] = cur;
+          try { localStorage.setItem('goc-tdm-align', JSON.stringify(store)); } catch (e) {}
+          if (obj && Array.isArray(obj.chars)) { const c = obj.chars.find(x => x && x.name === who) || obj.chars[0]; if (c) c.align = { ge: cur.ge, lc: cur.lc }; }
+        }
+      }
+    } catch (e) {}
     return { text: JSON.stringify(obj) };
   }
 
