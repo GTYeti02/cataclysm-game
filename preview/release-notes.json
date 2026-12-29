@@ -1,6 +1,11 @@
 {
  "notes": [
   {
+   "id": "2026-12-29-14",
+   "date": "2026-12-29",
+   "text": "Table DM: what you type now moves your hero's alignment (helping, sparing, stealing, killing and more, with \"don't kill\" read as mercy), and the alignment drift shows in the story and on the Me tab. Townsfolk greet your lead hero by reputation, from warm thanks to open fear."
+  },
+  {
    "id": "2026-12-29-13",
    "text": "Table DM fight openings no longer say the foe's name twice: after the foe closes in, the line is about the party getting ready."
   },
