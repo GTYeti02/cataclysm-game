@@ -5644,7 +5644,7 @@ function words(s, n) {
       const mapTxt = () => sorted.map(a => a.name + ' (' + a.hours + 'h, ' + String(a.terrain || '').split(',')[0].toLowerCase() + ', levels ' + a.band[0] + '-' + a.band[1] + ')').join('; ');
       const mapOpts = () => ['Travel to ' + sorted[0].name, 'Travel to ' + sorted[Math.min(2, sorted.length - 1)].name, (st.phase === 'area' ? 'Return to ' : 'Stay in ') + st.town.name]; // Claude Duet, 2026-12-14: out at an area the map offered "Stay in <town>"
       const geoSay = (o) => { st.watches = watches; remember(); return finishTable(Object.assign({ chars, hero, dive, watches }, o)); };
-      const areaOpts = (a) => ['Face the boss: ' + a.boss, 'Hunt the local ' + (a.enemies[0] ? a.enemies[0].name.toLowerCase() : 'foes'), st.geo.maps.some(m => m.area === a.id) ? 'Search the hidden map' : 'Return to ' + st.town.name].concat(window.gocGather ? ['Gather materials'] : []); // Claude Duet, 2026-12-14 (crafting everything): gathering chip, only with app/gather.js
+      const areaOpts = (a) => [st.geo.cleared && st.geo.cleared[a.id] ? 'Look around' : 'Face the boss: ' + a.boss, 'Hunt the local ' + (a.enemies[0] ? a.enemies[0].name.toLowerCase() : 'foes'), st.geo.maps.some(m => m.area === a.id) ? 'Search the hidden map' : 'Return to ' + st.town.name].concat(window.gocGather ? ['Gather materials'] : []); // Claude Duet, 2026-12-14 (crafting everything): gathering chip, only with app/gather.js
       const wantsMap = /\b(map|areas|destinations?|where can|where to|places? (?:to|nearby))\b/.test(said);
       const goVerb = /\b(travel|go|head|journey|set out|depart|walk|march|explore|visit|ride|trek)\b/.test(said);
       const target = pickArea(said);
@@ -5767,6 +5767,9 @@ function words(s, n) {
         }
         const bossWords = normName(here.boss);
         if (/\b(boss|face|lair|heart)\b/.test(said) || normName(said).includes(bossWords)) {
+          /* Claude Duet, 2026-12-29 (tester 3): "Face the boss" after the boss was down spawned it again at full HP with full loot,
+             farmable every few seconds. A beaten boss stays down and pays once. */
+          if (st.geo.cleared && st.geo.cleared[here.id]) return geoSay({ narration: here.boss + ' is already down. What is left of it lies where it fell, and ' + here.name + ' is quieter for it.', scene: here.name, summary: 'The boss at ' + here.name + ' is down.', options: areaOpts(here) });
           const f = await areaFight(world, mode, here.id, geoParty, { boss: true });
           if (f) return startFight(f.areaName + '. ' + words(here.bossNote || '', 30), { pack: f.pack, scene: here.name + ': the boss', geo: { area: here.id, boss: true } });
         }
@@ -8211,10 +8214,14 @@ function words(s, n) {
         const log = (String(prompt).split(/RECENT (?:LOG|EVENTS):/)[1] || '');
         const lines = log.split('\n').map(x => x.trim()).filter(Boolean);
         let act = '';
+        const humansA = new Set([...String(prompt).matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the )?human\b/gmi)].map(m => m[1].trim()));
         for (let i = lines.length - 1; i >= 0; i--) {
           const m = lines[i].match(/^([^:]{1,40}): (.+)$/);
           if (!m || /^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)$/i.test(m[1].trim())) continue;
           if (/\bd20\b|\d+d\d+/.test(m[2])) continue;
+          /* Claude Duet, 2026-12-29 (testers 1 and 3): in a party the companions' lines come after the player's, so the last line
+             was a companion's and the player's own cruel act ("kill the wounded scavenger for his boots") never counted. */
+          if (humansA.size && !humansA.has(m[1].trim())) continue;
           act = m[2]; break;
         }
         if (!act) { const t = String(prompt).match(/THIS TURN THEY DO:\s*\n([^\n]+)/); if (t) act = t[1].replace(/^[^:]+:\s*/, ''); }
