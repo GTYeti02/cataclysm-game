@@ -419,7 +419,7 @@ button.gsl:hover{border-color:var(--acc)}
 <script src="errors.js?v=67da0ae5"></script><!-- Claude Duet, 2026-12-23: error reports from players, kept on this device -->
 <script src="settings.js?v=5c585292"></script><script src="choices.js?v=01b5c7c9"></script><!-- Claude Duet, 2026-12-16: hero creation choices (Splicekin template and more) -->
 <script src="linepack-combat.js?v=ac357f52"></script><script src="linepack-world.js?v=8e72c1e4"></script><script src="linepack-people.js?v=c4f4d597"></script><script src="linepack-align.js?v=3c0d2c8c"></script><!-- Claude Duet, 2026-12-29: Table DM line packs (both ages) and alignment keywords; tabledm.js (Grok) loads them -->
-<script src="tabledm.js?v=cd00ceda"></script>
+<script src="tabledm.js?v=9043a89d"></script>
 <script src="rows.js?v=88c14446"></script><!-- Claude Duet, 2026-12-21: front and back rows in fights, and what each foe will do next -->
 <script src="starts.js?v=c846e093"></script><!-- Claude Duet, 2026-12-16: randomized story starts -->
 <script src="fx.js?v=9c78177f"></script>
@@ -1155,8 +1155,8 @@ const alShort=a=>String(a||'').replace('True Neutral','N').replace(/(\w)\w* ?(\w
 const alAbbr=a=>({'Lawful Good':'LG','Neutral Good':'NG','Chaotic Good':'CG','Lawful Neutral':'LN','True Neutral':'N','Neutral':'N','Chaotic Neutral':'CN','Lawful Evil':'LE','Neutral Evil':'NE','Chaotic Evil':'CE'}[a]||'N');
 const alGE=a=>/Good/.test(a)?1:/Evil/.test(a)?-1:0;const alLC=a=>/Lawful/.test(a)?1:/Chaotic/.test(a)?-1:0;
 /* Claude Duet, 2026-12-29: how townsfolk see the lead hero, from alignment plus every deed so far. Sent to the Table DM as REPUTATION. */
-function heroRep(c,g){if(!c)return'';const al=heroAlign(c,g),r=c.rp||{ge:0,lc:0,n:0};const ge=r.ge+alGE(al)*3,lc=r.lc+alLC(al)*3;
- if(ge<=-10)return'dread';if(ge<=-6)return'feared';if(ge<=-3)return'wary';if(ge>=10)return'revered';if(ge>=6)return'admired';if(ge>=3)return'trusted';
+function heroRep(c,g){if(!c)return'';const al=heroAlign(c,g),r=c.rp||{ge:0,lc:0,n:0};const ge=r.ge+alGE(al)*2,lc=r.lc+alLC(al)*2;
+ if(ge<=-12)return'dread';if(ge<=-7)return'feared';if(ge<=-3)return'wary';if(ge>=12)return'revered';if(ge>=7)return'admired';if(ge>=3)return'trusted';
  if(lc>=4)return'orderly';if(lc<=-4)return'wild';return r.n>0?'known':''}
 const alName=(lc,ge)=>{const L=lc>0?'Lawful':lc<0?'Chaotic':'Neutral',G0=ge>0?'Good':ge<0?'Evil':'Neutral';return L==='Neutral'&&G0==='Neutral'?'True Neutral':L+' '+G0};
 const FALIGN={'The God-Machine Collective':['Lawful Evil','Zealous'],'The Veilwarden Order':['Lawful Good','Protective'],'The Chrono Cult':['Chaotic Neutral','Secretive'],'The Infernal Legion':['Chaotic Evil','Fanatical'],"The Hunters' Guild":['Lawful Neutral','Mercantile'],'The Free Synth Network':['Chaotic Good','Protective'],'The Audience':['Chaotic Neutral','Opportunist'],'The Ascendant Directorate':['Lawful Evil','Secretive'],'The Sect of the Heavenly Sword':['Lawful Neutral','Proud'],'The Blood Moon Sect':['Chaotic Evil','Ruthless'],'The Sect of the Hundred Herbs':['Neutral Good','Patient'],'The Shadow Sect':['Neutral Evil','Mercantile'],'The Plaguebearer Choir':['Chaotic Evil','Fanatical'],'The Imperial Clan':['Lawful Evil','Ambitious']};

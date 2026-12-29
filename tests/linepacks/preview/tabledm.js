@@ -8112,7 +8112,8 @@ function words(s, n) {
           for (let i = lines.length - 1; i >= 0 && !actor; i--) { const m = lines[i].match(/^([^:]{1,40}): (.+)$/); if (m && m[2] === act) actor = m[1].trim(); }
           const heroesIn = [...String(prompt).matchAll(/^(.+?) \([^()]+, level \d+, [^)]+\) HP/gm)].map(m => m[1].trim());
           const doer = heroesIn.includes(actor) ? actor : who;
-          if (hit && KIND[hit.rule] && obj && !obj.deed && !/tries something underhanded/.test(String(obj.summary || '')) && heroesIn.length) obj.deed = { who: doer, kind: KIND[hit.rule] };
+          const dmTurn = /You are the Dungeon Master/.test(prompt) && !/shared world/.test(prompt); // not the companions' or a god's prompt
+          if (dmTurn && hit && KIND[hit.rule] && obj && !obj.deed && !/tries something underhanded/.test(String(obj.summary || '')) && heroesIn.length) obj.deed = { who: doer, kind: KIND[hit.rule] };
         }
       }
     } catch (e) {}
