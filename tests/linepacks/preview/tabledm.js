@@ -6334,6 +6334,9 @@ function words(s, n) {
         st.phase = 'town';
         if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
         remember();
+        /* Claude Duet, 2026-12-30 (tester 3, entry 69): already back in town after a hunt, "Check the quest board" got a second
+           arrival line and no board. The party is in town now, so the board or shop ask is answered as a town turn. */
+        if (/\b(job board|quest board|board|shops?|store|merchant|wares|market)\b/.test(said)) return tableDM(prompt, tools);
         return finishTable({
           narration: 'With the job done, you make your way back to ' + st.town.name + '. Word of what you did out there gets around fast. It is safe here to rest, trade and find new work.',
           scene: st.town.name, summary: 'Back in ' + st.town.name + '.',

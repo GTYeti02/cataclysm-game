@@ -41,6 +41,7 @@
     const was = +c.sv || 0, out = [];
     c.sv = Math.max(0, Math.min(100, was + n));
     if (n > 0 && was < 50 && c.sv >= 50 && c.sv < 100) out.push(`${c.name} is on edge: stress rose to ${c.sv} of 100${why ? ' (' + why + ')' : ''}. Rest and wins bring it down.`);   // Claude Duet, 2026-12-25 (polish pass, fresh tester 3): "(stress 54/100, went down)" read as if the stress went down
+    else if (n >= 5 && why && was >= 50 && c.sv < 100 && c.sv > was) out.push(`${c.name}'s stress rises to ${c.sv} of 100 (${why}).`); // Claude Duet, 2026-12-30 (tester 3, entry 69): 50 to 60 showed no line
     if (n > 0 && c.sv >= 100 && was < 100 && !c.sx) { // one break until a rest in town
       if (rnd(4) === 1) { c.sx = 'steeled'; c.sv = 50; out.push(`${c.name} reaches the breaking point and comes out Steeled: +1 to checks until a rest in town.`); }
       else { c.sx = 'shaken'; c.sv = 85; out.push(`${c.name} reaches the breaking point and is Shaken: -1 to checks until a rest in town.`); }
