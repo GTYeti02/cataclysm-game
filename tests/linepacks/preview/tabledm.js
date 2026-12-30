@@ -8727,7 +8727,7 @@ function words(s, n) {
     return String(item || '').replace(/\s*\([^()]*\)\s*$/, '').trim();
   }
   function b8Item(t) {
-    const name = b8Plain(t.item).toLowerCase();
+    const name = b8Plain(t.carried || t.item).toLowerCase(); // Claude Duet, 2026-12-30: name the carried item ("bolt-thrower"), not the shop's book item
     if (!name) return 'the goods';
     if (t.qty > 1) {
       const pl = b8Plural(t.qty + ' ' + name);
