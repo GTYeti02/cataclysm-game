@@ -315,7 +315,30 @@
       }
       return false;
     }
+    /* Grok (Builder), 2026-12-30 (batch 8): a generated quote always follows its speaker, and quotes from one speaker are joined. */
+    function b8QuoteOrder(text) {
+      let t = String(text || '').trim();
+      if (/^["“]/.test(t)) {
+        const m = t.match(/^["“]([^"”]+)["”]\s*,?\s*([^"“.!?]+?)(?:[.!?](?=\s|$)|\s*$)/);
+        if (m && m[2].trim()) {
+          const rest = t.slice(m[0].length).trim();
+          t = m[2].trim().replace(/,$/, '') + '. "' + m[1] + '"' + (rest ? ' ' + rest : '');
+        }
+      }
+      // "The guard nods. "Hm?" "Go on."" -> one quote
+      t = t.replace(/(["“][^"”]+)["”]\s+["“]([^"”]+["”])/, '$1 $2');
+      return t;
+    }
     function line(moment, extra) {
+      /* Grok (Builder), 2026-12-30 (batch 8): keep townsfolk chatter out of fights and shops, and keep direct replies whole. */
+      if (ctx.b8Fight && /^(talk|rep|rumor|shop)/.test(moment)) return '';
+      if (ctx.b8Shop && /^(talk|rep|rumor)/.test(moment)) return '';
+      if (ctx.b8Talk || ctx.b8TownRest) return '';
+      if (ctx.b8CleanShop && moment !== 'shopNoMoney') return '';
+      const out = b8Line(moment, extra);
+      return out && /["“]/.test(out) ? b8QuoteOrder(out) : out;
+    }
+    function b8Line(moment, extra) {
       const all = moments();
       const m = all[moment];
       if (!m || !Array.isArray(m.shapes) || !m.shapes.length) return '';
@@ -557,7 +580,8 @@
           ' clasps your hand. "Your help is a blessing. I will remember this kindness."'
         ];
         const l = who + warm[Math.floor(next(game()) * warm.length)];
-        out.push(l); bud.n--; ctx.talkBeat = true; g.talk = who;
+        if (!ctx.b8Fight && !ctx.b8Shop && !ctx.b8Talk && !ctx.b8TownRest) out.push(l);
+        bud.n--; ctx.talkBeat = true; g.talk = who;
         if (log) log({ moment: 'talkReply', text: l });
         return;
       }
@@ -697,6 +721,29 @@
           ctx.action = m[2]; break;
         }
         if (!ctx.action) { const t = p.match(/THIS TURN THEY DO:\s*\n([^\n]+)/); if (t) ctx.action = t[1].replace(/^[^:]+:\s*/, ''); }
+      }
+      /* Grok (Builder), 2026-12-30 (batch 8): the context of this reply. */
+      {
+        const oo = o || {};
+        const raw = String(oo.narration || '');
+        const act = String(ctx.action || '');
+        const req = Array.isArray(oo.requests) ? oo.requests : [];
+        const fight = !!((oo.combatants && oo.combatants.length) || oo.endCombat ||
+          req.some(r => r && /\b(to hit|attack roll|damage)\b/i.test(String(r.roll || ''))) ||
+          /\b(roll to hit|still in the fight)\b/i.test(raw));
+        const shopNow = !!(oo.trade || /\b(shows you the wares|spreads wares|on the counter and waits for|over and counts out|will pay \d|asks \d+(?:\.\d+)? (?:gp|sp|cp) for|shops? pay half|The shops in .+?:|Pick a shop to see)/i.test(raw) ||
+          /^\s*(?:(?:i|we)\s+)?(?:buy|purchase|sell|haggle|browse)\b/i.test(act));
+        const rest = /\bYou rest in [^.]+?\. /.test(raw) && /everyone wakes rested, at full hit points/.test(raw);
+        let wasShop = false;
+        try { wasShop = !/Open this party's story|Open the campaign/.test(p) && localStorage.getItem('goc-tdm-b8-shop') === String(ctx.game); } catch (e) {}
+        const leaveShop = /\b(leave|exit|walk away|head out|head toward|head to|set out|depart|rest|sleep|quest board|street|square|outside)\b/i.test(act) || !!oo.travel || rest;
+        const shop = !fight && (shopNow || (wasShop && !leaveShop));
+        ctx.b8Fight = fight;
+        ctx.b8Shop = shop;
+        ctx.b8Talk = !fight && !!oo.b7Talk;
+        ctx.b8TownRest = !fight && rest;
+        ctx.b8CleanShop = !fight && !!(oo.trade || /\b(shows you the wares|on the counter and waits for|over and counts out)\b/i.test(raw));
+        try { if (/You are the Dungeon Master/.test(p)) localStorage.setItem('goc-tdm-b8-shop', shop ? String(ctx.game) : ''); } catch (e) {}
       }
       // per-game townsfolk: the seed picks names and traits when a pack supplies them
       try {
@@ -3038,6 +3085,13 @@ function words(s, n) {
     if (/\b(rest|sleep|heal|bind|tend)\b/.test(t)) return pick(['takes first watch while ' + w + ' rests', 'settles nearby and keeps an eye out', 'checks the bedrolls and sits down']);
     return pick(['follows ' + w + '\u2019s lead', 'falls in step', 'nods and comes along', 'keeps pace']);
   }
+  const b8QuoteMem = {};
+  function b8LoadQuotes(game) {
+    try {
+      const m = JSON.parse(localStorage.getItem('goc-tdm-b8-quotes') || '{}');
+      return m && m.game === game && Array.isArray(m.used) ? m.used : [];
+    } catch (e) { return []; }
+  }
   function tableParty(prompt) {
     // Claude, 2026-12-12: read only the YOU CONTROL block. The 4000-character slice ran on into OTHER PARTY MEMBERS,
     // so the player's own hero counted as "mine" and a dice line ("hoard table: 1d10 = 3") got quoted as their words.
@@ -3146,6 +3200,17 @@ function words(s, n) {
     /* Grok (Builder), 2026-12-30 (batch 7): outside a fight, one companion speaks on roughly one action in three and a half.
        The pattern alternates gaps of three and four actions, and the speaker rotates. */
     const b7Turns = logLines.filter(l => /^(?:DM|Dungeon Master(?: · [^:]+)?): /i.test(l)).length;
+    /* Grok (Builder), 2026-12-30 (batch 8): use the DM's actual last turn when it matches this log, and recognize every fight opening. */
+    let b8Last = {};
+    try { b8Last = JSON.parse(localStorage.getItem('goc-tdm-b8-last') || '{}') || {}; } catch (e) {}
+    const b8Match = !!b8Last.text && dmLast.indexOf(b8Last.text) === 0;
+    const b8FoeLines = dmLast;
+    let b8CompanionFight = b8Match ? !!b8Last.fight :
+      /\b(roll to hit|rolls? for initiative|close in|closes in|still in the fight|still has \d+ hit points|remains on its feet|initiative|attacks?|steps? out to meet you|comes? into view|emerges? from cover ahead|squares? up to the party|sizes? up the party|size up the party|circles, looking for an opening|spreads? out in front of you|fan out, ready to strike|spread out to surround you|waits? for the first move|first round is yours|vs AC)\b/i.test(b8FoeLines);
+    if (/INITIATIVE ORDER/.test(prompt)) b8CompanionFight = true;
+    const b8Now = logLines.slice(lastDmAt + 1).map(l => l.match(/^([^:]{1,40}): (.+)$/)).filter(m => m && !mine.has(m[1].trim()) && !/^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)\b/i.test(m[1].trim())).map(m => ({who:m[1].trim(),text:m[2]}));
+    const b8Player = b8Now.filter(x => !hero || x.who === hero).pop();
+    if (b8Player && /^(?:i |we )?(?:attack|strike|shoot|charge|lunge|fight)\b/i.test(b8Player.text)) b8CompanionFight = true;
     let b7Speaks = false, b7Start = 0;
     try {
       const bk = 'goc-tdm-chatter';
@@ -3154,7 +3219,7 @@ function words(s, n) {
       const n = (mem.n | 0) + 1;
       b7Speaks = (n % 7) === 2 || (n % 7) === 5;
       b7Start = (mem.spoke | 0);
-      const isFightNow = /\b(roll to hit|close in|closes in|still in the fight|initiative|attacks?|steps? out to meet you|comes? into view|emerges? from cover ahead|squares? up to the party|sizes? up the party|fan out, ready to strike|spread out to surround you|waits? for the first move)\b/i.test(dmLast) || /INITIATIVE ORDER/.test(prompt);
+      const isFightNow = b8CompanionFight;
       if (!isFightNow) localStorage.setItem(bk, JSON.stringify({ n, spoke: b7Start + (b7Speaks ? 1 : 0) }));
     } catch (e) { b7Speaks = (b7Turns % 7) === 2 || (b7Turns % 7) === 5; }
     const actions = chars.map(c => {
@@ -3180,7 +3245,7 @@ function words(s, n) {
         if (/\bd20\b|\d+d\d+|^(attack|save|check|initiative)\b/i.test(m[2])) continue;
         b7act = m[2].trim();
       }
-      const b7fight = /\b(roll to hit|close in|closes in|still in the fight|initiative|attacks?|steps? out to meet you|comes? into view|emerges? from cover ahead|squares? up to the party|sizes? up the party|fan out, ready to strike|spread out to surround you|waits? for the first move)\b/i.test(dmLast) || /INITIATIVE ORDER/.test(prompt);
+      const b7fight = b8CompanionFight;
       const b7ctx = b7act + ' ' + scene + ' ' + dmLast;
       const b7calm = !b7fight && (/\b(shop|store|market|wares|counter|inn|tavern|rest|sleep|camp|bedroll|town|village|gate|shrine|temple)\b/i.test(b7ctx) || /STARTER TOWN:/.test(prompt) && !/\b(road|wastes|tunnel|ruins)\b/i.test(scene));
       const b7talk = /\b(talk(?:s|ing)?|ask(?:s|ing)?|tell(?:s|ing)?|speak(?:s|ing)?|greet(?:s|ing)?|chat(?:s|ting)?|say(?:s)? to|question(?:s|ing)?)\b/i.test(b7act);
@@ -3214,11 +3279,36 @@ function words(s, n) {
       else if (shape === 2) text = c.name + ' ' + b7bit + (b7bit.includes(' and ') || /\bwait/.test(b7bit) ? '' : ', and ' + b7tail.trim()) + '.';
       else text = c.name + ' ' + b7bit + '.';
       text = text.replace(/\.\./g, '.');
-      const quotes = b7fight ? ['"On your left."', '"I have this one."', '"Watch the flank."', '"Keep them off you."', '"Here they come."']
-        : b7rest ? ['"I will take the first watch."', '"Wake me if anything moves."', '"A quiet night would be nice."', '"Get some sleep. I am fine."']
-        : b7talk || b7calm ? ['"See if they know anything useful."', '"Ask about the road ahead."', '"I could use a hot meal."', '"Let us not linger too long."', '"Mind the prices here."', '"Friendly place, or so it seems."']
-        : ['"Which way now?"', '"Keep your eyes open."', '"Smells like rain, or worse."', '"I wonder what is out there."', '"Slow down, I am right here."', '"Nice day for it, if nothing jumps us."'];
-      const say = Math.random() < (b7fight ? 0.35 : 0.5) ? ' ' + b7pick(quotes) : '';
+      /* Grok (Builder), 2026-12-30 (batch 8): quotes fit the place, and no companion repeats a quote used earlier in this game. */
+      const b8RoadAct = /\b(head out|head toward|head to|set out|leave (?:town|the (?:shop|store))|travel|journey|press on|follow the road|walk down the road|onward)\b/i.test(b7act);
+      const b8Shop = !b8RoadAct && (/\b(shops?|shopping|store|market|browse|buy|sell|haggle|wares)\b/i.test(b7act) ||
+        (b8Match ? !!b8Last.shop : /\b(shows you the wares|spreads wares|on the counter|counts out|will pay \d|shopkeeper|shops pay)\b/i.test(dmLast)));
+      const b8TownScene = /\b(town|village|city|square|inn|tavern|temple|shrine|market|gate|street)\b/i.test(scene) ||
+        /\b(Mossgate|Dimwater|Guild Row|Outer Court)\b/i.test(scene);
+      const b8RoadScene = /\b(road|wastes|tunnel|ruins|valley|forest|wilderness|wilds|floor \d|dungeon|path|cave|hills|marsh|desert)\b/i.test(scene);
+      const b8Town = !b8RoadAct && (b8TownScene || (!b8RoadScene && (/\b(town|townsfolk|innkeeper|villagers|in the square|tavern)\b/i.test(dmLast) || /STARTER TOWN:/.test(prompt))));
+      const Q8 = {
+        fight: ['"On your left."', '"I have this one."', '"Watch the flank."', '"Keep them off you."', '"Here they come."', '"Stay together."', '"I will cover you."', '"Watch its reach."', '"Behind me, if you are hurt."', '"Do not let it through."', '"Hold your ground."', '"Mind your footing."', '"Together, now."', '"Keep your guard up."'],
+        rest: ['"I will take the first watch."', '"Wake me if anything moves."', '"A quiet night would be nice."', '"Get some sleep. I am fine."', '"My feet could use the rest."', '"I will keep watch for a while."'],
+        shop: ['"Mind the prices here."', '"We could use more supplies."', '"See if they have anything for the road."', '"Check what is left in the purse."', '"Do not let them talk us into paying double."', '"That gear looks well made."', '"Save some coin for later."', '"Let me know if you need a hand carrying that."'],
+        talk: ['"See if they know anything useful."', '"Ask about the road ahead."', '"I would like to hear what they know."', '"Let us listen carefully."', '"Perhaps this one can help."', '"Go on, I am listening."'],
+        town: ['"I could use a hot meal."', '"Friendly place, or so it seems."', '"It is good to be behind walls for a while."', '"There is plenty going on here."', '"Let us not lose each other in the crowd."', '"This town has seen better days."', '"I wonder where all these people are going."', '"We should see what this place has to offer."'],
+        road: ['"Which way now?"', '"Keep your eyes open."', '"Smells like rain, or worse."', '"I wonder what is out there."', '"Slow down, I am right here."', '"Nice day for it, if nothing jumps us."', '"Stay close, the way ahead is unclear."', '"I do not like how quiet it is."', '"There may be tracks along here."', '"Let us keep moving while we can."', '"Call out if you see anything."', '"One step at a time."']
+      };
+      const quotes = b7fight ? Q8.fight : b7rest ? Q8.rest : b8Shop ? Q8.shop : b7talk ? Q8.talk : b8Town ? Q8.town : Q8.road;
+      let say = '';
+      if (Math.random() < (b7fight ? 0.35 : 0.5)) {
+        const quoteKey = 'goc-tdm-b8-quotes';
+        const quoteGame = (hero || 'party') + '|' + chars.map(x => x.name).sort().join(',');
+        const used = b8QuoteMem[quoteGame] || (b8QuoteMem[quoteGame] = b8LoadQuotes(quoteGame));
+        const unused = quotes.filter(q => !used.includes(q) && !logLines.some(l => l.includes(q)));
+        if (unused.length) {
+          const q = pick(unused);
+          used.push(q);
+          say = ' ' + q;
+          try { localStorage.setItem(quoteKey, JSON.stringify({ game: quoteGame, used })); } catch (e) {}
+        }
+      }
       return { who: c.name, text: text + say };
     });
     return { actions };
@@ -8151,6 +8241,112 @@ function words(s, n) {
     obj.b7Talk = true;
     obj.summary = 'Talked with ' + them + '.';
   }
+  /* Grok (Builder), 2026-12-30 (batch 8): one coherent reply for a conversation, a shop turn or a rest in town. */
+  function b8Esc(x) {
+    let out = '';
+    for (const ch of String(x)) out += /[A-Za-z0-9 ]/.test(ch) ? ch : '\\' + ch;
+    return out;
+  }
+  function b8Plural(item, count) {
+    const m = /^(\d+)\s+(.+)$/.exec(String(item || ''));
+    const n = count || (m ? +m[1] : 0);
+    if (!m || n < 2) return '';
+    const suffix = (m[2].match(/\s*\([^()]*\)\s*$/) || [''])[0];
+    const base = suffix ? m[2].slice(0, -suffix.length).trim() : m[2].trim();
+    const w = base.split(/\s+/);
+    if (w.slice(1).some(x => /^(of|and|in|with)$/i.test(x))) return '';
+    const last = w[w.length - 1] || '';
+    if (!/^[A-Za-z][A-Za-z-]*$/.test(last)) return '';
+    const low = last.toLowerCase();
+    const unchanged = 'gp sp cp pp gold silver copper platinum xp ore ichor moss chitin resin dust paper cloth silk ash sap marrow iron jade armor armour leather gear equipment mail scrap wood water oil food salt meat blood powder essence lacquer ginseng weave static ammo ammunition grass honey wax tar coal fuel sand clay wool fur fiber fibre hemp stone fish deer sheep';
+    if (unchanged.split(' ').includes(low)) return '';
+    const odd = { tooth: 'teeth', foot: 'feet', mouse: 'mice', goose: 'geese', child: 'children', man: 'men', woman: 'women', wolf: 'wolves', knife: 'knives', leaf: 'leaves', hoof: 'hooves' };
+    let pl;
+    if (odd[low]) pl = odd[low];
+    else if (/(s|x|z|ch|sh)$/.test(low)) {
+      if (/s$/.test(low) && !/(ss|us|is)$/.test(low)) return '';
+      pl = low + 'es';
+    } else if (/[^aeiou]y$/.test(low)) pl = low.slice(0, -1) + 'ies';
+    else pl = low + 's';
+    if (last[0] !== last[0].toLowerCase()) pl = pl[0].toUpperCase() + pl.slice(1);
+    w[w.length - 1] = pl;
+    return w.join(' ') + suffix;
+  }
+  function b8Plain(item) {
+    return String(item || '').replace(/\s*\([^()]*\)\s*$/, '').trim();
+  }
+  function b8Item(t) {
+    const name = b8Plain(t.item).toLowerCase();
+    if (!name) return 'the goods';
+    if (t.qty > 1) {
+      const pl = b8Plural(t.qty + ' ' + name);
+      return t.qty + ' ' + (pl || name);
+    }
+    return withArticle(name);
+  }
+  function b8Finish(obj, raw, prompt, wasTalk) {
+    if (!obj || typeof obj.narration !== 'string' || !/You are the Dungeon Master/.test(prompt)) return;
+    const fight = !!((obj.combatants && obj.combatants.length) || obj.endCombat);
+    const choose = (k, arr) => arr[b7Count('b8-' + k) % arr.length];
+    if (wasTalk && !fight) {
+      obj.narration = raw;
+    } else if (!fight && /\bYou rest in [^.]+?\. /.test(raw) && /everyone wakes rested, at full hit points/.test(raw)) {
+      const flavor = choose('rest', [
+        'Outside, someone opens the shutters.',
+        'The smell of fresh bread drifts in from outside.',
+        'A cart rolls along the street outside.',
+        'Sunlight reaches the edge of the window.'
+      ]);
+      obj.narration = raw + ' ' + flavor;
+    } else if (!fight && obj.trade && obj.trade.keeper) {
+      const t = obj.trade, k = String(t.keeper), item = b8Item(t);
+      const mark = raw.indexOf(k + ' looks ');
+      if (t.done && t.action === 'sell' && mark >= 0) {
+        const mm = (raw.slice(mark) + ' ').match(/looks .+? over and counts out (.+?)\.\s*([\s\S]*)$/);
+        if (mm) {
+          const paid = mm[1], after = mm[2].trim();
+          const look = choose('sell', ['examines ' + item, 'turns ' + item + ' over', 'checks ' + item + ' closely']);
+          const many = t.qty > 1 || /^some\b/i.test(item);
+          obj.narration = raw.slice(0, mark) + k + ' ' + look + '. ' + k + ' says, "I can give you ' + paid + ' for ' + (many ? 'these' : 'this') + '." Then ' + k + ' counts out ' + paid + '.' + (after ? ' ' + after : '');
+        }
+      } else obj.narration = raw;
+    }
+    if (!fight && (obj.trade || /\b(on the counter and waits for|will pay \d|asks \d+(?:\.\d+)? (?:gp|sp|cp) for|counts out)\b/i.test(raw))) {
+      if (obj.trade && obj.trade.item) {
+        const it = String(obj.trade.item), plain = b8Plain(it);
+        if (plain && plain !== it)
+          obj.narration = obj.narration.replace(new RegExp(b8Esc(it), 'gi'), m => m[0] === m[0].toLowerCase() ? plain.toLowerCase() : plain);
+      }
+      obj.narration = obj.narration.replace(/\b(some|a|an|the|\d+) (rations|rope, hempen|oil|bolts|arrows|torches|crossbow bolts|sling bullets)\s*\([^()]*\)/gi, '$1 $2');
+    }
+    /* Change only the narration: the loot entries themselves keep the names the inventory uses. */
+    const totals = {};
+    for (const l of obj.loot || []) {
+      const item = String((l && l.item) || '');
+      const m = item.match(/^(\d+)\s+(.+)$/);
+      if (!m) continue;
+      const pl = b8Plural(item);
+      if (pl) obj.narration = obj.narration.replace(new RegExp('(^|[^\\d.])' + m[1] + '\\s+' + b8Esc(m[2]) + '(?![\\w-])', 'gi'), (_, pre) => pre + m[1] + ' ' + pl);
+      totals[m[2]] = (totals[m[2]] || 0) + +m[1];
+    }
+    for (const [name, n] of Object.entries(totals)) {
+      const pl = b8Plural(n + ' ' + name);
+      if (pl) obj.narration = obj.narration.replace(new RegExp('(^|[^\\d.])' + n + '\\s+' + b8Esc(name) + '(?![\\w-])', 'gi'), (_, pre) => pre + n + ' ' + pl);
+    }
+    /* Companions read this to tell a fight from a quiet scene, even when the opening uses different words. */
+    try {
+      if (/Open this party's story|Open the campaign with this adventure:|Open the campaign in the starter town/.test(prompt)) {
+        for (const k of Object.keys(b8QuoteMem)) delete b8QuoteMem[k];
+        localStorage.removeItem('goc-tdm-b8-quotes');
+      }
+      localStorage.setItem('goc-tdm-b8-last', JSON.stringify({
+        fight: !obj.endCombat && !!((obj.combatants && obj.combatants.length) || /\b(roll to hit|still in the fight)\b/i.test(obj.narration)),
+        ended: !!obj.endCombat,
+        text: obj.narration.replace(/\s*\n+\s*/g, ' · ').slice(0, 160),
+        shop: !fight && !!(obj.trade || /shows you the wares|spreads wares|on the counter and waits for|counts out/.test(raw))
+      }));
+    } catch (e) {}
+  }
   function finishTable(o) {
     if (PENDING_LEAD && o && o.narration) { o = Object.assign({}, o, { narration: PENDING_LEAD + o.narration }); PENDING_LEAD = ''; }
     const names = (o.chars || []).map(c => c.name).join(', ');
@@ -8375,7 +8571,7 @@ function words(s, n) {
     else obj = { narration: 'The wind moves. Say what you do next.', options: ['Look around', 'Call out', 'Ready a weapon'], scene: 'the wastes', summary: 'The moment waits.' };
     if (obj && obj.favor === null) delete obj.favor;
     try { if (obj && /You are the Dungeon Master/.test(prompt)) b7TalkFix(obj, prompt); } catch (e) {}
-    try { if (obj && typeof obj.narration === 'string') { VL.begin(prompt, obj); obj.narration = VL.decorate(obj.narration, obj); if (obj.b7Talk) { obj.narration = b7DropWarm(obj.narration); delete obj.b7Talk; } try { if (/You are the Dungeon Master/.test(prompt)) b7ShopFix(obj); } catch (e) {} try { if (b7RestText && obj && typeof obj.narration === 'string') { const first = b7RestText.split('. ')[0]; const ix = obj.narration.indexOf(first); if (ix >= 0) obj.narration = obj.narration.slice(0, ix) + b7RestText; } } catch (e) {} b7RestText = ''; } } catch (e) {}
+    try { if (obj && typeof obj.narration === 'string') { const b8Before = obj.narration, b8WasTalk = !!obj.b7Talk; VL.begin(prompt, obj); obj.narration = VL.decorate(obj.narration, obj); if (obj.b7Talk) { obj.narration = b7DropWarm(obj.narration); delete obj.b7Talk; } try { if (/You are the Dungeon Master/.test(prompt)) b7ShopFix(obj); } catch (e) {} try { if (b7RestText && obj && typeof obj.narration === 'string') { const first = b7RestText.split('. ')[0]; const ix = obj.narration.indexOf(first); if (ix >= 0) obj.narration = obj.narration.slice(0, ix) + b7RestText; } } catch (e) {} b7RestText = ''; try { b8Finish(obj, b8Before, prompt, b8WasTalk); } catch (e) {} } } catch (e) {}
     try {
       if (obj && typeof obj.narration === 'string' && /You are the Dungeon Master/.test(prompt)) {
         const all = JSON.parse(localStorage.getItem('goc-tdm-npcs') || '{}');
