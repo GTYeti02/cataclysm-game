@@ -5775,7 +5775,7 @@ function words(s, n) {
         /* Grok (Builder), 2026-12-26 (hand-played run 3): a buy that named two items quoted only the first. The page's trade moves one
            item per "Buy it", so the rest wait in st.quoteNext and the next one is priced once this one is bought. */
         if (!sell && Array.isArray(q.next) && q.next.length) st.quoteNext = q.next;
-        return say({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
+        return say({ narration: sell ? q.keeper + ' looks the ' + (q.carried || q.item).toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
       }
       if (!st.quote && st.quoteNext && st.quoteNext.length && /^\s*(buy it|yes|yeah|deal|i'?ll take it|take it|pay|pay (?:for )?it|purchase it|done)\b/.test(said)) {
         const nx = st.quoteNext[0]; st.quoteNext = st.quoteNext.slice(1);
@@ -5906,7 +5906,22 @@ function words(s, n) {
       if (!headingOut && /\b(buy|purchase|sell|price|cost|how much|wares|stock|trade|traders?|shop|store|merchant|gear|supplies|haggle|bargain|strike a deal)\b/.test(said)) { // Claude, 2026-12-12 (playtest): + trader, haggle, strike a deal
         const act = /\bsell\b/.test(said) ? 'sell' : 'buy';
         const qty = +((said.match(/\b(\d+)\s*(?:x|×)?\s+[a-z]/) || [])[1] || 1);
-        let q = await shopQuote(world, mode, said, act, qty);
+        /* Claude Duet, 2026-12-30 (Grok's batch 9 note for Claude): "sell bolt-thrower" was priced as bolts, and a sale of a
+           "Light crossbow" found no such item in the pack. When the player names a carried item by its own name ("Bolt-thrower")
+           or by the book item in its brackets ("light crossbow"), ask the shop for the book item, name the carried item in the
+           reply, and hand the carried name to the sale so the right pack item goes. */
+        let askSaid = said, carriedAs = '';
+        if (act === 'sell') {
+          const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          for (const x of [...new Set(chars.flatMap(c => String(c.gear || '').split(/;\s*/)))]) {
+            const it = x.replace(/\s*[×x]\s*\d+\s*$/, '').replace(/\s*\(.*$/, '').trim(), base = ((x.match(/\(([^)]+)\)/) || [])[1] || '').split(',')[0].trim();
+            if (!it || it.length < 3 || !base || /^[\d+(-]|^AC\b|^heals?\b|^worth\b/i.test(base)) continue;
+            if (new RegExp('\\b' + esc(it.toLowerCase()) + '\\b').test(said)) { askSaid = said.replace(it.toLowerCase(), base.toLowerCase()); carriedAs = it; break; }
+            if (new RegExp('\\b' + esc(base.toLowerCase()) + '\\b').test(said)) { carriedAs = it; break; }
+          }
+        }
+        let q = await shopQuote(world, mode, askSaid, act, qty);
+        if (q && carriedAs) q.carried = carriedAs;
         if (q) st.quote = Object.assign({}, q, { who: deedWho.name });
         /* Grok (Builder), 2026-12-26 (hand-played run 3): "I buy 2 rations and 2 torches" and "buy a Potion of healing and a Stim-Pack"
            quoted only the first item. Price the first, name the others with their prices, and keep them for the next "Buy it". */
@@ -5933,7 +5948,7 @@ function words(s, n) {
             }
           }
         }
-        if (q) return say({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + fmtGp(q.totalGp) + ' for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + fmtGp(q.unitGp) + ' each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.') + alsoTxt, scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
+        if (q) return say({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + fmtGp(q.totalGp) + ' for ' + (qty > 1 ? qty + ' ' + (q.carried || q.item).toLowerCase() : withArticle((q.carried || q.item).toLowerCase())) + (qty > 1 ? ' (' + fmtGp(q.unitGp) + ' each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.') + alsoTxt, scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
         /* Claude Duet, 2026-12-19 (playtest): "Sell something" listed what the shops sell, with buy chips. Now it names what
            the party carries that a shop here will buy, and at what price, with a sell chip for each. */
         if (act === 'sell' && !/\b(gear|wares|stock)\b/.test(said)) {
@@ -6276,11 +6291,13 @@ function words(s, n) {
           if (sb2) return sb2;
         }
       }
+      /* Claude Duet, 2026-12-30 (Grok's batch 9 note): the town's trouble was told again on idle town turns right after the opening. Tell it once; idle turns pick from the rest. */
+      const talkOnce = alts => { const told = st.troubleTold === T.name; return pick(told ? alts.filter(x => !/^The talk in town: /.test(x)) : alts); };
       /* Claude Duet, 2026-12-16 (story starts): the page picks one of several opening scenes (app/starts.js) and sends it as
          "STORY START: id (title) | text". Use that text; the old arrival line stays for saves and pages without it. */
       const storyStart = opening ? ((prompt.match(/^STORY START: [^|\n]*\| ([^\n]+)/m) || [])[1] || '').trim() : '';
-      if (opening && storyStart) narration = storyStart;
-      else if (opening) narration = `${who} arrive${names.length === 1 ? 's' : ''} in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`;
+      if (opening && storyStart) { narration = storyStart; st.troubleTold = T.name; }
+      else if (opening) { st.troubleTold = T.name; narration = `${who} arrive${names.length === 1 ? 's' : ''} in ${T.name}. ${T.desc} It is a safe place to rest and resupply. The talk in town: ${T.trouble} Word is also going around about ${st.adv || 'work out in the wastes'}.`; }
       // Claude (Primal playtest), 2026-12-12: the town's own "Visit <merchant>" chip, "Visit the healer", plain attacks,
       // searches and looking around all got "goes about its day" back, word for word, every time.
       /* Grok (Builder), 2026-12-24 (polish): ensure healer restores full HP from any hurt/0 HP state (including Dive Floors 6 & 9). */
@@ -6289,13 +6306,13 @@ function words(s, n) {
       else if (/\b(attack|fight|kill|charge|strike(?! (?:a|the) (?:deal|bargain))|draw (?:my|a) (?:weapon|blade|sword))\b/.test(said)) narration = `There is nothing here to fight: ${T.name} is a safe haven, and nobody is threatening you. Trouble waits out on the road.`;
       else if (/\b(search|loot|look around|look for|explore|scout|investigate)\b/.test(said)) narration = (st.townLooks = (st.townLooks || 0) + 1) % 2 === 0 && T.desc ? `You walk ${T.name} again and take in the place itself. ${words(blurb(T.desc, 2) || T.desc, 40)} If you want trouble, the local map shows where it waits.` /* Claude (Primal playtest), 2026-12-12: a second look no longer repeats the first word for word */ : `You take a good look around ${T.name}. ${merch.length ? 'Traders here: ' + merch.slice(0, 3).map(m => m.replace(/\s*\(.*\)/, '')).join(', ') + '. ' : ''}The talk is all about one thing: ${T.trouble}`;
       else if (/\b(visit|shop|buy|sell|trade|merchant|store|gear|supplies)\b/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
-      else if (/\b(go back|head back|return|back to|get back to)\b/.test(said) && !/\b(rest|sleep|inn|bed|camp)\b/.test(said) && (/\b(town|home|base|safety)\b/.test(said) || normName(said).includes(normName(T.name)))) narration = `You are already in ${T.name}. ` + pick([`The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`, `The talk in town: ${T.trouble}`]); // Claude Duet, 2026-12-14: "Return to The Lobby" in The Lobby got "goes about its day"
+      else if (/\b(go back|head back|return|back to|get back to)\b/.test(said) && !/\b(rest|sleep|inn|bed|camp)\b/.test(said) && (/\b(town|home|base|safety)\b/.test(said) || normName(said).includes(normName(T.name)))) narration = `You are already in ${T.name}. ` + talkOnce([`The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`, `The talk in town: ${T.trouble}`]); // Claude Duet, 2026-12-14: "Return to The Lobby" in The Lobby got "goes about its day"
       else if (/\b(bind|bandage|tend|patch|first aid|heal|help the wounded|wounded)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: "Bind wounds" in town was ignored; Claude Duet, 2026-12-14: + help the wounded
         restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
         narration = restHeal.length ? `You find a quiet corner of ${T.name} and bind each other's wounds. Everyone gets back about half of what they lost. A night's rest at the inn would heal the rest.` : `Nobody needs patching up right now. Everyone is at full hit points.`; }
       else if (/\b(rest|sleep|inn|bed|recover|camp)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: + camp // Claude (Primal playtest), 2026-12-12: \b, or "nearest" meant rest
         narration = townRestLine(st, T.name); restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back
-      else if (/\bstay (?:in|here|put|a while)\b/.test(said)) narration = `You stay in ${T.name} for now. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`]); // Claude (Primal playtest), 2026-12-12: the map's own "Stay in" chip was ignored
+      else if (/\bstay (?:in|here|put|a while)\b/.test(said)) narration = `You stay in ${T.name} for now. ` + talkOnce([T.desc, `The talk in town: ${T.trouble}`, `The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`]); // Claude (Primal playtest), 2026-12-12: the map's own "Stay in" chip was ignored
       else if (SNEAK_RE.test(said)) narration = `You keep to the shadows of ${T.name} for a while. Nobody here is hunting you: it is a safe haven. Out on the road, sneaking lets you strike first or slip past trouble.`; // Claude Duet, 2026-12-18 (tester bug)
       else if (/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?!around\b|about\b|why\b|what\b|how\b|where\b|when\b|who\b|if\b|whether\b|for\b|them\b|him\b|her\b)(?:the\s+)?[a-z]/.test(said) && !/\bask around\b/.test(said) && !/\b(pray|prayer|praise|worship|offering)\b/.test(said)) { /* Claude Duet, 2026-12-29 (tester 1): "You turn to Why" */ const asked0 = (said.match(/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?:the\s+)?([a-z][\w'-]*(?:\s+[a-z][\w'-]*)?)/) || [])[1] || 'them'; const whoAsked = asked0.replace(/\s+(?:we|i|you|they|he|she|that|about|if|whether|what|where|who|why|how|yes|no|to|and|for|of|our|my|it)$/, '') || 'them'; const topic = (said.match(/\babout\s+(.+)$/) || [])[1]; narration = 'You turn to ' + whoAsked.replace(/\b\w/g, ch => ch.toUpperCase()) + (topic ? ' and ask about ' + topic.replace(/[.!?]+$/, '') : '') + '.'; }
       else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said) && !/\b(pray|praise|worship)\b/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
@@ -6305,7 +6322,7 @@ function words(s, n) {
       else if (/\b(bandits?|raiders?|beast|monster|creature|enem(?:y|ies))\b/.test(said)) narration = `There is nothing like that inside ${T.name}; it is a safe haven. You will find that kind of trouble out on the road.`;
       else if (/\b(meditate|meditation|cultivate|cultivation|qi|breathe|breathing)\b/.test(said)) narration = `You find a quiet corner of ${T.name} and sit with your breath for an hour. Your head clears. Nothing here needs you right now; trouble is out on the road.`;
       else if (/\b(what do we know|where are we|tell me about|about this place|what is this place)\b/.test(said)) narration = `${words(blurb(T.desc, 2) || T.desc, 40)} The talk in town: ${T.trouble}`;
-      else narration = `${T.name} goes about its day around you. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `Nobody pays you much mind. If you want work, the road to ${st.adv || 'the wastes'} is open.`]);
+      else narration = `${T.name} goes about its day around you. ` + talkOnce([T.desc, `The talk in town: ${T.trouble}`, `Nobody pays you much mind. If you want work, the road to ${st.adv || 'the wastes'} is open.`]);
       st.phase = 'town';
       if (opening) st.troubleTold = true; // Grok (Builder), 2026-12-26 (hand-played run 1): the opening already told the town's trouble
       remember();

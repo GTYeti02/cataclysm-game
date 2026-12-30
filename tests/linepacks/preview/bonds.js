@@ -254,7 +254,7 @@
       if (p.end && !inFight && g.chars.some(c => !isDown(c))) {
         const up = companions(g).filter(c => !isDown(c));
         for (const c of up) { const l = shift(c, 2, 'won a fight at your side', g); if (l) changed = true; }
-        if (up.length) lines.push(`${up.map(c => c.name).join(', ')} ${up.length > 1 ? 'feel' : 'feels'} closer after the fight (+2).`);
+        if (up.length) lines.push(`${up.length > 1 ? up.slice(0, -1).map(c => c.name).join(', ') + ' and ' + up[up.length - 1].name : up[0].name} ${up.length > 1 ? 'feel' : 'feels'} closer after the fight (+2).`);
         const tender = up.filter(c => bd(c, g).v >= 41).sort((a, b) => bd(b, g).v - bd(a, g).v)[0];
         if (tender && !isDown(h) && h.hp < h.maxhp) {
           const n = Math.min(h.maxhp - h.hp, 1 + Math.floor(Math.random() * 4) + (tierOf(bd(tender, g).v) === 'Sworn' ? 3 : tierOf(bd(tender, g).v) === 'Devoted' ? 2 : 1));

@@ -596,7 +596,7 @@
       'Roosters crow somewhere.', 'Energy is back.', 'A new day starts.', 'Full strength.'],
     wake: ['wakes', 'rises', 'stirs', 'gets up', 'comes round', 'sits up', 'stretches awake', 'blinks awake', 'yawns awake', 'rolls out of bed', 'climbs out of bunks', 'pulls on boots',
       'gathers for breakfast', 'stumbles downstairs', 'wakes refreshed', 'gears up'],
-    close: ['A full rest, well earned.', 'Strength restored.', 'Ready for the road.', 'All healed.', 'A new day.', 'Everything resets.', 'Spirits high.', 'Rested.', 'Good as new.',
+    close: ['A full rest, well earned.', 'Strength restored.', 'Ready for the road.', 'Aches eased.', 'A new day.', 'Back on even footing.', 'Spirits high.', 'Rested.', 'Good as new.',
       'The world can wait no longer.', 'Time to move.', 'Back to it.', 'Refreshed.', 'Onward.', 'Ready.', 'New strength, new day.']
   });
 

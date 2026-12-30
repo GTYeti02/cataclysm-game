@@ -88,7 +88,7 @@
       if (fresh) lines.push(dayLine(w));
       if (q.rest) { // to 7 in the morning of the next day
         const to = 24 - w.hour + 7;
-        advance(g, w.hour < 7 ? 7 - w.hour : to, lines);
+        advance(g, w.hour < 2 ? 7 - w.hour : to, lines); // Claude Duet, 2026-12-30 (Grok's batch 9 note): a town rest at 06:00 ran only to 07:00 the same day; only a rest begun after midnight (before 2) ends that morning
       } else {
         const was = isNight(w.hour);
         advance(g, q.hours + (q.dusk && w.hour >= 6 && w.hour + q.hours < 20 ? 20 - w.hour - q.hours : 0), lines);

@@ -24,8 +24,8 @@
       { t: 'Shutters rattle down the whole street.', el: 'thunder' }],
     P: ['Mist rolls low between the trees.', 'Qi stirs in the air like heat over stone.', 'A spirit bird calls once and goes quiet.', 'Moss-heavy branches creak overhead.',
       'Pale fungus glows along a fallen trunk.', 'Wind combs through the tall grass.', 'A river mutters somewhere below.', 'Old roots knot the ground like ropes.',
-      'Leaves spin down from the canopy.', 'A shrine bell, far off, rings without a hand.', 'The smell of wet earth rises.', 'Crickets fall silent all at once.',
-      'Spores drift in a slow gold haze.', 'A cracked stone marker leans beside the path.', 'Fireflies scatter from the ferns.', 'The trees seem to lean in to watch.',
+      'Leaves spin down from the canopy.', 'A shrine bell, far off, rings without a hand.', 'The smell of wet earth rises.', 'Somewhere close, the small noises stop all at once.',
+      'Spores drift in a slow gold haze.', 'A cracked stone marker leans beside the path.', 'Something small bolts off through the ferns.', 'The trees seem to lean in to watch.',
       'Mountain wind carries the scent of pine.', 'A tattered talisman flutters on a branch.', 'Stone steps, half swallowed by vines, climb into the fog.', 'Somewhere a waterfall roars without pause.',
       'Petals from a wild plum tree scatter.', 'The ley-light under the soil pulses once.', 'Frogs croak from a hidden pond.', 'Thick vines sway though there is no breeze.',
       'Clouds drag their shadows across the slope.', 'A deer bolts through the undergrowth.', 'The air smells of rain that has not come.', 'Lantern moths circle in the half-light.',
@@ -78,7 +78,7 @@
       'jerks away', 'goes briefly still', 'lets out a sound', 'hunches low', 'slews around', 'rocks back', 'drops lower', 'twists away too late', 'loses rhythm',
       'folds a little', 'backs off a pace', 'spins half around'],
     after: ['for a long breath', 'and comes back slower', 'before steadying', 'but stays standing', 'and has to reset', 'for half a heartbeat', 'and the guard drops',
-      'with a hiss', 'and keeps distance', 'and does not like it', 'as the pain lands', 'in plain view of everyone', 'and the next move comes late', 'just enough to matter',
+      'with a hiss', 'and keeps distance', 'and does not like it', 'once the pain lands', 'in plain view of everyone', 'and the next move comes late', 'just enough to matter',
       'and circles wider', 'harder than expected', 'with nowhere good to go', 'all at once', 'for the first time this fight', 'and the whole field sees it', 'despite itself',
       'and slows', 'then rallies', 'and spits'],
     follow: ['presses in', 'steps through', 'resets the stance', 'reads the next move', 'keeps up the pressure', 'circles to the open side', 'pulls back to strike again',
@@ -169,7 +169,7 @@
   ], {
     groan: ['One on the die.', 'The lowest face.', 'A one, staring up.', 'The die betrays.', 'A lonely pip.', 'Not the number anyone wants.', 'The worst roll.',
       'Fortune turns away.', 'The dice have jokes.', 'A one.', 'Bad luck, plain and simple.', 'The die says no, loudly.', 'Oops.', 'There goes the plan.',
-      'The universe laughs.', 'Everyone winces at the roll.', 'Nothing could be worse.', 'The bottom of the barrel.', 'Luck takes a holiday.', 'A rough roll.',
+      'Not the roll anyone hoped for.', 'Everyone winces at the roll.', 'Nothing could be worse.', 'The bottom of the barrel.', 'Luck takes a holiday.', 'A rough roll.',
       'The die lands wrong.', 'Ouch, the dice.', 'Single pip.', 'Of all the times.'],
     lead: ['Reaching too far', 'In a rush', 'With a slipping grip', 'On loose footing', 'Looking the wrong way', 'Mid-step', 'Overconfident', 'Distracted',
       'Already tired', 'Trying to be fancy', 'Swinging wild', 'Misjudging the distance', 'Squinting into glare', 'Tangled in a strap', 'With sweat in both eyes',
@@ -182,10 +182,10 @@
       'The grip', 'Every bit of it', 'The approach', 'The angle', 'The follow-through', 'The aim', 'The stance', 'The setup', 'The rush', 'The gamble', 'The play', 'The motion', 'The opening'],
     mess: ['falls apart', 'goes horribly wrong', 'unravels', 'collapses into a mess', 'comes undone', 'turns into a stumble', 'goes sideways', 'ends in a tangle',
       'misses by a mile', 'becomes a comedy', 'fails completely', 'crumbles', 'goes nowhere useful', 'turns clumsy', 'leaves everything open', 'lands in the dirt',
-      'flops', 'backfires', 'leaves a gap wide enough to walk through', 'gets away from its owner', 'ends badly', 'implodes', 'scatters', 'goes astray'],
+      'flops', 'backfires', 'leaves a gap wide enough to walk through', 'gets away from its owner', 'ends badly', 'implodes', 'goes to pieces', 'goes astray'],
     notice: ['looks almost amused', 'takes note', 'sees the opening', 'steps closer', 'does not waste the gift', 'grins', 'pauses to watch', 'shifts in', 'circles to take advantage',
       'laughs', 'sizes up the gap', 'lunges toward it', 'is ready to pounce', 'watches closely', 'tilts its head', 'leans in', 'smells weakness', 'presses closer', 'waits for the next mistake',
-      'takes a step forward', 'savors it', 'misses nothing', 'stays patient', 'eyes the gap'],
+      'takes a step forward', 'savors it', 'marks the slip', 'stays patient', 'eyes the gap'],
     close: ['Shake it off.', 'Everyone has those days.', 'That could have gone better.', 'Not the finest hour.', 'Regroup and try again.', 'The dice are cruel.',
       'A moment best forgotten.', 'Recovery starts now.', 'Painful to watch.', 'Breathe, then fix it.', 'Pride stings more than the fall.', 'It happens to legends too.',
       'Bad luck passes.', 'Somebody will mention this later.', 'Get up, get going.', 'Embarrassing, not fatal.', 'Laugh it off later.', 'Nothing broken but pride.',
@@ -423,7 +423,7 @@
       'surges', 'howls', 'shrieks', 'hisses', 'rushes', 'barrels', 'leaps', 'races'],
     close: ['The air smells of it after.', 'Magic answers.', 'The spell does its work.', 'Spent and felt.', 'There is no mistaking that.', 'Raw and real.',
       'The weave holds.', 'Felt across the field.', 'Arcane, and loud.', 'A good cast.', 'Magic, plainly.', 'The cost is paid.', 'Everyone feels it.', 'Done.',
-      'It has a voice.', 'The world remembers this.', 'The working finishes.', 'Spellcraft.', 'It lands.', 'A shimmer hangs.', 'Reality settles back.', 'Clean.', 'Sharp.', 'Felt.']
+      'It has a voice.', 'Heads turn at it.', 'The working finishes.', 'Spellcraft.', 'It lands.', 'A shimmer hangs.', 'Reality settles back.', 'Clean.', 'Sharp.', 'Felt.']
   });
 
   add('foehit', [
