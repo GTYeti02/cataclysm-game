@@ -5956,7 +5956,7 @@ function words(s, n) {
           const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
           const near = fresh.slice().sort((a, b) => Math.abs(lvOf(a) - level) - Math.abs(lvOf(b) - level));
           const shown = near.slice(0, 6);
-          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + String(b.giver).split(/,| who\b| that\b| at the\b|\(/)[0].trim().split(' ').slice(0, 5).join(' ').replace(/[.…]+$/, '').replace(/^A /, 'a ').replace(/^The /, 'the ') : '') + (b.hunt ? ', a hunt' : '') + ')';
+          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + String(b.giver).split(/,| who\b| that\b| at the\b| in (?=[A-Z])|\(/)[0].trim().split(' ').slice(0, 5).join(' ').replace(/[.…]+$/, '').replace(/\s+(?:in|at|of|on|from|the)$/i, '').replace(/^A /, 'a ').replace(/^The /, 'the ') : '') + (b.hunt ? ', a hunt' : '') + ')';
           const restN = fresh.length - shown.length;
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists, nearest your level first: ' + shown.map(rowB).join('; ') + '.' + (restN > 0 ? ' ' + restN + ' more notices are pinned further down; name one to take it.' : ' Name a job to take it.') + ' Each pays on your return with proof.', scene: st.town.name, summary: 'Read the quest board.', options: shown.slice(0, 3).map(b => 'Take the job: ' + words(b.title, 6)).concat(['Look at the local map']), town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
         }
@@ -5975,7 +5975,7 @@ function words(s, n) {
       st.phase = 'town'; st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; remember();
       return restAtTown(finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply.' + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches })); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
     }
-    if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
+    if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening) && !typedBoardJob()) { // Claude Duet, 2026-12-30 (hand play): "I'll take False Maps at Bonefire" got "Mossgate goes about its day"
       const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
       let restHeal = [];
       const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
