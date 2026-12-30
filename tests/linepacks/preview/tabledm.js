@@ -5342,7 +5342,10 @@ function words(s, n) {
     if (st.phase === 'town' && st.town && !st.combat && !opening && !dive && st.adv && !st.done && (/^\s*head out:/.test(said) || /^\s*(?:(?:i|we|let's|let us)\s+)?(?:head out|set out|set off|hit the road|leave town|get going)\b/.test(said)) && !/\b(anyway|regardless|even so|don't care|dont care)\b/.test(said)) {
       const hurt = chars.filter(c => c.max && !c.dead && (+c.hp || 0) <= Math.floor(c.max / 3));
       const key = hurt.map(c => c.name + ':' + c.hp).join('|');
-      if (hurt.length && st.hurtWarn !== key) {
+      /* Claude Duet, 2026-12-30 (hand play): the warning's key stayed set after the party left, so a later wipe that left the same
+         heroes on the same 1 HP matched it and went out with no warning. Leaving clears it, so each new trip warns once. */
+      if (!hurt.length || st.hurtWarn === key) { if (st.hurtWarn) { delete st.hurtWarn; remember(); } }
+      else {
         st.hurtWarn = key; remember();
         const jt = advChip(st.adv);
         return finishTable({ narration: (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. ' + pick(['A night at the inn would put everyone back on their feet. The job will keep until morning.', 'The first fight out there could finish ' + (hurt.length > 1 ? 'them' : hurt[0].name) + '. A night\'s rest would fix that.', 'Heading out like this is a gamble. A night in town would have everyone at full strength.']), scene: st.town.name, summary: 'Warned that a hero is badly hurt before heading out.', options: ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'], chars, hero, dive, watches });
