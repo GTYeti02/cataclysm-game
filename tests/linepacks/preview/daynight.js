@@ -70,7 +70,7 @@
     const p = pend || { hours: 0, rest: false, hard: 0 };
     const t = typeof o.narration === 'string' ? o.narration : '';
     if (o.travel && (o.travel.hours || o.travel.watches)) { p.hours += +o.travel.hours || 4 * (+o.travel.watches || 1); if (!o.travel.fast) p.hard++; }
-    else { const g = G(); if (!(g && (g.init || []).length) && !o.endCombat) p.hours += 1; } // fight rounds don't pass the hours
+    else { const g = G(); if (!(g && (g.init || []).length) && !o.endCombat) p.hours += (g && g.town && g.town.name && String(o.scene || '') === String(g.town.name)) ? 0.25 : 1; } // fight rounds don't pass the hours. Claude Duet, 2026-12-30 (tester 3, entry 76): a quick turn in town (shop, board, talk) passes a quarter hour, not a full one
     if (REST.test(t)) p.rest = true;
     // Claude Duet, 2026-12-22 (playtest round 8): the story said "As night falls, ... gathers everyone in the food court" while the
     // pill still showed noon. When the story itself says night is falling, the clock moves on to dusk.

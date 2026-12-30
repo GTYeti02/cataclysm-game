@@ -4589,6 +4589,7 @@ function words(s, n) {
       if (hits.length === 1) { key = hits[0]; st = states[key]; }
     }
     if (!st) st = { beat: 0, combat: null, adv: stamp };
+    LAST_ST = st; // Claude Duet, 2026-12-30: finishTable reads it to drop a Head out chip for a finished job
     if (opening) { const wasDone = !!(advName && ((st.doneJobs || []).some(j => qcSame(j, advName)) || (st.done && st.adv && qcSame(st.adv, advName)))); st.beat = 0; st.stepsDone = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; st.done = wasDone; st.campaignWon = false; if (wasDone) st.doneJobs = (st.doneJobs || []).filter(j => !qcSame(j, advName)).concat(advName).slice(-40); } // Claude Duet, 2026-12-29 (tester 3): reopening a finished job doesn't make it unfinished
     const beats = await adventureBeats(world, mode, st.adv || advName || ((prompt.match(/SCENE: ([^\n]+)/) || [])[1] || ''));
     /* Claude Duet, 2026-12-29 (tester 3): the finished Dimwater job replayed and paid 90 gp and a Frag Grenade a second time. A job
@@ -6425,6 +6426,8 @@ function words(s, n) {
       }
       if (job && job.title !== st.adv) {
         if (st.done && st.adv) { st.doneJobs = (st.doneJobs || []).filter(t => t !== st.adv).concat(st.adv).slice(-30); }
+        /* Claude Duet, 2026-12-30 (tester 3, entry 76): taking a new job silently dropped the one the party held. Say so. */
+        else if (st.adv && !/^Free play/i.test(st.adv) && (G.town.board || []).some(b => qcSame(b.title, st.adv))) PENDING_LEAD = 'You set ' + advChip(st.adv) + ' aside for now; it stays on the board. ';
         st.adv = job.title; st.beat = 0; st.stepsDone = 0; st.done = false;
         /* Claude Duet, 2026-12-30 (tester 3): taking a job threw a hero at 1 hit point straight into its first fight. Taking a job
            now only takes it, unless the line also sets out ("take it and head out", or the board's own Take the job chip); and
@@ -9127,6 +9130,15 @@ function words(s, n) {
     /* Grok (Builder), 2026-12-25: "Rest for the night" was offered in the morning (10:00). Before evening, the chip says "Take a rest" instead. */
     const tm = LAST_PROMPT.match(/^TIME: day \d+, (\d\d):\d\d/m);
     if (tm && +tm[1] < 18 && Array.isArray(o.options)) o = Object.assign({}, o, { options: o.options.map(x => x === 'Rest for the night' ? 'Take a rest' : x) });
+    /* Claude Duet, 2026-12-30 (tester 3, entry 76): a finished job still showed on the Head out chip. A chip for a finished job
+       becomes Check the quest board. */
+    try {
+      const S0 = LAST_ST, doneT = S0 ? (S0.doneJobs || []).concat(S0.done && S0.adv ? [S0.adv] : []) : [];
+      if (doneT.length && Array.isArray(o.options)) {
+        const opts = o.options.map(x => { const m = String(x).match(/^Head out: (.+)$/); return m && doneT.some(t => qcSame(t, m[1]) || advChip(t) === m[1]) ? 'Check the quest board' : x; });
+        o = Object.assign({}, o, { options: opts.filter((x, i) => opts.indexOf(x) === i) });
+      }
+    } catch (e) {}
     const body = {
       narration: fixArticles(capNarration(o.narration, 140)),
       requests: o.requests || [],
@@ -9328,6 +9340,7 @@ function words(s, n) {
   function npcHistory(p) {
     try { return (JSON.parse(localStorage.getItem('goc-tdm-npcs') || '{}')[npcHistoryKey(p)] || []); } catch (e) { return []; }
   }
+  let LAST_ST = null;
   let PENDING_LEAD = ''; // Claude Duet, 2026-12-29: a line finishTable puts before this turn's narration (leaving town)
   let LAST_PROMPT = ''; // Grok (Builder), 2026-12-25: the turn's prompt, so finishTable can read the TIME line
   async function respond(prompt, tools) {
