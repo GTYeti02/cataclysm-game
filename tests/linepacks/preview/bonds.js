@@ -267,7 +267,7 @@
         if (sw) {
           bd(sw, g).s = day(g); h.hp = 1; h.conds = (h.conds || []).filter(k => !/unconscious|stable|dying|down/i.test(k));
           if (h.ds) h.ds = { s: 0, f: 0 };
-          lines.push(`${sw.name} drags you back to your feet: "Not today." You are up with 1 HP.`); changed = true;
+          lines.push(`${sw.name} will not let go of you and keeps working at the wound until you come round: "Not today." You are up with 1 HP.`); // Claude Duet, 2026-12-30 (tester 3): read as a contradiction right after a failed try to stop the bleeding changed = true;
         }
       }
       // at -50 a companion leaves, once the fight is over

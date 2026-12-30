@@ -5074,7 +5074,7 @@ function words(s, n) {
     /* Claude Duet, 2026-12-30 (tester 3): "head back to Glasspan and take a long rest" travelled and skipped the rest. When the
        line also asks for a night's rest, the party rests once it is in town. */
     const restAtTown = r => {
-      if (!r || !st.town || String(r.scene || '') !== String(st.town.name) || !/\b(long rest|rest for the night|sleep|night's rest|bed down|get some rest|take a rest|rest up|turn in)\b/.test(said) || /\b(?:don't|dont|not|no|without)\b[^.]{0,14}\b(?:rest|sleep)/.test(said)) return r;
+      if (!r || !st.town || String(r.scene || '') !== String(st.town.name) || !/\b(long rest|rest for the night|sleep|night's rest|bed down|get some rest|take a rest|rest up|turn in|rest(?! of))\b/.test(said) || /\b(?:don't|dont|not|no|without)\b[^.]{0,14}\b(?:rest|sleep)/.test(said)) return r;
       const heal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
       st.healUse = {}; st.essence = {}; remember();
       r.narration = String(r.narration || '').trim() + ' ' + pick(['That night the party sleeps under a roof and wakes rested, at full hit points.', 'They take rooms at the inn, sleep through the night and rise at full hit points.', 'The party beds down for the night and wakes rested in the morning, back to full hit points.']);
@@ -5082,6 +5082,17 @@ function words(s, n) {
       r.summary = String(r.summary || '') + ' Long rest.';
       return r;
     };
+    /* Claude Duet, 2026-12-30 (tester 3): "Head out: <job>" with a hero at 1 of 15 hit points went straight into the job's first
+       fight. Heading out of town with a hero at a third of their hit points or less now gets one warning; pressing it again goes. */
+    if (st.phase === 'town' && st.town && !st.combat && !opening && !dive && st.adv && !st.done && (/^\s*head out:/.test(said) || /^\s*(?:(?:i|we|let's|let us)\s+)?(?:head out|set out|set off|hit the road|leave town|get going)\b/.test(said)) && !/\b(anyway|regardless|even so|don't care|dont care)\b/.test(said)) {
+      const hurt = chars.filter(c => c.max && !c.dead && (+c.hp || 0) <= Math.floor(c.max / 3));
+      const key = hurt.map(c => c.name + ':' + c.hp).join('|');
+      if (hurt.length && st.hurtWarn !== key) {
+        st.hurtWarn = key; remember();
+        const jt = advChip(st.adv);
+        return finishTable({ narration: (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. ' + pick(['A night at the inn would put everyone back on their feet. The job will keep until morning.', 'The first fight out there could finish ' + (hurt.length > 1 ? 'them' : hurt[0].name) + '. A night\'s rest would fix that.', 'Heading out like this is a gamble. A night in town would have everyone at full strength.']), scene: st.town.name, summary: 'Warned that a hero is badly hurt before heading out.', options: ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'], chars, hero, dive, watches });
+      }
+    }
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
        The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
        which hidden maps they own and which spots are searched. Travel in town is safe. The DM rolls the travel d20s. */
@@ -5477,12 +5488,18 @@ function words(s, n) {
        not mean the shops. */
     /* Claude Duet, 2026-12-30 (tester 3): "I'll take False Maps at Bonefire" opened a shop (it says "maps"), so the typed job was
        never read. A sentence that takes a job and names a notice on the board is a job, checked before the shops. */
-    const typedBoardJob = () => {
-      if (st.phase !== 'town' || opening || !G || !G.town || !/\b(take|accept|do|sign up for|go for|pick|choose|want)\b/.test(said)) return null;
+    const typedBoardJob = (anyPhase) => {
+      if ((st.phase !== 'town' && !anyPhase) || opening || !G || !G.town || !/\b(take|accept|do|sign up for|go for|pick|choose|want)\b/.test(said)) return null;
       const sn = ' ' + normName(said) + ' ';
       const score = b => { const t = normName(String(b.title || '').replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => w.length > 1 && !/^(the|a|an|of|in|at|on|to|and|for|job|run|part)$/.test(w) && !/^\d+$/.test(w)); const hit = t.filter(w => sn.includes(' ' + w + ' ')).length; return t.length && hit >= Math.min(2, t.length) ? hit / t.length + hit : 0; };
       return (G.town.board || []).map(b => [b, score(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0] || null;
-    };
+    };    /* Claude Duet, 2026-12-30 (tester 3): "I'll take Pigeons Over the Overpass." typed out on the road restarted the old fight. A
+       board job named away from town now says where the board is. */
+    if (st.town && st.phase !== 'town' && !st.combat && !opening && !dive && !/^\s*take the job:/.test(said)) {
+      const rj = typedBoardJob(true);
+      if (rj && rj.title !== st.adv) return finishTable({ narration: rj.title + ' is posted on the board back in ' + st.town.name + '. ' + pick(['Head back to town to put your name to it.', 'The party can take it once they are back in town.', 'It waits there until someone signs for it.']), scene: sceneName, summary: 'Named a board job away from town.', options: ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
+    }
+
     const townShopTurn = async (tn, say) => {
       const townDead = (nm) => { const ws = normName(String(nm || '').replace(/^the /i, '')).split(' ').filter(w => w.length >= 3 && !/^(the|old|mother|father|sister|brother|master|elder|keeper)$/.test(w)); return ws.length > 0 && (st.killTexts || []).some(k => { const t = ' ' + normName(k) + ' '; return ws.some(w => t.includes(' ' + w + ' ')); }); };
       /* Claude, 2026-12-12 (playtest): "Buy it" after a price never bought anything; the page ignored `trade`, so no item
@@ -5952,9 +5969,9 @@ function words(s, n) {
             : 'The quest board in ' + st.town.name + ' is clear, and every regional boss has fallen. The holdfast bells ring out across the wastes; your campaign in the Machine Age ends in triumph — Campaign Complete!';
           return finishTable({ narration: endTxt, scene: st.town.name, summary: 'Campaign complete.', options: ['Celebrate your victory', 'Review the journey'], achievement: winAch, chars, hero, dive, watches });
         }
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && tn.board.length && !fresh.length)
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && tn.board.length && !fresh.length)
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' has nothing new on it. Every job posted here is one you already finished. New work may come in after a night\'s rest, or you can try the roads on the local map.', scene: st.town.name, summary: 'Read the quest board: nothing new.', options: ['Look at the local map', 'Rest for the night', 'Visit the shops'] });
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && fresh.length) {
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && fresh.length) {
           /* Claude Duet, 2026-12-29 (tester 3): sixteen titles with no level or pay, and only the first had a chip. The board now shows
              the jobs nearest the party's level with level and giver, says how many more there are, and gives a chip for the top three. */
           const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
@@ -6116,12 +6133,13 @@ function words(s, n) {
            now only takes it, unless the line also sets out ("take it and head out", or the board's own Take the job chip); and
            with a hero badly hurt, the party stays in town either way and the DM says who is hurt. */
         const goNow = /^\s*take the job:/.test(said) || /\b(head out|set out|set off|leave|hit the road|get going|let's go|depart|start (?:out|off)|right away|at once|now)\b/.test(said);
-        const hurt = chars.filter(c => c.max && (+c.hp || 0) <= Math.floor(c.max / 3));
+        const hurt = chars.filter(c => c.max && !c.dead && (+c.hp || 0) <= Math.floor(c.max / 3));
         if (!goNow || hurt.length) {
+          if (hurt.length) st.hurtWarn = hurt.map(c => c.name + ':' + c.hp).join('|');
           remember();
           const jt = advChip(job.title);
           const hurtLine = hurt.length ? ' ' + (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. The job will keep until morning.' : '';
-          const pitch = job.pitch ? ' ' + words(String(job.pitch), 26) : '';
+          const pitch = job.pitch ? ' ' + words((String(job.pitch).match(/^[\s\S]*?[.!?](?=\s|$)/) || [String(job.pitch)])[0], 40) : ''; // Claude Duet, 2026-12-30 (tester 3): the pitch was cut mid-sentence
           return finishTable({ narration: pick(['The party takes ' + jt + '.', 'The job is yours: ' + jt + '.', 'The party puts its name to ' + jt + '.']) + pitch + hurtLine, scene: st.town.name, summary: 'Took the job: ' + jt + '.', options: hurt.length ? ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'] : ['Head out: ' + jt, 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
         }
         st.jobTry = true; remember();
@@ -6303,7 +6321,7 @@ function words(s, n) {
       if (threatLine) return threatLine;
       if (trickLine) return trickLine;
       if (spareSaid) return pick([leadAct.who + ' offers to let ' + fn0 + ' go. ' + fn0 + ' will not take it. This one fights to the end.', leadAct.who + ' holds back a blow, but ' + fn0 + ' only presses harder. There is no walking away from this fight.']); // Claude Duet, 2026-12-29 (tester 1): a boss or last fight won't take mercy; say so
-      if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back)\b/.test(said)) return '';
+      if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back|lunge|lunges|rush|go at|cut|bash|punch|kick|thrust|jab|tackle|ram|club|cleave|chop|aim|fire|shove|bite|claw|grapple|engage|go for|take (?:a|my) swing)\b/.test(said)) return ''; // Claude Duet, 2026-12-30 (tester 3): "a quick prayer, then lunge at the Wire Wraith" lost the attack
       const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
       if (toOthers || /\b(or (?:i|we)(?:'ll| will) kill|back off|clear off|get lost|last chance|leave now)\b/.test(said)) return pick([who + ' orders ' + fn + ' to clear off. ' + fn + ' hesitates, weighing it, then comes on anyway.', who + ' tells ' + fn + ' to go while it still can. ' + fn + ' only answers with the next blow.', fn + ' hears the warning from ' + who + ' and wavers. Not enough. It keeps coming, if a little warier.']); // Claude Duet, 2026-12-29 (tester 3): a threat to a foe is not travel
       if (/\b(pray(?:s|ing|ers?)?|give thanks)\b/.test(said) && !/\b(spell|sacred flame|guiding bolt)\b/.test(said)) return pick([who + ' spends the moment on a prayer instead of a blow. The fight does not wait for it.', who + ' lowers the weapon long enough to say the words, and lands no blow this round.', who + ' prays instead of striking, and ' + fn + ' keeps coming.']); // Claude Duet, 2026-12-29
