@@ -416,9 +416,12 @@
     const cleanName = n => String(n || '').replace(/^(?:the|a|an) /i, '').replace(/[.,!?;:]+$/, '').trim();
     const NOT_FOE = /^(You|Your|Yours|The|A|An|Natural|Roll|Every|Company|It|Its|They|He|She|His|Her|Their|This|That|There|Then|But|And|With|From|Into|On|At|In|Of|To|For|As|By|So|If|When|While|No|Not|Now|One|Two|Three|Both|All|Each|Some)$/;
     function withArt(x) {
-      const t = String(x || '').trim().replace(/[.!,]+$/, '');
+      /* Grok (Builder), 2026-12-30 (batch 7): "a bolts (20)" -> "some bolts". Drop the pack-size suffix; plurals take "some". */
+      const t = String(x || '').trim().replace(/[.!,]+$/, '').replace(/\s*\(\d+\)\s*$/, '');
       if (!t) return '';
       if (/^(?:a|an|the|some|\d+)\b/i.test(t)) return t.replace(/^\w/, w => w.toLowerCase());
+      const last = t.split(/\s+/).pop() || '';
+      if (/^[a-z-]*[^su]s$/i.test(last) && !/(ness|ics)$/i.test(last)) return 'some ' + t;
       return (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
     }
     function slotsFrom(s, heroes) {
@@ -602,6 +605,7 @@
         else if (/\bstrikes\b/i.test(s) && /\bfor \d+/.test(s) && !heroes.some(h => s.startsWith(h))) moment = 'foehit';
         else if (/\bhits\b|\bstrikes\b/i.test(s) && /\bfor \d+|\(\d+ vs AC/i.test(s)) moment = 'hit';
         else if (/\b(close in|closes in)\.$/.test(s) || /The first round is yours\.$/.test(s)) moment = 'open';
+        else if (/\b(steps? out to meet you|comes? into view|emerges? from cover ahead|squares? up to the party|sizes? up the party|circles, looking for an opening|bares? (?:its|their) teeth and waits for the first move|spread out in front of you|fan out, ready to strike|bare their teeth and wait for the first move)\.$/.test(s)) moment = 'open'; // Grok (Builder), 2026-12-30 (batch 7): varied opening lines still get the opening beat
         else if (/ fight .+ at [^.]+\.$/.test(s) && s.length < 140) moment = 'open';
         else if (/\b(floor boss is down|boss (falls|is down|drops))\b/i.test(s) || (/\bdrops\.$|\bare (both|all) down\.$/.test(s) && bossy.test(s))) moment = 'boss';
         if (!moment) moment = extraMoment(s, heroes);
@@ -756,7 +760,7 @@ function words(s, n) {
     return 'a';
   }
   /* Claude Duet, 2026-12-19 (playtest): "asks 10 gp for a cold-weather wraps". A plural item name takes "some". */
-  function withArticle(word) { const t = String(word || '').trim(), last = t.replace(/\s*\(.*$/, '').split(/\s+/).pop() || ''; if (/^[a-z-]*[^su]s$/i.test(last) && !/(ness|ics)$/i.test(last)) return 'some ' + t; if (/^(armou?r|mail|plate|clothing|gear|equipment)$/i.test(last)) return t; /* "for leather armor", not "a leather armor" */ return an(word) + ' ' + t; }
+  function withArticle(word) { const t = String(word || '').trim().replace(/\s*\(\d+\)\s*$/, ''), last = t.replace(/\s*\(.*$/, '').split(/\s+/).pop() || ''; if (/^[a-z-]*[^su]s$/i.test(last) && !/(ness|ics)$/i.test(last)) return 'some ' + t; if (/^(armou?r|mail|plate|clothing|gear|equipment)$/i.test(last)) return t; /* "for leather armor", not "a leather armor" */ return an(word) + ' ' + t; }
   /* Safety net for generated text: fix "a" before a vowel-sound word. Skips all-caps words. */
   function fixArticles(text) {
     /* Grok (Builder), 2026-12-29 (batch 6): "on A young Venom Python" -> "on a young Venom Python". */
@@ -3101,7 +3105,7 @@ function words(s, n) {
       const target = targetMatch ? 'the ' + targetMatch[1].toLowerCase() : 'the nearest foe';
       const wounded = chars.filter(c => c.max && c.hp > 0 && c.hp < c.max * 0.65).sort((a, b) => a.hp - b.hp)[0] || null;
       let healed = false;
-      const actions = chars.map(c => {
+    const actions = chars.map(c => {
         if (wantsInit) {
           const r = d(20), dexMod = mod(c.stats.dex), tot = r + dexMod;
           return { who: c.name, text: c.name + ' rolls initiative: ' + tot + ' (d20 ' + r + sg(dexMod) + '), readies for combat, and moves to engage ' + target + '.' };
@@ -3139,6 +3143,20 @@ function words(s, n) {
     const QUIP_RUN2 = ['keeps an eye on the road behind', 'shifts their weight and waits', 'adjusts a strap and looks ahead', 'nods once and stays ready'];
     const recentOwn = {};
     for (const l of logLines) { const m = l.match(/^([^:]{1,40}): (.+)$/); if (m && mine.has(m[1].trim())) (recentOwn[m[1].trim()] || (recentOwn[m[1].trim()] = [])).push(m[2].trim()); }
+    /* Grok (Builder), 2026-12-30 (batch 7): outside a fight, one companion speaks on roughly one action in three and a half.
+       The pattern alternates gaps of three and four actions, and the speaker rotates. */
+    const b7Turns = logLines.filter(l => /^(?:DM|Dungeon Master(?: · [^:]+)?): /i.test(l)).length;
+    let b7Speaks = false, b7Start = 0;
+    try {
+      const bk = 'goc-tdm-chatter';
+      const freshStart = /Open this party/.test(prompt);
+      const mem = freshStart ? {} : JSON.parse(localStorage.getItem(bk) || '{}');
+      const n = (mem.n | 0) + 1;
+      b7Speaks = (n % 7) === 2 || (n % 7) === 5;
+      b7Start = (mem.spoke | 0);
+      const isFightNow = /\b(roll to hit|close in|closes in|still in the fight|initiative|attacks?|steps? out to meet you|comes? into view|emerges? from cover ahead|squares? up to the party|sizes? up the party|fan out, ready to strike|spread out to surround you|waits? for the first move)\b/i.test(dmLast) || /INITIATIVE ORDER/.test(prompt);
+      if (!isFightNow) localStorage.setItem(bk, JSON.stringify({ n, spoke: b7Start + (b7Speaks ? 1 : 0) }));
+    } catch (e) { b7Speaks = (b7Turns % 7) === 2 || (b7Turns % 7) === 5; }
     const actions = chars.map(c => {
       const pool = (hero ? (QUIP[c.cls] || ['watches their lead']) : (QUIP[c.cls] || QUIP.Fighter)).concat(QUIP_MORE[c.cls] || QUIP_MORE.Fighter, QUIP_RUN2);
       const recent = (recentOwn[c.name] || []).slice(-3).join(' ');
@@ -3151,16 +3169,57 @@ function words(s, n) {
       const heads = !hero ? [c.name + ' ' + bit]
         : /\band\b/i.test(bit) ? [c.name + ' ' + bit, 'At ' + hero + '\u2019s side, ' + c.name + ' ' + bit, 'Beside ' + hero + ', ' + c.name + ' ' + bit]
         : [c.name + ' stays with ' + hero + ' and ' + bit, c.name + ' ' + bit, 'At ' + hero + '\u2019s side, ' + c.name + ' ' + bit, c.name + ' keeps close to ' + hero + ' and ' + bit];
-      if (hero && Math.random() < 0.5) return { who: c.name, text: '' };
-      let head = pick(heads);
-      if (hero && Math.random() < 0.45) head = head.replace(new RegExp('^(At|Beside) ' + hero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[’\']s side, '), '').replace(new RegExp('^(At|Beside) ' + hero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ', '), '');
-      if (head && /^[a-z]/.test(head)) head = c.name + ' ' + head;
-      // Claude (Primal playtest), 2026-12-12: companions used to quote the hero's whole action back ("backs Shen Yue as
-      // they say, “I poison the well…”"). They now react to what the hero is doing, in their own words.
-      const place = scene.split(':')[0].trim();
-      const tail = human ? ', then ' + backLine(human, humanWho) : (place && place !== 'the scene' ? ' at ' + place : react());
-      const say = Math.random() < 0.35 ? ' ' + pick(['"Right behind you."', '"I will keep watch."', '"Lead on."', '"Understood."', '"Ready when you are."']) : '';
-      return { who: c.name, text: head + tail + '.' + say };
+      /* Grok (Builder), 2026-12-30 (batch 7): companion chatter came on most non-combat actions, nearly always "gesture, then action",
+         and readied weapons in shops and towns. Now about one non-combat turn in three or four gets a line from one companion,
+         calm places get calm gestures, the shape varies, quotes are wider, and each companion avoids its own recent lines. */
+      let b7act = '';
+      for (const l of logLines.slice(lastDmAt + 1)) {
+        const m = l.match(/^([^:]{1,40}): (.+)$/);
+        if (!m || /^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)\b/i.test(m[1].trim()) || mine.has(m[1].trim())) continue;
+        if (hero ? m[1].trim() !== hero : (others.size && !others.has(m[1].trim()))) continue;
+        if (/\bd20\b|\d+d\d+|^(attack|save|check|initiative)\b/i.test(m[2])) continue;
+        b7act = m[2].trim();
+      }
+      const b7fight = /\b(roll to hit|close in|closes in|still in the fight|initiative|attacks?|steps? out to meet you|comes? into view|emerges? from cover ahead|squares? up to the party|sizes? up the party|fan out, ready to strike|spread out to surround you|waits? for the first move)\b/i.test(dmLast) || /INITIATIVE ORDER/.test(prompt);
+      const b7ctx = b7act + ' ' + scene + ' ' + dmLast;
+      const b7calm = !b7fight && (/\b(shop|store|market|wares|counter|inn|tavern|rest|sleep|camp|bedroll|town|village|gate|shrine|temple)\b/i.test(b7ctx) || /STARTER TOWN:/.test(prompt) && !/\b(road|wastes|tunnel|ruins)\b/i.test(scene));
+      const b7talk = /\b(talk(?:s|ing)?|ask(?:s|ing)?|tell(?:s|ing)?|speak(?:s|ing)?|greet(?:s|ing)?|chat(?:s|ting)?|say(?:s)? to|question(?:s|ing)?)\b/i.test(b7act);
+      const b7rest = /\b(rest(?:s|ing)?|sleep(?:s|ing)?|camp(?:s|ing)?|bed(?:s| down)?|turn in)\b/i.test(b7act) && !/\brest of\b/i.test(b7act);
+      if (!b7fight) {
+        const b7speaker = chars[b7Start % chars.length];
+        if ((hero || !human) && (!b7Speaks || c !== b7speaker)) return { who: c.name, text: '' };
+      } else if (hero && Math.random() < 0.5) return { who: c.name, text: '' };
+      const b7recent = (recentOwn[c.name] || []).slice(-4).join(' | ');
+      const b7pick = arr => { const f = arr.filter(x => !b7recent.includes(x.replace(/^[\s,"]+|["\s]+$/g, '').slice(0, 28))); return pick(f.length ? f : arr); };
+      let b7bit = bit;
+      if ((b7calm || !b7fight) && /\b(weapon|nocks?|shot|blade|fight|danger|stance|flank)\b/i.test(b7bit)) b7bit = b7pick(['glances around with mild interest', 'shifts a strap and looks about', 'folds their arms and waits', 'watches the people nearby', 'stretches and rolls a shoulder']);
+      const w = hero || humanWho || 'the others';
+      let b7tail = '';
+      if (human && b7fight) b7tail = ', then ' + backLine(human, humanWho);
+      else {
+        const calmTails = b7rest ? ['settles down nearby', 'checks the packs before sitting', 'finds a spot by the wall'] : b7talk ? ['listens along', 'waits nearby', 'nods along'] : b7calm ? ['waits nearby', 'adjusts the pack straps', 'takes in the surroundings'] : ['keeps an eye on the way ahead', 'walks alongside', 'glances back the way they came'];
+        b7tail = ' ' + b7pick(calmTails);
+      }
+      const shape = Math.floor(Math.random() * 3);
+      let text;
+      if (!b7fight && !hero && human) {
+         /* Grok (Builder), 2026-12-30: with no single main character, AI characters still answer another player. */
+         text = c.name + ' ' + b7bit + ', then ' + (b7talk ? 'lets ' + humanWho + ' do the talking'
+           : b7rest ? 'settles nearby and keeps an eye on the packs'
+           : 'nods to ' + humanWho) + '.';
+       }
+       else if (b7fight) text = c.name + ' ' + b7bit + (b7tail || '') + '.';
+      else if (b7act && shape === 0) text = c.name + ' ' + b7bit + ', while ' + w + ' ' + (b7talk ? 'does the talking' : b7rest ? 'settles down to rest' : 'gets on with it') + '.';
+      else if (b7act && shape === 1) text = 'While ' + w + ' ' + (b7rest ? 'rests' : b7talk ? 'speaks' : 'is busy') + ', ' + c.name + ' ' + b7bit + '.';
+      else if (shape === 2) text = c.name + ' ' + b7bit + (b7bit.includes(' and ') || /\bwait/.test(b7bit) ? '' : ', and ' + b7tail.trim()) + '.';
+      else text = c.name + ' ' + b7bit + '.';
+      text = text.replace(/\.\./g, '.');
+      const quotes = b7fight ? ['"On your left."', '"I have this one."', '"Watch the flank."', '"Keep them off you."', '"Here they come."']
+        : b7rest ? ['"I will take the first watch."', '"Wake me if anything moves."', '"A quiet night would be nice."', '"Get some sleep. I am fine."']
+        : b7talk || b7calm ? ['"See if they know anything useful."', '"Ask about the road ahead."', '"I could use a hot meal."', '"Let us not linger too long."', '"Mind the prices here."', '"Friendly place, or so it seems."']
+        : ['"Which way now?"', '"Keep your eyes open."', '"Smells like rain, or worse."', '"I wonder what is out there."', '"Slow down, I am right here."', '"Nice day for it, if nothing jumps us."'];
+      const say = Math.random() < (b7fight ? 0.35 : 0.5) ? ' ' + b7pick(quotes) : '';
+      return { who: c.name, text: text + say };
     });
     return { actions };
   }
@@ -4950,8 +5009,9 @@ function words(s, n) {
         eff: m.eff != null ? m.eff : m.rated,
         fullHp: m.fullHp || undefined
       }));
+      let brokeAway = false; // Grok (Builder), 2026-12-30 (batch 7): the break-away line is the arrival, said once, before any closing-in
       if (bridge && wantedCount > pack.length && pack[0] && String(pack[0].base || pack[0].name).toLowerCase() === wantedBase.toLowerCase()) {
-        bridge = bridge.replace(/\.?$/, '.') + (pack.length === 1 ? ' One breaks away from the rest.' : ' ' + pack.length + ' of them break away from the rest.');
+        brokeAway = true;
       }
       const pos = layoutOf(chars, pack, prompt, {});
       st.combat = {
@@ -5010,6 +5070,34 @@ function words(s, n) {
       /* Grok (Builder), 2026-12-26 (hand-played run 3): the same foes twice in a row opened the second fight with no flavor,
          because a foe's lore shows only the first time. A repeat now gets a short line of its own. */
       if (!hook && !loreNew && st.lastFoeKey === loreKey && !(beat && beat.boss)) hook = ['More of the same come looking for a fight.', 'Another pack of them finds you.', 'More of them close in from the shadows.'][(st.repeatFoe = (st.repeatFoe || 0) + 1) % 3];
+      /* Grok (Builder), 2026-12-30 (batch 7): one foe-arrival clause per opening. If the lead-in already shows the foe
+         arriving, it is the arrival: it moves ahead of the rest of the lead-in, and the foe line after it does not announce them again. */
+      const ARRIVE_RE = /\b(comes? into view|steps? out|bursts? (?:out|in|through)|emerges?|appears?|lunges?|leaps? (?:out|down)|drops? (?:from|down)|springs? (?:out|forth)|unfolds? from hiding|crawls? out|climbs? out|blocks? the way|stands? in the way|steps? into (?:the|your)|shows itself|breaks? away|breaks? from cover|out of nowhere|from hiding|ambush(?:es)? you|closes? in|closing in|come looking for a fight|finds you)\b/i;
+      let hookArrived = false;
+      if (hook) {
+        const hs = hook.split(/(?<=[.!?])\s+/).filter(Boolean);
+        const kept = [];
+        for (const x of hs) { if (ARRIVE_RE.test(x)) { if (hookArrived) continue; hookArrived = true; } kept.push(x); }
+        hook = kept.join(' ');
+      }
+      const b7Away = [
+        pack.length === 1 ? 'One of the pack comes forward alone.' : pack.length + ' of the group come forward together.',
+        pack.length === 1 ? 'Only one of the group comes out to fight.' : 'Only ' + pack.length + ' of the group come out to fight.',
+        pack.length === 1 ? 'A single foe leaves the group and faces you.' : pack.length + ' foes leave the group and face you.'
+      ];
+      if (brokeAway && !hookArrived) { hook = (hook ? hook.replace(/\.?$/, '.') + ' ' : '') + b7Away[b7Count('away') % b7Away.length]; hookArrived = true; }
+      const foeTurn = (() => {
+        if (opts.surprise) return lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours.';
+        const many = pack.length > 1;
+        if (hookArrived) return pick(many
+          ? [lead + ' spread out in front of you.', lead + ' fan out, ready to strike.', lead + ' size up the party.', lead + ' bare their teeth and wait for the first move.']
+          : [lead + ' squares up to the party.', lead + ' sizes up the party.', lead + ' circles, looking for an opening.', lead + ' bares its teeth and waits for the first move.']);
+        const k = b7Count('open') % 4;
+        if (k === 0) return lead + (many ? ' step out to meet you.' : ' steps out to meet you.');
+        if (k === 1) return lead + (many ? ' come into view.' : ' comes into view.');
+        if (k === 2) return lead + (many ? ' close in.' : ' closes in.');
+        return lead + (many ? ' emerge from cover ahead.' : ' emerges from cover ahead.');
+      })();
       st.lastFoeKey = loreKey;
       /* Grok (Builder), 2026-12-23 (Rift tiers, job 7): a fight opens as a rift of a tier, named by the strongest foe's challenge
          rating, the same tiers and thresholds as Claude Duet's app/rifts.js badge: Ember (CR up to 1), Ash (up to 4), Iron (up to 8),
@@ -5031,7 +5119,7 @@ function words(s, n) {
          "<tier>-tier rift" words, which app/rifts.js reads to name the tier. */
       const riftLine = mode === 'CORE' ? '' : world === 'P' ? ' The spirit pressure ahead feels like ' + (/^[AEIOU]/.test(riftTier) ? 'an ' : 'a ') + riftTier + '-tier rift.' : ' The air ahead feels like ' + (/^[AEIOU]/.test(riftTier) ? 'an ' : 'a ') + riftTier + '-tier rift.'; /* Grok (Builder), 2026-12-24 (polish): rift tiers are Ascension terms, not Classic */
       return finishTable({
-        narration: (hook ? hook + ' ' : '') + (opts.surprise ? lead + (pack.length > 1 ? ' have' : ' has') + ' not seen you yet. The first round is yours.' + riftLine + ' Roll to hit.' : lead + (pack.length > 1 ? ' close in' : ' closes in') + '.' + riftLine + ' Roll to hit.') + (holdL.length ? ' ' + holdL.join(' ') : ''), // Claude Duet, 2026-12-21 (rows): who holds back
+        narration: (hook ? hook + ' ' : '') + foeTurn + riftLine + ' Roll to hit.' + (holdL.length ? ' ' + holdL.join(' ') : ''), // Claude Duet, 2026-12-21 (rows): who holds back
         scene: scn,
         summary: 'Fighting ' + (enc[0].base || enc[0].name) + ' at ' + scn + '.',
         options: ['Press the attack', 'Fall back'].concat(chars.length > 1 ? ['Protect an ally'] : []), // Grok (Builder), 2026-12-26 (hand-played run 1): no ally choices for a solo hero
@@ -5795,7 +5883,7 @@ function words(s, n) {
           const back = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
           st.healUse = {}; st.essence = {};
           watches = Math.max(0, watches - 2);
-          return geoSay({ narration: pick(['The party settles in for the night at ' + here.name + '. Eight hours pass, and everyone wakes rested, at full hit points.', 'At ' + here.name + ', the party sleeps through the night and wakes rested, at full hit points.', 'The party takes a long rest at ' + here.name + ' and wakes fully restored.']), scene: here.name, summary: 'Long rest at ' + here.name + '.', options: st.fled && st.fled.pack && st.fled.pack.length ? ['Circle back', 'Look for another way', 'Return to ' + st.town.name] : areaOpts(here), changes: back });
+          return geoSay({ narration: longRestLine(st, here.name), scene: here.name, summary: 'Long rest at ' + here.name + '.', options: st.fled && st.fled.pack && st.fled.pack.length ? ['Circle back', 'Look for another way', 'Return to ' + st.town.name] : areaOpts(here), changes: back });
         }
         /* Grok (Builder), 2026-12-29 (batch 6): otherwise, binding wounds and shorter rests stay as they were. */
         if (!/\b(long rest|rest for the night|sleep for the night|night's rest|make camp for the night)\b/.test(said) && /\b(bind|bandage|tend|patch|first aid|heal|rest|camp|catch (?:your|our|my) breath|short rest)\b/.test(said)) {
@@ -5910,7 +5998,7 @@ function words(s, n) {
         restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
         narration = restHeal.length ? `You find a quiet corner of ${T.name} and bind each other's wounds. Everyone gets back about half of what they lost. A night's rest at the inn would heal the rest.` : `Nobody needs patching up right now. Everyone is at full hit points.`; }
       else if (/\b(rest|sleep|inn|bed|recover|camp)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: + camp // Claude (Primal playtest), 2026-12-12: \b, or "nearest" meant rest
-        narration = `You rest in ${T.name}. Nothing troubles you in the night: this is a safe haven. Everyone wakes rested, at full hit points.`; restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back
+        narration = townRestLine(st, T.name); restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back
       else if (/\bstay (?:in|here|put|a while)\b/.test(said)) narration = `You stay in ${T.name} for now. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`]); // Claude (Primal playtest), 2026-12-12: the map's own "Stay in" chip was ignored
       else if (SNEAK_RE.test(said)) narration = `You keep to the shadows of ${T.name} for a while. Nobody here is hunting you: it is a safe haven. Out on the road, sneaking lets you strike first or slip past trouble.`; // Claude Duet, 2026-12-18 (tester bug)
       else if (/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?!around\b|about\b)(?:the\s+)?[a-z]/.test(said) && !/\bask around\b/.test(said)) { const asked0 = (said.match(/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?:the\s+)?([a-z][\w'-]*(?:\s+[a-z][\w'-]*)?)/) || [])[1] || 'them'; const whoAsked = asked0.replace(/\s+(?:we|i|you|they|he|she|that|about|if|whether|what|where|who|why|how|yes|no|to|and|for|of|our|my|it)$/, '') || 'them'; const topic = (said.match(/\babout\s+(.+)$/) || [])[1]; narration = 'You turn to ' + whoAsked.replace(/\b\w/g, ch => ch.toUpperCase()) + (topic ? ' and ask about ' + topic.replace(/[.!?]+$/, '') : '') + '.'; }
@@ -7730,7 +7818,7 @@ function words(s, n) {
       st.healUse = {}; st.essence = {};
       watches = Math.max(0, watches - 2);
       remember();
-      return finishTable({ narration: pick(['The party settles in for the night. Eight hours pass, and everyone wakes rested, at full hit points.', 'Night comes on. The party sleeps through the night and rises with the morning, fully rested.', 'They bed down until morning. The long rest restores everyone to full hit points.']), scene: sceneName, summary: 'Long rest.', options: ['Press on', 'Search the area', 'Ready weapons'], changes, chars, hero, dive, watches });
+      return finishTable({ narration: longRestLine(st, ''), scene: sceneName, summary: 'Long rest.', options: ['Press on', 'Search the area', 'Ready weapons'], changes, chars, hero, dive, watches });
     }
     if (/\b(rest|sleep|camp|bind|heal|tend|catch (?:your|our|my) breath|short rest)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: \b ("nearest", "interest"); Grok (Builder), 2026-12-28: "Catch your breath" after Fall back
       if (/\b(rest|sleep|camp|catch (?:your|our|my) breath|short rest)\b/.test(said)) { st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back on a rest (Claude Duet, 2026-12-22: and Gorger Essence fades back to the proficiency bonus)
@@ -7939,6 +8027,129 @@ function words(s, n) {
       if (mechanical(part) || !out.length) out.push(part);
     }
     return out.join(' ');
+  }
+  /* Grok (Builder), 2026-12-30 (batch 7): saved narration counters, separate from the turn state because some rest
+     handlers save before writing their narration. Long-rest lines avoid saying the party slept soundly: a camp event
+     added after the reply (app/journey.js) can say nobody slept well. Every line is recognized by daynight.js. */
+  const b7Mem = {};
+  function b7Count(kind) {
+    try {
+      const all = JSON.parse(localStorage.getItem('goc-tdm-b7') || '{}');
+      all[kind] = ((all[kind] | 0) + 1);
+      localStorage.setItem('goc-tdm-b7', JSON.stringify(all));
+      return all[kind];
+    } catch (e) { b7Mem[kind] = (b7Mem[kind] | 0) + 1; return b7Mem[kind]; }
+  }
+  function townRestLine(st, town) {
+    const lines = [
+      'You rest in ' + town + '. The town stays quiet through the night, and everyone wakes rested, at full hit points.',
+      'You rest in ' + town + '. A bed, a roof and a locked door: by morning everyone wakes rested, at full hit points.',
+      'You rest in ' + town + ' until morning. Everyone wakes rested, at full hit points, ready for the day.',
+      'You rest in ' + town + '. The night passes behind safe walls, and everyone wakes rested, at full hit points.'
+    ];
+    return lines[b7Count('town') % lines.length];
+  }
+  function longRestLine(st, where) {
+    const at = where ? ' at ' + where : '';
+    const lines = [
+      'The party settles in for the night' + at + '. Eight hours pass, and everyone wakes rested, at full hit points.',
+      'Bedrolls come out' + at + ' as the light fades. The party takes a long rest, and by morning everyone is at full hit points.',
+      'The party makes camp' + at + ' and takes a long rest. Come morning, everyone is back to full hit points.',
+      'Night falls' + (where ? ' over ' + where : '') + '. The party rests until morning and wakes with full hit points.',
+      'Watches are set' + at + ', and the party takes its long rest. At dawn everyone is rested, at full hit points.',
+      'The fire burns low' + at + ' while the party rests until morning. Everyone wakes with full hit points.'
+    ];
+    b7RestText = lines[b7Count('rest') % lines.length];
+    return b7RestText;
+  }
+  let b7RestText = '';
+  /* Grok (Builder), 2026-12-30 (batch 7): talking or asking a named person or role gets that person answering in their own words.
+     Claude's town talk block (and the older "You turn to ..." line) gave unquoted, off-topic replies and misread the name
+     ("The guard we", "The guard about"). This rewrites only those reply shapes, before the line packs decorate them. */
+  function b7DropWarm(text) {
+    /* the batch 6 warm reply is added by talkAfter; keep only the quoted answer written above */
+    return String(text).replace(/\s+(?:The |the )?[A-Z]?[\w'-]*(?: [\w'-]+)? (?:nods with a grateful smile\. "Thank you\. You have no idea how much that means to me\."|smiles with relief\. "You would do that for us\? Thank you, truly\."|smiles warmly\. "That is very kind of you\. I am glad you are on our side\."|lets out a relieved breath\. "I was hoping someone would say yes\. Thank you, friend\."|clasps your hand\. "Your help is a blessing\. I will remember this kindness\.")/g, '');
+  }
+  /* Grok (Builder), 2026-12-30 (batch 7): shop lines. Every shop quote names its speaker; the keeper sets the goods down
+     before any line about wrapping or handing them over; item names lose pack-size suffixes like "(20)". */
+  function b7ShopFix(obj) {
+    if (!obj || typeof obj.narration !== 'string') return;
+    let t = obj.narration;
+    const shoppy = /\b(shows you the wares|spreads wares|on the counter|counts out|will pay|asks \d|shops? pay|party purse)\b/i.test(t) || !!(obj.trade && obj.trade.keeper);
+    if (!shoppy) return;
+    let keeper = (obj.trade && obj.trade.keeper) || '';
+    if (!keeper) { const k = t.match(/\b([A-Z][\w'-]+(?:-[A-Z][\w'-]+)?(?: [A-Z][\w'-]+)?) (?:at [^.]{1,60}? )?(?:shows you the wares|sells|sets|asks|will pay|looks)\b/); if (k) keeper = k[1]; }
+    if (!keeper) { const k = t.match(/^([A-Z][\w'-]+(?:-[A-Z][\w'-]+)?(?: [A-Z][\w'-]+)?)\b/); if (k) keeper = k[1]; }
+    t = t.replace(/\b(some|a|an|the) ([a-z][\w'-]*(?: [a-z][\w'-]*)*) \(\d+\)/g, '$1 $2');
+    // buy order: a built line that wraps or hands over the goods belongs after "sets ... on the counter".
+    const setM = t.match(/[^.!?]*\bsets .+? on the counter and waits for [^.!?]*\./);
+    if (setM && setM.index > 0) {
+      const before = t.slice(0, setM.index).trim();
+      if (/\b(wraps?|bundles?|hands?|passes|slides|parcels?)\b/i.test(before)) t = (setM[0].trim() + ' ' + before + ' ' + t.slice(setM.index + setM[0].length).trim()).trim();
+    }
+    if (keeper) {
+      const sents = t.split(/(?<=[.!?]["\u201d]?)\s+(?=[A-Z"\u201c])/);
+      for (let i = 0; i < sents.length; i++) {
+        const q = sents[i];
+        if (!/^["\u201c]/.test(q)) continue;
+        if (/["\u201d],?\s+(?:says|said|asks|replies)\b/.test(q)) continue;
+        if (q.includes(keeper)) continue;
+        sents[i] = keeper + ' says, ' + q;
+      }
+      t = sents.join(' ');
+    }
+    obj.narration = t;
+  }
+  function b7PlayerLine(prompt) {
+    const p = String(prompt || '');
+    const recent = (p.split(/RECENT (?:LOG|EVENTS):/)[1] || '');
+    const cut = recent.lastIndexOf('\nDM:');
+    const tail = cut >= 0 ? recent.slice(cut) : recent;
+    const acts = [...tail.matchAll(/^(?!DM:|ROLL:|NOTE:|ACHIEVEMENT:|Dungeon Master:)([^:\n]{1,40}): ([^\n]+)/gm)].map(m => ({ who: m[1].trim(), text: m[2].trim() }));
+    const partySec = (p.split('PARTY:\n')[1] || '').split(/\n\s*\n/)[0];
+    const humans = new Set([...partySec.matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the |a )?human\b/gmi)].map(m => m[1].trim()));
+    const mine = acts.filter(a => humans.has(a.who));
+    const a = mine.length ? mine[mine.length - 1] : acts[0];
+    return a ? a.text : '';
+  }
+  const B7_ROLES = 'innkeeper|inn keeper|barkeep|bartender|guard|guards|keeper|shopkeeper|priest|priestess|healer|elder|smith|merchant|trader|hunter|huntmaster|captain|chief|mayor|steward|clerk|guide|scout|watchman|sentry|cook|farmer|monk|nun|woman|man|boy|girl|kid|child|villager|local|stranger|traveler|miner|fisher|ferryman|herbalist|apothecary';
+  function b7TalkFix(obj, prompt) {
+    if (!obj || typeof obj.narration !== 'string' || obj.combatants) return;
+    const said = b7PlayerLine(prompt).replace(/[\u2019\u2018]/g, "'");
+    if (!said || /\b(buy|sell|price|attack|kill|rumou?rs?|ask around|gossip)\b/i.test(said)) return;
+    const m = said.match(new RegExp('\\b(?:talk to|talk with|speak (?:to|with)|chat with|ask|tell|greet|question|say to)\\s+(the\\s+)?([A-Za-z][\\w\'-]*(?:\\s+[A-Za-z][\\w\'-]*)?)', 'i'));
+    if (!m) return;
+    let who = m[2].trim();
+    const stop = /^(about|for|if|what|where|who|why|how|them|him|her|around|me|us|you)$/i;
+    const parts = who.split(/\s+/);
+    if (parts.length > 1 && /^(we|i|you|they|he|she|that|about|if|whether|what|where|who|why|how|yes|no|to|and|for|of|our|my|it|will|can|could|would)$/i.test(parts[1])) parts.pop();
+    who = parts.join(' ');
+    if (stop.test(who)) return;
+    const isRole = new RegExp('^(?:' + B7_ROLES + ')(?:\\s+\\w+)?$', 'i').test(who) && who === who.toLowerCase();
+    const label = isRole || m[1] ? 'The ' + who.toLowerCase() : who;
+    const them = isRole || m[1] ? 'the ' + who.toLowerCase() : who;
+    const n = obj.narration;
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const head = new RegExp('^' + esc(label) + '(?:\\s+(?:we|i|about|will|can))?\\s+(?:listens, then answers|thinks it over before answering|looks you over, then answers|lowers their voice to answer|answers without hurrying)\\.', 'i');
+    const turn = new RegExp('^You turn to ' + esc(who) + '\\b[^.]*\\.$', 'i');
+    const rumor = /^Rumor \(d20 table\):/i.test(n);
+    if (!head.test(n) && !turn.test(n) && !rumor) return;
+    if (rumor && !isRole && !m[1] && who === who.toLowerCase()) return;
+    const topic = ((said.match(/\babout\s+(.+?)[.?!]*$/i) || [])[1] || '').trim();
+    const help = !/\b(?:won't|will not|don't|do not|can't|cannot|never|refuse|not)\b/i.test(said) && (/\b(?:will|can|could|want to|would like to|glad to|happy to|ready to)\s+(?:\w+\s+)?(?:help|assist|aid)\b/i.test(said) || /\boffer\w*\b.*\b(?:help|aid|hand)\b/i.test(said) || /\b(?:we|i)\s+(?:agree|accept)\b/i.test(said));
+    const pickN = arr => arr[Math.floor(Math.random() * arr.length)];
+    let reply;
+    if (help) {
+      reply = label + pickN([' lets out a breath. "You would help? Then thank you. We need every hand we can get."', ' nods, and some of the worry leaves their face. "Thank you. I will not forget that you offered."', ' clasps your arm. "Good. With you beside us, I like our chances better."', ' gives a tired smile. "That is good to hear. Come, let me tell you where we need you."']);
+    } else if (topic) {
+      const t = topic.replace(/^(the|a|an)\s+/i, '');
+      reply = label + pickN([' considers the question. "The ' + t + '? People here talk about the ' + t + ' in low voices. Few who go there come back with good news."', ' glances around before answering. "You want to know about the ' + t + '? Stay on the road, and do not go near the ' + t + ' after dark."', ' frowns. "The ' + t + '. Aye, I know of the ' + t + '. Nothing good has come out of there lately."', ' lowers their voice. "The ' + t + ', is it? Ask too loudly about the ' + t + ' and people start to wonder why."']);
+    } else {
+      reply = label + pickN([' turns to you. "Well met, traveler. What brings you to speak with ' + them + '?"', ' looks up. "Go on, I am listening. What do you need?"', ' nods a greeting. "Speak your mind. I have a moment."', ' sets their work aside. "Aye? What can I do for you?"']);
+    }
+    obj.narration = reply;
+    obj.b7Talk = true;
+    obj.summary = 'Talked with ' + them + '.';
   }
   function finishTable(o) {
     if (PENDING_LEAD && o && o.narration) { o = Object.assign({}, o, { narration: PENDING_LEAD + o.narration }); PENDING_LEAD = ''; }
@@ -8160,10 +8371,11 @@ function words(s, n) {
     else if (/faction game master/.test(prompt)) obj = await factionTurn(prompt, tools);
     else if (/serve as a sub-god/.test(prompt)) obj = await subgod(prompt);
     else if (/shared world/.test(prompt) && /GOD MODE RULES|Dungeon Master for/.test(prompt)) obj = await godDM(prompt, tools);
-    else if (/You are the Dungeon Master/.test(prompt)) obj = await tableDMQuestsClocks(prompt, tools);
+    else if (/You are the Dungeon Master/.test(prompt)) { b7RestText = ''; obj = await tableDMQuestsClocks(prompt, tools); }
     else obj = { narration: 'The wind moves. Say what you do next.', options: ['Look around', 'Call out', 'Ready a weapon'], scene: 'the wastes', summary: 'The moment waits.' };
     if (obj && obj.favor === null) delete obj.favor;
-    try { if (obj && typeof obj.narration === 'string') { VL.begin(prompt, obj); obj.narration = VL.decorate(obj.narration, obj); } } catch (e) {}
+    try { if (obj && /You are the Dungeon Master/.test(prompt)) b7TalkFix(obj, prompt); } catch (e) {}
+    try { if (obj && typeof obj.narration === 'string') { VL.begin(prompt, obj); obj.narration = VL.decorate(obj.narration, obj); if (obj.b7Talk) { obj.narration = b7DropWarm(obj.narration); delete obj.b7Talk; } try { if (/You are the Dungeon Master/.test(prompt)) b7ShopFix(obj); } catch (e) {} try { if (b7RestText && obj && typeof obj.narration === 'string') { const first = b7RestText.split('. ')[0]; const ix = obj.narration.indexOf(first); if (ix >= 0) obj.narration = obj.narration.slice(0, ix) + b7RestText; } } catch (e) {} b7RestText = ''; } } catch (e) {}
     try {
       if (obj && typeof obj.narration === 'string' && /You are the Dungeon Master/.test(prompt)) {
         const all = JSON.parse(localStorage.getItem('goc-tdm-npcs') || '{}');
