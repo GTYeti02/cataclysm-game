@@ -3297,7 +3297,9 @@ function words(s, n) {
       const b7ctx = b7act + ' ' + scene + ' ' + dmLast;
       const b7calm = !b7fight && (/\b(shop|store|market|wares|counter|inn|tavern|rest|sleep|camp|bedroll|town|village|gate|shrine|temple)\b/i.test(b7ctx) || /STARTER TOWN:/.test(prompt) && !/\b(road|wastes|tunnel|ruins)\b/i.test(scene));
       const b7talk = /\b(talk(?:s|ing)?|ask(?:s|ing)?|tell(?:s|ing)?|speak(?:s|ing)?|greet(?:s|ing)?|chat(?:s|ting)?|say(?:s)? to|question(?:s|ing)?)\b/i.test(b7act);
-      const b7rest = /\b(rest(?:s|ing)?|sleep(?:s|ing)?|camp(?:s|ing)?|bed(?:s| down)?|turn in)\b/i.test(b7act) && !/\brest of\b/i.test(b7act);
+      // Claude Duet, 2026-12-30 (tester 3, entry 79): "No rest. We go back..." gave the companion a bedtime line. A turned-down rest is not a rest.
+      const b7noNeg = b7act.replace(/\b(?:no|not|never|without|skip(?:ping)?(?: the)?|don'?t|do not|won'?t|no time (?:to|for)|not going to)\s+(?:a\s+|any\s+|more\s+)?(?:long\s+|short\s+)?(?:rest(?:ing)?|sleep(?:ing)?|camp(?:ing)?|nap(?:ping)?)\b/gi, ' ');
+      const b7rest = /\b(rest(?:s|ing)?|sleep(?:s|ing)?|camp(?:s|ing)?|bed(?:s| down)?|turn in)\b/i.test(b7noNeg) && !/\brest of\b/i.test(b7noNeg);
       if (!b7fight) {
         const b7speaker = chars[b7Start % chars.length];
         if ((hero || !human) && (!b7Speaks || c !== b7speaker)) return { who: c.name, text: '' };
@@ -5990,7 +5992,12 @@ function words(s, n) {
     if (st.town && st.phase !== 'town' && !st.combat && !opening && !dive && !/^\s*take the job:/.test(said)) {
       if (!G) { try { G = await geo(world, mode); } catch (e) { G = null; } }
       const rj = typedBoardJob(true);
-      if (rj && rj.title !== st.adv) return finishTable({ narration: rj.title + ' is posted on the board back in ' + st.town.name + '. ' + pick(['Head back to town to put your name to it.', 'The party can take it once they are back in town.', 'It waits there until someone signs for it.']), scene: sceneName, summary: 'Named a board job away from town.', options: ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
+      /* Claude Duet, 2026-12-30 (tester 3, entry 78): "We walk back to Glasspan, I take The Riot That Never Ended from the board..."
+         stayed in the field. When the same line also heads back to town, the walk happens first and the job is offered there. */
+      const hmT = st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
+      const goingBack = /\b(back to town|return to (?:town|the town)|head back|go back|walk back)\b/.test(said) || (hmT && /\b(return|back)\b/.test(said) && normName(said).includes(hmT));
+      if (rj && rj.title !== st.adv && goingBack && !['town', 'area', 'check', 'attack'].includes(st.phase)) st.boardAfterWalk = rj.title;
+      else if (rj && rj.title !== st.adv) return finishTable({ narration: rj.title + ' is posted on the board back in ' + st.town.name + '. ' + pick(['Head back to town to put your name to it.', 'The party can take it once they are back in town.', 'It waits there until someone signs for it.']), scene: sceneName, summary: 'Named a board job away from town.', options: ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
     }
     if (G && G.areas.length) {
       if (!st.geo) st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
@@ -6290,8 +6297,8 @@ function words(s, n) {
        it has run out. */
     const homeTown = st.town && st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
     if (st.town && !st.combat && !opening && st.phase !== 'town' && st.phase !== 'area' && st.phase !== 'check' && st.phase !== 'attack' && (/\b(back to town|return to (?:town|the town)|head back|go back)\b/.test(said) || (homeTown && /\b(return|back)\b/.test(said) && normName(said).includes(homeTown)))) {
-      st.phase = 'town'; st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; remember();
-      return restAtTown(finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply.' + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches })); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
+      st.phase = 'town'; st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; const bAW = st.boardAfterWalk; delete st.boardAfterWalk; remember();
+      return restAtTown(finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply.' + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)) + (bAW ? ' ' + bAW + ' is on the board here, ready to take.' : ''), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: bAW ? ['Take the job: ' + bAW, 'Rest for the night', 'Look at the local map'] : ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches })); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
     }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening) && !typedBoardJob()) { // Claude Duet, 2026-12-30 (hand play): "I'll take False Maps at Bonefire" got "Mossgate goes about its day"
       const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
@@ -6559,7 +6566,7 @@ function words(s, n) {
     /* Claude Duet, 2026-12-29 (Grok out, hand play): "I lower my weapon and spare them so they can flee" was read as the party
        fleeing ("You break off", trouble +1). Sparing a beaten or ordinary foe now ends the fight as mercy: no loot, the step of
        the job moves on, and the deed is mercy. A boss, a Dive floor or a job's last fight won't take the offer; that fight goes on. */
-    const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight|hold (?:your|our|my|the) (?:blows|fire)|stop fighting|cease ?fire|power (?:it|them|him|her) down|power down|shut (?:it|them) (?:down|off)|switch (?:it|them) off|turn (?:it|them) off|unplug|pull the plug|yank the (?:cable|wire|power)|cut (?:its|the) power|disable (?:it|them|the))\b/.test(said) // Claude Duet, 2026-12-29 (tester 3): machines are spared by switching them off
+    const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight|hold (?:your|our|my|the) (?:blows|fire)|stop fighting|cease ?fire|power (?:it|them|him|her) down|power down|shut (?:it|them) (?:down|off)|switch (?:it|them) off|turn (?:it|them) off|unplug|pull the plug|yank the (?:cable|wire|power)|cut (?:its|the) power|disable (?:it|them|the))\b/.test(said) && !/\b(?:i|we) (?:surrender|yield|give up)\b/.test(said) // Claude Duet, 2026-12-30 (tester 3, entry 78): giving up is not sparing the foe. 2026-12-29 (tester 3): machines are spared by switching them off
       && !/\b(?:don't|do not|never|won't|will not|no)\s+(?:spare|show mercy|let (?:them|him|her|it) (?:go|live))\b/.test(said);
     /* Claude Duet, 2026-12-29 (tester 3): "Drop the blade and walk away and I won't kill you" always failed, and a companion killed
        the foe right after. A threat or an order to leave is now a Charisma roll (DC 10 plus 2 a foe, easier when they are hurt); on a
@@ -6631,6 +6638,7 @@ function words(s, n) {
       const fn0 = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe';
       if (threatLine) return threatLine;
       if (trickLine) return trickLine;
+      if (/\b(?:i|we) (?:surrender|yield|give up)\b|\bdrop (?:my|our) (?:weapons?|blades?|guns?|swords?)\b/.test(said)) return leadAct.who + ' raises empty hands. ' + fn0 + ' does not take the surrender and keeps coming.'; // Claude Duet, 2026-12-30 (tester 3, entry 78): "I drop my blade and surrender" read as sparing the foe
       if (spareSaid) return pick([leadAct.who + ' offers to let ' + fn0 + ' go. ' + fn0 + ' will not take it. This one fights to the end.', leadAct.who + ' holds back a blow, but ' + fn0 + ' only presses harder. There is no walking away from this fight.']); // Claude Duet, 2026-12-29 (tester 1): a boss or last fight won't take mercy; say so
       if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back|lunge|lunges|rush|go at|cut|bash|punch|kick|thrust|jab|tackle|ram|club|cleave|chop|aim|fire|shove|bite|claw|grapple|engage|go for|take (?:a|my) swing)\b/.test(said)) return ''; // Claude Duet, 2026-12-30 (tester 3): "a quick prayer, then lunge at the Wire Wraith" lost the attack
       const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
