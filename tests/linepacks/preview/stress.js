@@ -113,8 +113,12 @@
       // a won fight
       if (p.end && hs.some(c => !isDown(c))) for (const c of hs) if (!isDown(c)) add(c, -4, '');
       wasFight = fight;
+      /* Claude Duet, 2026-12-30 (tester 3, entry 78): stress stayed at 0 through wipes. The wipe text ("wake at dawn ... back to
+         Mossgate") read as a town rest and took 40 off in the same turn. Losing the whole fight now adds stress and is no rest. */
+      const wiped = /\b(?:Every hero is down|The whole (?:band|company|party) is down)\b/.test(p.text);
+      if (wiped) for (const c of hs) say(add(c, 12, 'the whole party went down'));
       // rest
-      if (REST.test(p.text) || TOWNREST.test(p.text)) {
+      if (!wiped && (REST.test(p.text) || TOWNREST.test(p.text))) {
         const town = TOWNREST.test(p.text) || inTown(g);
         for (const c of hs) { if (town) say(townRest(c)); else add(c, -15, ''); }
       }

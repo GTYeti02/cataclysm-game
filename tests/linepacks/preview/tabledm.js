@@ -4608,7 +4608,12 @@ function words(s, n) {
     const humanNames = new Set([...partySec.matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the |a )?human\b/gmi)].map(m => m[1].trim()));
     const humanActs = actions.filter(a => humanNames.has(a.who));
     const leadAct = humanActs.length ? humanActs[humanActs.length - 1] : actions[0];
-    const said = ((leadAct && leadAct.text) || '').toLowerCase();
+    /* Claude Duet, 2026-12-30 (tester 3, entry 79): "No rest. We go back to the police yard right now" started a full day's rest.
+       A rest the player turns down ("no rest", "don't sleep", "without resting", "skip the rest") is taken out of the line the
+       handlers read, so only the rest of the line counts. */
+    const said = ((leadAct && leadAct.text) || '').toLowerCase()
+      .replace(/\b(?:no|not|never|without|skip(?:ping)?(?: the)?|don'?t|do not|won'?t|no time (?:to|for)|not going to)\s+(?:a\s+|any\s+|more\s+)?(?:long\s+|short\s+)?(?:rest(?:ing)?|sleep(?:ing)?|camp(?:ing)?|nap(?:ping)?|stop(?:ping)? to rest)\b/g, ' ')
+      .replace(/\s{2,}/g, ' ').replace(/^[\s.,;!]+/, '').trim();
     const dive = mode === 'DIVE';
     let watches = st.watches != null ? st.watches : 6;
     /* Grok (Builder), 2026-12-24 (polish): once the campaign finale or Dive Floor 9 victory is reached, stop looping into new fights. */
