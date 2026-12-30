@@ -128,7 +128,7 @@
       },
       death: {
         a: ['The hero', 'The fallen hero', 'The brave hero', 'The lost hero', 'The stricken hero', 'The valiant hero'],
-        b: ['breathes a last breath', 'goes still', 'slips away', 'falls silent forever', 'passes on', 'lets go at last', 'breathes no more', 'is gone', 'lies still forever', 'fades away', 'passes beyond', 'grows cold'],
+        b: ['breathes a last breath', 'goes still', 'slips away', 'falls silent', 'passes on', 'lets go at last', 'breathes no more', 'is gone', 'lies still', 'fades away', 'passes beyond', 'grows cold'],
         c: ['and the fight feels heavier', 'and silence falls over the party', 'and grief settles in', 'and the party feels the loss', 'and the world seems dimmer', 'and allies cry out', 'and the battle pauses for a heartbeat', 'and sorrow takes hold', 'and the loss cuts deep', 'and the party mourns', 'and quiet grief spreads', 'and the cost is plain'],
         d: ['The fallen will be remembered.', 'A heavy price.', 'Rest now.', 'The loss will not be forgotten.', 'Gone, but not forgotten.', 'A sad day.', 'The tale grows darker.', 'Mourn, then fight on.', 'A hero is lost.', 'The price of battle.', 'Remember the fallen.', 'Farewell.'],
         ageT: ['Neon flickers and dims.', 'A siren fades.', 'Ash falls softly.', 'Static goes quiet.', 'Machines hum a low dirge.', 'Sparks die out.', 'Rust drifts down.', 'Old screens go dark.'],
@@ -1952,7 +1952,10 @@ function words(s, n) {
       const level = ((x.match(/\*\*Level\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
       const giver = ((x.match(/\*\*Quest giver\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
       const hook = ((x.match(/\*\*Hook\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
-      if (title && hook) quests.push({ title, level, giver, hook, chapter });
+      /* Claude Duet, 2026-12-30 (tester 3, entry 68): the notice's pay ("**Gold.** Dot pays 60 gp ...") was never paid. */
+      const payM = (x.match(/\*\*Gold\.\*\*[^\n]*?(\d[\d,]*)\s*gp/) || [])[1];
+      const pay = payM ? +payM.replace(/,/g, '') : 0;
+      if (title && hook) quests.push({ title, level, giver, hook, chapter, pay });
     }
     return { quests, rumors };
   }
@@ -2143,7 +2146,7 @@ function words(s, n) {
     for (const tw of towns) {
       tw.board = tw.board.map(b => {
         const q = hooks.quests.find(x => x.title === b.title) || null;
-        return Object.assign({}, b, { pitch: stripMd(b.pitch) }, q ? { level: q.level, giver: stripMd(q.giver), hook: stripMd(q.hook), chapter: q.chapter } : {});
+        return Object.assign({}, b, { pitch: stripMd(b.pitch) }, q ? { level: q.level, giver: stripMd(q.giver), hook: stripMd(q.hook), chapter: q.chapter, pay: q.pay || 0 } : {});
       });
     }
     /* Grok (Builder), 2026-12-22: the 12 hunting side quests (books/src/c_g06_hunt_quests.md, "Side Quests: Hunts on the Long
@@ -2152,7 +2155,7 @@ function words(s, n) {
     if (mode !== 'DIVE') {
       const hunts = hooks.quests.filter(q => /Hunts (?:on the Long Road|of the Broken Seasons)/i.test(q.chapter || '')); /* Grok (Builder), 2026-12-24 (polish): the 12 Broken Seasons hunts too */
       for (const tw of towns) for (const q of hunts) {
-        if (!tw.board.some(b => b.title === q.title)) tw.board.push({ title: q.title, pitch: stripMd(q.hook), level: q.level, giver: stripMd(q.giver), hook: stripMd(q.hook), chapter: q.chapter, hunt: true });
+        if (!tw.board.some(b => b.title === q.title)) tw.board.push({ title: q.title, pitch: stripMd(q.hook), level: q.level, giver: stripMd(q.giver), hook: stripMd(q.hook), chapter: q.chapter, hunt: true, pay: q.pay || 0 });
       }
     }
     const modeRumors = [];
@@ -5178,7 +5181,7 @@ function words(s, n) {
       st.combat = {
         pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
         lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, bookDC: lair.bookDC, writtenCR: lair.writtenCR || 0, level, actions: lair.actions, last: -1 } : null,
-        pending: null, geo: opts.geo || null, watch: !!opts.watch, floorBoss: bossFight, rankUp: !!opts.rankUp,
+        pending: null, geo: opts.geo || null, watch: !!opts.watch, floorBoss: bossFight, rankUp: !!opts.rankUp, hunt: huntSet, // Claude Duet, 2026-12-30: the hunt's own Key Encounter
         surprise: !!opts.surprise // Claude Duet, 2026-12-18: a party that crept up unseen gets the first round to itself
       };
       if (window.gocRows) { try { gocRows.begin(st.combat, chars, prompt, enc, { keep: st.rows, cantrip: cantripOf }); gocRows.layout(st.combat, chars, pack, pos); } catch (e) {} } // Claude Duet, 2026-12-21 (rows): rows and each foe's first move
@@ -5344,6 +5347,13 @@ function words(s, n) {
         const jt = advChip(st.adv);
         return finishTable({ narration: (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. ' + pick(['A night at the inn would put everyone back on their feet. The job will keep until morning.', 'The first fight out there could finish ' + (hurt.length > 1 ? 'them' : hurt[0].name) + '. A night\'s rest would fix that.', 'Heading out like this is a gamble. A night in town would have everyone at full strength.']), scene: st.town.name, summary: 'Warned that a hero is badly hurt before heading out.', options: ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'], chars, hero, dive, watches });
       }
+    }
+    /* Claude Duet, 2026-12-30 (tester 3, entry 68): "I go to Dot Ferrule to collect" just listed the board again. Asking for the
+       pay of a finished job now says it was paid, and how much. */
+    if (st.town && !st.combat && !opening && !dive && !rolls.length && st.paidJobs && /\b(collect|payment|reward|get paid|paid|pay (?:us|me)|my pay|our pay|the pay|owed|owe (?:us|me))\b/.test(said)) {
+      const pj = Object.keys(st.paidJobs).filter(t => /\S/.test(t));
+      const one = pj.find(t => said.includes(String(t).toLowerCase().slice(0, 14))) || (st.done && st.adv && st.paidJobs[st.adv] ? st.adv : pj[pj.length - 1]);
+      if (one) return finishTable({ narration: 'The pay for ' + one + ' (' + st.paidJobs[one] + ' gp) was handed over when the job was done. ' + pick(['Nobody owes you anything more for it.', 'That account is settled.', 'There is nothing more to collect on it.']), scene: st.town.name, summary: 'Pay for ' + one + ' already collected.', options: ['Check the quest board', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
     }
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
        The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
@@ -6388,7 +6398,8 @@ function words(s, n) {
         const goNow = /^\s*take the job:/.test(said) || /\b(head out|set out|set off|leave|hit the road|get going|let's go|depart|start (?:out|off)|right away|at once|now)\b/.test(said);
         const hurt = chars.filter(c => c.max && !c.dead && (+c.hp || 0) <= Math.floor(c.max / 3));
         if (!goNow || hurt.length) {
-          if (hurt.length) st.hurtWarn = hurt.map(c => c.name + ':' + c.hp).join('|');
+          /* Claude Duet, 2026-12-30 (tester 3, entry 68): this note used to count as the Head out warning, so the next Head out left
+             at once with a hero on 1 HP. The Head out press now gets its own warning. */
           remember();
           const jt = advChip(job.title);
           const hurtLine = hurt.length ? ' ' + (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. The job will keep until morning.' : '';
@@ -7799,7 +7810,7 @@ function words(s, n) {
         return defeatScene(foe, ds, lines, changes);
       }
       let loot = [];
-      let finale = false, winAch = null; // Claude, 2026-12-12 (playtest): the adventure never ended; the last beat repeated forever.
+      let finale = false, winAch = null, huntWon = false; // Claude, 2026-12-12 (playtest): the adventure never ended; the last beat repeated forever.
       let geoDrop = null, geoPhase = '';
       if (st.geo && foe.geo) geoPhase = (foe.geo.travelTo ? foe.geo.travelTo !== 'town' : !!foe.geo.area) ? 'area' : 'town';
       if (dead && foe.geo && st.geo) {
@@ -7823,7 +7834,11 @@ function words(s, n) {
         st.dropped = st.dropped || [];
         /* Grok (Builder), 2026-12-25 (loot pace): ordinary won fights pay pocket money; area bosses, Dive floor bosses,
            rank-up trials and quest finales keep the full hoard. */
-        const fullHoard = !!((foe.geo && foe.geo.boss) || (dive && st.combat && st.combat.floorBoss) || foe.rankUp
+        /* Claude Duet, 2026-12-30 (tester 3, entry 68): a hunt's beats are its book parts (Objectives, Complications, Key Encounter,
+           Skill Checks), so killing the hunt's own foes never reached the last beat: the job stayed posted and never paid. Winning
+           the hunt's Key Encounter now finishes the job. */
+        huntWon = !dive && !geoPhase && !!(st.combat && st.combat.hunt) && !st.done && !jobPaid;
+        const fullHoard = !!(huntWon || (foe.geo && foe.geo.boss) || (dive && st.combat && st.combat.floorBoss) || foe.rankUp
           || (!dive && beat && beat.boss && st.combat && st.combat.pack && st.combat.pack.some(m => m && m.boss))
           || (!dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what's next/i.test(beats[beats.length - 1].title) ? 1 : 0)));
         const beastPack = pack.length > 0 && pack.every(m => /\bbeasts?\b/i.test(String(m.kind || '')) || /(?:moths?|rats?|wol(?:f|ves)|hounds?|crows?|swarms?)\b/i.test(String(m.base || m.name || ''))); // Grok (Builder), 2026-12-28 (Batch B)
@@ -7882,7 +7897,7 @@ function words(s, n) {
         else if (!dive && beat && beat.boss && st.combat && st.combat.pack && st.combat.pack.some(m => m && m.boss)) st.bossDown = st.adv + '#' + st.beat;
         st.bodiesSearched = false;
         st.combat = null;
-        finale = !dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0);
+        finale = huntWon || (!dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0));
         /* Grok (Builder), 2026-12-24 (polish batch 5): award quest completion story XP on high-tier quest finales (Lv 5+ / Lv 10-15 quests). */
         if (finale && st.town && st.town.board) {
           const bq = st.town.board.find(b => b.title === st.adv);
@@ -7957,6 +7972,19 @@ function words(s, n) {
           st.done = true;
           if (st.adv) st.doneJobs = (st.doneJobs || []).filter(t => !qcSame(t, st.adv)).concat(st.adv).slice(-40);
           lines.push('That was the last of it: ' + String(st.adv || 'the job').replace(/\s*\(level[^)]*\)/, '') + ' is done.' + (st.town ? ' You can head back to ' + st.town.name + ' to rest and find new work.' : ''));
+          /* Claude Duet, 2026-12-30 (tester 3, entry 68): the notice's pay is paid once, here, to the first hero still standing. */
+          {
+            let gP = null; try { gP = await geo(world, mode); } catch (e) {}
+            const bq = gP && gP.town && (gP.town.board || []).find(b => qcSame(b.title, st.adv));
+            const payTo = chars.find(c => c.hp > 0) || chars[0];
+            st.paidJobs = st.paidJobs || {};
+            if (bq && bq.pay > 0 && payTo && !st.paidJobs[st.adv]) {
+              st.paidJobs[st.adv] = bq.pay;
+              loot.push({ who: payTo.name, item: bq.pay + ' gp' });
+              const giverN = String(bq.giver || '').split(/,| who\b| that\b|\(/)[0].trim();
+              lines.push((giverN ? giverN + ' pays' : 'The job pays') + ' ' + bq.pay + ' gp for it, and ' + payTo.name + ' takes the coin.');
+            }
+          }
           /* Grok (Builder), 2026-12-25 (polish): after "Proof for E" nothing said where or how to rank up to E-Rank. */
           if (mode === 'ASC' && /proof for e/i.test(String(st.adv || '')))
             lines.push('Someone in the party is ready for E-Rank, or closer to it. To rank up, say "Take the Rank-Up Quest" here or back in ' + (st.town ? st.town.name : 'town') + ', and the gatehall trial begins.');
