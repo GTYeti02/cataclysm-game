@@ -6243,9 +6243,9 @@ function words(s, n) {
           const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
           const near = fresh.slice().sort((a, b) => Math.abs(lvOf(a) - level) - Math.abs(lvOf(b) - level));
           const shown = near.slice(0, 6);
-          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + String(b.giver).split(/,| who\b| that\b| at the\b| in (?=[A-Z])|\(/)[0].trim().split(' ').slice(0, 5).join(' ').replace(/[.…]+$/, '').replace(/\s+(?:in|at|of|on|from|the)$/i, '').replace(/^A /, 'a ').replace(/^The /, 'the ') : '') + (b.hunt ? ', a hunt' : '') + ')';
+          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + String(b.giver).split(/,| who\b| that\b| at the\b| in (?=[A-Z])|\(/)[0].trim().split(' ').slice(0, 5).join(' ').replace(/[.…]+$/, '').replace(/\s+(?:in|at|of|on|from|the)$/i, '').replace(/^A /, 'a ').replace(/^The /, 'the ') : '') + (b.hunt ? ', a hunt' : '') + (st.adv && !st.done && qcSame(st.adv, b.title) ? ', your current job' : '') + ')';
           const restN = fresh.length - shown.length;
-          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists, nearest your level first: ' + shown.map(rowB).join('; ') + '.' + (restN > 0 ? ' ' + restN + ' more notices are pinned further down; name one to take it.' : ' Name a job to take it.') + ' Each pays on your return with proof.', scene: st.town.name, summary: 'Read the quest board.', options: shown.slice(0, 3).map(b => 'Take the job: ' + words(b.title, 6)).concat(['Look at the local map']), town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
+          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists, nearest your level first: ' + shown.map(rowB).join('; ') + '.' + (restN > 0 ? ' ' + restN + ' more notices are pinned further down; name one to take it.' : ' Name a job to take it.') + ' Each pays on your return with proof.', scene: st.town.name, summary: 'Read the quest board.', options: shown.slice(0, 3).map(b => (st.adv && !st.done && qcSame(st.adv, b.title)) ? 'Head out: ' + advChip(b.title) : 'Take the job: ' + words(b.title, 6)).concat(['Look at the local map']), town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
         }
         if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
           const ru = await townRumor(world, mode);
@@ -6334,6 +6334,9 @@ function words(s, n) {
         st.phase = 'town';
         if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
         remember();
+        /* Claude Duet, 2026-12-30 (tester 3, entry 69): already back in town after a hunt, "Check the quest board" got a second
+           arrival line and no board. The party is in town now, so the board or shop ask is answered as a town turn. */
+        if (/\b(job board|quest board|board|shops?|store|merchant|wares|market)\b/.test(said)) return tableDM(prompt, tools);
         return finishTable({
           narration: 'With the job done, you make your way back to ' + st.town.name + '. Word of what you did out there gets around fast. It is safe here to rest, trade and find new work.',
           scene: st.town.name, summary: 'Back in ' + st.town.name + '.',
