@@ -5341,7 +5341,7 @@ function words(s, n) {
        fight. Heading out of town with a hero at a third of their hit points or less now gets one warning; pressing it again goes. */
     if (st.phase === 'town' && st.town && !st.combat && !opening && !dive && st.adv && !st.done && (/^\s*head out:/.test(said) || /^\s*(?:(?:i|we|let's|let us)\s+)?(?:head out|set out|set off|hit the road|leave town|get going)\b/.test(said)) && !/\b(anyway|regardless|even so|don't care|dont care)\b/.test(said)) {
       const hurt = chars.filter(c => c.max && !c.dead && (+c.hp || 0) <= Math.floor(c.max / 3));
-      const key = hurt.map(c => c.name + ':' + c.hp).join('|');
+      const key = 'w2|' + hurt.map(c => c.name + ':' + c.hp).join('|'); // w2: a key saved by the older build never matches
       /* Claude Duet, 2026-12-30 (hand play): the warning's key stayed set after the party left, so a later wipe that left the same
          heroes on the same 1 HP matched it and went out with no warning. Leaving clears it, so each new trip warns once. */
       if (!hurt.length || st.hurtWarn === key) { if (st.hurtWarn) { delete st.hurtWarn; remember(); } }
