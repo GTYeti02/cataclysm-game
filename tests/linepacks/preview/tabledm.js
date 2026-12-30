@@ -4880,7 +4880,7 @@ function words(s, n) {
           for (const ln of linesC) changes.push({ who: c.name, useItem: ln });
           const hadPp = linesC.some(x => /\bpp\b/i.test(x));
           const left = coinText(cp - take, hadPp);
-          if (left) lostLoot.push({ who: c.name, item: left });
+          if (left) lostLoot.push({ who: c.name, item: left, quiet: true }); // Claude Duet, 2026-12-30 (tester 3, entry 73): the purse that is left is put back, not a gain, so the page posts no "gains" line for it
           if (c.gear != null) c.gear = gearEntries(c.gear).filter(x => !COIN_LINE.test(x)).concat(left ? [left] : []).join('; ');
           robbed.push(c.name + ' loses ' + coinText(take, hadPp) + (left ? ' (' + left + ' left)' : ' (nothing left)'));
         }
