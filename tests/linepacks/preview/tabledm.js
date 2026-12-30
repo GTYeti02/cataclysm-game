@@ -609,6 +609,9 @@
         else if (/ fight .+ at [^.]+\.$/.test(s) && s.length < 140) moment = 'open';
         else if (/\b(floor boss is down|boss (falls|is down|drops))\b/i.test(s) || (/\bdrops\.$|\bare (both|all) down\.$/.test(s) && bossy.test(s))) moment = 'boss';
         if (!moment) moment = extraMoment(s, heroes);
+        /* Claude Duet, 2026-12-30 (tester 3): a foe's natural 20 on Krait was told as Krait's triumph ("Krait answers every question at
+           once, and Wire Wraith is knocked flat"). The crit and fumble packs are written for heroes, so a foe's roll uses the foe lines. */
+        if ((moment === 'nat20' || moment === 'nat1') && !heroes.some(h => s.startsWith(h)) && heroes.some(h => s.includes(h))) moment = moment === 'nat20' ? 'foehit' : 'foemiss';
         if (moment === 'rumor' && /["”]/.test(text) && /\b(none of your business|refuses?|won't|will not|says no)\b/i.test(text)) moment = null;
         if (replyFailed && /^(shopBuy|shopSell|shopGreet)$/.test(moment || '')) moment = /can't afford|cannot afford|not enough|purse is short/i.test(text) ? 'shopNoMoney' : null;
         if (/^(hit|nat20|spell|foehit)$/.test(moment || '') && /\b(drops|dies|is down|falls|slain|killed)\b/i.test(s) && hasMoment('boss')) moment = 'boss';
@@ -6622,6 +6625,28 @@ function words(s, n) {
       }
     }
 
+    /* Claude Duet, 2026-12-30 (tester 3): "a quick prayer, then stab at the Wire Wraith" sent the companions' rolls with no roll
+       for the player's hero, so the round ran without the hero's attack and the foes got a free round. A typed attack with no
+       roll of the hero's own now holds the round: the companions' rolls wait, and the hero rolls to hit first. */
+    if (st.combat && rolls.length && leadAct && humanNames.has(leadAct.who) && said && !rolls.some(r => r.startsWith(leadAct.who + ': '))
+      && /\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|lunge|lunges|rush|go at|cut|bash|punch|kick|thrust|jab|tackle|club|cleave|chop|go for|take (?:a|my) swing)\b/.test(said)
+      && !/\b(cast|casts|spell|heal|help|protect|guard|flee|retreat|run away|fall back|spare|mercy|drink|use)\b/.test(said) && !threatSaid && !trickLine) {
+      const me = chars.find(c => c.name === leadAct.who);
+      const liveH = (st.combat.pack || []).filter(m => m.hp > 0);
+      if (me && me.hp > 0 && liveH.length) {
+        st.combat.heldRolls = rolls.filter(r => !r.startsWith(leadAct.who + ': '));
+        const tgt = liveH.find(m => said.includes(String(m.name).toLowerCase())) || liveH.find(m => said.includes(String(m.base || '').toLowerCase())) || liveH[0];
+        const asks = attackAsks([me], tgt.ac, 'Against ' + tgt.name + ' (AC ' + tgt.ac + '). On a hit, the DM rolls the damage.');
+        st.asked = asks.map(q => ({ who: q.who, roll: q.roll }));
+        remember();
+        const pray = /\b(pray(?:s|ing|ers?)?|prayer|give thanks)\b/.test(said);
+        return finishTable({ narration: (pray ? pick([me.name + ' mutters a prayer and goes for ' + tgt.name + '.', me.name + ' says the words under their breath and closes on ' + tgt.name + '.']) : pick([me.name + ' goes for ' + tgt.name + '.', me.name + ' closes on ' + tgt.name + '.'])) + ' Roll to hit.', scene: sceneName, summary: me.name + ' attacks ' + tgt.name + '.', options: ['Press the attack', 'Fall back', chars.length < 2 ? null : 'Protect an ally'].filter(Boolean), requests: asks, combatants: liveH.map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac })), chars, hero, dive, watches });
+      }
+    }
+    if (st.combat && st.combat.heldRolls && rolls.length) { // the companions' rolls held above join the hero's roll
+      for (const r of st.combat.heldRolls) { const w = r.split(':')[0]; if (!rolls.some(x => x.split(':')[0] === w)) rolls.push(r); }
+      delete st.combat.heldRolls;
+    }
     if (st.combat && rolls.length) {
       const foe = st.combat;
       const pack = (foe.pack && foe.pack.length) ? foe.pack : (foe.name ? [{ name: foe.name, base: foe.name, hp: foe.hp, max: foe.max || foe.hp, ac: foe.ac, atk: foe.atk || 3, dmg: foe.dmg || '1d6+1', attacks: foe.attacks || 1, dex: foe.dex || 10, cr: foe.cr || '1' }] : []);
