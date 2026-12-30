@@ -468,7 +468,7 @@
       km = s.match(new RegExp('^(.+?) looks (?:the |a |an )?(.+?) over and counts out ' + money, 'i'));
       if (!sm && km) { c.npc = cleanName(km[1]) || c.npc; sm = [km[0], km[2], km[3]]; }
       if (sm) { c.item = withArt(sm[1]); c.price = sm[2].replace(/\s+/g, ' '); }
-      const wm = s.match(/^(.+?) at .+? (?:shows you the wares|sells)\b/);
+      const wm = s.match(/^([^.;:]{1,40}?) at .+? (?:shows you the wares|sells)\b/); // Claude Duet, 2026-12-29: a quest board line with "who sells" in it was taken for a shopkeeper's name
       if (wm) { c.npc = cleanName(wm[1]) || c.npc; try { game().keeper = c.npc; } catch (e) {} }
       else if (/\b(?:you buy|buys|bought|you sell|sells|sold)\b/i.test(s) || /on the counter and waits for|over and counts out/.test(s)) { try { const k = game().keeper; if (k) c.npc = k; } catch (e) {} }
       return c;
@@ -5464,6 +5464,14 @@ function words(s, n) {
        it, and so does the Dive Lobby past floor 1, which skips the local map and used to skip every shop with it ("Visit
        Patty", "buy rope" and "Buy it" all got the same line, and nothing was ever sold). Returns null when the player did
        not mean the shops. */
+    /* Claude Duet, 2026-12-30 (tester 3): "I'll take False Maps at Bonefire" opened a shop (it says "maps"), so the typed job was
+       never read. A sentence that takes a job and names a notice on the board is a job, checked before the shops. */
+    const typedBoardJob = () => {
+      if (st.phase !== 'town' || opening || !G || !G.town || !/\b(take|accept|do|sign up for|go for|pick|choose|want)\b/.test(said)) return null;
+      const sn = ' ' + normName(said) + ' ';
+      const score = b => { const t = normName(String(b.title || '').replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => w.length > 1 && !/^(the|a|an|of|in|at|on|to|and|for|job|run|part)$/.test(w) && !/^\d+$/.test(w)); const hit = t.filter(w => sn.includes(' ' + w + ' ')).length; return t.length && hit >= Math.min(2, t.length) ? hit / t.length + hit : 0; };
+      return (G.town.board || []).map(b => [b, score(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0] || null;
+    };
     const townShopTurn = async (tn, say) => {
       const townDead = (nm) => { const ws = normName(String(nm || '').replace(/^the /i, '')).split(' ').filter(w => w.length >= 3 && !/^(the|old|mother|father|sister|brother|master|elder|keeper)$/.test(w)); return ws.length > 0 && (st.killTexts || []).some(k => { const t = ' ' + normName(k) + ' '; return ws.some(w => t.includes(' ' + w + ' ')); }); };
       /* Claude, 2026-12-12 (playtest): "Buy it" after a price never bought anything; the page ignored `trade`, so no item
@@ -5576,17 +5584,22 @@ function words(s, n) {
         const asksWork = /\b(work|jobs?|quests?|missions?|contracts?|board|posted)\b/.test(said) && !/\b(buy|purchase|sell|price|wares)\b/.test(said);
         const restish = /\b(rent a room|a room for the night|sleep|bed down|turn in|long rest|rest for the night|camp|lie down)\b/.test(said) && !/\b(buy|purchase|sell|price|wares|shop)\b/.test(said); // Claude Duet, 2026-12-29 (tester 3): "rent a room and sleep" opened the healer's Glass Room
         const travelish = /\b(toward|towards|road|path|trail|keep(?:ing)? to|stick(?:ing)? to|follow(?:ing)?|travel|journey|walk(?:ing)?|head(?:ing)?)\b/.test(said) && !/\b(shops?|stores?|buy|sell|wares|visit|market)\b/.test(said); // Claude Duet, 2026-12-29 (tester 3): "keeping to the shade" opened a shop named Shade
-        if (!travelish && !restish && !asksWork && !headingOut && !healerVisit && tn.shops.length && (anyBuy || !/\b(buy|purchase|sell|price|cost|how much|haggle|bargain)\b/.test(said)) && (named || more || generic || person || anyBuy)) {
+        const asksQ = /\b(ask|tell me|what|why|how|where|who|when|heard|know about)\b|\?/.test(said) && !/\b(buy|purchase|sell|price|cost|wares|stock|have for sale|got for sale|show me)\b/.test(said); // Claude Duet, 2026-12-30 (tester 3): a question to the shopkeeper listed wares
+        if (!travelish && !restish && !asksWork && !asksQ && !typedBoardJob() && !headingOut && !healerVisit && tn.shops.length && (anyBuy || !/\b(buy|purchase|sell|price|cost|how much|haggle|bargain)\b/.test(said)) && (named || more || generic || person || anyBuy)) {
           const listOf = (sh, from, n) => sh.items.slice(from, from + n).map(i => i.name + ' ' + i.price).join(', ');
           const sh = more || named;
           if (sh && townDead(keeperName(sh.keeper, true))) { remember(); return say({ narration: sh.name + ' is shut. ' + keeperName(sh.keeper, true) + ' is dead, and nobody has taken over the counter. A neighbour watches you from across the street.', summary: sh.name + ' is shut.', options: tn.shops.filter(x => x !== sh).slice(0, 2).map(x => 'Visit ' + x.name).concat(['Head out']) }); } // Claude Duet, 2026-12-29 (tester 3)
           if (sh) {
             const from = more ? (st.shopAt.from + 8 < sh.items.length ? st.shopAt.from + 8 : 0) : 0;
+            const prevShopAt = st.shopAt;
             st.shopAt = { name: sh.name, from };
             /* Claude Duet, 2026-12-29 (tester 3): shopkeepers greeted the party as strangers ("Not many come this way") on every visit. */
             st.shopVisits = st.shopVisits || {};
-            const seenB = !more && (st.shopVisits[sh.name] || 0) > 0;
-            if (!more) st.shopVisits[sh.name] = (st.shopVisits[sh.name] || 0) + 1;
+            st.shopLast = st.shopLast || {};
+            const fresh2 = !more && (!prevShopAt || prevShopAt.name !== sh.name || Date.now() - (st.shopLast[sh.name] || 0) > 20 * 60000); // Claude Duet, 2026-12-30 (tester 3): "Thought you might come back" repeated inside one visit
+            const seenB = fresh2 && (st.shopVisits[sh.name] || 0) > 0;
+            if (fresh2) st.shopVisits[sh.name] = (st.shopVisits[sh.name] || 0) + 1;
+            st.shopLast[sh.name] = Date.now();
             const kn = keeperName(sh.keeper, true);
             const backLineS = seenB ? kn + pick([' looks up and nods. "Back again. Good."', ' remembers you. "Thought you might come back."', ' raises a hand. "You again. What will it be this time?"', ' grins. "My best customers. Come in."', ' barely looks up. "Same as last time, or something new?"']) + ' ' : '';
             if (seenB) globalThis.GOC_TDM_KNOWN = true;
@@ -5932,7 +5945,7 @@ function words(s, n) {
           const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
           const near = fresh.slice().sort((a, b) => Math.abs(lvOf(a) - level) - Math.abs(lvOf(b) - level));
           const shown = near.slice(0, 6);
-          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + words(b.giver, 4).replace(/\.$/, '') : '') + (b.hunt ? ', a hunt' : '') + ')';
+          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + String(b.giver).split(/,| who\b| that\b| at the\b|\(/)[0].trim().split(' ').slice(0, 5).join(' ').replace(/[.…]+$/, '').replace(/^A /, 'a ').replace(/^The /, 'the ') : '') + (b.hunt ? ', a hunt' : '') + ')';
           const restN = fresh.length - shown.length;
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists, nearest your level first: ' + shown.map(rowB).join('; ') + '.' + (restN > 0 ? ' ' + restN + ' more notices are pinned further down; name one to take it.' : ' Name a job to take it.') + ' Each pays on your return with proof.', scene: st.town.name, summary: 'Read the quest board.', options: shown.slice(0, 3).map(b => 'Take the job: ' + words(b.title, 6)).concat(['Look at the local map']), town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
         }
@@ -6072,10 +6085,7 @@ function words(s, n) {
     let jobPick = st.phase === 'town' && !opening && (said.match(/\btake the job:?\s*(.+)$/) || [])[1];
     /* Claude Duet, 2026-12-29 (tester 3): typing a job's name ("we'll take Rust in the Wells") didn't take it; only the chip did. */
     if (!jobPick && st.phase === 'town' && !opening && G && G.town && /\b(take|accept|do|sign up for|go for|pick|choose)\b/.test(said)) {
-      const sn = ' ' + normName(said) + ' ';
-      // "I accept the Slag Road job" names two of the title's words: the notice with the most title words said wins, two at least
-      const score = b => { const t = normName(b.title.replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => w.length > 1 && !/^(the|a|an|of|in|at|on|to|and|for|job|run)$/.test(w)); const hit = t.filter(w => sn.includes(' ' + w + ' ')).length; return t.length && hit >= Math.min(2, t.length) ? hit / t.length + hit : 0; };
-      const bj = (G.town.board || []).map(b => [b, score(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0];
+      const bj = typedBoardJob();
       if (bj) jobPick = bj.title.toLowerCase();
     }
     if (jobPick && G && G.town && (G.town.board || []).length && !st.jobTry) {
@@ -6268,7 +6278,7 @@ function words(s, n) {
       if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back)\b/.test(said)) return '';
       const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
       if (toOthers || /\b(or (?:i|we)(?:'ll| will) kill|back off|clear off|get lost|last chance|leave now)\b/.test(said)) return pick([who + ' orders ' + fn + ' to clear off. ' + fn + ' hesitates, weighing it, then comes on anyway.', who + ' tells ' + fn + ' to go while it still can. ' + fn + ' only answers with the next blow.', fn + ' hears the warning from ' + who + ' and wavers. Not enough. It keeps coming, if a little warier.']); // Claude Duet, 2026-12-29 (tester 3): a threat to a foe is not travel
-      if (/\b(pray(?:s|ing|ers?)?|give thanks)\b/.test(said) && !/\b(spell|sacred flame|guiding bolt)\b/.test(said)) return pick([who + ' gets a prayer out between blows. The fight does not wait for it.', who + ' says the words under their breath and sets their feet.', who + ' prays, short and fast, and ' + fn + ' keeps coming.']); // Claude Duet, 2026-12-29
+      if (/\b(pray(?:s|ing|ers?)?|give thanks)\b/.test(said) && !/\b(spell|sacred flame|guiding bolt)\b/.test(said)) return pick([who + ' spends the moment on a prayer instead of a blow. The fight does not wait for it.', who + ' lowers the weapon long enough to say the words, and lands no blow this round.', who + ' prays instead of striking, and ' + fn + ' keeps coming.']); // Claude Duet, 2026-12-29
       if (/\b(surrender|give up|yield|drop (?:my|our) weapons?)\b/.test(said)) return who + ' raises empty hands. ' + fn + ' does not take the surrender and keeps coming.';
       if (/\b(talk|say|shout|yell|call out|ask|tell|plead|reason|negotiate|parley|taunt)\b/.test(said)) { // Claude Duet, 2026-12-29 (tester 3): one line every time read as ignored
         const person = /\b(bandit|raider|hunter|guard|watch|cultist|soldier|thug|scav|goblin|brigand|outlaw|merc|knight|acolyte|priest|thief|smuggler|warden|enforcer|deserter|pirate|duelist|ganger|zealot|agent|captain|boss|man|woman|kobold|orc|human)/i.test(fn);
