@@ -5348,12 +5348,17 @@ function words(s, n) {
       else {
         st.hurtWarn = key; remember();
         const jt = advChip(st.adv);
-        return finishTable({ narration: (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. ' + pick(['A night at the inn would put everyone back on their feet. The job will keep until morning.', 'The first fight out there could finish ' + (hurt.length > 1 ? 'them' : hurt[0].name) + '. A night\'s rest would fix that.', 'Heading out like this is a gamble. A night in town would have everyone at full strength.']), scene: st.town.name, summary: 'Warned that a hero is badly hurt before heading out.', options: ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'], chars, hero, dive, watches });
+        return finishTable({ narration: (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. ' + pick(['A night at the inn would put everyone back on their feet. The job will keep until morning.', 'The first fight out there could finish ' + (hurt.length > 1 ? 'them' : hurt[0].name) + '. A good sleep in town would fix that.' /* Claude Duet, 2026-12-30 (tester 3, entry 71): "night\'s rest" read as a rest and drew rest lines ("Hours slip past. Fresh as new.") though nobody rested */, 'Heading out like this is a gamble. A night in town would have everyone at full strength.']), scene: st.town.name, summary: 'Warned that a hero is badly hurt before heading out.', options: ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'], chars, hero, dive, watches });
       }
     }
     /* Claude Duet, 2026-12-30 (tester 3, entry 68): "I go to Dot Ferrule to collect" just listed the board again. Asking for the
        pay of a finished job now says it was paid, and how much. */
-    if (st.town && !st.combat && !opening && !dive && !rolls.length && st.paidJobs && /\b(collect|payment|reward|get paid|paid|pay (?:us|me)|my pay|our pay|the pay|owed|owe (?:us|me))\b/.test(said)) {
+    /* Claude Duet, 2026-12-30 (tester 3, entry 71): asking for pay out on a job answered about an old job and showed town
+       buttons. Out in the field, the pay waits for the job's end; in town, a paid job says it was paid. */
+    const payAsk = /\b(collect|payment|reward|get paid|paid|pay (?:us|me)|my pay|our pay|the pay|owed|owe (?:us|me))\b/.test(said);
+    if (payAsk && st.town && !st.phase && !st.combat && !opening && !dive && !rolls.length && st.adv && !st.done)
+      return finishTable({ narration: 'The pay for ' + String(st.adv).replace(/\s*\(level[^)]*\)/, '') + ' comes when the job is done. ' + pick(['There is still work out here first.', 'The job is not finished yet.', 'Finish it, and the coin follows.']), scene: sceneName, summary: 'Asked about pay mid-job.', options: ['Press on', 'Search the area', 'Return to ' + st.town.name], chars, hero, dive, watches });
+    if (payAsk && st.town && (st.phase === 'town' || st.done) && !st.combat && !opening && !dive && !rolls.length && st.paidJobs) {
       const pj = Object.keys(st.paidJobs).filter(t => /\S/.test(t));
       const one = pj.find(t => said.includes(String(t).toLowerCase().slice(0, 14))) || (st.done && st.adv && st.paidJobs[st.adv] ? st.adv : pj[pj.length - 1]);
       if (one) return finishTable({ narration: 'The pay for ' + one + ' (' + st.paidJobs[one] + ' gp) was handed over when the job was done. ' + pick(['Nobody owes you anything more for it.', 'That account is settled.', 'There is nothing more to collect on it.']), scene: st.town.name, summary: 'Pay for ' + one + ' already collected.', options: ['Check the quest board', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
@@ -6405,6 +6410,12 @@ function words(s, n) {
     if (!jobPick && st.phase === 'town' && !opening && G && G.town && /\b(take|accept|do|sign up for|go for|pick|choose)\b/.test(said)) {
       const bj = typedBoardJob();
       if (bj) jobPick = bj.title.toLowerCase();
+    }
+    /* Claude Duet, 2026-12-30 (tester 3, entry 72): a bare "I take the job" read as heading out and left town at once. In town it now
+       confirms the job the party holds and waits for Head out. */
+    if (!jobPick && st.phase === 'town' && st.adv && !st.done && !opening && !dive && !st.combat && /\b(?:take|accept|do)\s+(?:the\s+|this\s+|that\s+)?(?:job|it|contract|work|quest)\b/.test(said)
+      && !/\b(head out|set out|set off|leave|hit the road|get going|let's go|depart|right away|at once|now)\b/.test(said)) {
+      { remember(); const jt0 = advChip(st.adv); return finishTable({ narration: pick(['The job is yours: ', 'You have the job: ', 'Your name is on it: ']) + jt0 + '. ' + pick(['Say Head out when you are ready.', 'Head out whenever you are ready.', 'The road is there when you want it.']), scene: st.town.name, summary: 'Confirmed the job ' + jt0 + '.', options: ['Head out: ' + jt0, 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches }); }
     }
     if (jobPick && G && G.town && (G.town.board || []).length && !st.jobTry) {
       const want = jobPick.replace(/…$/, '').trim();
@@ -7640,7 +7651,7 @@ function words(s, n) {
           const spell = spellName;
           lines.push((spell ? r.who + "'s " + spell : r.who) + (isCrit ? ' lands a critical hit on ' : ' hits ') + tgt.name + ' for ' + dmg.total + bonusTxt + ' (' + r.total + (r.archery ? ', +2 Archery' : '') + ' vs AC ' + tgt.ac + ').');
           // Claude, 2026-12-12 (playtest): a foe that fell while others fought on got no line, so players didn't know it was gone.
-          if (tgt.hp <= 0 && pack.some(m => m !== tgt && m.hp > 0)) lines.push(tgt.name + ' drops.');
+          if (tgt.hp <= 0) lines.push(tgt.name + ' drops.'); // Claude Duet, 2026-12-30 (tester 3, entry 72): the last foe to fall got no line either
         } else lines.push((cantripOf(c) ? r.who + "'s " + cantripOf(c) : r.who) + ' misses ' + tgt.name + ' (' + r.total + (r.archery ? ', +2 Archery' : '') + ' vs AC ' + tgt.ac + ').' + (r.fumble ? ' Natural 1.' : ''));
       }
       const living = pack.filter(m => m.hp > 0);
@@ -8012,6 +8023,10 @@ function words(s, n) {
           if (mode === 'ASC' && /proof for e/i.test(String(st.adv || '')))
             lines.push('Someone in the party is ready for E-Rank, or closer to it. To rank up, say "Take the Rank-Up Quest" here or back in ' + (st.town ? st.town.name : 'town') + ', and the gatehall trial begins.');
         }
+        /* Claude Duet, 2026-12-30 (tester 3, entry 71): after the first fight of a job, nothing said more of it was ahead until
+           Press on started the next fight. A won fight that does not finish the job now says so. */
+        else if (!dive && !geoPhase && st.adv && !st.done && !jobPaid && !st.phase)
+          lines.push(pick(['The job is not over: ', 'This is not the end of it: ', 'There is more to do: ']) + String(st.adv).replace(/\s*\(level[^)]*\)/, '') + ' still has work ahead.');
         /* Grok (Builder), 2026-12-24 (polish): Classic/Ascension campaign finale once all main board quests & local bosses are done. */
         if (!dive && !st.campaignWon && (finale || (foe.geo && foe.geo.boss))) {
           try {
