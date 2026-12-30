@@ -5493,13 +5493,7 @@ function words(s, n) {
       const sn = ' ' + normName(said) + ' ';
       const score = b => { const t = normName(String(b.title || '').replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => w.length > 1 && !/^(the|a|an|of|in|at|on|to|and|for|job|run|part)$/.test(w) && !/^\d+$/.test(w)); const hit = t.filter(w => sn.includes(' ' + w + ' ')).length; return t.length && hit >= Math.min(2, t.length) ? hit / t.length + hit : 0; };
       return (G.town.board || []).map(b => [b, score(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0] || null;
-    };    /* Claude Duet, 2026-12-30 (tester 3): "I'll take Pigeons Over the Overpass." typed out on the road restarted the old fight. A
-       board job named away from town now says where the board is. */
-    if (st.town && st.phase !== 'town' && !st.combat && !opening && !dive && !/^\s*take the job:/.test(said)) {
-      const rj = typedBoardJob(true);
-      if (rj && rj.title !== st.adv) return finishTable({ narration: rj.title + ' is posted on the board back in ' + st.town.name + '. ' + pick(['Head back to town to put your name to it.', 'The party can take it once they are back in town.', 'It waits there until someone signs for it.']), scene: sceneName, summary: 'Named a board job away from town.', options: ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
-    }
-
+    };
     const townShopTurn = async (tn, say) => {
       const townDead = (nm) => { const ws = normName(String(nm || '').replace(/^the /i, '')).split(' ').filter(w => w.length >= 3 && !/^(the|old|mother|father|sister|brother|master|elder|keeper)$/.test(w)); return ws.length > 0 && (st.killTexts || []).some(k => { const t = ' ' + normName(k) + ' '; return ws.some(w => t.includes(' ' + w + ' ')); }); };
       /* Claude, 2026-12-12 (playtest): "Buy it" after a price never bought anything; the page ignored `trade`, so no item
@@ -5695,6 +5689,13 @@ function words(s, n) {
       return null;
     };
     if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area') && !(curDive && curDive.floor > 1)) { try { G = await geo(world, mode); } catch (e) { G = null; } }
+    /* Claude Duet, 2026-12-30 (tester 3): "I'll take Pigeons Over the Overpass." typed out on the road restarted the old fight. A
+       board job named away from town now says where the board is. */
+    if (st.town && st.phase !== 'town' && !st.combat && !opening && !dive && !/^\s*take the job:/.test(said)) {
+      if (!G) { try { G = await geo(world, mode); } catch (e) { G = null; } }
+      const rj = typedBoardJob(true);
+      if (rj && rj.title !== st.adv) return finishTable({ narration: rj.title + ' is posted on the board back in ' + st.town.name + '. ' + pick(['Head back to town to put your name to it.', 'The party can take it once they are back in town.', 'It waits there until someone signs for it.']), scene: sceneName, summary: 'Named a board job away from town.', options: ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
+    }
     if (G && G.areas.length) {
       if (!st.geo) st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
       /* Claude Duet, 2026-12-17 (world map): the page's world map keeps the hidden maps the party holds, including ones
@@ -8042,7 +8043,7 @@ function words(s, n) {
 
     // Claude (Primal playtest), 2026-12-12: in a story-style game "I attack the closest enemy" moved the story on with no fight.
     if ((style !== 'story' && !(dive && beat && beat.room && beat.room !== 'fight')) || attackSaid) { // Grok, 2026-12-12 (Dive rooms): a scene room moves on instead
-      let bridge = blurb(beat.text, 1);
+      let bridge = blurb(String(beat.text || '').replace(/^\s*\d+[.)]\s+/, ''), 1); // Claude Duet, 2026-12-30 (tester 3): a numbered beat gave the stray line "1."
       /* Grok (Builder), 2026-12-25: after the floor boss died, the next fight still opened with "The floor boss waits ahead: ...". */
       if (dive && beat && beat.boss && st.bossDown === st.adv) bridge = '';
       return startFight(bridge && !/Lair Actions|Regional Effects/.test(bridge) ? bridge : '');
