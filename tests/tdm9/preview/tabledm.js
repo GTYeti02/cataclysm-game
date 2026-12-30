@@ -615,7 +615,12 @@
       const out = [];
       const bud = { n: 6 }; // at most six built lines per reply, so replies stay short and under the word caps
       let budget = 6;
-      const add = (s, moment, extra) => { out.push(s); if (budget > 0) { const l = line(moment, extra); if (l) { out.push(l); budget--; } } };
+      const add = (s, moment, extra) => {
+        out.push(s);
+        // Grok (Builder), 2026-12-30: departure flavor after "sets out" described leaving a place the party had already left.
+        if (moment === 'depart') return;
+        if (budget > 0) { const l = line(moment, extra); if (l) { out.push(l); budget--; } }
+      };
       const bossy = /\b(boss|tyrant|dragon|wyrm|lich|matriarch|patriarch|warlord|overlord|colossus|behemoth|leviathan|sovereign|king|queen|lord)\b/i;
       for (let i = 0; i < parts.length; i++) {
         const s = parts[i];
@@ -3366,7 +3371,8 @@ function words(s, n) {
       }
       return { who: c.name, text: text + say };
     });
-    return { actions };
+    // The page posts every returned action as a card, so silent companions must not be returned.
+    return { actions: actions.filter(a => a && String(a.text || '').trim()) };
   }
   function designParty(prompt) {
     const n = Math.max(1, Math.min(8, +((prompt.match(/party of (\d+)/) || [])[1] || 4)));
@@ -5215,6 +5221,16 @@ function words(s, n) {
       /* Grok (Builder), 2026-12-26 (hand-played run 3): the same foes twice in a row opened the second fight with no flavor,
          because a foe's lore shows only the first time. A repeat now gets a short line of its own. */
       if (!hook && !loreNew && st.lastFoeKey === loreKey && !(beat && beat.boss)) hook = ['More of the same come looking for a fight.', 'Another pack of them finds you.', 'More of them close in from the shadows.'][(st.repeatFoe = (st.repeatFoe || 0) + 1) % 3];
+      /* Grok (Builder), 2026-12-30: book location notes such as "Glowing tunnels where ..." need to be full sentences. */
+      if (hook) hook = hook.split(/(?<=[.!?])\s+/).map(x => {
+        const m = x.match(/^([^,.!?;:]{1,90}?)\s*,?\s+(where|in which)\s+(.+)$/i);
+        if (!m) return x;
+        const place = m[1].trim();
+        if (!/\b(?:tunnels?|caves?|caverns?|rooms?|halls?|chambers?|bazaar|market|forest|woods|ruins?|valley|bridge|tower|yard|courtyard|path|road|pass|pit|temple|shrine|warehouse|depot|station|laboratory|lab|sewers?|swamp|marsh|fields?|camp|corridors?|passage|gallery|arena|vault|crypt|tomb|mines?|factory|workshop|gardens?|pool|lake|river|island|clearing|canyon|alley|street|square|den|nest|hollow|village|town|city|outpost|fort|fortress|library|depths|wastes|plains?|hills?)$/i.test(place)) return x;
+        if (/\b(?:is|are|was|were|has|have|had|stands?|stood|lies|lie|leads?|led|guards?|guarded|runs?|opens?|waits?|enters?|you|we|see|finds?|found|watch(?:es)?|blocks?|fills?|covers?|cuts?|stretches?|ends?|sits?|rises?|holds?|hides?|cross(?:es)?|builds?|built|roams?|lives?|lurks?)\b/i.test(place)) return x;
+        const low = /^(?:The|A|An)\s/.test(place) || /^[A-Z][a-z]+\s+[a-z]/.test(place) ? place[0].toLowerCase() + place.slice(1) : place;
+        return 'You enter ' + low + ' ' + m[2] + ' ' + m[3];
+      }).join(' ');
       /* Grok (Builder), 2026-12-30 (batch 7): one foe-arrival clause per opening. If the lead-in already shows the foe
          arriving, it is the arrival: it moves ahead of the rest of the lead-in, and the foe line after it does not announce them again. */
       const ARRIVE_RE = /\b(comes? into view|steps? out|bursts? (?:out|in|through)|emerges?|appears?|lunges?|leaps? (?:out|down)|drops? (?:from|down)|springs? (?:out|forth)|unfolds? from hiding|crawls? out|climbs? out|blocks? the way|stands? in the way|steps? into (?:the|your)|shows itself|breaks? away|breaks? from cover|out of nowhere|from hiding|ambush(?:es)? you|closes? in|closing in|come looking for a fight|finds you)\b/i;
@@ -8194,6 +8210,15 @@ function words(s, n) {
     ];
     return lines[b7Count('town') % lines.length];
   }
+  function b9AlreadyNight(prompt) {
+    const p = String(prompt || '');
+    const tm = p.match(/^TIME: day \d+, (\d\d):\d\d/m);
+    if (tm) { const h = +tm[1]; if (h >= 20 || h < 6) return true; }
+    const log = (p.split(/RECENT (?:LOG|EVENTS):/)[1] || '');
+    const events = [...log.matchAll(/\b(night falls|night fell|night has fallen|nightfall|as night falls|it is night|after dark|morning comes|in the morning|at dawn|sunrise|morning light|by morning)\b/gi)];
+    if (tm && (+tm[1] >= 6 && +tm[1] < 18)) return false;
+    return events.length ? /night|dark/i.test(events[events.length - 1][0]) : false;
+  }
   function longRestLine(st, where) {
     const at = where ? ' at ' + where : '';
     const lines = [
@@ -8205,6 +8230,10 @@ function words(s, n) {
       'The fire burns low' + at + ' while the party rests until morning. Everyone wakes with full hit points.'
     ];
     b7RestText = lines[b7Count('rest') % lines.length];
+    if (b9AlreadyNight(LAST_PROMPT)) {
+      if (/^Night falls/.test(b7RestText)) b7RestText = 'The party rests' + at + ' under the cover of night until morning and wakes with full hit points.';
+      else b7RestText = b7RestText.replace(/^Bedrolls come out(.*?) as the light fades\./, 'Bedrolls come out$1 for the night.');
+    }
     return b7RestText;
   }
   let b7RestText = '';
@@ -8258,10 +8287,94 @@ function words(s, n) {
     return a ? a.text : '';
   }
   const B7_ROLES = 'innkeeper|inn keeper|barkeep|bartender|guard|guards|keeper|shopkeeper|priest|priestess|healer|elder|smith|merchant|trader|hunter|huntmaster|captain|chief|mayor|steward|clerk|guide|scout|watchman|sentry|cook|farmer|monk|nun|woman|man|boy|girl|kid|child|villager|local|stranger|traveler|miner|fisher|ferryman|herbalist|apothecary';
+  /* Grok (Builder), 2026-12-30 (batch 9 fixes): companions answer questions put to the party; they are not townsfolk. */
+  function b9CompanionTalk(obj, prompt, said) {
+    const v = said.match(/\b(?:talk to|talk with|speak (?:to|with)|chat with|ask|tell|greet|question|say to|consult)\s+(.+)/i);
+    if (!v) return false;
+    const target = v[1].trim();
+    const partySec = (String(prompt).split('PARTY:\n')[1] || '').split(/\n\s*\n/)[0];
+    let party = [];
+    try { party = parseSheets(partySec); } catch (e) {}
+    const hero = ((String(prompt).match(/^HERO MODE: (.+?) is the main character/m) || [])[1] || '').trim();
+    const log = String(prompt).split(/RECENT (?:LOG|EVENTS):/)[1] || '';
+    let speaker = '';
+    for (const l of log.split('\n')) {
+      const m = l.trim().match(/^([^:]{1,40}): (.+)$/);
+      if (m && party.some(c => c.name === m[1].trim())) speaker = m[1].trim();
+    }
+    speaker = hero || speaker;
+    const others = party.filter(c => c.name !== speaker && !c.dead && c.hp !== 0);
+    const addressed = others.filter(c => {
+      const first = c.name.split(/\s+/)[0];
+      const unique = others.filter(o => o.name.split(/\s+/)[0].toLowerCase() === first.toLowerCase()).length === 1;
+      const names = [c.name].concat(unique ? [first] : []);
+      return names.some(n => new RegExp('^(?:(?:my|our)\\s+(?:companion|friend)\\s+)?' + b8Esc(n) + '(?![\\w-])', 'i').test(target));
+    });
+    const group = /^(?:(?:all(?:\s+of)?\s+)?(?:my|our|the|your|both|two|three|other)\s+)?(?:other\s+)?(?:companions?|party(?:\s+members)?|teammates?|team|friends?|allies|ally|crew|comrades?|fellow\s+adventurers|others|group|guys|everyone|everybody|all\s+of\s+you|both\s+of\s+you|you\s+all|you\s+guys|them)\b/i.test(target);
+    const pronoun = /^(?:i|me|myself|we|us|ourselves|you|yours|yourself|yourselves|he|him|himself|she|her|herself|it|itself|they|them|themselves|this|that|these|those|anyone|anybody|someone|somebody|nobody|my|our|your|his|their|its)\b/i.test(target);
+    if (!addressed.length && !group) {
+      if (!pronoun) return false;
+      // A singular pronoun may refer to the last NPC; keep that reply, but do not invent an NPC named after the pronoun.
+      if (/^You turn to\b/i.test(obj.narration)) {
+        const rest = obj.narration.replace(/^You turn to [^.]+\.\s*/i, '');
+        if (rest) obj.narration = rest;
+      }
+      return true;
+    }
+    const who = (addressed.length ? addressed : others).slice(0, 3);
+    if (!who.length) {
+      obj.narration = 'You have no companion with you to answer.';
+      obj.b7Talk = true;
+      obj.summary = 'Asked for a companion\'s opinion.';
+      return true;
+    }
+    const T = b9TownAt(obj.scene);
+    const place = T ? T.name : String(obj.scene || 'this place');
+    const aboutTown = /\b(town|city|village|settlement|this place|here|these streets|this spot)\b/i.test(said) || !!(T && said.toLowerCase().includes(String(T.name).toLowerCase()));
+    const voices = {
+      Fighter: ['It seems sturdy enough. If trouble starts, I would like to know where the gates are.', 'I could get used to walls and a hot meal. Let us stay sharp, though.'],
+      Barbarian: ['Too many walls for my taste, but the food smells good.', 'Give me open country any day. Still, a warm bed here would not hurt.'],
+      Paladin: ['The people here deserve our help if they are in trouble.', 'I see good folk trying to live their lives. Let us be respectful while we are here.'],
+      Rogue: ['Keep a hand on your purse. Every town has someone looking for easy coin.', 'Plenty of quiet corners here. I like knowing which ones lead out.'],
+      Ranger: ['It is louder than the wilds, but the people seem to know their surroundings.', 'I would rather sleep under the trees, but a roof for one night will not hurt.'],
+      Monk: ['There is a calm rhythm to this place, underneath all the noise.', 'Everyone seems to carry some worry of their own. We should listen before we judge.'],
+      Cleric: ['I sense the people here could use a little kindness.', 'There is hope here, even if life has not been easy for these folk.'],
+      Druid: ['I miss the open air, but it is good to see people growing things here.', 'I wonder what the land around here looked like before these walls went up.'],
+      Bard: ['Every street here sounds like the start of a good song.', 'I like it. Give me an hour at the inn and I will know half the stories in town.'],
+      Wizard: ['An interesting place. I would like to learn something of its history.', 'There is more to this settlement than meets the eye. Let us take a careful look.'],
+      Sorcerer: ['There is a strange energy about this place. Not bad, just strange.', 'I feel watched here, but that may just be the crowd.'],
+      Warlock: ['It looks peaceful. I have learned not to trust that too quickly.', 'Places like this always have secrets. Better we keep ours while we are here.'],
+      Artificer: ['I would like to see what their workshops can build.', 'Quite a bit could use repairing here, but the people make do.'],
+      Cultivator: ['The qi here is settled. It would be a good place to rest and cultivate.', 'So many paths cross in this town. Perhaps one of them will lead us onward.']
+    };
+    const n = b7Count('companion-talk') - 1;
+    const lines = who.map((c, i) => {
+      const pool = voices[c.cls] || ['It seems like a decent place to catch our breath.', 'I am still making up my mind about it. Let us look around a little more.'];
+      let q = pool[(n + i) % pool.length];
+      if (!aboutTown) {
+        const general = {
+          Fighter: 'I think we should stay together and be ready for whatever comes.',
+          Rogue: 'I think we should get a little more information before we commit.',
+          Cleric: 'I trust us to do the right thing, as long as we help each other.',
+          Bard: 'It sounds like the beginning of a story. I am in.'
+        };
+        const alternatives = ['I think we should look into it a little further before deciding.', 'I am with you, but let us be careful about our next step.', 'I will follow your lead once we have made up our minds.'];
+        q = general[c.cls] || alternatives[i % alternatives.length];
+        if (i > 0 && who.slice(0, i).some(o => (general[o.cls] || alternatives[who.indexOf(o) % alternatives.length]) === q)) q = alternatives[i % alternatives.length];
+      } else if (i === 0) q = place + '? ' + q;
+      const gesture = ['looks around and turns to you.', 'considers it for a moment.', 'gives a thoughtful nod.'][i % 3];
+      return c.name + ' ' + gesture + ' "' + q + '"';
+    });
+    obj.narration = lines.join(' ');
+    obj.b7Talk = true;
+    obj.summary = 'Talked with ' + who.map(c => c.name).join(' and ') + '.';
+    return true;
+  }
   function b7TalkFix(obj, prompt) {
     if (!obj || typeof obj.narration !== 'string' || obj.combatants) return;
     const said = b7PlayerLine(prompt).replace(/[\u2019\u2018]/g, "'");
     if (!said || /\b(buy|sell|price|attack|kill|rumou?rs?|ask around|gossip)\b/i.test(said)) return;
+    if (b9CompanionTalk(obj, prompt, said)) return;
     const m = said.match(new RegExp('\\b(?:talk to|talk with|speak (?:to|with)|chat with|ask|tell|greet|question|say to)\\s+(the\\s+)?([A-Za-z][\\w\'-]*(?:\\s+[A-Za-z][\\w\'-]*)?)', 'i'));
     if (!m) return;
     let who = m[2].trim();
@@ -8338,6 +8451,13 @@ function words(s, n) {
       return t.qty + ' ' + (pl || name);
     }
     return withArticle(name);
+  }
+  function b9Coins(text) {
+    return String(text || '').replace(/\b(\d+)\.(\d+)\s*gp\b/gi, (all, whole, frac) => {
+      const cp = Math.round(Number(whole + '.' + frac) * 100);
+      const gp = Math.floor(cp / 100), sp = Math.floor((cp % 100) / 10), copper = cp % 10;
+      return [gp ? gp + ' gp' : '', sp ? sp + ' sp' : '', copper ? copper + ' cp' : ''].filter(Boolean).join(' ') || '0 gp';
+    });
   }
   /* Grok (Builder), 2026-12-30 (batch 9): location, natural item speech, varied sales and searches. */
   function b9Towns() {
@@ -8423,6 +8543,50 @@ function words(s, n) {
     }).join('');
   }
 
+  function b9Opening(prompt) {
+    return /Open this party's story|Open the campaign with this adventure:|Open the campaign in the starter town/.test(String(prompt || ''));
+  }
+  function b9ShopHere(obj, prompt) {
+    const T = b9TownAt(obj.scene);
+    if (!T) return null;
+    const act = b7PlayerLine(prompt);
+    if (obj.travel || /\b(?:leave|exit|walk out of|step out of)\s+(?:the\s+)?(?:shop|store|market)\b/i.test(act)) return null;
+    const game = npcHistoryKey(prompt);
+    let tracked = null;
+    try { tracked = JSON.parse(localStorage.getItem('goc-tdm-b9-shop') || 'null'); } catch (e) {}
+    if (!b9Opening(prompt) && tracked && tracked.game === game && tracked.town === T.name && tracked.shop) return tracked;
+    if (tracked && tracked.game === game && !tracked.shop) return null;
+    // Existing games may have entered a shop before this tracking was added.
+    try {
+      const names = game.split('|').filter(Boolean);
+      for (const [k, st] of Object.entries(loadStates())) {
+        if (st && st.phase === 'town' && st.shopAt && st.town && st.town.name === T.name && names.length && names.every(n => k.split('|').includes(n)))
+          return { game, town: T.name, shop: st.shopAt.name };
+      }
+    } catch (e) {}
+    return null;
+  }
+  function b9TrackShop(obj, raw, prompt) {
+    try {
+      if (!/You are the Dungeon Master/.test(prompt)) return;
+      const T = b9TownAt(obj.scene);
+      const game = npcHistoryKey(prompt);
+      const act = b7PlayerLine(prompt);
+      let here = T && !b9Opening(prompt) ? b9ShopHere(obj, prompt) : null;
+      let shop = here ? here.shop : '';
+      if (T) {
+        const shown = (T.shops || []).find(sh => raw.includes(sh.name + ' shows you the wares'));
+        if (shown) shop = shown.name;
+        else if (obj.trade && obj.trade.shop) shop = obj.trade.shop;
+        else if (/\bThe shops in .+:/.test(raw) || /Pick a shop to see everything it sells/.test(raw)) shop = '';
+        if (/\b(?:leave|exit|walk out of|step out of|rest|sleep)\b/i.test(act)) shop = '';
+      }
+      if (!T || obj.travel || (obj.combatants && obj.combatants.length)) shop = '';
+      localStorage.setItem('goc-tdm-b9-shop', JSON.stringify({ game, town: T ? T.name : '', shop }));
+      if (b9Opening(prompt)) localStorage.removeItem('goc-tdm-b9-sales');
+    } catch (e) {}
+  }
+
   function b8Finish(obj, raw, prompt, wasTalk) {
     if (!obj || typeof obj.narration !== 'string' || !/You are the Dungeon Master/.test(prompt)) return;
     const fight = !!((obj.combatants && obj.combatants.length) || obj.endCombat);
@@ -8461,7 +8625,7 @@ function words(s, n) {
       const t = obj.trade, k = String(t.keeper), item = b8Item(t);
       const mark = raw.indexOf(k + ' looks ');
       if (t.done && t.action === 'sell' && mark >= 0) {
-        const mm = (raw.slice(mark) + ' ').match(/looks .+? over and counts out (.+?)\.\s*([\s\S]*)$/);
+        const mm = (raw.slice(mark) + ' ').match(/looks .+? over and counts out (.+?)\.(?!\d)(?:\s+|$)([\s\S]*)$/);
         if (mm) {
           const paid = mm[1], after = mm[2].trim();
           const look = choose('sell', ['examines ' + item, 'turns ' + item + ' over', 'checks ' + item + ' closely']);
@@ -8515,31 +8679,112 @@ function words(s, n) {
         const re = /(?:^|\s)([^.!?]+? at [^.!?]+?) will pay (\d+(?:\.\d+)? (?:gp|sp|cp)) for ([^.!?]+)\./g;
         const offers = [...body.matchAll(re)];
         if (offers.length) {
-          let speaker = '';
-          const list = offers.map((m, i) => {
-            let who = m[1];
-            // A keeper or shop name may itself contain no sentence break; use the catalog to split the pair.
+          const parsed = offers.map(m => {
+            const who = m[1];
             let pair = null;
             for (const t of b9Towns()) for (const sh of t.shops || []) {
               for (const k of [sh.keeper, keeperName(sh.keeper), keeperName(sh.keeper, true)]) {
                 const candidate = k + ' at ' + sh.name;
-                if (who === candidate || who.endsWith(' ' + candidate)) pair = [k, sh.name, candidate];
+                if (who === candidate || who.endsWith(' ' + candidate)) pair = { keeper: k, shop: sh.name };
               }
             }
-            if (!pair) { const ix = who.lastIndexOf(' at '); pair = [who.slice(0, ix), who.slice(ix + 4), who]; }
-            if (!speaker) speaker = pair[0];
-            const money = m[2], item = m[3];
-            const start = pair[0].charAt(0).toUpperCase() + pair[0].slice(1);
-            if (i === 0) return start + ' at ' + pair[1] + ' will pay ' + money + ' for ' + item + '.';
-            if (i === 1) return 'Over at ' + pair[1] + ', ' + pair[0].replace(/^The /, 'the ') + ' offers ' + money + ' for ' + item + '.';
-            return 'You could get ' + money + ' for ' + item + ' from ' + pair[0].replace(/^The /, 'the ') + ' at ' + pair[1] + '.';
+            if (!pair) { const ix = who.lastIndexOf(' at '); pair = { keeper: who.slice(0, ix), shop: who.slice(ix + 4) }; }
+            const item = m[3].replace(/^(?:a|an|some|the)\s+/i, '');
+            return Object.assign(pair, { money: m[2], item: /^(?:your|our|\d+)\b/i.test(item) ? item : 'the ' + item });
           });
+          const cap = x => { x = String(x || 'The shopkeeper'); return x.charAt(0).toUpperCase() + x.slice(1); };
+          const join = arr => arr.length < 2 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + (arr.length > 2 ? ', and ' : ' and ') + arr[arr.length - 1];
+          const T = b9TownAt(obj.scene);
+          const here = b9ShopHere(obj, prompt);
+          const current = here && T && (T.shops || []).find(sh => sh.name === here.shop);
+          const same = parsed.every(o => o.shop === parsed[0].shop);
+          const keeper = current ? keeperName(current.keeper, true) : cap(parsed[0].keeper);
+          const shop = current ? current.name : parsed[0].shop;
+          const inside = !!(current || (here && here.shop));
           const firstAt = offers[0].index + (offers[0][0].length - offers[0][0].trimStart().length);
-          let prefix = body.slice(0, firstAt);
-          const named = speaker ? speaker.charAt(0).toUpperCase() + speaker.slice(1) : 'The shopkeeper';
-          const lead = refused ? named + ' says, "I\'m not buying ' + wanted + '." ' : '';
-          const intro = refused ? 'There are other things here you could sell. ' : 'Here is what the shops would buy. ';
-          obj.narration = prefix + lead + intro + list.join(' ') + ' Shops pay half the listed price. Name anything else you want to sell.' + obj.narration.slice(end + tail.length);
+          const prefix = body.slice(0, firstAt);
+
+          let mem = {};
+          try { mem = JSON.parse(localStorage.getItem('goc-tdm-b9-sales') || '{}') || {}; } catch (e) {}
+          if (b9Opening(prompt)) mem = {};
+          const game = npcHistoryKey(prompt);
+          if (mem.game !== game) mem = { game };
+          const placeKey = String(obj.scene || '') + '|' + (inside ? shop : String(obj.scene || ''));
+          if (mem.place !== placeKey) mem = { game, place: placeKey };
+          const refusals = Array.isArray(mem.refusals) ? mem.refusals : [];
+          const turn = mem.turns | 0;
+          mem.turns = turn + 1;
+
+          // When the party is in a shop, that keeper answers. Items another shop buys are still mentioned if necessary.
+          const local = inside ? parsed.filter(o => o.shop === shop) : parsed;
+          const groups = [];
+          for (const o of parsed) {
+            let g = groups.find(x => x.shop === o.shop && x.keeper === o.keeper);
+            if (!g) { g = { shop: o.shop, keeper: o.keeper, offers: [] }; groups.push(g); }
+            g.offers.push(o);
+          }
+          const short = (arr, reverse) => join(arr.map(o => reverse ? o.item.replace(/^the /, 'the ') + ' for ' + o.money : o.money + ' for ' + o.item));
+          let speech = '';
+          const repeatedItem = refused && refusals.includes(wanted.toLowerCase());
+          const repeatedOffers = !!mem.offered;
+          if ((inside && local.length === parsed.length) || same) {
+            const offerVariants = [
+              'I can give you ' + short(parsed) + '.',
+              'I would take ' + short(parsed, true) + '.',
+              'How about ' + short(parsed) + '?',
+              'I can offer ' + short(parsed, true) + '.'
+            ];
+            let offer = offerVariants[turn % offerVariants.length];
+            if (refused && repeatedOffers) {
+              offer = repeatedItem ? [
+                'My other offers still stand: ' + short(parsed, true) + '.',
+                'If you want to trade, I can still pay ' + short(parsed) + '.'
+              ][(refusals.length + turn) % 2] : [
+                'The same offer stands for your other things: ' + short(parsed) + '.',
+                'I would still take ' + short(parsed, true) + '.'
+              ][turn % 2];
+            }
+            let no = '';
+            if (refused) {
+              no = repeatedItem ? [
+                "Like I said, I'm not buying " + wanted + '.',
+                "I still don't want " + wanted + '.',
+                "I'm not buying " + wanted + ', no matter how often you ask.'
+              ][(turn - 1 + 3) % 3] : (refusals.length ? "I'm not buying " + wanted + ' either.' : "I'm not buying " + wanted + '.');
+            }
+            const where = inside ? '' : ' at ' + shop;
+            if (inside || repeatedOffers) speech = keeper + ' says, "' + (no ? no + ' ' : '') + offer + '"';
+            else speech = keeper + where + ' says, "' + (no ? no + ' ' : '') + offer + '"';
+          } else {
+            const buyerGroups = groups.map((g, i) => {
+              if (inside && g.shop === shop) return 'I can give you ' + short(g.offers) + '.';
+              return cap(g.keeper) + ' at ' + g.shop + ' would pay ' + short(g.offers) + '.';
+            });
+            if (inside) {
+              // The keeper refuses in their own words; other buyers are named only where the goods would actually sell.
+              const rest = groups.filter(g => g.shop !== shop);
+              const own = parsed.filter(o => o.shop === shop);
+              const no = refused ? (repeatedItem ? "As I said, I'm not buying " + wanted + '.' : "I'm not buying " + wanted + '.') : '';
+              const mine = own.length ? ' I can give you ' + short(own) + '.' : '';
+              if (refused && repeatedOffers) {
+                speech = keeper + ' says, "' + (repeatedItem ? "I still won't buy " + wanted + '.' : "I'm not buying " + wanted + '.') + (own.length ? ' My offer for the rest stands.' : '') + '"';
+                if (rest.length) speech += ' ' + (turn % 2 ? 'The other offers I mentioned also stand.' : 'You can still take the remaining goods to the other shops.');
+              } else {
+                speech = keeper + ' says, "' + (no + mine).trim() + '"';
+                if (!no && !mine) speech = keeper + ' points you toward the other buyers.';
+                speech += ' ' + rest.map(g => cap(g.keeper) + ' at ' + g.shop + ' would pay ' + short(g.offers) + '.').join(' ');
+              }
+            } else if (refused && repeatedOffers) {
+              speech = "Nobody here will buy " + wanted + '.' + ' The earlier offers still stand: ' + groups.map(g => short(g.offers) + ' from ' + g.keeper.replace(/^The /, 'the ')).join('; ') + '.';
+            } else {
+              speech = (refused ? "Nobody here will buy " + wanted + '. ' : '') + buyerGroups.join(' ');
+            }
+          }
+          if (refused) { refusals.push(wanted.toLowerCase()); mem.refusals = refusals.slice(-12); }
+          mem.offered = true;
+          try { localStorage.setItem('goc-tdm-b9-sales', JSON.stringify(mem)); } catch (e) {}
+          const ending = turn === 0 ? ' Shops pay half the listed price. Name anything else you want to sell.' : '';
+          obj.narration = prefix + speech.trim() + ending + obj.narration.slice(end + tail.length);
         }
       } else if (refused && /Nothing in your packs is something the shops/.test(obj.narration)) {
         const T = b9TownAt(obj.scene), sh = T && (T.shops || [])[0];
@@ -8565,7 +8810,12 @@ function words(s, n) {
     }
     if (b9ShopText) obj.narration = b9Natural(obj.narration, obj);
     if (fight) obj.narration = b9DoubleAs(obj.narration);
+    if (b9ShopText) obj.narration = b9Coins(obj.narration);
+    if (!fight && b9AlreadyNight(prompt) && /\b(rest|rests|rested|camp|sleep|wakes?)\b/i.test(raw)) {
+      obj.narration = obj.narration.replace(/\bNight falls(?: over [^.!?"]+)?\.\s*/g, '').replace(/\bAs night falls,\s*(\w)/g, (_, ch) => ch.toUpperCase());
+    }
 
+    b9TrackShop(obj, raw, prompt);
     /* Companions read this to tell a fight from a quiet scene, even when the opening uses different words. */
     try {
       if (/Open this party's story|Open the campaign with this adventure:|Open the campaign in the starter town/.test(prompt)) {
