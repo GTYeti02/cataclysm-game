@@ -5357,11 +5357,16 @@ function words(s, n) {
     /* Claude Duet, 2026-12-30 (tester 3, entry 71): asking for pay out on a job answered about an old job and showed town
        buttons. Out in the field, the pay waits for the job's end; in town, a paid job says it was paid. */
     const payAsk = /\b(collect|payment|reward|get paid|paid|pay (?:us|me)|my pay|our pay|the pay|owed|owe (?:us|me))\b/.test(said);
-    if (payAsk && st.town && !st.phase && !st.combat && !opening && !dive && !rolls.length && st.adv && !st.done)
-      return finishTable({ narration: 'The pay for ' + String(st.adv).replace(/\s*\(level[^)]*\)/, '') + ' comes when the job is done. ' + pick(['There is still work out here first.', 'The job is not finished yet.', 'Finish it, and the coin follows.']), scene: sceneName, summary: 'Asked about pay mid-job.', options: ['Press on', 'Search the area', 'Return to ' + st.town.name], chars, hero, dive, watches });
+    if (payAsk && st.town && st.phase !== 'town' && !st.combat && !opening && !dive && !rolls.length && st.adv && !st.done)
+      return finishTable({ narration: 'No coin out here: the pay for ' + String(st.adv).replace(/\s*\(level[^)]*\)/, '') + ' waits in ' + st.town.name + ' until the work is finished. ' + pick(['There is still work out here first.', 'The road ahead comes first.', 'Out here, only the work counts.']), scene: sceneName, summary: 'Asked about pay mid-job.', options: ['Press on', 'Search the area', 'Return to ' + st.town.name], chars, hero, dive, watches });
     if (payAsk && st.town && (st.phase === 'town' || st.done) && !st.combat && !opening && !dive && !rolls.length && st.paidJobs) {
       const pj = Object.keys(st.paidJobs).filter(t => /\S/.test(t));
-      const one = pj.find(t => said.includes(String(t).toLowerCase().slice(0, 14))) || (st.done && st.adv && st.paidJobs[st.adv] ? st.adv : pj[pj.length - 1]);
+      /* Claude Duet, 2026-12-30 (tester 3, entry 77): asking about "Audience Odds, Part 2" answered about Part 1. A full title wins; a
+         short match counts only when it fits one paid job and the line names no part. */
+      let payBoard = []; try { const gq = await geo(world, mode); payBoard = (gq && gq.town && gq.town.board) || []; } catch (e) {}
+      const exactJ = pj.find(t => said.includes(String(t).toLowerCase())), preJ = pj.filter(t => said.includes(String(t).toLowerCase().slice(0, 14)));
+      const namesOther = !exactJ && (/\bpart\s*\d/.test(said) || payBoard.some(b => !st.paidJobs[b.title] && said.includes(String(b.title).toLowerCase())));
+      const one = namesOther ? null : (exactJ || (preJ.length === 1 ? preJ[0] : null) || (st.done && st.adv && st.paidJobs[st.adv] ? st.adv : pj[pj.length - 1]));
       if (one) return finishTable({ narration: 'The pay for ' + one + ' (' + st.paidJobs[one] + ' gp) was handed over when the job was done. ' + pick(['Nobody owes you anything more for it.', 'That account is settled.', 'There is nothing more to collect on it.']), scene: st.town.name, summary: 'Pay for ' + one + ' already collected.', options: ['Check the quest board', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
     }
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
@@ -7839,6 +7844,15 @@ function words(s, n) {
           }
         }
       }
+      /* Claude Duet, 2026-12-30 (tester 3, entry 77): a foe killed by a bonus move (Quick Draw) got no line saying it fell. Any foe
+         named this round that is down and has no fall line gets one. */
+      for (const m of pack) {
+        if (!m || m.hp > 0 || m.toldDown) continue;
+        const nm = String(m.name || ''); if (!nm) continue;
+        const said0 = lines.filter(l => typeof l === 'string' && l.includes(nm));
+        if (said0.length && !said0.some(l => new RegExp(nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?! \\d)[^.]*\\b(drops|falls|collapses|goes down|is down|lies still|dies|is destroyed|breaks apart)\\b').test(l) || /\band (it|they) drops?\b/.test(l))) lines.push(nm + ' drops.');
+        m.toldDown = true;
+      }
       const dead = !pack.length || pack.every(m => m.hp <= 0);
       if (window.gocRows && foe.rows) { try { st.rows = {}; for (const c of chars) if (foe.rows[c.name]) st.rows[c.name] = foe.rows[c.name]; if (!dead) { gocRows.plan(foe, chars); gocRows.layout(foe, chars, pack, pos); } } catch (e) {} } // Claude Duet, 2026-12-21 (rows): each foe's next move
       if (!dead && chars.length && chars.every(c => c.hp <= 0)) {
@@ -8018,7 +8032,8 @@ function words(s, n) {
             if (bq && bq.pay > 0 && payTo && !st.paidJobs[st.adv]) {
               st.paidJobs[st.adv] = bq.pay;
               loot.push({ who: payTo.name, item: bq.pay + ' gp' });
-              const giverN = String(bq.giver || '').split(/,| who\b| that\b|\(/)[0].trim();
+              let giverN = String(bq.giver || '').split(/,| who\b| that\b|\(/)[0].trim();
+              if (!/^[A-Z]/.test(giverN) || giverN.split(/\s+/).length > 4) giverN = ''; // Claude Duet, 2026-12-30 (tester 3, entry 77): a description stood where the payer's name goes
               lines.push((giverN ? giverN + ' pays' : 'The job pays') + ' ' + bq.pay + ' gp for it, and ' + payTo.name + ' takes the coin.');
             }
           }
@@ -8028,7 +8043,7 @@ function words(s, n) {
         }
         /* Claude Duet, 2026-12-30 (tester 3, entry 71): after the first fight of a job, nothing said more of it was ahead until
            Press on started the next fight. A won fight that does not finish the job now says so. */
-        else if (!dive && !geoPhase && st.adv && !st.done && !jobPaid && !st.phase)
+        else if (!dive && st.adv && !/^Free play/i.test(String(st.adv)) && !st.done && !jobPaid && st.phase !== 'town') // the phase is 'attack' during a fight
           lines.push(pick(['The job is not over: ', 'This is not the end of it: ', 'There is more to do: ']) + String(st.adv).replace(/\s*\(level[^)]*\)/, '') + ' still has work ahead.');
         /* Grok (Builder), 2026-12-24 (polish): Classic/Ascension campaign finale once all main board quests & local bosses are done. */
         if (!dive && !st.campaignWon && (finale || (foe.geo && foe.geo.boss))) {
