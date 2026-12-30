@@ -5561,6 +5561,17 @@ function words(s, n) {
         }
       }
     /* Grok (Builder), 2026-12-24 (polish): "return to lobby" in The Lobby opened The Lobby Clinic. Answer it as a place, not a shop. */
+    /* Claude Duet, 2026-12-30 (tester 3): "head back to Glasspan and take a long rest" travelled and skipped the rest. When the
+       line also asks for a night's rest, the party rests once it is in town. */
+    const restAtTown = r => {
+      if (!r || !st.town || String(r.scene || '') !== String(st.town.name) || !/\b(long rest|rest for the night|sleep|night's rest|bed down|get some rest|take a rest|rest up|turn in)\b/.test(said) || /\b(?:don't|dont|not|no|without)\b[^.]{0,14}\b(?:rest|sleep)/.test(said)) return r;
+      const heal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
+      st.healUse = {}; st.essence = {}; remember();
+      r.narration = String(r.narration || '').trim() + ' ' + pick(['That night the party sleeps under a roof and wakes rested, at full hit points.', 'They take rooms at the inn, sleep through the night and rise at full hit points.', 'The party beds down for the night and wakes rested in the morning, back to full hit points.']);
+      r.changes = (r.changes || []).concat(heal);
+      r.summary = String(r.summary || '') + ' Long rest.';
+      return r;
+    };
     if (dive && /^\s*(?:i |we )?(?:return|go back|head back|back|walk back|go|head)(?: to)? (?:the )?lobby\b/.test(said)) {
       const inLob = st.phase === 'town' || st.phase === 'area' || !st.phase && false;
       return say({ narration: inLob ? 'You are already in the Lobby. It is a safe place to rest, trade and visit the healer.' : 'The Lobby is back up the stairwell, and the stairwell only goes down. Finish the floor, or take the stairwell down once it opens.', scene: st.town ? st.town.name : sceneName, summary: 'Asked about the Lobby.', options: inLob ? ['Visit the shops', 'Check the quest board', 'Rest in the Lobby'] : ['Press on', 'Search the area', 'Bind wounds'] });
@@ -5762,7 +5773,7 @@ function words(s, n) {
       const sayMap = () => geoSay({ narration: 'The local map shows: ' + mapTxt() + '. Easy ground is close to town and harder ground is farther. Travel in town is safe; the DM rolls a d20 each watch on the road (18 or more is an encounter on open ground).', scene: st.town.name, summary: 'Looked at the local map.', options: mapOpts(), map: { town: st.town.name, areas: sorted.map(a => ({ id: a.id, name: a.name, hours: a.hours, terrain: a.terrain, band: a.band, boss: a.boss, enemies: a.enemies.map(x => x.name), cleared: !!st.geo.cleared[a.id] })) } });
 
       if (st.phase === 'area' && here) {
-        if (!toOthers && (/\b(return|go back|head back|back to|leave)\b/.test(said) || (/\bfast[- ]?travel/.test(said) && normName(said).includes(normName(st.town.name)))) && !(target && target.id !== here.id)) return doTravel(here.id, 'town'); // Claude (QoL), 2026-12-13: or "fast travel to <town>"
+        if (!toOthers && (/\b(return|go back|head back|back to|leave)\b/.test(said) || (/\bfast[- ]?travel/.test(said) && normName(said).includes(normName(st.town.name)))) && !(target && target.id !== here.id)) return restAtTown(await doTravel(here.id, 'town')); // Claude (QoL), 2026-12-13: or "fast travel to <town>"
         if (target && target.id !== here.id && (goVerb || /\b(toward|towards|push on|press on|make for|on to)\b/.test(said))) return doTravel(here.id, target.id); // Claude Duet, 2026-12-29 (tester 3): "push on through the night toward the Pump House" started a fight in place
         /* Claude Duet, 2026-12-13 (merged-main playtest): "Travel to The Signal Cut" while standing in The Signal Cut (Auto sends it
            after a fight there) got "The party holds at ..." and the area's whole description again. */
@@ -5962,7 +5973,7 @@ function words(s, n) {
     const homeTown = st.town && st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
     if (st.town && !st.combat && !opening && st.phase !== 'town' && st.phase !== 'area' && st.phase !== 'check' && st.phase !== 'attack' && (/\b(back to town|return to (?:town|the town)|head back|go back)\b/.test(said) || (homeTown && /\b(return|back)\b/.test(said) && normName(said).includes(homeTown)))) {
       st.phase = 'town'; st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; remember();
-      return finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply.' + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches }); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
+      return restAtTown(finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply.' + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches })); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
     }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
       const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
@@ -6021,12 +6032,12 @@ function words(s, n) {
       if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
       const wasDone = st.done;
       remember();
-      return finishTable({
+      return restAtTown(finishTable({
         narration: 'You make your way back to ' + st.town.name + '. ' + (wasDone ? 'Word of what you did out there gets around fast. ' : '') + 'It is safe here to rest, trade and find new work.',
         scene: st.town.name, summary: 'Back in ' + st.town.name + '.',
         options: ['Rest for the night', 'Visit the shops', 'Check the quest board'],
         chars, hero, dive, watches
-      });
+      }));
     }
     // Claude, 2026-12-12 (playtest): after the last beat, "Press on" repeated the conclusion and started a new fight every turn.
     if (st.done && st.town && !dive && !st.combat && !opening && !st.phase && !rolls.length && !/rest|sleep|camp|bind|heal/.test(said)) {
@@ -6096,7 +6107,20 @@ function words(s, n) {
       }
       if (job && job.title !== st.adv) {
         if (st.done && st.adv) { st.doneJobs = (st.doneJobs || []).filter(t => t !== st.adv).concat(st.adv).slice(-30); }
-        st.adv = job.title; st.beat = 0; st.stepsDone = 0; st.done = false; st.jobTry = true; remember();
+        st.adv = job.title; st.beat = 0; st.stepsDone = 0; st.done = false;
+        /* Claude Duet, 2026-12-30 (tester 3): taking a job threw a hero at 1 hit point straight into its first fight. Taking a job
+           now only takes it, unless the line also sets out ("take it and head out", or the board's own Take the job chip); and
+           with a hero badly hurt, the party stays in town either way and the DM says who is hurt. */
+        const goNow = /^\s*take the job:/.test(said) || /\b(head out|set out|set off|leave|hit the road|get going|let's go|depart|start (?:out|off)|right away|at once|now)\b/.test(said);
+        const hurt = chars.filter(c => c.max && (+c.hp || 0) <= Math.floor(c.max / 3));
+        if (!goNow || hurt.length) {
+          remember();
+          const jt = advChip(job.title);
+          const hurtLine = hurt.length ? ' ' + (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. The job will keep until morning.' : '';
+          const pitch = job.pitch ? ' ' + words(String(job.pitch), 26) : '';
+          return finishTable({ narration: pick(['The party takes ' + jt + '.', 'The job is yours: ' + jt + '.', 'The party puts its name to ' + jt + '.']) + pitch + hurtLine, scene: st.town.name, summary: 'Took the job: ' + jt + '.', options: hurt.length ? ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'] : ['Head out: ' + jt, 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
+        }
+        st.jobTry = true; remember();
         return tableDM(prompt, tools);
       }
     }
