@@ -5513,7 +5513,11 @@ function words(s, n) {
       {
         const rawAct = String((leadAct && leadAct.text) || '');
         const talkTo = /\b(talk to|talk with|speak (?:to|with)|chat with|ask|greet|question|tell|say to)\b/.test(said) && !/\b(buy|purchase|sell|price|how much|cost|wares|browse|ask around|rumou?rs?|gossip|quest board|the board)\b/.test(said);
-        if (talkTo && !headingOut) {
+        /* Claude Duet, 2026-12-30 (hand play): inside a shop, "What have you heard about the Goblin Warrens?" got the town's idle
+           line. A question asked in a shop the party just walked into goes to the shopkeeper. */
+        const shopHere = st.shopAt && Date.now() - ((st.shopLast || {})[st.shopAt.name] || 0) < 20 * 60000 ? (tn.shops || []).find(sh => sh.name === st.shopAt.name) : null;
+        const shopQ = !!shopHere && !talkTo && (/\?\s*$/.test(rawAct) || /^(?:so,? |and |hey,? )?(?:what|why|how|where|who|when|do you|have you|did you|is there|are there|can you|could you|any news|anything)\b/.test(said)) && !/\b(buy|purchase|sell|price|how much|cost|wares|stock|show me)\b/.test(said);
+        if ((talkTo || shopQ) && !headingOut) {
           const t = ' ' + normName(said) + ' ';
           const npcs = (tn.npcs || []);
           const byName = npcs.find(n => normName(n.name).split(' ').filter(w => w.length >= 3 && !/^(the|old|mother|father|sister|brother|master|elder)$/.test(w)).some(w => t.includes(' ' + w + ' ')));
@@ -5522,7 +5526,7 @@ function words(s, n) {
           const capM = rawAct.match(/\b(?:talk to|talk with|speak (?:to|with)|chat with|ask|greet|question|tell)\s+(?:the\s+)?([A-Z][\w'-]+(?: [A-Z][\w'-]+)?)/);
           const roleM = !capM && rawAct.match(/\b(?:talk to|talk with|speak (?:to|with)|chat with|ask|greet|question|tell)\s+the\s+([a-z][\w'-]+(?: [a-z][\w'-]+)?)\b/);
           const roleOk = roleM && /\b(keeper|elder|guard|smith|priest|priestess|healer|hunter|huntmaster|merchant|trader|innkeeper|barkeep|kid|child|woman|man|boy|girl|farmer|monk|nun|captain|chief|steward|mayor|clerk|guide|scout|watchman|sentry|cook|miner|fisher|ferryman)\b/.test(roleM[1]);
-          const who = byName ? byName.name : byRole ? byRole.name : shopK ? keeperName(shopK.keeper, true) : capM && !/^(I|We|You|Them|Him|Her|Everyone|Anyone|About)$/.test(capM[1]) ? capM[1] : roleOk ? 'The ' + roleM[1] : '';
+          const who = byName ? byName.name : byRole ? byRole.name : shopK ? keeperName(shopK.keeper, true) : capM && !/^(I|We|You|Them|Him|Her|Everyone|Anyone|About)$/.test(capM[1]) ? capM[1] : roleOk ? 'The ' + roleM[1] : shopQ ? keeperName(shopHere.keeper, true) : '';
           if (who && townDead(who)) { remember(); return say({ narration: pick([who + ' is dead. You saw to that. People here step around the spot where it happened and do not meet your eyes.', 'Nobody answers to the name ' + who + ' any more. A neighbour looks at you a long moment, then turns away.', who + ' is gone, and the town knows who did it. The street goes quiet as you pass.']), summary: 'Asked for ' + who + ', who is dead.', options: ['Visit the shops', 'Look at the quest board', 'Head out'] }); }
           if (who) {
             const npc = byName || byRole || null;
