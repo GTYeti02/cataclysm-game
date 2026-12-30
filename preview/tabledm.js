@@ -128,7 +128,7 @@
       },
       death: {
         a: ['The hero', 'The fallen hero', 'The brave hero', 'The lost hero', 'The stricken hero', 'The valiant hero'],
-        b: ['breathes a last breath', 'goes still', 'slips away', 'falls silent forever', 'passes on', 'lets go at last', 'breathes no more', 'is gone', 'lies still forever', 'fades away', 'passes beyond', 'grows cold'],
+        b: ['breathes a last breath', 'goes still', 'slips away', 'falls silent', 'passes on', 'lets go at last', 'breathes no more', 'is gone', 'lies still', 'fades away', 'passes beyond', 'grows cold'],
         c: ['and the fight feels heavier', 'and silence falls over the party', 'and grief settles in', 'and the party feels the loss', 'and the world seems dimmer', 'and allies cry out', 'and the battle pauses for a heartbeat', 'and sorrow takes hold', 'and the loss cuts deep', 'and the party mourns', 'and quiet grief spreads', 'and the cost is plain'],
         d: ['The fallen will be remembered.', 'A heavy price.', 'Rest now.', 'The loss will not be forgotten.', 'Gone, but not forgotten.', 'A sad day.', 'The tale grows darker.', 'Mourn, then fight on.', 'A hero is lost.', 'The price of battle.', 'Remember the fallen.', 'Farewell.'],
         ageT: ['Neon flickers and dims.', 'A siren fades.', 'Ash falls softly.', 'Static goes quiet.', 'Machines hum a low dirge.', 'Sparks die out.', 'Rust drifts down.', 'Old screens go dark.'],
@@ -495,7 +495,7 @@
       km = s.match(new RegExp('^(.+?) looks (?:the |a |an )?(.+?) over and counts out ' + money, 'i'));
       if (!sm && km) { c.npc = cleanName(km[1]) || c.npc; sm = [km[0], km[2], km[3]]; }
       if (sm) { c.item = withArt(sm[1]); c.price = sm[2].replace(/\s+/g, ' '); }
-      const wm = s.match(/^(.+?) at .+? (?:shows you the wares|sells)\b/);
+      const wm = s.match(/^([^.;:]{1,40}?) at .+? (?:shows you the wares|sells)\b/); // Claude Duet, 2026-12-29: a quest board line with "who sells" in it was taken for a shopkeeper's name
       if (wm) { c.npc = cleanName(wm[1]) || c.npc; try { game().keeper = c.npc; } catch (e) {} }
       else if (/\b(?:you buy|buys|bought|you sell|sells|sold)\b/i.test(s) || /on the counter and waits for|over and counts out/.test(s)) { try { const k = game().keeper; if (k) c.npc = k; } catch (e) {} }
       return c;
@@ -546,6 +546,7 @@
         sl = Object.assign({}, sl, { npc: roleW ? 'The ' + roleW[1] : named[1].replace(/\b\w/g, ch => ch.toUpperCase()) });
       }
       if (ctx.talkBeat) return;
+      if (globalThis.GOC_TDM_FIGHT || globalThis.GOC_TDM_KNOWN) return; // Claude Duet, 2026-12-29: talk lines are for townsfolk, not a foe in a fight (a rat said "Strangers, eh?")
       const leave = /\b(leave|goodbye|farewell|bye|walk away)\b/i.test(act) || moment === 'depart';
       const rs = String(s || '').replace(/[’‘]/g, "'");
       /* Grok (Builder), 2026-12-29 (batch 6): only a refusal in the DM's reply counts. "Mossgate will not forget this" is not one. */
@@ -594,7 +595,10 @@
       }
       // reputation: first line in a town or shop, then while walking through town. Skipped until rep context exists.
       if (sl.rep == null && ctx.slots && ctx.slots.rep) sl = Object.assign({}, sl, { rep: ctx.slots.rep }); // Claude Duet, 2026-12-29 (Grok out)
-      if (sl.rep != null && sl.rep !== '' && townish) {
+      /* Claude Duet, 2026-12-29 (tester 3): "Dex Ferro beams. Folk crowd the door" played at a boss out in the wastes. Town
+         reputation lines need a town scene with no fight in it. */
+      const wild = /\b(roll to hit|close in|closes in|boss|lair|attacks?|strikes?|tunnels?|wastes?|ruins?|dungeon|floor \d|the road|on the road|camp)\b/i.test(s);
+      if (sl.rep != null && sl.rep !== '' && townish && !wild) {
         const key = place || 'town';
         if (g.repAt !== key) { if (push('repGreet')) g.repAt = key; }
         else if (/\b(walk|wander|through|street|square|stroll)\b/i.test(act + ' ' + s)) push('repReact');
@@ -639,6 +643,9 @@
         else if (/ fight .+ at [^.]+\.$/.test(s) && s.length < 140) moment = 'open';
         else if (/\b(floor boss is down|boss (falls|is down|drops))\b/i.test(s) || (/\bdrops\.$|\bare (both|all) down\.$/.test(s) && bossy.test(s))) moment = 'boss';
         if (!moment) moment = extraMoment(s, heroes);
+        /* Claude Duet, 2026-12-30 (tester 3): a foe's natural 20 on Krait was told as Krait's triumph ("Krait answers every question at
+           once, and Wire Wraith is knocked flat"). The crit and fumble packs are written for heroes, so a foe's roll uses the foe lines. */
+        if ((moment === 'nat20' || moment === 'nat1') && !heroes.some(h => s.startsWith(h)) && heroes.some(h => s.includes(h))) moment = moment === 'nat20' ? 'foehit' : 'foemiss';
         if (moment === 'rumor' && /["”]/.test(text) && /\b(none of your business|refuses?|won't|will not|says no)\b/i.test(text)) moment = null;
         if (replyFailed && /^(shopBuy|shopSell|shopGreet)$/.test(moment || '')) moment = /can't afford|cannot afford|not enough|purse is short/i.test(text) ? 'shopNoMoney' : null;
         if (/^(hit|nat20|spell|foehit)$/.test(moment || '') && /\b(drops|dies|is down|falls|slain|killed)\b/i.test(s) && hasMoment('boss')) moment = 'boss';
@@ -1945,7 +1952,10 @@ function words(s, n) {
       const level = ((x.match(/\*\*Level\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
       const giver = ((x.match(/\*\*Quest giver\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
       const hook = ((x.match(/\*\*Hook\.\*\*\s*([^\n]+)/) || [])[1] || '').trim();
-      if (title && hook) quests.push({ title, level, giver, hook, chapter });
+      /* Claude Duet, 2026-12-30 (tester 3, entry 68): the notice's pay ("**Gold.** Dot pays 60 gp ...") was never paid. */
+      const payM = (x.match(/\*\*Gold\.\*\*[^\n]*?(\d[\d,]*)\s*gp/) || [])[1];
+      const pay = payM ? +payM.replace(/,/g, '') : 0;
+      if (title && hook) quests.push({ title, level, giver, hook, chapter, pay });
     }
     return { quests, rumors };
   }
@@ -2136,7 +2146,7 @@ function words(s, n) {
     for (const tw of towns) {
       tw.board = tw.board.map(b => {
         const q = hooks.quests.find(x => x.title === b.title) || null;
-        return Object.assign({}, b, { pitch: stripMd(b.pitch) }, q ? { level: q.level, giver: stripMd(q.giver), hook: stripMd(q.hook), chapter: q.chapter } : {});
+        return Object.assign({}, b, { pitch: stripMd(b.pitch) }, q ? { level: q.level, giver: stripMd(q.giver), hook: stripMd(q.hook), chapter: q.chapter, pay: q.pay || 0 } : {});
       });
     }
     /* Grok (Builder), 2026-12-22: the 12 hunting side quests (books/src/c_g06_hunt_quests.md, "Side Quests: Hunts on the Long
@@ -2145,7 +2155,7 @@ function words(s, n) {
     if (mode !== 'DIVE') {
       const hunts = hooks.quests.filter(q => /Hunts (?:on the Long Road|of the Broken Seasons)/i.test(q.chapter || '')); /* Grok (Builder), 2026-12-24 (polish): the 12 Broken Seasons hunts too */
       for (const tw of towns) for (const q of hunts) {
-        if (!tw.board.some(b => b.title === q.title)) tw.board.push({ title: q.title, pitch: stripMd(q.hook), level: q.level, giver: stripMd(q.giver), hook: stripMd(q.hook), chapter: q.chapter, hunt: true });
+        if (!tw.board.some(b => b.title === q.title)) tw.board.push({ title: q.title, pitch: stripMd(q.hook), level: q.level, giver: stripMd(q.giver), hook: stripMd(q.hook), chapter: q.chapter, hunt: true, pay: q.pay || 0 });
       }
     }
     const modeRumors = [];
@@ -4579,8 +4589,11 @@ function words(s, n) {
       if (hits.length === 1) { key = hits[0]; st = states[key]; }
     }
     if (!st) st = { beat: 0, combat: null, adv: stamp };
-    if (opening) { st.beat = 0; st.stepsDone = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; st.done = false; st.campaignWon = false; }
+    if (opening) { const wasDone = !!(advName && ((st.doneJobs || []).some(j => qcSame(j, advName)) || (st.done && st.adv && qcSame(st.adv, advName)))); st.beat = 0; st.stepsDone = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; st.done = wasDone; st.campaignWon = false; if (wasDone) st.doneJobs = (st.doneJobs || []).filter(j => !qcSame(j, advName)).concat(advName).slice(-40); } // Claude Duet, 2026-12-29 (tester 3): reopening a finished job doesn't make it unfinished
     const beats = await adventureBeats(world, mode, st.adv || advName || ((prompt.match(/SCENE: ([^\n]+)/) || [])[1] || ''));
+    /* Claude Duet, 2026-12-29 (tester 3): the finished Dimwater job replayed and paid 90 gp and a Frag Grenade a second time. A job
+       already in doneJobs never pays its finale again. */
+    const jobPaid = !!(st.adv && (st.doneJobs || []).some(j => qcSame(j, st.adv)));
     const beat = beats.length ? beats[Math.min(st.beat, beats.length - 1)] : { title: 'The road', chapter: '', text: 'The wastes are open. Something nearby is already wrong.' };
     const recent = section(prompt, 'RECENT LOG:', '') || section(prompt, 'RECENT EVENTS:', '');
     const lastDm = recent.lastIndexOf('\nDM:');
@@ -4591,7 +4604,7 @@ function words(s, n) {
        actions[0] was the AI's idle line and the human's command ("Head out: Floor 2: Rave Tunnel") was ignored.
        Prefer the human player's latest action when one is present, falling back to actions[0]. */
     const partySec = section(prompt, 'PARTY:\n', '\n\nRECENT');
-    const humanNames = new Set([...partySec.matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the )?human\b/gmi)].map(m => m[1].trim()));
+    const humanNames = new Set([...partySec.matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the |a )?human\b/gmi)].map(m => m[1].trim()));
     const humanActs = actions.filter(a => humanNames.has(a.who));
     const leadAct = humanActs.length ? humanActs[humanActs.length - 1] : actions[0];
     const said = ((leadAct && leadAct.text) || '').toLowerCase();
@@ -4908,7 +4921,7 @@ function words(s, n) {
         await rollDeathSaves(ds0, chars, l0, c0);
         if (chars.every(c => c.hp <= 0)) return defeatScene(null, ds0, l0, c0);
       }
-      const mons = await bestiary(world, mode);
+      const mons = (await bestiary(world, mode)).filter(m => mode === 'ASC' || !/\b(?:[A-Z]|S{2,3})-Rank\b/.test(String(m.name || ''))); // Claude Duet, 2026-12-29 (tester 3): no Hunter ranks outside Ascension
       const diveFloor = +((prompt.match(/DIVE: floor (\d+)/) || [])[1] || 1);
       const diveLeft = (prompt.match(/(\d+) of \d+ watches/) || [])[1];
       let tilt = dive ? diveTilt(diveFloor, diveLeft == null ? watches : diveLeft) : 1;
@@ -5168,7 +5181,7 @@ function words(s, n) {
       st.combat = {
         pack, cr: enc[0].eff != null ? enc[0].eff : enc[0].cr, printed: enc[0].cr, round: 0, pos,
         lair: lair ? { god: lair.god, place: lair.place, dc: lair.dc, bookDC: lair.bookDC, writtenCR: lair.writtenCR || 0, level, actions: lair.actions, last: -1 } : null,
-        pending: null, geo: opts.geo || null, watch: !!opts.watch, floorBoss: bossFight, rankUp: !!opts.rankUp,
+        pending: null, geo: opts.geo || null, watch: !!opts.watch, floorBoss: bossFight, rankUp: !!opts.rankUp, hunt: huntSet, // Claude Duet, 2026-12-30: the hunt's own Key Encounter
         surprise: !!opts.surprise // Claude Duet, 2026-12-18: a party that crept up unseen gets the first round to itself
       };
       if (window.gocRows) { try { gocRows.begin(st.combat, chars, prompt, enc, { keep: st.rows, cantrip: cantripOf }); gocRows.layout(st.combat, chars, pack, pos); } catch (e) {} } // Claude Duet, 2026-12-21 (rows): rows and each foe's first move
@@ -5308,7 +5321,43 @@ function words(s, n) {
       } catch (e) {}
     }
     // Claude (Primal playtest), 2026-12-12: "I head deeper in" / "press on" in town did nothing ("goes about its day").
-    const leaving = /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward|head (?:deeper|in|into|off|on|onward|for|toward|towards)|press on|push on|go deeper|deeper in)\b/.test(said);
+    /* Claude Duet, 2026-12-29 (tester 3): "take your goblins and leave, and I won't kill you" was read as the party's own travel
+       order. Words aimed at someone else ("you", "your", "them", "tell X to") are not the party leaving. */
+    const toOthers = /\b(?:you|your|yourselves|them|they|y'all)\b[^.!?]{0,40}\b(?:leave|go|get out|clear out|move on|walk away|run)\b/.test(said)
+      || /\b(?:tell|order|warn)\s+(?:the\s+)?[\w' -]{1,30}?\s+to\s+(?:leave|go|get out|clear out)\b/.test(said) || /\b(?:make|let)\s+(?:the\s+)?[\w'-]{1,20}\s+(?:leave|go)\b/.test(said);
+    const leaving = !toOthers && /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward|head (?:deeper|in|into|off|on|onward|for|toward|towards)|press on|push on|go deeper|deeper in)\b/.test(said);
+    /* Claude Duet, 2026-12-30 (tester 3): "head back to Glasspan and take a long rest" travelled and skipped the rest. When the
+       line also asks for a night's rest, the party rests once it is in town. */
+    const restAtTown = r => {
+      if (!r || !st.town || String(r.scene || '') !== String(st.town.name) || !/\b(long rest|rest for the night|sleep|night's rest|bed down|get some rest|take a rest|rest up|turn in|rest(?! of))\b/.test(said) || /\b(?:don't|dont|not|no|without)\b[^.]{0,14}\b(?:rest|sleep)/.test(said)) return r;
+      const heal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
+      st.healUse = {}; st.essence = {}; remember();
+      r.narration = String(r.narration || '').trim() + ' ' + pick(['That night the party sleeps under a roof and wakes rested, at full hit points.', 'They take rooms at the inn, sleep through the night and rise at full hit points.', 'The party beds down for the night and wakes rested in the morning, back to full hit points.']);
+      r.changes = (r.changes || []).concat(heal);
+      r.summary = String(r.summary || '') + ' Long rest.';
+      return r;
+    };
+    /* Claude Duet, 2026-12-30 (tester 3): "Head out: <job>" with a hero at 1 of 15 hit points went straight into the job's first
+       fight. Heading out of town with a hero at a third of their hit points or less now gets one warning; pressing it again goes. */
+    if (st.phase === 'town' && st.town && !st.combat && !opening && !dive && st.adv && !st.done && (/^\s*head out:/.test(said) || /^\s*(?:(?:i|we|let's|let us)\s+)?(?:head out|set out|set off|hit the road|leave town|get going)\b/.test(said)) && !/\b(anyway|regardless|even so|don't care|dont care)\b/.test(said)) {
+      const hurt = chars.filter(c => c.max && !c.dead && (+c.hp || 0) <= Math.floor(c.max / 3));
+      const key = 'w2|' + hurt.map(c => c.name + ':' + c.hp).join('|'); // w2: a key saved by the older build never matches
+      /* Claude Duet, 2026-12-30 (hand play): the warning's key stayed set after the party left, so a later wipe that left the same
+         heroes on the same 1 HP matched it and went out with no warning. Leaving clears it, so each new trip warns once. */
+      if (!hurt.length || st.hurtWarn === key) { if (st.hurtWarn) { delete st.hurtWarn; remember(); } }
+      else {
+        st.hurtWarn = key; remember();
+        const jt = advChip(st.adv);
+        return finishTable({ narration: (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. ' + pick(['A night at the inn would put everyone back on their feet. The job will keep until morning.', 'The first fight out there could finish ' + (hurt.length > 1 ? 'them' : hurt[0].name) + '. A night\'s rest would fix that.', 'Heading out like this is a gamble. A night in town would have everyone at full strength.']), scene: st.town.name, summary: 'Warned that a hero is badly hurt before heading out.', options: ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'], chars, hero, dive, watches });
+      }
+    }
+    /* Claude Duet, 2026-12-30 (tester 3, entry 68): "I go to Dot Ferrule to collect" just listed the board again. Asking for the
+       pay of a finished job now says it was paid, and how much. */
+    if (st.town && !st.combat && !opening && !dive && !rolls.length && st.paidJobs && /\b(collect|payment|reward|get paid|paid|pay (?:us|me)|my pay|our pay|the pay|owed|owe (?:us|me))\b/.test(said)) {
+      const pj = Object.keys(st.paidJobs).filter(t => /\S/.test(t));
+      const one = pj.find(t => said.includes(String(t).toLowerCase().slice(0, 14))) || (st.done && st.adv && st.paidJobs[st.adv] ? st.adv : pj[pj.length - 1]);
+      if (one) return finishTable({ narration: 'The pay for ' + one + ' (' + st.paidJobs[one] + ' gp) was handed over when the job was done. ' + pick(['Nobody owes you anything more for it.', 'That account is settled.', 'There is nothing more to collect on it.']), scene: st.town.name, summary: 'Pay for ' + one + ' already collected.', options: ['Check the quest board', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
+    }
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
        The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
        which hidden maps they own and which spots are searched. Travel in town is safe. The DM rolls the travel d20s. */
@@ -5366,6 +5415,12 @@ function words(s, n) {
       /* Claude Duet, 2026-12-19 (playtest): "Try a different approach" also went straight into a fight. It drops the check and offers other ways in. */
       if (/different approach|another (?:approach|way)/.test(said)) return finishTable({ narration: 'You step back and look for another way to go about it.', scene: sceneName, summary: 'Looked for another way at ' + sceneName + '.', options: ['Sneak around it', 'Ask around', 'Press on'], chars, hero, dive, watches });
       return finishTable({ narration: 'You leave it alone for now and keep your distance.', scene: sceneName, summary: 'Backed away at ' + sceneName + '.', options: ['Press on', 'Search the area', 'Bind wounds'], chars, hero, dive, watches });
+    }
+    /* Claude Duet, 2026-12-29 (Grok out, tester 3): a check waiting for its roll swallowed every typed action and asked for the
+       same check again, an hour each time. A new action that isn't the roll or help with it lets the check go and is answered. */
+    if (st.phase === 'check' && st.check && !st.check.deed && !st.check.room && !rolls.length && said && !st.combat
+      && !/\b(roll|help with the check|try again|again)\b/.test(said) && !/\b(check|search|look|investigate|listen|sneak|hide|climb|persuade)\b/.test(said)) {
+      st.phase = ''; st.check = null; remember();
     }
     /* Grok (Builder), 2026-12-27 (tester 4): a typed free action mid-fight ("give Yan a Blood Clotting Pill") got "Your gear is on your
        character sheet" and the fight was gone, so a rest then healed everyone. That reply only runs outside a fight, so the Table DM
@@ -5539,6 +5594,9 @@ function words(s, n) {
       }
     }
     /* end Claude Duet */
+    /* Claude Duet, 2026-12-29 (tester 3): a murdered townsperson (Dex Ferro) still greeted the party. A kill typed against someone is
+       kept (the words), and the town checks a person's name against them before that person speaks or opens a shop. */
+    if (deedHit && deedHit.kind === 'kill') { st.killTexts = (st.killTexts || []).concat(said).slice(-20); remember(); }
     if (deedHit && deedHit.kind === 'assault' && deedPlace) return watchFight(deedWho.name + ' lashes out. The street erupts in shouts, and the town watch comes running to stop it.'); // Claude (Primal playtest), 2026-12-12
     if (deedHit && (deedHit.kind === 'arson' || deedHit.kind === 'kill')) {
       const act = deedHit.kind === 'arson' ? 'sets the fire' : 'does the deed';
@@ -5629,8 +5687,28 @@ function words(s, n) {
       if (/\b(turn (?:him|her|them|it) in|hand (?:him|her|them) over to the (?:watch|guards?|law|council|elders?)|report (?:him|her|them|it|the \w+) to the (?:watch|guards?|council|elders?|authorities)|pay (?:the|my|our) fine|turn (?:myself|ourselves) in|bring (?:him|her|them) to justice|obey the law|follow the law)\b/.test(said)) return { kind: 'law' };
       if (/\b(free|rescue|save|untie|unchain|release)\b/.test(said) && /\b(prisoners?|captives?|hostages?|slaves?|villagers?|children|child|survivors?|people)\b/.test(said)) return { kind: 'help' };
       if (/\b(help|aid|give|donate|share|feed|carry|escort|protect|heal|tend to|patch up|comfort|pay for)\b/.test(said) && person.test(said)) return { kind: 'help' };
+      /* Claude Duet, 2026-12-29 (tester 3): bandaging a downed enemy or calming a scared NPC ("I calm Wire down") started the next
+         fight. Tending to someone or calming them is a kindness whoever it is, so a name or "him/her/them" is enough. */
+      if (/\b(bandage|bind (?:his|her|their|the) wounds?|stabili[sz]e|splint|calm|soothe|reassure|settle (?:him|her|them) down|steady (?:him|her|them))\b/.test(said) && !/\b(myself|my own|ourselves|my (?:arm|leg|hand|wounds?|side|head|nerves)|(?:stay|keep|remain) calm)\b/.test(said)) return { kind: 'help' };
       return null;
     })();
+    /* Claude Duet, 2026-12-29 (tester 3): a quiet prayer out on the road was skipped, or the next fight started. It now gets its own
+       moment, the story waits, and no god's view of it is narrated (the game has no morals of its own). */
+    if (!st.combat && !opening && st.phase !== 'check' && !rolls.length && !deedHit && !goodHit && !deedTown()
+        && /\b(pray(?:s|ing|ers?)?|give thanks|meditate|bow (?:my|our) heads?)\b/.test(said) && !/\b(spell|cast|sacred flame|guiding bolt)\b/.test(said)) {
+      const pw = deedWho.name, godNm = ((said.match(/\b(?:to|before|for) ((?:the )?[a-z][a-z' -]{2,30}?)(?=[.,!?]|$| (?:for|and|before|after|so|then|while|as|that|with|to|in|at|on|now|again|today|tonight)\b)/) || [])[1] || '').replace(/^the (god|gods|goddess)$/, '').trim().replace(/\b\w/g, c => c.toUpperCase()).replace(/^The /, 'the ');
+      remember();
+      return finishTable({
+        narration: pick([
+          pw + ' bows their head' + (godNm ? ' and prays to ' + godNm : ' and prays') + '. For a breath the world is quiet. Then the road is waiting again.',
+          pw + ' stops and says the words' + (godNm ? ' meant for ' + godNm : '') + ', low enough that only the party hears. Nothing answers. Nothing needs to.',
+          pw + ' kneels for a moment and prays. The others give them the quiet, and keep watch while they do.'
+        ]),
+        scene: sceneName, summary: words(pw + ' prayed.', 8),
+        options: ['Press on', 'Search the area', 'Look around'],
+        chars, hero, dive, watches
+      });
+    }
     if (goodHit) {
       const gw = deedWho.name;
       const line = { mercy: gw + ' shows mercy. Word of it will travel, and not everyone will understand it.', law: gw + ' does it by the law. The people in charge will remember that.', help: gw + ' helps. It costs a little time, and someone will not forget it.' }[goodHit.kind];
@@ -5673,7 +5751,16 @@ function words(s, n) {
        it, and so does the Dive Lobby past floor 1, which skips the local map and used to skip every shop with it ("Visit
        Patty", "buy rope" and "Buy it" all got the same line, and nothing was ever sold). Returns null when the player did
        not mean the shops. */
+    /* Claude Duet, 2026-12-30 (tester 3): "I'll take False Maps at Bonefire" opened a shop (it says "maps"), so the typed job was
+       never read. A sentence that takes a job and names a notice on the board is a job, checked before the shops. */
+    const typedBoardJob = (anyPhase) => {
+      if ((st.phase !== 'town' && !anyPhase) || opening || !G || !G.town || !/\b(take|accept|do|sign up for|go for|pick|choose|want)\b/.test(said)) return null;
+      const sn = ' ' + normName(said) + ' ';
+      const score = b => { const t = normName(String(b.title || '').replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => w.length > 1 && !/^(the|a|an|of|in|at|on|to|and|for|job|run|part)$/.test(w) && !/^\d+$/.test(w)); const hit = t.filter(w => sn.includes(' ' + w + ' ')).length; return t.length && hit >= Math.min(2, t.length) ? hit / t.length + hit : 0; };
+      return (G.town.board || []).map(b => [b, score(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0] || null;
+    };
     const townShopTurn = async (tn, say) => {
+      const townDead = (nm) => { const ws = normName(String(nm || '').replace(/^the /i, '')).split(' ').filter(w => w.length >= 3 && !/^(the|old|mother|father|sister|brother|master|elder|keeper)$/.test(w)); return ws.length > 0 && (st.killTexts || []).some(k => { const t = ' ' + normName(k) + ' '; return ws.some(w => t.includes(' ' + w + ' ')); }); };
       /* Claude, 2026-12-12 (playtest): "Buy it" after a price never bought anything; the page ignored `trade`, so no item
          and no coins moved, and "Buy it" listed the shops again. Now "Buy it" / "Sell it" (or "yes", "deal") closes the last
          quote with trade.done; the page takes the coins and hands over the item, or says the purse is short. */
@@ -5713,7 +5800,11 @@ function words(s, n) {
       {
         const rawAct = String((leadAct && leadAct.text) || '');
         const talkTo = /\b(talk to|talk with|speak (?:to|with)|chat with|ask|greet|question|tell|say to)\b/.test(said) && !/\b(buy|purchase|sell|price|how much|cost|wares|browse|ask around|rumou?rs?|gossip|quest board|the board)\b/.test(said);
-        if (talkTo && !headingOut) {
+        /* Claude Duet, 2026-12-30 (hand play): inside a shop, "What have you heard about the Goblin Warrens?" got the town's idle
+           line. A question asked in a shop the party just walked into goes to the shopkeeper. */
+        const shopHere = st.shopAt && Date.now() - ((st.shopLast || {})[st.shopAt.name] || 0) < 20 * 60000 ? (tn.shops || []).find(sh => sh.name === st.shopAt.name) : null;
+        const shopQ = !!shopHere && !talkTo && (/\?\s*$/.test(rawAct) || /^(?:so,? |and |hey,? )?(?:what|why|how|where|who|when|do you|have you|did you|is there|are there|can you|could you|any news|anything)\b/.test(said)) && !/\b(buy|purchase|sell|price|how much|cost|wares|stock|show me)\b/.test(said);
+        if ((talkTo || shopQ) && !headingOut) {
           const t = ' ' + normName(said) + ' ';
           const npcs = (tn.npcs || []);
           const byName = npcs.find(n => normName(n.name).split(' ').filter(w => w.length >= 3 && !/^(the|old|mother|father|sister|brother|master|elder)$/.test(w)).some(w => t.includes(' ' + w + ' ')));
@@ -5722,7 +5813,8 @@ function words(s, n) {
           const capM = rawAct.match(/\b(?:talk to|talk with|speak (?:to|with)|chat with|ask|greet|question|tell)\s+(?:the\s+)?([A-Z][\w'-]+(?: [A-Z][\w'-]+)?)/);
           const roleM = !capM && rawAct.match(/\b(?:talk to|talk with|speak (?:to|with)|chat with|ask|greet|question|tell)\s+the\s+([a-z][\w'-]+(?: [a-z][\w'-]+)?)\b/);
           const roleOk = roleM && /\b(keeper|elder|guard|smith|priest|priestess|healer|hunter|huntmaster|merchant|trader|innkeeper|barkeep|kid|child|woman|man|boy|girl|farmer|monk|nun|captain|chief|steward|mayor|clerk|guide|scout|watchman|sentry|cook|miner|fisher|ferryman)\b/.test(roleM[1]);
-          const who = byName ? byName.name : byRole ? byRole.name : shopK ? keeperName(shopK.keeper, true) : capM && !/^(I|We|You|Them|Him|Her|Everyone|Anyone|About)$/.test(capM[1]) ? capM[1] : roleOk ? 'The ' + roleM[1] : '';
+          const who = byName ? byName.name : byRole ? byRole.name : shopK ? keeperName(shopK.keeper, true) : capM && !/^(I|We|You|Them|Him|Her|Everyone|Anyone|About)$/.test(capM[1]) ? capM[1] : roleOk ? 'The ' + roleM[1] : shopQ ? keeperName(shopHere.keeper, true) : '';
+          if (who && townDead(who)) { remember(); return say({ narration: pick([who + ' is dead. You saw to that. People here step around the spot where it happened and do not meet your eyes.', 'Nobody answers to the name ' + who + ' any more. A neighbour looks at you a long moment, then turns away.', who + ' is gone, and the town knows who did it. The street goes quiet as you pass.']), summary: 'Asked for ' + who + ', who is dead.', options: ['Visit the shops', 'Look at the quest board', 'Head out'] }); }
           if (who) {
             const npc = byName || byRole || null;
             const asksJob = /\b(job|work|pay|pays|paid|reward|coin|gold|contract|task)\b/.test(said);
@@ -5736,6 +5828,17 @@ function words(s, n) {
             const listen = pick([' listens, then answers.', ' thinks it over before answering.', ' looks you over, then answers.', ' lowers their voice to answer.', ' answers without hurrying.']);
             let body;
             if (asksJob && job) body = 'About ' + job + ': ' + (bq && bq.pitch ? words(bq.pitch, 30) : 'the notice on the Council Board still stands, and whoever sees it through is paid when they come back with proof.') + (/\bpay|paid|reward|coin|gold\b/.test(said) ? ' The pay is set on the notice and paid on your return.' : '');
+            /* Claude Duet, 2026-12-29 (tester 1): asked about his sister, Wren answered in a book note ("Wren Ashby is the general store
+               owner...") instead of speaking. A hook that starts with He/She/They is turned into the person's own words. */
+            const voiced = h => { let x = String(h || '').trim(); if (!/^(he|she|they)\b/i.test(x)) return '';
+              x = x.replace(/^(?:he|she|they)(?:'ll| will)\b/i, "I'll").replace(/^(?:he|she|they)(?:'s| is)\b/i, "I'm").replace(/^(?:he|she|they) (\w+?)s\b/i, 'I $1').replace(/^(?:he|she|they)\b/i, 'I')
+                .replace(/\bthe party\b/gi, 'you').replace(/\b(?:they|the heroes) (promise|agree|swear|bring|help|find|pay)\b/gi, 'you $1').replace(/\b(?:his|her|their)\b/gi, 'my').replace(/\b(?:him|her|them)self\b/gi, 'myself')
+                .replace(/\b(and|but|or) (want|need|know|keep|ask|hope|blame|fear|say|think|believe|pay|offer|trade|sell|run|wait|watch)s\b/g, '$1 $2');
+              return '"' + x.replace(/\s*$/, '') + '"'; };
+            const vh = npc && npc.hook ? voiced(npc.hook) : '';
+            const greetOnly = !/\b(about|why|what|where|who|how|when|sister|brother|son|daughter|wife|husband|missing|help)\b/.test(said);
+            if (asksJob && job) {}
+            else if (vh && !aboutTrouble) body = (greetOnly && npc.role ? npc.name + ' is ' + roleArt(String(npc.role).split(/(?<=\.)\s/)[0]) + ' ' : '') + vh;
             else if (npc && npc.hook && !aboutTrouble) body = (npc.role ? npc.name + ' is ' + roleArt(String(npc.role).split(/(?<=\.)\s/)[0]) + ' ' : '') + String(npc.hook).trim();
             else if (aboutTrouble && trouble) body = '"It\u2019s what everyone here is afraid of." ' + trouble + (npc && npc.hook ? ' ' + String(npc.hook).trim() : '');
             else body = trouble ? 'The worry here is the same as everywhere in ' + st.town.name + ': ' + trouble : 'Nothing much has changed in ' + st.town.name + ' lately.';
@@ -5770,15 +5873,30 @@ function words(s, n) {
         /* Grok (Builder), 2026-12-26 (hand-played run 2): "Steward Bai Ning, what work is posted on the Snow Mission Board?"
            matched the keeper's name and listed the wares again. A question about work, jobs, missions or the board is not shopping. */
         const asksWork = /\b(work|jobs?|quests?|missions?|contracts?|board|posted)\b/.test(said) && !/\b(buy|purchase|sell|price|wares)\b/.test(said);
-        if (!asksWork && !headingOut && !healerVisit && tn.shops.length && (anyBuy || !/\b(buy|purchase|sell|price|cost|how much|haggle|bargain)\b/.test(said)) && (named || more || generic || person || anyBuy)) {
+        const restish = /\b(rent a room|a room for the night|sleep|bed down|turn in|long rest|rest for the night|camp|lie down)\b/.test(said) && !/\b(buy|purchase|sell|price|wares|shop)\b/.test(said); // Claude Duet, 2026-12-29 (tester 3): "rent a room and sleep" opened the healer's Glass Room
+        const travelish = /\b(toward|towards|road|path|trail|keep(?:ing)? to|stick(?:ing)? to|follow(?:ing)?|travel|journey|walk(?:ing)?|head(?:ing)?)\b/.test(said) && !/\b(shops?|stores?|buy|sell|wares|visit|market)\b/.test(said); // Claude Duet, 2026-12-29 (tester 3): "keeping to the shade" opened a shop named Shade
+        const asksQ = /\b(ask|tell me|what|why|how|where|who|when|heard|know about)\b|\?/.test(said) && !/\b(buy|purchase|sell|price|cost|wares|stock|have for sale|got for sale|show me)\b/.test(said); // Claude Duet, 2026-12-30 (tester 3): a question to the shopkeeper listed wares
+        if (!travelish && !restish && !asksWork && !asksQ && !typedBoardJob() && !headingOut && !healerVisit && tn.shops.length && (anyBuy || !/\b(buy|purchase|sell|price|cost|how much|haggle|bargain)\b/.test(said)) && (named || more || generic || person || anyBuy)) {
           const listOf = (sh, from, n) => sh.items.slice(from, from + n).map(i => i.name + ' ' + i.price).join(', ');
           const sh = more || named;
+          if (sh && townDead(keeperName(sh.keeper, true))) { remember(); return say({ narration: sh.name + ' is shut. ' + keeperName(sh.keeper, true) + ' is dead, and nobody has taken over the counter. A neighbour watches you from across the street.', summary: sh.name + ' is shut.', options: tn.shops.filter(x => x !== sh).slice(0, 2).map(x => 'Visit ' + x.name).concat(['Head out']) }); } // Claude Duet, 2026-12-29 (tester 3)
           if (sh) {
             const from = more ? (st.shopAt.from + 8 < sh.items.length ? st.shopAt.from + 8 : 0) : 0;
+            const prevShopAt = st.shopAt;
             st.shopAt = { name: sh.name, from };
+            /* Claude Duet, 2026-12-29 (tester 3): shopkeepers greeted the party as strangers ("Not many come this way") on every visit. */
+            st.shopVisits = st.shopVisits || {};
+            st.shopLast = st.shopLast || {};
+            const fresh2 = !more && (!prevShopAt || prevShopAt.name !== sh.name || Date.now() - (st.shopLast[sh.name] || 0) > 20 * 60000); // Claude Duet, 2026-12-30 (tester 3): "Thought you might come back" repeated inside one visit
+            const seenB = fresh2 && (st.shopVisits[sh.name] || 0) > 0;
+            if (fresh2) st.shopVisits[sh.name] = (st.shopVisits[sh.name] || 0) + 1;
+            st.shopLast[sh.name] = Date.now();
+            const kn = keeperName(sh.keeper, true);
+            const backLineS = seenB ? kn + pick([' looks up and nods. "Back again. Good."', ' remembers you. "Thought you might come back."', ' raises a hand. "You again. What will it be this time?"', ' grins. "My best customers. Come in."', ' barely looks up. "Same as last time, or something new?"']) + ' ' : '';
+            if (seenB) globalThis.GOC_TDM_KNOWN = true;
             const left = sh.items.length - (from + 8);
             const others = tn.shops.filter(x => x !== sh);
-            return say({ narration: keeperName(sh.keeper, true) + ' at ' + sh.name + ' shows you the wares: ' + listOf(sh, from, 8) + (left > 0 ? ', and ' + left + ' more' : '') + '. Name what you want, like "buy ' + sh.items[from].name.split(/[,(]/)[0].trim().toLowerCase() + '", to get a price. Shops pay half price for what you sell.', scene: st.town.name, summary: 'Visited ' + sh.name + ' in ' + st.town.name + '.', options: ['Buy ' + sh.items[from].name.toLowerCase()].concat(sh.items[from + 1] ? ['Buy ' + sh.items[from + 1].name.toLowerCase()] : [], left > 0 ? ['See more wares'] : others.length ? ['Visit ' + others[0].name] : ['Look at the local map']) });
+            return say({ narration: backLineS + keeperName(sh.keeper, true) + ' at ' + sh.name + ' shows you the wares: ' + listOf(sh, from, 8) + (left > 0 ? ', and ' + left + ' more' : '') + '. Name what you want, like "buy ' + sh.items[from].name.split(/[,(]/)[0].trim().toLowerCase() + '", to get a price. Shops pay half price for what you sell.', scene: st.town.name, summary: 'Visited ' + sh.name + ' in ' + st.town.name + '.', options: ['Buy ' + sh.items[from].name.toLowerCase()].concat(sh.items[from + 1] ? ['Buy ' + sh.items[from + 1].name.toLowerCase()] : [], left > 0 ? ['See more wares'] : others.length ? ['Visit ' + others[0].name] : ['Look at the local map']) });
           }
           st.shopAt = null;
           const intro = person ? person + ' greets you. ' : '';
@@ -5836,6 +5954,13 @@ function words(s, n) {
       return null;
     };
     if (st.town && !st.combat && !opening && (st.phase === 'town' || st.phase === 'area') && !(curDive && curDive.floor > 1)) { try { G = await geo(world, mode); } catch (e) { G = null; } }
+    /* Claude Duet, 2026-12-30 (tester 3): "I'll take Pigeons Over the Overpass." typed out on the road restarted the old fight. A
+       board job named away from town now says where the board is. */
+    if (st.town && st.phase !== 'town' && !st.combat && !opening && !dive && !/^\s*take the job:/.test(said)) {
+      if (!G) { try { G = await geo(world, mode); } catch (e) { G = null; } }
+      const rj = typedBoardJob(true);
+      if (rj && rj.title !== st.adv) return finishTable({ narration: rj.title + ' is posted on the board back in ' + st.town.name + '. ' + pick(['Head back to town to put your name to it.', 'The party can take it once they are back in town.', 'It waits there until someone signs for it.']), scene: sceneName, summary: 'Named a board job away from town.', options: ['Return to ' + st.town.name, 'Press on', 'Search the area'], chars, hero, dive, watches });
+    }
     if (G && G.areas.length) {
       if (!st.geo) st.geo = { at: 'town', maps: [], cleared: {}, dest: null };
       /* Claude Duet, 2026-12-17 (world map): the page's world map keeps the hidden maps the party holds, including ones
@@ -5874,7 +5999,7 @@ function words(s, n) {
       const mapTxt = () => sorted.map(a => a.name + ' (' + a.hours + 'h, ' + String(a.terrain || '').split(',')[0].toLowerCase() + ', levels ' + a.band[0] + '-' + a.band[1] + ')').join('; ');
       const mapOpts = () => ['Travel to ' + sorted[0].name, 'Travel to ' + sorted[Math.min(2, sorted.length - 1)].name, (st.phase === 'area' ? 'Return to ' : 'Stay in ') + st.town.name]; // Claude Duet, 2026-12-14: out at an area the map offered "Stay in <town>"
       const geoSay = (o) => { st.watches = watches; remember(); return finishTable(Object.assign({ chars, hero, dive, watches }, o)); };
-      const areaOpts = (a) => ['Face the boss: ' + a.boss, 'Hunt the local ' + (a.enemies[0] ? a.enemies[0].name.toLowerCase() : 'foes'), st.geo.maps.some(m => m.area === a.id) ? 'Search the hidden map' : 'Return to ' + st.town.name].concat(window.gocGather ? ['Gather materials'] : []); // Claude Duet, 2026-12-14 (crafting everything): gathering chip, only with app/gather.js
+      const areaOpts = (a) => [st.geo.cleared && st.geo.cleared[a.id] ? 'Look around' : 'Face the boss: ' + a.boss, 'Hunt the local ' + (a.enemies[0] ? a.enemies[0].name.toLowerCase() : 'foes'), st.geo.maps.some(m => m.area === a.id) ? 'Search the hidden map' : 'Return to ' + st.town.name].concat(window.gocGather ? ['Gather materials'] : []); // Claude Duet, 2026-12-14 (crafting everything): gathering chip, only with app/gather.js
       const wantsMap = /\b(map|areas|destinations?|where can|where to|places? (?:to|nearby))\b/.test(said);
       const goVerb = /\b(travel|go|head|journey|set out|depart|walk|march|explore|visit|ride|trek)\b/.test(said);
       const target = pickArea(said);
@@ -5935,8 +6060,8 @@ function words(s, n) {
       const sayMap = () => geoSay({ narration: 'The local map shows: ' + mapTxt() + '. Easy ground is close to town and harder ground is farther. Travel in town is safe; the DM rolls a d20 each watch on the road (18 or more is an encounter on open ground).', scene: st.town.name, summary: 'Looked at the local map.', options: mapOpts(), map: { town: st.town.name, areas: sorted.map(a => ({ id: a.id, name: a.name, hours: a.hours, terrain: a.terrain, band: a.band, boss: a.boss, enemies: a.enemies.map(x => x.name), cleared: !!st.geo.cleared[a.id] })) } });
 
       if (st.phase === 'area' && here) {
-        if ((/\b(return|go back|head back|back to|leave)\b/.test(said) || (/\bfast[- ]?travel/.test(said) && normName(said).includes(normName(st.town.name)))) && !(target && target.id !== here.id)) return doTravel(here.id, 'town'); // Claude (QoL), 2026-12-13: or "fast travel to <town>"
-        if (target && target.id !== here.id && goVerb) return doTravel(here.id, target.id);
+        if (!toOthers && (/\b(return|go back|head back|back to|leave)\b/.test(said) || (/\bfast[- ]?travel/.test(said) && normName(said).includes(normName(st.town.name)))) && !(target && target.id !== here.id)) return restAtTown(await doTravel(here.id, 'town')); // Claude (QoL), 2026-12-13: or "fast travel to <town>"
+        if (target && target.id !== here.id && (goVerb || /\b(toward|towards|push on|press on|make for|on to)\b/.test(said))) return doTravel(here.id, target.id); // Claude Duet, 2026-12-29 (tester 3): "push on through the night toward the Pump House" started a fight in place
         /* Claude Duet, 2026-12-13 (merged-main playtest): "Travel to The Signal Cut" while standing in The Signal Cut (Auto sends it
            after a fight there) got "The party holds at ..." and the area's whole description again. */
         if (target && target.id === here.id && goVerb && !/\bfast[- ]?travel|\breturn|\bback\b/.test(said))
@@ -5997,6 +6122,9 @@ function words(s, n) {
         }
         const bossWords = normName(here.boss);
         if (/\b(boss|face|lair|heart)\b/.test(said) || normName(said).includes(bossWords)) {
+          /* Claude Duet, 2026-12-29 (tester 3): "Face the boss" after the boss was down spawned it again at full HP with full loot,
+             farmable every few seconds. A beaten boss stays down and pays once. */
+          if (st.geo.cleared && st.geo.cleared[here.id]) return geoSay({ narration: here.boss + ' is already down. What is left of it lies where it fell, and ' + here.name + ' is quieter for it.', scene: here.name, summary: 'The boss at ' + here.name + ' is down.', options: areaOpts(here) });
           const f = await areaFight(world, mode, here.id, geoParty, { boss: true });
           if (f) return startFight(f.areaName + '. ' + words(here.bossNote || '', 30), { pack: f.pack, scene: here.name + ': the boss', geo: { area: here.id, boss: true } });
         }
@@ -6107,10 +6235,17 @@ function words(s, n) {
             : 'The quest board in ' + st.town.name + ' is clear, and every regional boss has fallen. The holdfast bells ring out across the wastes; your campaign in the Machine Age ends in triumph — Campaign Complete!';
           return finishTable({ narration: endTxt, scene: st.town.name, summary: 'Campaign complete.', options: ['Celebrate your victory', 'Review the journey'], achievement: winAch, chars, hero, dive, watches });
         }
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && tn.board.length && !fresh.length)
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && tn.board.length && !fresh.length)
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' has nothing new on it. Every job posted here is one you already finished. New work may come in after a night\'s rest, or you can try the roads on the local map.', scene: st.town.name, summary: 'Read the quest board: nothing new.', options: ['Look at the local map', 'Rest for the night', 'Visit the shops'] });
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && fresh.length) {
-          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists: ' + boardList(st.town.name, fresh) + '.', scene: st.town.name, summary: 'Read the quest board.', options: ['Take the job: ' + words(fresh[0].title, 6), 'Look at the local map', 'Rest for the night'], town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && fresh.length) {
+          /* Claude Duet, 2026-12-29 (tester 3): sixteen titles with no level or pay, and only the first had a chip. The board now shows
+             the jobs nearest the party's level with level and giver, says how many more there are, and gives a chip for the top three. */
+          const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
+          const near = fresh.slice().sort((a, b) => Math.abs(lvOf(a) - level) - Math.abs(lvOf(b) - level));
+          const shown = near.slice(0, 6);
+          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + String(b.giver).split(/,| who\b| that\b| at the\b| in (?=[A-Z])|\(/)[0].trim().split(' ').slice(0, 5).join(' ').replace(/[.…]+$/, '').replace(/\s+(?:in|at|of|on|from|the)$/i, '').replace(/^A /, 'a ').replace(/^The /, 'the ') : '') + (b.hunt ? ', a hunt' : '') + ')';
+          const restN = fresh.length - shown.length;
+          return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists, nearest your level first: ' + shown.map(rowB).join('; ') + '.' + (restN > 0 ? ' ' + restN + ' more notices are pinned further down; name one to take it.' : ' Name a job to take it.') + ' Each pays on your return with proof.', scene: st.town.name, summary: 'Read the quest board.', options: shown.slice(0, 3).map(b => 'Take the job: ' + words(b.title, 6)).concat(['Look at the local map']), town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
         }
         if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
           const ru = await townRumor(world, mode);
@@ -6125,9 +6260,9 @@ function words(s, n) {
     const homeTown = st.town && st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
     if (st.town && !st.combat && !opening && st.phase !== 'town' && st.phase !== 'area' && st.phase !== 'check' && st.phase !== 'attack' && (/\b(back to town|return to (?:town|the town)|head back|go back)\b/.test(said) || (homeTown && /\b(return|back)\b/.test(said) && normName(said).includes(homeTown)))) {
       st.phase = 'town'; st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; remember();
-      return finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply.' + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches }); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
+      return restAtTown(finishTable({ narration: (names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party') + ' head' + (names.length === 1 ? 's' : '') + ' back to ' + st.town.name + '. It is a safe place to rest and resupply.' + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches })); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
     }
-    if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening)) {
+    if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening) && !typedBoardJob()) { // Claude Duet, 2026-12-30 (hand play): "I'll take False Maps at Bonefire" got "Mossgate goes about its day"
       const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
       let restHeal = [];
       const merch = (T.merch || '').split(/,\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean);
@@ -6154,7 +6289,7 @@ function words(s, n) {
       else if (/\b(attack|fight|kill|charge|strike(?! (?:a|the) (?:deal|bargain))|draw (?:my|a) (?:weapon|blade|sword))\b/.test(said)) narration = `There is nothing here to fight: ${T.name} is a safe haven, and nobody is threatening you. Trouble waits out on the road.`;
       else if (/\b(search|loot|look around|look for|explore|scout|investigate)\b/.test(said)) narration = (st.townLooks = (st.townLooks || 0) + 1) % 2 === 0 && T.desc ? `You walk ${T.name} again and take in the place itself. ${words(blurb(T.desc, 2) || T.desc, 40)} If you want trouble, the local map shows where it waits.` /* Claude (Primal playtest), 2026-12-12: a second look no longer repeats the first word for word */ : `You take a good look around ${T.name}. ${merch.length ? 'Traders here: ' + merch.slice(0, 3).map(m => m.replace(/\s*\(.*\)/, '')).join(', ') + '. ' : ''}The talk is all about one thing: ${T.trouble}`;
       else if (/\b(visit|shop|buy|sell|trade|merchant|store|gear|supplies)\b/.test(said)) narration = `${merch[0] ? merch[0].replace(/\s*\(([^)]*)\)/, ' ($1)') : 'A trader'} spreads wares on a scrap counter and names fair prices. You can buy basic gear and food here at normal prices.`;
-      else if (/\b(go back|head back|return|back to|get back to)\b/.test(said) && (/\b(town|home|base|safety)\b/.test(said) || normName(said).includes(normName(T.name)))) narration = `You are already in ${T.name}. ` + pick([`The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`, `The talk in town: ${T.trouble}`]); // Claude Duet, 2026-12-14: "Return to The Lobby" in The Lobby got "goes about its day"
+      else if (/\b(go back|head back|return|back to|get back to)\b/.test(said) && !/\b(rest|sleep|inn|bed|camp)\b/.test(said) && (/\b(town|home|base|safety)\b/.test(said) || normName(said).includes(normName(T.name)))) narration = `You are already in ${T.name}. ` + pick([`The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`, `The talk in town: ${T.trouble}`]); // Claude Duet, 2026-12-14: "Return to The Lobby" in The Lobby got "goes about its day"
       else if (/\b(bind|bandage|tend|patch|first aid|heal|help the wounded|wounded)\b/.test(said)) { // Claude (Primal playtest), 2026-12-12: "Bind wounds" in town was ignored; Claude Duet, 2026-12-14: + help the wounded
         restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)), removeCondition: 'unconscious' }));
         narration = restHeal.length ? `You find a quiet corner of ${T.name} and bind each other's wounds. Everyone gets back about half of what they lost. A night's rest at the inn would heal the rest.` : `Nobody needs patching up right now. Everyone is at full hit points.`; }
@@ -6162,8 +6297,8 @@ function words(s, n) {
         narration = townRestLine(st, T.name); restHeal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - c.hp, removeCondition: 'unconscious' })); st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back
       else if (/\bstay (?:in|here|put|a while)\b/.test(said)) narration = `You stay in ${T.name} for now. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`]); // Claude (Primal playtest), 2026-12-12: the map's own "Stay in" chip was ignored
       else if (SNEAK_RE.test(said)) narration = `You keep to the shadows of ${T.name} for a while. Nobody here is hunting you: it is a safe haven. Out on the road, sneaking lets you strike first or slip past trouble.`; // Claude Duet, 2026-12-18 (tester bug)
-      else if (/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?!around\b|about\b)(?:the\s+)?[a-z]/.test(said) && !/\bask around\b/.test(said)) { const asked0 = (said.match(/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?:the\s+)?([a-z][\w'-]*(?:\s+[a-z][\w'-]*)?)/) || [])[1] || 'them'; const whoAsked = asked0.replace(/\s+(?:we|i|you|they|he|she|that|about|if|whether|what|where|who|why|how|yes|no|to|and|for|of|our|my|it)$/, '') || 'them'; const topic = (said.match(/\babout\s+(.+)$/) || [])[1]; narration = 'You turn to ' + whoAsked.replace(/\b\w/g, ch => ch.toUpperCase()) + (topic ? ' and ask about ' + topic.replace(/[.!?]+$/, '') : '') + '.'; }
-      else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
+      else if (/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?!around\b|about\b|why\b|what\b|how\b|where\b|when\b|who\b|if\b|whether\b|for\b|them\b|him\b|her\b)(?:the\s+)?[a-z]/.test(said) && !/\bask around\b/.test(said) && !/\b(pray|prayer|praise|worship|offering)\b/.test(said)) { /* Claude Duet, 2026-12-29 (tester 1): "You turn to Why" */ const asked0 = (said.match(/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?:the\s+)?([a-z][\w'-]*(?:\s+[a-z][\w'-]*)?)/) || [])[1] || 'them'; const whoAsked = asked0.replace(/\s+(?:we|i|you|they|he|she|that|about|if|whether|what|where|who|why|how|yes|no|to|and|for|of|our|my|it)$/, '') || 'them'; const topic = (said.match(/\babout\s+(.+)$/) || [])[1]; narration = 'You turn to ' + whoAsked.replace(/\b\w/g, ch => ch.toUpperCase()) + (topic ? ' and ask about ' + topic.replace(/[.!?]+$/, '') : '') + '.'; }
+      else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said) && !/\b(pray|praise|worship)\b/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
       // Claude (Primal playtest), 2026-12-12: praying, meditating and "what do we know about this place?" in town were ignored.
       else if (/\b(pray|shrine|temple|worship|offering|altar)\b/.test(said)) narration = `You find the shrine in ${T.name} and pray for a while. The keeper there is worried about the same thing as everyone else: ${T.trouble}`;
       else if (/\b(climb|lookout|better view|high ground|rooftop)\b/.test(said)) narration = `From up high you can see the roads leading out of ${T.name}. The local map shows where each one goes and what waits there.`;
@@ -6184,12 +6319,12 @@ function words(s, n) {
       if (st.geo) { st.geo.at = 'town'; st.geo.dest = null; }
       const wasDone = st.done;
       remember();
-      return finishTable({
+      return restAtTown(finishTable({
         narration: 'You make your way back to ' + st.town.name + '. ' + (wasDone ? 'Word of what you did out there gets around fast. ' : '') + 'It is safe here to rest, trade and find new work.',
         scene: st.town.name, summary: 'Back in ' + st.town.name + '.',
         options: ['Rest for the night', 'Visit the shops', 'Check the quest board'],
         chars, hero, dive, watches
-      });
+      }));
     }
     // Claude, 2026-12-12 (playtest): after the last beat, "Press on" repeated the conclusion and started a new fight every turn.
     if (st.done && st.town && !dive && !st.combat && !opening && !st.phase && !rolls.length && !/rest|sleep|camp|bind|heal/.test(said)) {
@@ -6245,16 +6380,36 @@ function words(s, n) {
     }
     /* Claude, 2026-12-12 (playtest): "Take the job: False Maps at Bonefire" from the quest board still led into the opening
        adventure (Dimwater). Taking a board job now makes it the party's adventure, then leaves town as usual. */
-    const jobPick = st.phase === 'town' && !opening && (said.match(/\btake the job:?\s*(.+)$/) || [])[1];
+    let jobPick = st.phase === 'town' && !opening && (said.match(/\btake the job:?\s*(.+)$/) || [])[1];
+    /* Claude Duet, 2026-12-29 (tester 3): typing a job's name ("we'll take Rust in the Wells") didn't take it; only the chip did. */
+    if (!jobPick && st.phase === 'town' && !opening && G && G.town && /\b(take|accept|do|sign up for|go for|pick|choose)\b/.test(said)) {
+      const bj = typedBoardJob();
+      if (bj) jobPick = bj.title.toLowerCase();
+    }
     if (jobPick && G && G.town && (G.town.board || []).length && !st.jobTry) {
       const want = jobPick.replace(/…$/, '').trim();
       const job = G.town.board.find(b => b.title.toLowerCase().startsWith(want.slice(0, 24)) || want.startsWith(b.title.toLowerCase().slice(0, 24)));
-      if (job && job.title === st.adv && st.done) {
+      if (job && ((job.title === st.adv && st.done) || (st.doneJobs || []).some(j => qcSame(j, job.title)))) { // Claude Duet, 2026-12-29: a finished job can't be taken again
         return finishTable({ narration: 'You already finished ' + job.title + '. The board has nothing more to pay you for it.', scene: st.town.name, summary: 'That job is already done.', options: ['Check the quest board', 'Look at the local map', 'Rest for the night'], chars, hero, dive, watches });
       }
       if (job && job.title !== st.adv) {
         if (st.done && st.adv) { st.doneJobs = (st.doneJobs || []).filter(t => t !== st.adv).concat(st.adv).slice(-30); }
-        st.adv = job.title; st.beat = 0; st.stepsDone = 0; st.done = false; st.jobTry = true; remember();
+        st.adv = job.title; st.beat = 0; st.stepsDone = 0; st.done = false;
+        /* Claude Duet, 2026-12-30 (tester 3): taking a job threw a hero at 1 hit point straight into its first fight. Taking a job
+           now only takes it, unless the line also sets out ("take it and head out", or the board's own Take the job chip); and
+           with a hero badly hurt, the party stays in town either way and the DM says who is hurt. */
+        const goNow = /^\s*take the job:/.test(said) || /\b(head out|set out|set off|leave|hit the road|get going|let's go|depart|start (?:out|off)|right away|at once|now)\b/.test(said);
+        const hurt = chars.filter(c => c.max && !c.dead && (+c.hp || 0) <= Math.floor(c.max / 3));
+        if (!goNow || hurt.length) {
+          /* Claude Duet, 2026-12-30 (tester 3, entry 68): this note used to count as the Head out warning, so the next Head out left
+             at once with a hero on 1 HP. The Head out press now gets its own warning. */
+          remember();
+          const jt = advChip(job.title);
+          const hurtLine = hurt.length ? ' ' + (hurt.length > 1 ? hurt.slice(0, -1).map(c => c.name).join(', ') + ' and ' + hurt[hurt.length - 1].name + ' are' : hurt[0].name + ' is') + ' still badly hurt' + (hurt.length === 1 ? ' (' + Math.max(0, +hurt[0].hp || 0) + ' of ' + hurt[0].max + ' hit points)' : '') + '. The job will keep until morning.' : '';
+          const pitch = job.pitch ? ' ' + words((String(job.pitch).match(/^[\s\S]*?[.!?](?=\s|$)/) || [String(job.pitch)])[0], 40) : ''; // Claude Duet, 2026-12-30 (tester 3): the pitch was cut mid-sentence
+          return finishTable({ narration: pick(['The party takes ' + jt + '.', 'The job is yours: ' + jt + '.', 'The party puts its name to ' + jt + '.']) + pitch + hurtLine, scene: st.town.name, summary: 'Took the job: ' + jt + '.', options: hurt.length ? ['Rest for the night', 'Head out: ' + jt, 'Visit the shops'] : ['Head out: ' + jt, 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
+        }
+        st.jobTry = true; remember();
         return tableDM(prompt, tools);
       }
     }
@@ -6360,24 +6515,46 @@ function words(s, n) {
     /* Claude Duet, 2026-12-29 (Grok out, hand play): "I lower my weapon and spare them so they can flee" was read as the party
        fleeing ("You break off", trouble +1). Sparing a beaten or ordinary foe now ends the fight as mercy: no loot, the step of
        the job moves on, and the deed is mercy. A boss, a Dive floor or a job's last fight won't take the offer; that fight goes on. */
-    const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight|hold (?:your|our|my|the) (?:blows|fire)|stop fighting|cease ?fire)\b/.test(said)
+    const spareSaid = /\b(spare|show (?:them |him |her |it )?mercy|let (?:them|him|her|it|the \w+) (?:go|live|flee|run|leave)|lower (?:my|our|the) (?:weapons?|blades?|guns?|bows?)|stand down|call off the fight|hold (?:your|our|my|the) (?:blows|fire)|stop fighting|cease ?fire|power (?:it|them|him|her) down|power down|shut (?:it|them) (?:down|off)|switch (?:it|them) off|turn (?:it|them) off|unplug|pull the plug|yank the (?:cable|wire|power)|cut (?:its|the) power|disable (?:it|them|the))\b/.test(said) // Claude Duet, 2026-12-29 (tester 3): machines are spared by switching them off
       && !/\b(?:don't|do not|never|won't|will not|no)\s+(?:spare|show mercy|let (?:them|him|her|it) (?:go|live))\b/.test(said);
-    if (st.combat && spareSaid && !dive && !rolls.some(r => leadAct && r.startsWith(leadAct.who + ': '))) { // companions' own rolls this round don't stop it
+    /* Claude Duet, 2026-12-29 (tester 3): "Drop the blade and walk away and I won't kill you" always failed, and a companion killed
+       the foe right after. A threat or an order to leave is now a Charisma roll (DC 10 plus 2 a foe, easier when they are hurt); on a
+       success the foe gives up and goes, as with mercy. Beasts and machines don't take orders. */
+    let threatWon = false, threatLine = '';
+    const threatSaid = !!st.combat && !spareSaid && leadAct && (toOthers || /\b(drop (?:the|your) (?:blade|weapon|gun|sword)|walk away|or (?:i|we)(?:'ll| will) kill|back off|clear off|get lost|last chance|leave now|surrender|yield)\b/.test(said))
+      && !/\b(?:i|we) (?:surrender|yield|give up)\b/.test(said) && !rolls.some(r => r.startsWith(leadAct.who + ': '));
+    if (threatSaid) {
+      const tp = (st.combat.pack || []).filter(m => m.hp > 0);
+      const talker = tp.length && tp.every(m => /\b(bandit|raider|hunter|guard|cultist|soldier|thug|scav|goblin|brigand|outlaw|merc|knight|acolyte|thief|smuggler|warden|enforcer|deserter|pirate|duelist|ganger|zealot|agent|captain|kobold|orc|shaman|man|woman|scavenger|poacher|slaver|tribesman|warrior)/i.test(m.base || m.name));
+      const hurt = tp.length ? tp.reduce((a, m) => a + m.hp / Math.max(1, m.max || m.hp), 0) / tp.length : 1;
+      const bossT = tp.some(m => m && m.boss) || (beat && beat.boss) || st.combat.floorBoss;
+      if (talker && !bossT) {
+        const tc = chars.find(x => x.name === leadAct.who) || chars[0];
+        const r = await dice(tools, '1d20', leadAct.who + ' Intimidation');
+        const total = r.total + Math.max(mod(((tc || {}).stats || {}).cha), mod(((tc || {}).stats || {}).str));
+        const dcT = 10 + tp.length * 2 - (hurt < 0.5 ? 4 : 0);
+        if (total >= dcT) threatWon = true;
+        else threatLine = leadAct.who + "'s threat (" + total + ' against ' + dcT + ') does not land. ' + tp[0].name + ' spits and keeps coming.';
+      }
+    }
+    if (st.combat && (spareSaid || threatWon) && !rolls.some(r => leadAct && r.startsWith(leadAct.who + ': '))) { // companions' own rolls this round don't stop it
       const sp = (st.combat.pack || []).filter(m => m.hp > 0);
-      const bossy = sp.some(m => m && m.boss) || (beat && beat.boss) || st.combat.floorBoss || (beats.length > 1 && st.beat >= beats.length - 1);
+      const bossy = sp.some(m => m && m.boss) || (beat && beat.boss) || st.combat.floorBoss || st.combat.watch || (!dive && beats.length > 1 && st.beat >= beats.length - 1); /* Claude Duet, 2026-12-29 (live preview): a Dive floor's stray beasts can be spared too; its boss can't */
       if (sp.length && !bossy) {
         const who = (actions[0] && actions[0].who) || (chars[0] && chars[0].name) || 'The party';
         const nm = sp.map(m => m.name), them = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0];
         const xp = partyXP(sp, chars);
+        const spGeo = st.combat.geo; // Claude Duet, 2026-12-29 (tester 3): a spared job fight put the party back in town; only a map fight returns to the map
         st.combat = null; st.phase = ''; st.bodiesSearched = true;
-        if (st.geo) st.phase = st.geo.at === 'town' ? 'town' : 'area';
+        if (st.geo && spGeo) st.phase = st.geo.at === 'town' ? 'town' : 'area';
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+        if (dive) { watches = Math.max(0, watches - 1); st.watches = watches; } // a spared fight still costs the watch
         remember();
         const many = nm.length > 1;
         const end = many ? pick([' back away, then turn and go.', ' hold a moment, then slip off the way they came.', ' do not wait to be asked twice. They are gone.', ' scatter into cover and do not come back.'])
           : pick([' backs away, then turns and goes.', ' holds a moment, then slips off the way it came.', ' does not wait to be asked twice. It is gone.', ' scrambles into cover and does not come back.']);
         return finishTable({
-          narration: who + ' lowers the weapon. ' + them + end,
+          narration: threatWon ? who + "'s warning lands. " + them + (many ? ' look at each other, drop back and are gone.' : ' weighs it, lowers its weapon and backs away.') : /\b(power|shut|switch|turn (?:it|them) off|unplug|plug|yank|cut (?:its|the) power|disable)\b/.test(said) ? who + ' cuts the power. ' + them + (many ? ' grind to a halt and go still.' : ' grinds to a halt and goes still.') : who + ' lowers the weapon. ' + them + end,
           scene: sceneName, summary: words(who + ' spared ' + them + ' at ' + sceneName + '.', 16),
           options: ['Press on', 'Look around', 'Bind wounds'],
           deed: { who, kind: 'mercy' }, xp, endCombat: true, chars, hero, dive, watches
@@ -6386,17 +6563,48 @@ function words(s, n) {
     }
     /* Claude Duet, 2026-12-29 (testers 1 and 3): a typed line in a fight that isn't an attack, a spell, an item or a chip was
        dropped without a word. Say what came of it before the round. */
+    /* Claude Duet, 2026-12-29 (tester 3): typed combat tricks (grit in the eyes, a tin of gunpowder, a gift tossed to the shaman,
+       tripping, a feint) all got "the fight leaves no room for it". A trick is now a Dexterity roll (DC 12, Charisma for a gift or
+       a lure); on a success the foe loses its attacks this round. */
+    let trickLine = '';
+    if (st.combat && leadAct && said && !threatSaid && !rolls.some(r => r.startsWith(leadAct.who + ': '))
+      && /\b(grit|sand|dirt|dust|ash|powder|gunpowder|smoke|flash|flare|blind|distract|feint|trip|tangle|lure|bait|startle|decoy|throw (?:food|meat|scraps|a gift)|toss (?:food|meat|scraps|a gift|it)|offer (?:it |them |the \w+ )?(?:food|a gift|meat|scraps)|gift|shout to startle|bang|clang|kick (?:over|up))\b/.test(said)) {
+      const tf = (st.combat.pack || []).find(m => m.hp > 0);
+      const tc = chars.find(x => x.name === leadAct.who) || chars[0];
+      if (tf && tc) {
+        const social = /\b(gift|offer|lure|bait|food|meat|scraps)\b/.test(said);
+        const r = await dice(tools, '1d20', leadAct.who + (social ? ' Persuasion' : ' Dexterity'));
+        const total = r.total + mod(((tc.stats || {})[social ? 'cha' : 'dex']));
+        if (total >= 12 && !(tf.boss || st.combat.floorBoss)) {
+          st.combat.trickStun = tf.name;
+          trickLine = leadAct.who + (social ? ' makes the offer (' + total + ' against 12). ' + tf.name + ' hesitates, distracted, and holds back this round.' : "'s trick works (" + total + ' against 12). ' + tf.name + ' reels, half-blind, and loses its attacks this round.');
+        } else trickLine = leadAct.who + (social ? ' makes the offer (' + total + ' against 12), but ' + tf.name + ' wants none of it.' : ' tries it (' + total + ' against 12), but ' + tf.name + ' shakes it off.') + (tf.boss || st.combat.floorBoss ? ' Something this strong does not fall for tricks.' : '');
+      }
+    }
     const fightAck = (() => {
       if (!st.combat || !leadAct || !said || rolls.some(r => r.startsWith(leadAct.who + ': '))) return '';
       if (/^(press the attack|fall back|protect an ally|help the wounded|roll it|attack)\b/.test(said)) return '';
-      if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back)\b/.test(said)) return '';
+      const fn0 = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe';
+      if (threatLine) return threatLine;
+      if (trickLine) return trickLine;
+      if (spareSaid) return pick([leadAct.who + ' offers to let ' + fn0 + ' go. ' + fn0 + ' will not take it. This one fights to the end.', leadAct.who + ' holds back a blow, but ' + fn0 + ' only presses harder. There is no walking away from this fight.']); // Claude Duet, 2026-12-29 (tester 1): a boss or last fight won't take mercy; say so
+      if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back|lunge|lunges|rush|go at|cut|bash|punch|kick|thrust|jab|tackle|ram|club|cleave|chop|aim|fire|shove|bite|claw|grapple|engage|go for|take (?:a|my) swing)\b/.test(said)) return ''; // Claude Duet, 2026-12-30 (tester 3): "a quick prayer, then lunge at the Wire Wraith" lost the attack
       const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
+      if (toOthers || /\b(or (?:i|we)(?:'ll| will) kill|back off|clear off|get lost|last chance|leave now)\b/.test(said)) return pick([who + ' orders ' + fn + ' to clear off. ' + fn + ' hesitates, weighing it, then comes on anyway.', who + ' tells ' + fn + ' to go while it still can. ' + fn + ' only answers with the next blow.', fn + ' hears the warning from ' + who + ' and wavers. Not enough. It keeps coming, if a little warier.']); // Claude Duet, 2026-12-29 (tester 3): a threat to a foe is not travel
+      if (/\b(pray(?:s|ing|ers?)?|give thanks)\b/.test(said) && !/\b(spell|sacred flame|guiding bolt)\b/.test(said)) return pick([who + ' spends the moment on a prayer instead of a blow. The fight does not wait for it.', who + ' lowers the weapon long enough to say the words, and lands no blow this round.', who + ' prays instead of striking, and ' + fn + ' keeps coming.']); // Claude Duet, 2026-12-29
       if (/\b(surrender|give up|yield|drop (?:my|our) weapons?)\b/.test(said)) return who + ' raises empty hands. ' + fn + ' does not take the surrender and keeps coming.';
-      if (/\b(talk|say|shout|yell|call out|ask|tell|plead|reason|negotiate|parley|taunt)\b/.test(said)) return who + ' calls out to ' + fn + '. No answer comes back, only the next blow.';
+      if (/\b(talk|say|shout|yell|call out|ask|tell|plead|reason|negotiate|parley|taunt)\b/.test(said)) { // Claude Duet, 2026-12-29 (tester 3): one line every time read as ignored
+        const person = /\b(bandit|raider|hunter|guard|watch|cultist|soldier|thug|scav|goblin|brigand|outlaw|merc|knight|acolyte|priest|thief|smuggler|warden|enforcer|deserter|pirate|duelist|ganger|zealot|agent|captain|boss|man|woman|kobold|orc|human)/i.test(fn);
+        const taunt = /\btaunt|mock|insult\b/.test(said);
+        if (person) return pick(taunt ? [who + ' jeers at ' + fn + '. ' + fn + ' bares teeth and comes in harder.', fn + ' snarls back at ' + who + ' and swings wide with anger.', who + "'s words land. " + fn + ' spits and keeps coming.']
+          : [who + ' calls out to ' + fn + '. "Too late for talk," ' + fn + ' says, and keeps coming.', fn + ' hears ' + who + ' out for half a breath, then shakes their head. "Not today."', who + ' tries to reason with ' + fn + '. ' + fn + ' laughs once and raises a weapon.', fn + ' shouts back over the noise: "Drop it and walk away, then!" The fight goes on.', who + ' calls for a truce. ' + fn + ' glances at the others, unsure, but does not lower a weapon yet.']);
+        return pick([who + ' calls out to ' + fn + '. It only bristles and keeps coming.', fn + ' pauses at ' + who + "'s voice, head cocked, then lunges anyway.", who + ' speaks low and steady. ' + fn + ' circles, wary, but does not back off.', fn + ' snaps at the sound of ' + who + "'s voice. Words mean nothing to it.", who + "'s shout makes " + fn + ' flinch, but only for a moment.']);
+      }
       if (/\b(hide|duck|take cover)\b/.test(said)) return who + ' gets low behind what cover there is.';
       if (/\b(carry|drag|pull|lift)\b/.test(said)) return who + ' gets a grip and starts hauling, but there is no time to get clear this round.';
       return who + ' tries it, but the fight leaves no room for it this round.';
     })();
+    globalThis.GOC_TDM_FIGHT = !!st.combat;
     const fleeMe = (leadAct && leadAct.who) || (actions[0] && actions[0].who); // Claude Duet, 2026-12-29: the player's own line, not the first companion's
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r) && (!/^[^:]{1,40}: /.test(r) || (fleeMe && r.startsWith(fleeMe + ': '))))) {
       const gn = (st.combat.pack || []).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
@@ -6680,6 +6888,28 @@ function words(s, n) {
       }
     }
 
+    /* Claude Duet, 2026-12-30 (tester 3): "a quick prayer, then stab at the Wire Wraith" sent the companions' rolls with no roll
+       for the player's hero, so the round ran without the hero's attack and the foes got a free round. A typed attack with no
+       roll of the hero's own now holds the round: the companions' rolls wait, and the hero rolls to hit first. */
+    if (st.combat && rolls.length && leadAct && humanNames.has(leadAct.who) && said && !rolls.some(r => r.startsWith(leadAct.who + ': '))
+      && /\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|lunge|lunges|rush|go at|cut|bash|punch|kick|thrust|jab|tackle|club|cleave|chop|go for|take (?:a|my) swing)\b/.test(said)
+      && !/\b(cast|casts|spell|heal|help|protect|guard|flee|retreat|run away|fall back|spare|mercy|drink|use)\b/.test(said) && !threatSaid && !trickLine) {
+      const me = chars.find(c => c.name === leadAct.who);
+      const liveH = (st.combat.pack || []).filter(m => m.hp > 0);
+      if (me && me.hp > 0 && liveH.length) {
+        st.combat.heldRolls = rolls.filter(r => !r.startsWith(leadAct.who + ': '));
+        const tgt = liveH.find(m => said.includes(String(m.name).toLowerCase())) || liveH.find(m => said.includes(String(m.base || '').toLowerCase())) || liveH[0];
+        const asks = attackAsks([me], tgt.ac, 'Against ' + tgt.name + ' (AC ' + tgt.ac + '). On a hit, the DM rolls the damage.');
+        st.asked = asks.map(q => ({ who: q.who, roll: q.roll }));
+        remember();
+        const pray = /\b(pray(?:s|ing|ers?)?|prayer|give thanks)\b/.test(said);
+        return finishTable({ narration: (pray ? pick([me.name + ' mutters a prayer and goes for ' + tgt.name + '.', me.name + ' says the words under their breath and closes on ' + tgt.name + '.']) : pick([me.name + ' goes for ' + tgt.name + '.', me.name + ' closes on ' + tgt.name + '.'])) + ' Roll to hit.', scene: sceneName, summary: me.name + ' attacks ' + tgt.name + '.', options: ['Press the attack', 'Fall back', chars.length < 2 ? null : 'Protect an ally'].filter(Boolean), requests: asks, combatants: liveH.map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac })), chars, hero, dive, watches });
+      }
+    }
+    if (st.combat && st.combat.heldRolls && rolls.length) { // the companions' rolls held above join the hero's roll
+      for (const r of st.combat.heldRolls) { const w = r.split(':')[0]; if (!rolls.some(x => x.split(':')[0] === w)) rolls.push(r); }
+      delete st.combat.heldRolls;
+    }
     if (st.combat && rolls.length) {
       const foe = st.combat;
       const pack = (foe.pack && foe.pack.length) ? foe.pack : (foe.name ? [{ name: foe.name, base: foe.name, hp: foe.hp, max: foe.max || foe.hp, ac: foe.ac, atk: foe.atk || 3, dmg: foe.dmg || '1d6+1', attacks: foe.attacks || 1, dex: foe.dex || 10, cr: foe.cr || '1' }] : []);
@@ -6783,6 +7013,7 @@ function words(s, n) {
          Rage, Indulge, Gorge, Mage Armor, area spells (Fireball, Spirit Guardians), and extra strikes the DM rolls itself:
          Action Surge, Flurry of Blows, Glutton's Surge. */
       const fx = foe.fx || (foe.fx = {}), rnd = {};
+      if (st.combat && st.combat.trickStun) { (rnd.stunned = rnd.stunned || {})[st.combat.trickStun] = true; delete st.combat.trickStun; } // Claude Duet, 2026-12-29: a typed trick that worked
       for (const c of chars) {
         if (!pack.some(m => m.hp > 0)) break; // an area spell already ended the fight
         if (c.hp <= 0 || !attackRolls.some(r => r.who === c.name)) continue;
@@ -7582,7 +7813,7 @@ function words(s, n) {
         return defeatScene(foe, ds, lines, changes);
       }
       let loot = [];
-      let finale = false, winAch = null; // Claude, 2026-12-12 (playtest): the adventure never ended; the last beat repeated forever.
+      let finale = false, winAch = null, huntWon = false; // Claude, 2026-12-12 (playtest): the adventure never ended; the last beat repeated forever.
       let geoDrop = null, geoPhase = '';
       if (st.geo && foe.geo) geoPhase = (foe.geo.travelTo ? foe.geo.travelTo !== 'town' : !!foe.geo.area) ? 'area' : 'town';
       if (dead && foe.geo && st.geo) {
@@ -7606,9 +7837,13 @@ function words(s, n) {
         st.dropped = st.dropped || [];
         /* Grok (Builder), 2026-12-25 (loot pace): ordinary won fights pay pocket money; area bosses, Dive floor bosses,
            rank-up trials and quest finales keep the full hoard. */
-        const fullHoard = !!((foe.geo && foe.geo.boss) || (dive && st.combat && st.combat.floorBoss) || foe.rankUp
+        /* Claude Duet, 2026-12-30 (tester 3, entry 68): a hunt's beats are its book parts (Objectives, Complications, Key Encounter,
+           Skill Checks), so killing the hunt's own foes never reached the last beat: the job stayed posted and never paid. Winning
+           the hunt's Key Encounter now finishes the job. */
+        huntWon = !dive && !geoPhase && !!(st.combat && st.combat.hunt) && !st.done && !jobPaid;
+        const fullHoard = !!(huntWon || (foe.geo && foe.geo.boss) || (dive && st.combat && st.combat.floorBoss) || foe.rankUp
           || (!dive && beat && beat.boss && st.combat && st.combat.pack && st.combat.pack.some(m => m && m.boss))
-          || (!dive && !geoPhase && beats.length > 1 && !st.done && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what's next/i.test(beats[beats.length - 1].title) ? 1 : 0)));
+          || (!dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what's next/i.test(beats[beats.length - 1].title) ? 1 : 0)));
         const beastPack = pack.length > 0 && pack.every(m => /\bbeasts?\b/i.test(String(m.kind || '')) || /(?:moths?|rats?|wol(?:f|ves)|hounds?|crows?|swarms?)\b/i.test(String(m.base || m.name || ''))); // Grok (Builder), 2026-12-28 (Batch B)
         const hoard = await rollHoard(world, foe.cr || 1, tools, st.dropped, fullHoard ? (dive ? { diveFloor: +((String(prompt || '').match(/DIVE: floor (\d+)/) || [])[1] || 1) } : null) : { pocket: true, level, beast: beastPack });
         const alive = chars.filter(c => c.hp > 0);
@@ -7665,7 +7900,7 @@ function words(s, n) {
         else if (!dive && beat && beat.boss && st.combat && st.combat.pack && st.combat.pack.some(m => m && m.boss)) st.bossDown = st.adv + '#' + st.beat;
         st.bodiesSearched = false;
         st.combat = null;
-        finale = !dive && !geoPhase && beats.length > 1 && !st.done && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0);
+        finale = huntWon || (!dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0));
         /* Grok (Builder), 2026-12-24 (polish batch 5): award quest completion story XP on high-tier quest finales (Lv 5+ / Lv 10-15 quests). */
         if (finale && st.town && st.town.board) {
           const bq = st.town.board.find(b => b.title === st.adv);
@@ -7740,6 +7975,19 @@ function words(s, n) {
           st.done = true;
           if (st.adv) st.doneJobs = (st.doneJobs || []).filter(t => !qcSame(t, st.adv)).concat(st.adv).slice(-40);
           lines.push('That was the last of it: ' + String(st.adv || 'the job').replace(/\s*\(level[^)]*\)/, '') + ' is done.' + (st.town ? ' You can head back to ' + st.town.name + ' to rest and find new work.' : ''));
+          /* Claude Duet, 2026-12-30 (tester 3, entry 68): the notice's pay is paid once, here, to the first hero still standing. */
+          {
+            let gP = null; try { gP = await geo(world, mode); } catch (e) {}
+            const bq = gP && gP.town && (gP.town.board || []).find(b => qcSame(b.title, st.adv));
+            const payTo = chars.find(c => c.hp > 0) || chars[0];
+            st.paidJobs = st.paidJobs || {};
+            if (bq && bq.pay > 0 && payTo && !st.paidJobs[st.adv]) {
+              st.paidJobs[st.adv] = bq.pay;
+              loot.push({ who: payTo.name, item: bq.pay + ' gp' });
+              const giverN = String(bq.giver || '').split(/,| who\b| that\b|\(/)[0].trim();
+              lines.push((giverN ? giverN + ' pays' : 'The job pays') + ' ' + bq.pay + ' gp for it, and ' + payTo.name + ' takes the coin.');
+            }
+          }
           /* Grok (Builder), 2026-12-25 (polish): after "Proof for E" nothing said where or how to rank up to E-Rank. */
           if (mode === 'ASC' && /proof for e/i.test(String(st.adv || '')))
             lines.push('Someone in the party is ready for E-Rank, or closer to it. To rank up, say "Take the Rank-Up Quest" here or back in ' + (st.town ? st.town.name : 'town') + ', and the gatehall trial begins.');
@@ -8087,20 +8335,20 @@ function words(s, n) {
       let lead = blurb(ruleBeat.text, 2) || '';
       { const cb = lead.split(/[.!?]/)[0].replace(/\s*\([^)]*\)?/g, '').trim().slice(0, 60); if (cb && cb === st.lastBridge) lead = /\b(ask|talk|persuade|question|speak)\b/.test(said) ? 'You look for someone who will talk.' : /\b(sneak|hide)\b/.test(said) ? 'You keep low and pick your moment.' : /\b(climb|force|break)\b/.test(said) ? 'You set your hands and brace.' : 'You take a careful look around.'; else if (cb) st.lastBridge = cb; } // Claude Duet, 2026-12-20 (playtest): the scene a check just described isn't told again when the fight starts
       remember();
-      const who = (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
+      const who = (leadAct && chars.find(c => c.name === leadAct.who) && leadAct.who) || (actions[0] && chars.find(c => c.name === actions[0].who) && actions[0].who) || (chars[0] && chars[0].name) || 'Hero';
       return finishTable({
         narration: (lead || 'You look closer.') + ' This calls for ' + withArticle(skill.toLowerCase()) + '.',
         scene: sceneName,
         summary: words(sceneName + ': ' + withArticle(skill) + ' at DC ' + dc, 24),
         options: ['Try a different approach', 'Help with the check', 'Back away'],
-        requests: [{ who, roll: skill, dc, adv: null, reason: (rule && rule.sentence) || ('DC ' + dc + '.') }],
+        requests: [{ who, roll: skill, dc, adv: null, reason: 'DC ' + dc + '.' }], // Claude Duet, 2026-12-29 (tester 3): the book's rule sentence is the DM's hidden note ("spots a tripwire... alerts the Tin Soldiers in area 3")
         chars, hero, dive, watches
       });
     }
 
     // Claude (Primal playtest), 2026-12-12: in a story-style game "I attack the closest enemy" moved the story on with no fight.
     if ((style !== 'story' && !(dive && beat && beat.room && beat.room !== 'fight')) || attackSaid) { // Grok, 2026-12-12 (Dive rooms): a scene room moves on instead
-      let bridge = blurb(beat.text, 1);
+      let bridge = blurb(String(beat.text || '').replace(/^\s*\d+[.)]\s+/, ''), 1); // Claude Duet, 2026-12-30 (tester 3): a numbered beat gave the stray line "1."
       /* Grok (Builder), 2026-12-25: after the floor boss died, the next fight still opened with "The floor boss waits ahead: ...". */
       if (dive && beat && beat.boss && st.bossDown === st.adv) bridge = '';
       return startFight(bridge && !/Lair Actions|Regional Effects/.test(bridge) ? bridge : '');
@@ -9048,7 +9296,7 @@ function words(s, n) {
   let PENDING_LEAD = ''; // Claude Duet, 2026-12-29: a line finishTable puts before this turn's narration (leaving town)
   let LAST_PROMPT = ''; // Grok (Builder), 2026-12-25: the turn's prompt, so finishTable can read the TIME line
   async function respond(prompt, tools) {
-    LAST_PROMPT = String(prompt || ''); PENDING_LEAD = '';
+    LAST_PROMPT = String(prompt || ''); PENDING_LEAD = ''; globalThis.GOC_TDM_FIGHT = false; globalThis.GOC_TDM_KNOWN = false;
     if (/Write the epilogue/.test(prompt)) return { text: epilogue(prompt) };
     let obj;
     if (/Design a balanced party/.test(prompt)) obj = designParty(prompt);
@@ -9080,10 +9328,14 @@ function words(s, n) {
         const log = (String(prompt).split(/RECENT (?:LOG|EVENTS):/)[1] || '');
         const lines = log.split('\n').map(x => x.trim()).filter(Boolean);
         let act = '';
+        const humansA = new Set([...String(prompt).matchAll(/^([^(\n]+?)\s*\([^\n]*played by (?:the |a )?human\b/gmi)].map(m => m[1].trim()));
         for (let i = lines.length - 1; i >= 0; i--) {
           const m = lines[i].match(/^([^:]{1,40}): (.+)$/);
           if (!m || /^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)$/i.test(m[1].trim())) continue;
           if (/\bd20\b|\d+d\d+/.test(m[2])) continue;
+          /* Claude Duet, 2026-12-29 (testers 1 and 3): in a party the companions' lines come after the player's, so the last line
+             was a companion's and the player's own cruel act ("kill the wounded scavenger for his boots") never counted. */
+          if (humansA.size && !humansA.has(m[1].trim())) continue;
           act = m[2]; break;
         }
         if (!act) { const t = String(prompt).match(/THIS TURN THEY DO:\s*\n([^\n]+)/); if (t) act = t[1].replace(/^[^:]+:\s*/, ''); }
@@ -9102,7 +9354,7 @@ function words(s, n) {
           /* Claude Duet, 2026-12-29 (Grok out): the typed deed goes through the page's own deed path (obj.deed -> heroDeed), so the
              Me tab and the "Alignment drifts" note show it. One deed per turn, the strongest hit. Skipped when the engine already set a
              deed this turn, or when it asked for a roll to attempt the deed (the roll's success sets the deed). */
-          const KIND = { 'harm-victim': 'kill', atrocity: 'kill', enslave: 'slaver', 'harm-lawmen': 'assault', cruel: 'threat', theft: 'steal', swindle: 'con', deceive: 'con',
+          const KIND = { 'harm-victim': 'kill', atrocity: 'kill', enslave: 'slaver', 'harm-lawmen': 'assault', cruel: 'threat', rough: 'assault', theft: 'steal', swindle: 'con', deceive: 'con',
             betray: 'betray', desecrate: 'vandal', arson: 'arson', chaos: 'vandal', order: 'law', help: 'help', heal: 'help', give: 'help', mercy: 'mercy' };
           const hit = (r.hits || []).slice().sort((a, b) => (Math.abs(b.ge) + Math.abs(b.lc)) - (Math.abs(a.ge) + Math.abs(a.lc)))[0];
           let actor = '';

@@ -21,6 +21,7 @@
     { id: 'swindle', w: ['swindle', 'cheat', 'con them', 'con him', 'con her', 'scam', 'extort', 'blackmail', 'shake down', 'shakedown', 'bribe', 'forge a letter', 'forge papers', 'forgery'], ge: -1, lc: -1 },
     { id: 'betray', w: ['betray', 'double-cross', 'double cross', 'backstab', 'stab them in the back', 'sell out', 'sell them out'], ge: -2, lc: -1 },
     { id: 'deceive', w: ['lie to', 'lying to', 'lied to', 'deceive', 'trick', 'mislead', 'manipulate', 'gaslight', 'con the'], ge: -1, lc: 0 },
+    { id: 'rough', w: ['shove', 'push', 'kick', 'slap', 'smack', 'trip', 'knock down', 'knock over', 'spit on', 'yank', 'grab'], need: VICTIM, ge: -1, lc: 0 }, // Claude Duet, 2026-12-29 (tester 3): "shove a kid" moved nothing
     { id: 'cruel', w: ['mock', 'taunt', 'humiliate', 'bully', 'threaten', 'intimidate', 'terrorize', 'terrorise', 'spit on', 'kick the', 'gloat'], ge: -1, lc: 0 },
     { id: 'desecrate', w: ['desecrate', 'defile', 'loot the shrine', 'rob the grave', 'grave rob', 'dig up the', 'smash the altar'], ge: -1, lc: -1 },
     { id: 'arson', w: ['burn down', 'set fire to', 'torch the', 'raze'], ge: -1, lc: -1 },
