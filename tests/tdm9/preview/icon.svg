@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="72%">
+      <stop offset="0" stop-color="#1a2130"/>
+      <stop offset="1" stop-color="#04060b"/>
+    </radialGradient>
+    <radialGradient id="halfL" cx="40%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#12455a"/>
+      <stop offset="1" stop-color="#06202c"/>
+    </radialGradient>
+    <radialGradient id="halfR" cx="60%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#1d4a36"/>
+      <stop offset="1" stop-color="#0a2219"/>
+    </radialGradient>
+    <radialGradient id="irisL" cx="42%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#c8f8ff"/>
+      <stop offset="0.4" stop-color="#25c8ea"/>
+      <stop offset="1" stop-color="#07527d"/>
+    </radialGradient>
+    <radialGradient id="irisR" cx="58%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#fff4b8"/>
+      <stop offset="0.4" stop-color="#f2b62c"/>
+      <stop offset="1" stop-color="#9a5806"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffeaa6"/>
+      <stop offset="0.5" stop-color="#dcaa3c"/>
+      <stop offset="1" stop-color="#9a6815"/>
+    </linearGradient>
+    <clipPath id="disc"><circle cx="256" cy="256" r="222"/></clipPath>
+    <clipPath id="left"><rect x="0" y="0" width="256" height="512"/></clipPath>
+    <clipPath id="right"><rect x="256" y="0" width="256" height="512"/></clipPath>
+    <clipPath id="eye"><path d="M86 256 C146 168 366 168 426 256 C366 344 146 344 86 256 Z"/></clipPath>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- disc -->
+  <g clip-path="url(#disc)">
+    <rect x="0" y="0" width="256" height="512" fill="url(#halfL)"/>
+    <rect x="256" y="0" width="256" height="512" fill="url(#halfR)"/>
+
+    <!-- Machine Age: circuit traces -->
+    <g clip-path="url(#left)" stroke="#34d8f2" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M44 140 H104 V104 H164"/>
+      <path d="M44 372 H104 V408 H164"/>
+      <path d="M40 256 H112"/>
+      <path d="M206 84 V118"/>
+    </g>
+    <g clip-path="url(#left)" fill="#ffb52e">
+      <circle cx="168" cy="104" r="11"/>
+      <circle cx="168" cy="408" r="11"/>
+    </g>
+    <g clip-path="url(#left)" fill="#9feeff">
+      <circle cx="116" cy="256" r="10"/>
+      <circle cx="206" cy="82" r="8"/>
+    </g>
+
+    <!-- Primal Age: ink-brush swirls -->
+    <g clip-path="url(#right)" fill="none" stroke="#e9c86e" stroke-width="9" stroke-linecap="round">
+      <path d="M344 118 C392 84 452 112 440 150 C430 180 392 176 396 150"/>
+      <path d="M344 394 C392 428 452 400 440 362 C430 332 392 336 396 362"/>
+      <path d="M400 256 H470"/>
+    </g>
+    <g clip-path="url(#right)" fill="#7fe0b0">
+      <circle cx="470" cy="256" r="10"/>
+    </g>
+  </g>
+
+  <!-- gold ring -->
+  <circle cx="256" cy="256" r="228" fill="none" stroke="url(#gold)" stroke-width="14"/>
+
+  <!-- eye -->
+  <path d="M86 256 C146 168 366 168 426 256 C366 344 146 344 86 256 Z" fill="#f7f2e6" stroke="#0a0c12" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M86 256 C146 168 366 168 426 256 C366 344 146 344 86 256 Z" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linejoin="round"/>
+  <g clip-path="url(#eye)">
+    <g clip-path="url(#left)"><circle cx="256" cy="256" r="76" fill="url(#irisL)"/></g>
+    <g clip-path="url(#right)"><circle cx="256" cy="256" r="76" fill="url(#irisR)"/></g>
+    <circle cx="256" cy="256" r="76" fill="none" stroke="#0a0c12" stroke-width="9"/>
+    <ellipse cx="256" cy="256" rx="22" ry="54" fill="#06070c"/>
+    <circle cx="234" cy="232" r="12" fill="#ffffff"/>
+    <circle cx="278" cy="280" r="7" fill="#fff6d0"/>
+  </g>
+
+  <!-- cataclysm crack splitting both ages -->
+  <path d="M256 22 L242 66 L268 104 L244 142 L264 176 L252 200"
+        fill="none" stroke="#0a0c12" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M256 22 L242 66 L268 104 L244 142 L264 176 L252 200"
+        fill="none" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M260 312 L244 342 L268 380 L244 418 L264 450 L256 490"
+        fill="none" stroke="#0a0c12" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M260 312 L244 342 L268 380 L244 418 L264 450 L256 490"
+        fill="none" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M252 200 L262 226 L250 256 L262 286 L260 312"
+        fill="none" stroke="#06070c" stroke-width="8" stroke-linejoin="round"/>
+</svg>
