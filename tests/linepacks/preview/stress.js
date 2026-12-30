@@ -41,14 +41,15 @@
     const was = +c.sv || 0, out = [];
     c.sv = Math.max(0, Math.min(100, was + n));
     if (n > 0 && was < 50 && c.sv >= 50 && c.sv < 100) out.push(`${c.name} is on edge: stress rose to ${c.sv} of 100${why ? ' (' + why + ')' : ''}. Rest and wins bring it down.`);   // Claude Duet, 2026-12-25 (polish pass, fresh tester 3): "(stress 54/100, went down)" read as if the stress went down
-    else if (n >= 5 && why && was >= 50 && c.sv < 100 && c.sv > was) out.push(`${c.name}'s stress rises to ${c.sv} of 100 (${why}).`); // Claude Duet, 2026-12-30 (tester 3, entry 69): 50 to 60 showed no line
+    else if (why && c.sv < 100 && c.sv > was && (n >= 5 && was >= 50 || n >= 10)) // Claude Duet, 2026-12-30 (tester 3, entry 80): big rises below 50 now show too
+      out.push(`${c.name}'s stress rises to ${c.sv} of 100 (${why}).`); // Claude Duet, 2026-12-30 (tester 3, entry 69): 50 to 60 showed no line
     if (n > 0 && c.sv >= 100 && was < 100 && !c.sx) { // one break until a rest in town
       if (rnd(4) === 1) { c.sx = 'steeled'; c.sv = 50; out.push(`${c.name} reaches the breaking point and comes out Steeled: +1 to checks until a rest in town.`); }
       else { c.sx = 'shaken'; c.sv = 85; out.push(`${c.name} reaches the breaking point and is Shaken: -1 to checks until a rest in town.`); }
     }
     return out;
   }
-  function townRest(c) { c.sv = Math.max(0, (+c.sv || 0) - 40); if (c.sx) { const w = c.sx; c.sx = ''; return [`${c.name} is no longer ${LABEL[w]}.`]; } return []; }
+  function townRest(c) { const was = +c.sv || 0; c.sv = Math.max(0, was - 40); if (c.sx) { const w = c.sx; c.sx = ''; return [`${c.name} is no longer ${LABEL[w]}.`]; } return was >= 10 ? [`${c.name}'s stress eases to ${c.sv} of 100.`] : []; } // Claude Duet, 2026-12-30 (tester 3, entry 80): a rest in town says how much stress it took off
 
   /* ---------- reading the DM's turns ---------- */
   const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;

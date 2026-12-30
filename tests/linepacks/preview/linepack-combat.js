@@ -114,7 +114,7 @@
       'with a snort', 'as if dancing', 'quick as thought'],
     wide2: ['is not there anymore', 'saw it coming', 'barely needs to move', 'lets it pass', 'stays unbothered', 'takes nothing from it', 'never feels it',
       'answers with a step back', 'is faster this time', 'gives no opening', 'reads it plainly', 'keeps its footing', 'stays out of reach', 'just leans away',
-      'waits it out', 'watches it sail by', 'steps around it', 'shifts and smiles', 'is not fooled', 'does not flinch', 'had already moved', 'holds steady', 'slides off the line', 'turns side-on'],
+      'waits it out', 'watches it sail by', 'steps around it', 'shifts aside', 'is not fooled', 'does not flinch', 'had already moved', 'holds steady', 'slides off the line', 'turns side-on'],
     close: ['No harm done.', 'The opening closes.', 'Nothing lands.', 'The chance slips away.', 'Close is not enough.', 'A near thing.', 'The guard holds.',
       'Not this time.', 'The moment passes.', 'Try again.', 'Wasted motion.', 'The dice say no.', 'That will sting the pride.', 'Breath spent for nothing.',
       'Next one, maybe.', 'A lesson in patience.', 'Reset and go again.', 'The fight goes on unchanged.', 'Steady hands next time.', 'Momentum stalls.',

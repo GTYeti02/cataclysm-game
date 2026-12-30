@@ -50,7 +50,7 @@
     if (n > 0 && why) { c.why.unshift(why); c.why = c.why.slice(0, 4); }
     if (c.fill >= c.size && was < c.size) {
       c.full = day(g);
-      if (c.kind === 'danger') return `⏳ The danger in ${c.name} comes to a head: you took too long, and the threat strikes.`;
+      if (c.kind === 'danger') return `⏳ The danger in ${c.name} comes to a head: you took too long. Word comes of raids along the way, and the threat there grows bolder. Everyone feels it.`; // Claude Duet, 2026-12-30 (tester 3, entry 80): say what struck; app/stress.js adds the stress (+10)
       if (c.kind === 'wanted') return `⏳ ${c.name}'s watch knows your faces now. Expect guards to stop you on sight.`;
       return `⏳ ${c.name}: the clock is full.`;
     }
