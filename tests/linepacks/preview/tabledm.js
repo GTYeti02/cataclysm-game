@@ -5071,6 +5071,17 @@ function words(s, n) {
     const toOthers = /\b(?:you|your|yourselves|them|they|y'all)\b[^.!?]{0,40}\b(?:leave|go|get out|clear out|move on|walk away|run)\b/.test(said)
       || /\b(?:tell|order|warn)\s+(?:the\s+)?[\w' -]{1,30}?\s+to\s+(?:leave|go|get out|clear out)\b/.test(said) || /\b(?:make|let)\s+(?:the\s+)?[\w'-]{1,20}\s+(?:leave|go)\b/.test(said);
     const leaving = !toOthers && /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward|head (?:deeper|in|into|off|on|onward|for|toward|towards)|press on|push on|go deeper|deeper in)\b/.test(said);
+    /* Claude Duet, 2026-12-30 (tester 3): "head back to Glasspan and take a long rest" travelled and skipped the rest. When the
+       line also asks for a night's rest, the party rests once it is in town. */
+    const restAtTown = r => {
+      if (!r || !st.town || String(r.scene || '') !== String(st.town.name) || !/\b(long rest|rest for the night|sleep|night's rest|bed down|get some rest|take a rest|rest up|turn in)\b/.test(said) || /\b(?:don't|dont|not|no|without)\b[^.]{0,14}\b(?:rest|sleep)/.test(said)) return r;
+      const heal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
+      st.healUse = {}; st.essence = {}; remember();
+      r.narration = String(r.narration || '').trim() + ' ' + pick(['That night the party sleeps under a roof and wakes rested, at full hit points.', 'They take rooms at the inn, sleep through the night and rise at full hit points.', 'The party beds down for the night and wakes rested in the morning, back to full hit points.']);
+      r.changes = (r.changes || []).concat(heal);
+      r.summary = String(r.summary || '') + ' Long rest.';
+      return r;
+    };
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
        The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
        which hidden maps they own and which spots are searched. Travel in town is safe. The DM rolls the travel d20s. */
@@ -5565,17 +5576,6 @@ function words(s, n) {
         }
       }
     /* Grok (Builder), 2026-12-24 (polish): "return to lobby" in The Lobby opened The Lobby Clinic. Answer it as a place, not a shop. */
-    /* Claude Duet, 2026-12-30 (tester 3): "head back to Glasspan and take a long rest" travelled and skipped the rest. When the
-       line also asks for a night's rest, the party rests once it is in town. */
-    const restAtTown = r => {
-      if (!r || !st.town || String(r.scene || '') !== String(st.town.name) || !/\b(long rest|rest for the night|sleep|night's rest|bed down|get some rest|take a rest|rest up|turn in)\b/.test(said) || /\b(?:don't|dont|not|no|without)\b[^.]{0,14}\b(?:rest|sleep)/.test(said)) return r;
-      const heal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
-      st.healUse = {}; st.essence = {}; remember();
-      r.narration = String(r.narration || '').trim() + ' ' + pick(['That night the party sleeps under a roof and wakes rested, at full hit points.', 'They take rooms at the inn, sleep through the night and rise at full hit points.', 'The party beds down for the night and wakes rested in the morning, back to full hit points.']);
-      r.changes = (r.changes || []).concat(heal);
-      r.summary = String(r.summary || '') + ' Long rest.';
-      return r;
-    };
     if (dive && /^\s*(?:i |we )?(?:return|go back|head back|back|walk back|go|head)(?: to)? (?:the )?lobby\b/.test(said)) {
       const inLob = st.phase === 'town' || st.phase === 'area' || !st.phase && false;
       return say({ narration: inLob ? 'You are already in the Lobby. It is a safe place to rest, trade and visit the healer.' : 'The Lobby is back up the stairwell, and the stairwell only goes down. Finish the floor, or take the stairwell down once it opens.', scene: st.town ? st.town.name : sceneName, summary: 'Asked about the Lobby.', options: inLob ? ['Visit the shops', 'Check the quest board', 'Rest in the Lobby'] : ['Press on', 'Search the area', 'Bind wounds'] });
