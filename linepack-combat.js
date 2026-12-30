@@ -52,7 +52,7 @@
     'Right on the count', 'Patient until now', 'Seeing the opening first', 'All in', 'Like it was rehearsed'];
 
   add('hit', [
-    '{lead}, {hero} {hverb} {foe} {where}. {scene} {close}',
+    '{lead}, {hero} {hverb} {foe} {where}. {close}',
     '{impact} {where}, and {foe} {react} {after}. {close}',
     '{impact} {where}. {foe} {react} {after} as {hero} {follow}.',
     '{hero} {hverb} {foe} {where}. {close}',
@@ -70,10 +70,10 @@
     close: ['That one will leave a mark.', 'The count shifts a little.', 'Every bit of it was earned.', 'Breathing gets harder on the receiving end.', 'Small wins add up.',
       'Pressure builds.', 'Nobody misses that sound.', 'Pain arrives a beat later.', 'The gap between them narrows.', 'A clean piece of work.', 'Ground is gained.',
       'The fight tilts by an inch.', 'There is more where that came from.', 'Hurt has a way of slowing things down.', 'A trade worth making.', 'The rhythm belongs to the attacker now.',
-      'Not deep, but it tells.', 'Enough to change the mood.', 'Somebody felt that.', 'Damage done.', 'It goes in the ledger.', 'Blood or oil, something gives.', 'A message, plainly sent.', 'Noted, by everyone.'],
-    impact: ['The blow lands', 'The strike connects', 'The attack gets in', 'Contact comes', 'The hit arrives', 'It goes in', 'The swing tells', 'The shot finds flesh or plate',
-      'It lands true', 'The effort pays', 'Force meets target', 'The move works', 'Impact comes', 'The opening gets used', 'It bites', 'The answer comes fast',
-      'The second motion lands', 'It strikes home', 'The timing is perfect', 'Everything lines up', 'The attempt succeeds', 'The gamble works', 'It connects', 'Weight carries through'],
+      'Not deep, but it tells.', 'Enough to change the mood.', 'Somebody felt that.', 'Damage done.', 'It goes in the ledger.', 'Something has to give.', 'A message, plainly sent.', 'Noted, by everyone.'],
+    impact: ['The blow lands', 'The strike connects', 'The attack gets in', 'Contact comes', 'The hit arrives', 'It goes in', 'It thuds home', 'The shot finds flesh or plate',
+      'It lands true', 'It smashes in', 'Force meets target', 'The force goes in', 'Impact comes', 'It cracks in', 'It bites', 'It hammers in',
+      'The second motion lands', 'It strikes home', 'The contact is solid', 'It slams in', 'It crunches in', 'It drives in', 'It connects', 'Weight carries through'],
     react: ['reels', 'gives ground', 'lurches sideways', 'shudders', 'sags', 'recoils', 'wavers', 'stumbles', 'flinches', 'buckles', 'skids back', 'pitches forward',
       'jerks away', 'goes briefly still', 'lets out a sound', 'hunches low', 'slews around', 'rocks back', 'drops lower', 'twists away too late', 'loses rhythm',
       'folds a little', 'backs off a pace', 'spins half around'],
@@ -87,9 +87,9 @@
   });
 
   add('miss', [
-    '{lead}, {hero} {mverb}, but {foe} {dodge}. {scene} {close}',
+    '{lead}, {hero} {mverb}, but {foe} {dodge} {after}. {close}',
     '{attempt} {wide}, and {foe} {dodge} {after}. {close}',
-    '{scene} {attempt} {wide} as {foe} {dodge}. {close}',
+    '{attempt} {wide} as {foe} {dodge}. {close}',
     '{hero} {mverb}. {foe} {wide2}. {close}',
     '{attempt} {wide}. {scene}'
   ], {
@@ -101,7 +101,7 @@
       'goes all in', 'pushes the attack', 'throws everything forward', 'risks the move', 'makes the attempt',
       { t: 'looses a shot', weapon: 'ranged' }, { t: 'fires', weapon: 'ranged' }, { t: 'swipes with the blade', weapon: 'melee' }, { t: 'throws a punch', weapon: 'unarmed' }, { t: 'casts', weapon: 'spell' }],
     dodge: ['slips aside', 'ducks under', 'twists clear', 'steps back', 'drops flat', 'sways out of reach', 'turns it away', 'is already elsewhere', 'rolls clear',
-      'shrugs it off the guard', 'bats it aside', 'reads it coming', 'jinks left', 'jinks right', 'gives a step', 'skips back', 'hunkers down', 'bends away',
+      'takes it on the guard', 'bats it aside', 'reads it coming', 'jinks left', 'jinks right', 'gives a step', 'skips back', 'hunkers down', 'bends away',
       'shifts just enough', 'darts sideways', 'weaves', 'flinches out of line', 'sidesteps', 'stays a step ahead'],
     attempt: ['The blow', 'The strike', 'The swing', 'The attack', 'The lunge', 'The attempt', 'The effort', 'The move', 'That try', 'The thrust', 'The cut', 'The opening move',
       'The follow-up', 'The gamble', 'The play', 'The jab', 'The sweep', 'The first try', 'The counter', 'The chop', 'The snap attack', 'The reach', 'The high line', 'The low line'],
@@ -230,13 +230,16 @@
   });
 
   add('open', [
-    '{tension} {foe} {appear} {at}. {scene} {close}',
-    '{tension} {party} {ready}, and {foe} {appear}. {close}',
-    '{scene} {foe} {appear} {at}, and {party} {ready}.',
-    '{foe} {appear}. {tension} {close}',
-    '{party} {ready} {at}. {tension} {close}',
+    '{tension} {party} {ready} {how2}. {close}',
+    '{tension} {party} {ready}. {scene} {close}',
+    '{scene} {party} {ready} {how2}.',
+    '{party} {ready} {how2}. {tension} {close}',
+    '{party} {ready}. {tension}',
     '{tension} {close}'
   ], {
+    how2: ['without a word', 'in a heartbeat', 'shoulder to shoulder', 'back to back', 'with steady hands', 'on instinct', 'quickly', 'without hurry',
+      'in silence', 'with a shared look', 'at once', 'eyes forward', 'grim and ready', 'with practiced ease', 'out of habit', 'before anyone speaks',
+      'while the dust settles', 'feet wide', 'weapons low', 'in a tight knot', 'all business', 'with a grunt', 'breathing slow', 'without being told'],
     tension: ['The air goes tight.', 'Everyone tenses.', 'A hush falls.', 'Breath catches.', 'Nobody speaks.', 'Knuckles whiten.', 'Weapons come up.', 'Steel comes out.',
       'The moment snaps.', 'Dust kicks up.', 'Eyes narrow.', 'Feet find their stance.', 'There is no backing down now.', 'Time to fight.', 'Talking is over.',
       'The quiet breaks.', 'Hearts kick hard.', 'Nerves sing.', 'Here we go.', 'It starts.', 'No more waiting.', 'Trouble, right on time.', 'The waiting ends.', 'Hands drift toward weapons.'],
@@ -414,7 +417,7 @@
       'The air hums.', 'Hair stands on end.', 'Shadows lean away.', 'The weave tightens.', 'A low chant rises.', 'Fingertips burn.', 'The world bends a little.',
       'Something listens and obeys.', 'A sign is drawn in the air.', 'Raw power wakes.', 'The cast is clean.'],
     surge2: ['The magic', 'The spell', 'The power', 'The working', 'The force of it', 'The charm', 'The release', 'The cast', 'The burst', 'The conjured force', 'Everything called up',
-      'The energy', 'The whole of it', 'Raw power', 'The incantation', 'The arcane strike', 'The weave', 'The answer', 'The surge', 'The pulse', 'The bolt', 'The wave',
+      'The energy', 'The whole of it', 'Raw power', 'The incantation', 'The arcane strike', 'The weave', 'The answer', 'The flare', 'The pulse', 'The bolt', 'The wave',
       'The blast', 'The current'],
     fly: ['streaks', 'roars', 'arcs', 'cuts', 'lances', 'blooms', 'crashes', 'snakes', 'lashes', 'thunders', 'flows', 'sweeps', 'spirals', 'whips', 'rolls', 'darts',
       'surges', 'howls', 'shrieks', 'hisses', 'rushes', 'barrels', 'leaps', 'races'],
@@ -426,7 +429,7 @@
   add('foehit', [
     '{lead} {foe} {strike} {hero} {where}, and {hero2}. {close}',
     '{lead} {foe} {strike} {hero} {where}, {after}. {close}',
-    '{scene} {foe} {strike} {hero} {where}, {after}. {close}',
+    '{foe} {strike} {hero} {where}, {after}.',
     '{foe} {strike} {hero}. {close}',
     '{foe} {strike} {hero} {where}. {scene}'
   ], {
@@ -452,9 +455,9 @@
   });
 
   add('foemiss', [
-    '{lead} {foe} {attack} {hero}, but it {fails}. {scene} {close}',
+    '{lead} {foe} {attack} {hero}, but it {fails}. {close}',
     '{scene} {lead} {foe} {attack} {hero}, but it {fails}. {close}',
-    '{lead} {foe} {attack} {hero}, who {avoid}. {scene} {close}',
+    '{lead} {foe} {attack} {hero}, who {avoid}. {close}',
     '{foe} {attack} {hero}, who {avoid}. {close}',
     '{foe} {attack} {hero}, but it {fails}.'
   ], {
@@ -468,9 +471,9 @@
       'shoulders it off', 'gives ground and survives', 'reads it coming', 'stays untouched'],
     fails: ['comes to nothing', 'goes wide', 'misses by a hair', 'finds empty air', 'falls short', 'glances off', 'skids past', 'passes harmlessly', 'whiffs', 'flies long',
       'stops short', 'goes nowhere', 'sails past', 'turns aside', 'misses badly', 'scrapes harmlessly', 'never lands', 'cuts only dust', 'thuds into nothing', 'skims by',
-      'falls away', 'veers off', 'clatters off', 'meets nothing'],
+      'falls away', 'veers off', 'clatters off', 'meets nothing', 'hits only the ground', 'overshoots', 'wastes itself', 'swings through smoke'],
     close: ['Close.', 'Not this time.', 'The guard holds.', 'A near thing.', 'Untouched.', 'Breathe.', 'Lucky.', 'Well read.', 'Good footwork.', 'Nothing lands.', 'Safe.',
       'Too slow.', 'Missed.', 'Clean defense.', 'Still standing.', 'That was close.', 'Phew.', 'Steady.', 'No harm.', 'The opening is there now.', 'Counter, maybe.',
-      'Smooth.', 'Easy.', 'Saved.']
+      'Smooth.', 'Easy.', 'Saved.', 'Not a scratch.', 'Denied.', 'Wide open now.', 'Held.']
   });
 })();

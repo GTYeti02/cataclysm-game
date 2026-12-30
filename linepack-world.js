@@ -189,7 +189,7 @@
     '{scene} {npc} {act} {how}. "{greet} {pitch}"',
     '{npc} {act} {how}. "{greet} {pitch}" {close}',
     '"{greet}" {npc} {act} {how}. "{pitch}" {scene}',
-    '"{greet} {pitch}"',
+    '"{greet} {pitch}" {npc} {act}.',
     '{scene} "{greet} Welcome to {town}." {npc} {act}.'
   ], {
     scene: TOWN, act: SHOPACT, how: MANNER,
@@ -227,7 +227,7 @@
     '"{price} for {item}," {npc} {says} {how}, {gesture}. "{sayBuy}" {close}',
     '{scene} {item} changes hands for {price}.',
     '{npc} {hand} {item}. "{sayBuy}"',
-    '{scene} "{sayBuy}" {close}'
+    '{scene} "{sayBuy}" {npc} {coins}.'
   ], {
     scene: TOWN, how: MANNER, coins: COINS.concat(['clinks the coins together', 'sorts the coins by size', 'holds a coin to the light', 'nods at the payment',
       'checks the coins twice', 'scrapes the coins into a drawer', 'jingles the purse', 'flips one coin, catches it', 'counts under the breath', 'snaps the cashbox shut',
@@ -255,8 +255,7 @@
     '"{price} for {item}," {npc} {says} {how}, {judge}. "{sayEnd}" {close}',
     '{npc} {look} {item}. "{offer} {price}." {close}',
     '{scene} {npc} {look} {item}, {judge}. "{offer} {price}. {sayEnd}"',
-    '{scene} "{offer} {price}," says {npc}.',
-    '{scene} "{sayEnd}" {close}'
+    '{scene} "{offer} {price}," says {npc}.'
   ], {
     scene: TOWN, how: MANNER,
     look: ['turns over', 'squints at', 'weighs', 'inspects', 'sniffs', 'taps', 'holds up to the light', 'tests', 'pokes at', 'shakes', 'examines', 'studies', 'prods',
@@ -271,7 +270,7 @@
     sayEnd: ['Take it or leave it.', 'That\u2019s honest.', 'Nobody else will pay more.', 'I\u2019m doing you a favor.', 'Deal?', 'Don\u2019t haggle, I\u2019m tired.',
       'That\u2019s more than fair.', 'Shake on it?', 'Up to you.', 'Coin\u2019s ready when you are.', 'Hard times, low prices.', 'I have three of these already.',
       'Clean it next time.', 'Where\u2019d you find this, anyway?', 'Don\u2019t tell me the story.', 'I won\u2019t ask.', 'Fine work, that.', 'Somebody will want it.',
-      'Could be worse.', 'Final.', 'Well?', 'It\u2019s a fair number.', 'Ask anyone.', 'Done thinking.'],
+      'Could be worse.', 'That\u2019s my number.', 'Well?', 'It\u2019s a fair number.', 'Ask anyone.', 'Done thinking.'],
     close: ['The coins wait on the counter.', 'The decision is the seller\u2019s.', 'A fair offer, by market standards.', 'Haggling is an option.', 'The shopkeeper waits.',
       'The scale tips.', 'Trade goes on.', 'Silence while sums are done.', 'Somewhere a clock ticks.', 'Coins glint.', 'The ledger is ready.', 'An honest number, probably.',
       'A deal is close.', 'The till stands open.', 'Hands hover over the coins.', 'Negotiations begin.', 'The price hangs in the air.', 'Take the money or walk.',
@@ -284,7 +283,7 @@
     '"{refuse}" {npc} {shake} {how}. "{sayEnd}" {scene}',
     '{npc} {shake}. "{refuse}"',
     '{scene} {npc} {look} the coins {how}. "{refuse}" {close}',
-    '"{refuse} {sayEnd}" {close}'
+    '"{refuse} {sayEnd}" {npc} {shake}.'
   ], {
     scene: TOWN, how: MANNER,
     look: ['glances at', 'counts', 'eyes', 'sizes up', 'frowns at', 'squints at', 'looks from', 'regards', 'considers', 'stares at', 'studies', 'peers at'],
@@ -431,7 +430,7 @@
     react: ['Hands move to weapons.', 'Everyone stops.', 'It could be trouble or opportunity.', 'A choice waits.', 'Curiosity tugs.', 'Caution says wait.', 'Nobody moves at first.',
       'Eyes meet.', 'Somebody swears softly.', 'Worth a look, maybe.', 'The party slows.', 'Instinct prickles.', 'Ears strain.', 'Breath held.', 'A decision is needed.',
       'Interesting.', 'This could change the day.', 'The road holds surprises.', 'Danger, or loot.', 'Nothing is ever simple.'],
-    close: ['What now?', 'Investigate or move on.', 'The choice is the party\u2019s.', 'Fortune or folly waits.', 'Careful.', 'Stay sharp.', 'Every detour costs time.',
+    close: ['Worth a look, maybe.', 'Investigate or move on.', 'The choice is the party\u2019s.', 'Fortune or folly waits.', 'Careful.', 'Stay sharp.', 'Every detour costs time.',
       'Opportunity rarely knocks twice.', 'Trouble finds travelers.', 'Decide.', 'The road tests everyone.', 'Something is up.', 'Keep eyes open.', 'Mind the trap.',
       'Could be nothing.', 'Could be everything.', 'Quiet now.', 'Watch closely.', 'Approach, or not.', 'The wilds are never empty.']
   });
@@ -456,7 +455,7 @@
     feel: ['weapons ready', 'tired to the bone', 'curious', 'on edge', 'relieved', 'wary', 'hungry', 'quiet', 'thirsty', 'alert', 'hopeful', 'grim', 'excited', 'uneasy',
       'battered but whole', 'ready for anything', 'eyes wide', 'packs heavy', 'boots muddy', 'nerves humming'],
     close: ['The journey is done; the work begins.', 'Here, then.', 'Arrived.', 'Time to see what waits.', 'Destination reached.', 'Now the real trouble starts.',
-      'The road ends here.', 'Look around.', 'Careful steps from here.', 'What now?', 'This is the place.', 'Eyes open.', 'Made it.', 'Safe, for now.', 'Let\u2019s see.',
+      'The road ends here.', 'Look around.', 'Careful steps from here.', 'Journey over, for now.', 'This is the place.', 'Eyes open.', 'Made it.', 'Safe, for now.', 'Let\u2019s see.',
       'Explore, or rest first.', 'Every place has secrets.', 'No turning back now.', 'The wait is over.', 'Here at last.']
   });
 
@@ -465,9 +464,9 @@
     '{npc} {act} {how}. "{need} {dest}. {pay}" {close}',
     '"{need} {dest}," {npc} {says} {how}. "{pay}" {close}',
     '{npc} {act}. "{need} {dest}. {pay}" {close}',
-    '"{need} {dest}. {pay}"',
+    '{npc}: "{need} {dest}. {pay}"',
     '{npc} {act} {how}. "{need} {dest}. {pay} {extra}"',
-    '"{pay} {extra}" {close}'
+    '{npc}: "{pay} {extra}" {close}'
   ], {
     how: MANNER,
     act: ['unrolls a worn map', 'slides a note across the table', 'beckons the party closer', 'taps a mark on the map', 'clears a space on the table', 'pulls up a stool',
@@ -485,7 +484,7 @@
       'Do it quick and I\u2019ll double it.', 'No questions asked, either way.', 'Payment on proof.', 'Nobody else will take it.', 'Others tried; they didn\u2019t come back.',
       'It has to be done soon.', 'Before the next full moon.', 'Quietly, if you can.', 'Loudly, if you must.', 'You look capable.', 'I\u2019ve heard about you.',
       'It\u2019s dangerous, I won\u2019t lie.', 'Easy work, mostly.', 'Your terms, within reason.'],
-    extra: ['Don\u2019t tell the guards.', 'Watch the roads.', 'Bring a light.', 'Trust nobody there.', 'Keep it between us.', 'Mind the locals.', 'Ask for Old Jarl if you get stuck.',
+    extra: ['Don\u2019t tell the guards.', 'Watch the roads.', 'Bring a light.', 'Trust nobody there.', 'Keep it between us.', 'Mind the locals.', 'Keep your head down.',
       'Avoid the east side.', 'There may be others after it.', 'Don\u2019t open what you find.', 'Come back, at least.', 'Take extra water.', 'Burn the evidence.', 'No witnesses, if you can help it.',
       'Leave no one hurt, if you can.', 'Do it however you like.', 'Fast is better than clean.', 'Clean is better than fast.', 'I\u2019ll know if you lie.', 'Good luck.',
       'Night is safer.', 'Day is safer.', 'Watch the sky.', 'Count your arrows.'],
@@ -529,7 +528,7 @@
     '{npc} {take} {how}. "{thanks} {pay} {extra}" {close}',
     '"{thanks}" {npc} {take}. "{pay}" {close}',
     '{npc} {take} {how}. "{thanks}" {close}',
-    '"{thanks} {pay}"',
+    '{npc}: "{thanks} {pay}"',
     '{npc} {take} {how}. "{pay} {extra}" {close}'
   ], {
     how: MANNER,
@@ -569,7 +568,7 @@
     how: ['with a sigh', 'gratefully', 'stiffly', 'carefully', 'heavily', 'slowly', 'with relief', 'wincing', 'quietly', 'gingerly', 'in silence', 'with a grunt', 'tiredly', 'easily', 'warily', 'loosely'],
     doing: ['binding a cut', 'catching breath', 'checking gear', 'sipping water', 'rubbing sore feet', 'wiping a blade clean', 'eating a strip of jerky', 'eyes closed', 'stretching a stiff arm',
       'counting supplies', 'humming', 'tightening straps', 'retying a boot', 'letting the heart slow', 'mending a strap', 'chewing on a ration'],
-    doing2: ['Breath slows.', 'Aches ease a little.', 'Wounds get bandaged.', 'Water goes round.', 'Gear gets checked.', 'Muscles loosen.', 'Hands stop shaking.', 'Nobody talks much.',
+    doing2: ['Breath slows.', 'Aches ease a little.', 'Wounds get bandaged.', 'Water goes round.', 'Gear gets checked.', 'Muscles loosen.', 'Hands stop shaking.', 'Few words pass.',
       'Someone cracks a joke.', 'The quiet helps.', 'Strength trickles back.', 'Food is shared.', 'Eyes close for a moment.', 'The pain dulls.', 'A canteen makes the rounds.', 'Weapons are cleaned.'],
     close: ['Ready to go again, mostly.', 'A short rest does wonders.', 'Strength returns.', 'Better.', 'On their feet soon enough.', 'Breather taken.', 'Not quite fresh, but close.',
       'Time to move.', 'Enough rest.', 'Recovered, a little.', 'The road waits.', 'Back on the clock.', 'Rested.', 'Feeling it less.', 'Good enough.', 'Up and on.']
@@ -635,7 +634,7 @@
     '{npc} {act} {how}. "{hello} {more}" {trait}',
     '"{hello}" {npc} {act} {how}. "{more}" {trait}',
     '{npc} {act}. "{hello} {more}"',
-    '"{hello} {more}"',
+    '{npc}: "{hello} {more}"',
     '{scene} {npc} {act} {how}, {trait2}. "{hello}"'
   ], {
     scene: TOWN,
@@ -650,7 +649,7 @@
     trait: ['The voice is barely above a whisper.', 'A pipe juts from the corner of the mouth.', 'One eye is clouded white.', 'A scar runs the length of one arm.',
       'Rings glint on every finger.', 'The accent is from somewhere far off.', 'There is ink on every fingertip.', 'A small animal peeks from a pocket.', 'The grip of a hidden blade shows.',
       'Every word comes out precise.', 'Laughter comes easy.', 'Nothing seems to surprise this one.', 'The clothes are patched but clean.', 'A charm hangs at the throat.',
-      'The stare is direct and unblinking.', 'The hands never stop moving.', 'The face is weathered and kind.', 'A limp slows every step.', 'The voice booms.', 'An old wound aches in the cold, plainly.',
+      'The stare is direct and unblinking.', 'The hands never stop moving.', 'The face is weathered and kind.', 'A limp slows every step.', 'The voice booms.', 'An old wound seems to ache in the cold.',
       'The words come slow and careful.', 'Grease darkens every knuckle.', 'The eyes keep flicking to the door.', 'A song is half hummed between words.'],
     trait2: ['voice soft', 'pipe in mouth', 'one eye clouded', 'scarred arm folded', 'rings glinting', 'accent thick', 'inky fingers drumming', 'pet peeking from a pocket',
       'hand near a blade', 'words precise', 'laughing easily', 'unsurprised', 'patched coat buttoned', 'charm swinging', 'gaze unblinking', 'hands busy', 'kind-faced',
@@ -661,7 +660,7 @@
     '{npc} {think} {how}. "{answer} {more}" {close}',
     '"{answer}" {npc} {think} {how}. "{more}" {close}',
     '{npc} {think}, then: "{answer} {more}" {close}',
-    '"{answer} {more}"',
+    '{npc}: "{answer} {more}"',
     '{scene} {npc} {think} {how}. "{answer} {more}"'
   ], {
     scene: TOWN,
@@ -685,7 +684,7 @@
     '{npc} {act} {how}. "{bye} {wish}" {close}',
     '"{bye}" {npc} {act} {how}. "{wish}" {close}',
     '{npc} {act}. "{bye}" {close}',
-    '"{bye} {wish}"',
+    '{npc}: "{bye} {wish}"',
     '{scene} {npc} {act} {how}. "{bye} {wish}"'
   ], {
     scene: TOWN,
@@ -708,7 +707,7 @@
     '{npc} {act} {how}. "{no} {why}" {close}',
     '"{no}" {npc} {act} {how}. "{why}" {close}',
     '{npc} {act}. "{no}" {close}',
-    '"{no} {why}"',
+    '{npc}: "{no} {why}"',
     '{scene} {npc} {act} {how}. "{no} {why}"'
   ], {
     scene: TOWN,

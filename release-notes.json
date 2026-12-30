@@ -1,6 +1,27 @@
 {
  "notes": [
   {
+   "id": "2026-12-29-14",
+   "date": "2026-12-29",
+   "text": "Table DM: what you type now moves your hero's alignment (helping, sparing, stealing, killing and more, with \"don't kill\" read as mercy), and the alignment drift shows in the story and on the Me tab. Townsfolk greet your lead hero by reputation, from warm thanks to open fear."
+  },
+  {
+   "id": "2026-12-29-13",
+   "text": "Table DM fight openings no longer say the foe's name twice: after the foe closes in, the line is about the party getting ready."
+  },
+  {
+   "id": "2026-12-29-12",
+   "text": "Table DM fight lines are shorter: a hit or miss now gets one or two sentences instead of a pile of scenery, and a few odd lines are gone (\"The swing tells dead center\", a Machine Age line in the Primal Age). Shop lines always say who is speaking, and arrival lines no longer end on \"What now?\"."
+  },
+  {
+   "id": "2026-12-29-05",
+   "text": "Table DM variety, batch 6: offering help gets a warm reply, and refusals come only from an actual refusal. Long rests work in town and on the map, even at full hit points. Fight introductions and dice details are no longer cut off mid-sentence, and foe names lose a capital article in the middle of a sentence. Typed cantrips cast the spell you name at the foe you choose. Killing a named towns person brings the town watch."
+  },
+  {
+   "id": "2026-12-29-04",
+   "text": "Table DM variety, batch 5: built lines no longer repeat a sentence already in the reply, and a fight opening gets one built line. Spell lines name the creature, not the spell, and spell misses avoid melee words. Shop buy and sell lines appear only on a real buy or sell, and not after a failed sale. Asking or telling a named person gets that person's reply instead of the town rumor, with one talk beat per reply. A long rest request is a real long rest, and rest sentences vary. Companions speak less often, vary their lines, and sometimes say a short line. The Decay Aura log reads clearly. A word after a closing quote is capitalized. Lines that say a foe stays standing are not used when it is down, and weather lines that can clash are left out."
+  },
+  {
    "id": "2026-12-29-10",
    "text": "The Table DM has far more to say without an AI key: new line packs for the Machine Age and the Primal Age cover fights, God rulings and curses, shops and rumors, travel, quests, rests and talking with townsfolk, with millions of lines for each kind of moment so games don't repeat. Each game gets its own townsfolk names and habits. Dark and holy deeds are told the same way, with no judgment. What you type can shift your hero's alignment (\"spare him\" and \"don't kill him\" read as mercy, harming captives or bystanders does not go unnoticed, and killing monsters is neutral), and townsfolk lines are ready for reputation, from feared to revered."
   },

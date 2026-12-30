@@ -1,66 +1,27 @@
 {
- "version": "20261229192526",
- "date": "2026-12-29T19:25:26Z",
+ "version": "20261230015235",
+ "date": "2026-12-30T01:52:35Z",
  "notes": [
   {
-   "id": "2026-12-29-10",
-   "text": "The Table DM has far more to say without an AI key: new line packs for the Machine Age and the Primal Age cover fights, God rulings and curses, shops and rumors, travel, quests, rests and talking with townsfolk, with millions of lines for each kind of moment so games don't repeat. Each game gets its own townsfolk names and habits. Dark and holy deeds are told the same way, with no judgment. What you type can shift your hero's alignment (\"spare him\" and \"don't kill him\" read as mercy, harming captives or bystanders does not go unnoticed, and killing monsters is neutral), and townsfolk lines are ready for reputation, from feared to revered."
+   "id": "2026-12-29-14",
+   "date": "2026-12-29",
+   "text": "Table DM: what you type now moves your hero's alignment (helping, sparing, stealing, killing and more, with \"don't kill\" read as mercy), and the alignment drift shows in the story and on the Me tab. Townsfolk greet your lead hero by reputation, from warm thanks to open fear."
   },
   {
-   "id": "2026-12-29-03",
-   "text": "Table DM variety, batch 4: built lines avoid reusing pieces from the last 30 lines even across different moments, and built-in combat lines name the foe, or the hero when a foe attacks, instead of saying \"the target\"."
+   "id": "2026-12-29-13",
+   "text": "Table DM fight openings no longer say the foe's name twice: after the foe closes in, the line is about the party getting ready."
   },
   {
-   "id": "2026-12-29-02",
-   "text": "Table DM variety, batch 3: when a line pack is loaded, its sentence shapes are used about 80% of the time, and the older age details are left out when they would clash with a spell's element or with a pack line. Foes are read from \"fight\" and \"casts ... at\" sentences, and a spell's element comes from the spell. A book rumor gets only a framing line, never a second rumor. Shop lines name the item, the price and the keeper. A boss line can use the foe named when the fight opened. Talking to someone, asking, refusing and saying goodbye can add talk lines when a pack supplies them. Recently used pieces are remembered for fewer turns when a pool is small, so fewer builds are rejected."
+   "id": "2026-12-29-12",
+   "text": "Table DM fight lines are shorter: a hit or miss now gets one or two sentences instead of a pile of scenery, and a few odd lines are gone (\"The swing tells dead center\", a Machine Age line in the Primal Age). Shop lines always say who is speaking, and arrival lines no longer end on \"What now?\"."
   },
   {
-   "id": "2026-12-29-01",
-   "text": "Table DM variety, batch 2: the line builder can now read optional line packs, use several sentence shapes per moment, fill in names and places, expand a pool inside a fragment, and follow tags for element, weapon, foe, voice and danger. Reputation greetings use only lines for the matching reputation, or are skipped. Repeated words and recently used lines and pieces are rejected. Shops, travel, quests, rests, talk, healing, fleeing and divine rulings get a built line only when a pack supplies one. If an alignment reader is present, the player's typed action can shift that hero's alignment by at most 2 per turn."
+   "id": "2026-12-29-05",
+   "text": "Table DM variety, batch 6: offering help gets a warm reply, and refusals come only from an actual refusal. Long rests work in town and on the map, even at full hit points. Fight introductions and dice details are no longer cut off mid-sentence, and foe names lose a capital article in the middle of a sentence. Typed cantrips cast the spell you name at the foe you choose. Killing a named towns person brings the town watch."
   },
   {
-   "id": "2026-12-26-pc-04",
-   "text": "Crafting is harder to master: Fine quality now needs crafting level 3, your own mixes start at DC 12 instead of 10, and an artificer's advantage is on experiments only, as the rules say. Fused names stay short (an invention fused again keeps only its root, like \"Light hammer\"). Fusing an invention again keeps what it already did and adds the new effect, so fire arrows fused with a thunder mix push and burn. Better Together and Third Form now say plainly what counts: a named Item Fusion recipe, and a technique or spell fused from a fusion. Bigger mixes are harder (+1 to the check for every two things), a weapon's own words like \"light\" or \"slashing\" no longer give it radiant or fire powers, a mix of four or more things gets a small second element die, and the result line says which stat the craft rolls and why. Combining a mix that would use up a magic item now asks first, like salvage does, and fused weapons no longer get armour words in their names. The recipe you pick is the one you make, even when other recipes use the same parts, and crafted sickles, whips, slings, blowguns and war picks can be equipped. An amulet or charm whose power mentions a bolt is no longer filed as ammunition, and the goblin rift-eye amulet takes two eyes."
-  },
-  {
-   "id": "2026-12-28-05",
-   "text": "Table DM variety, batch 1: combat now gets built-in lines assembled from hand-written pieces, so fights, hits, misses, natural 20s, natural 1s, boss kills, downed heroes, death saves and deaths read differently from game to game. There are about 14.1 million distinct combat lines across the Machine and Primal ages. The dice results stay exactly as written, and the new line follows them. Recent lines and pieces are not reused, and each new game gets its own seed. No new delays were added. Rulings, shops, travel, quests, rests and talk come in later batches."
-  },
-  {
-   "id": "2026-12-28-04",
-   "text": "Crafting and World danger fixes: recipes that Batch C split apart with plain filler parts now use fitting materials, such as Carpenter's tools taking extra Deadwood or Hardwood planks instead of Rad-moss, and weapons and kits taking scrap, wood, hide, bone, sinew, cloth or wire, while every recipe still needs its own set of materials. In World and Pantheon, Deadly and Brutal fights now hurt: heroes can drop to 0 hit points and roll death saves instead of always stopping at 1, and Deadly foes are a little stronger. On Brutal, death saves happen without asking, foes are matched to the heroes still alive, and surviving heroes bind their wounds after a fight. If the whole party falls on Brutal, it is lost only if every hero dies; otherwise the survivors retreat and recover to three quarters of their hit points. On Deadly, the God is asked before a hero dies. Gentle stays safe."
-  },
-  {
-   "id": "2026-12-28-03",
-   "text": "World and Pantheon fixes: a Dungeon Dive world now plays like a Dive, with each turn showing the floor, the watches left on the timer, and the party's Hype or Acclaim, and parties descend to the next floor as the timer runs down. The God's own written rulings now do what they say: Curse marks the target cursed and costs hit points, \"Strike them\" deals real damage, gifts of gold or items arrive as loot, healing and blessings help the named hero, and \"Take them, but mark them cursed\" takes the dying hero (such as one one blow from death) out of the party and marks them cursed. A faction told \"Strike them\" loses power. Crafting recipes: \"Day's rations\" is merged into \"Rations (1 day)\", the Herbalism kit and Healer's kit now take different materials, and recipes that shared exactly the same materials, such as Sickle, Dagger, Handaxe, Battleaxe, Shortsword and Longsword, now each take their own parts."
-  },
-  {
-   "id": "2026-12-28-02",
-   "text": "Dungeon Dive and loot fixes: Dive Floors 1-5 now send tougher packs of their foes instead of walkovers, and Floor 6 no longer opens with three Veilwarden Wardens. A weakened Dive floor boss gives XP in proportion to the hit points it kept, never more than twice a medium fight for the party, split across the whole party, and Dive floor bosses before Floor 8 drop a very rare item instead of a Divine Relic. After a lost fight the party wakes at dawn, so the day clock moves on, and the foes take about a quarter to a third of each survivor's coins (heroes with no coin find their purse empty). Ordinary fights with beasts like moths, rats, wolves and hounds no longer drop uncommon weapons, and uncommon items from other ordinary fights are rarer."
-  },
-  {
-   "id": "2026-12-28-01",
-   "text": "Combat and item fixes: Fighting Style: Archery now adds +2 to ranged attack rolls in both ages. Invention weapons name their extra element dice in the fight log, and crafted ammunition (like Rumbling Gunpowder-Laced Arrows) adds its extra dice and riders and spends one piece per shot. Empty bows and crossbows now warn you instead of firing with no ammo. \"Help the wounded\" with a Stim-Pack or healing spell mid-fight no longer skips the foes' attacks. Companions now heal or stabilize any dying ally, not just the lead hero. Typed combat actions like throwing a bottle grenade or using Self-Repair now resolve in the fight, and \"Catch your breath\" after \"Fall back\" heals as a short rest instead of restarting the fight."
-  },
-  {
-   "id": "2026-12-27-03",
-   "text": "Dungeon Dive fixes: the patron's altar that offers 100 Merit Coins to anyone who dances (and the sponsor booth that pays anyone who sings) now offers \"Dance for the patron\" or \"Sing for the sponsor\", and doing it pays the coins. A failed Perception, Persuasion or other check outside a fight no longer says \"That does not land cleanly\", and reads like a missed attack; it now says what went wrong in words that fit the check. Companion lines no longer string two \"and\" phrases together, like \"stays with Rowan and cracks a knuckle and waits\"."
-  },
-  {
-   "id": "2026-12-27-02",
-   "text": "World mode fixes: faction moves, faction world events and sub-god reports now name places from your world's own map instead of book towns like Mossgate, Saltwind or Last Watch. A faction intervention such as \"Force a truce\" is now carried out on the faction's next turn, and a forced truce makes the two factions neutral. Faction hooks from the books no longer end in a double period, and a won fight no longer logs \"slay\" right after \"defeat\"."
-  },
-  {
-   "id": "2026-12-27-01",
-   "text": "Fight fixes: giving or using a healing item in a fight now uses it and the fight keeps going, even if the saved fight was lost. Healing items from a won fight go to your hero, and healing items written with the count first, like \"15 Blood Clotting Pills\", are found and used up one at a time."
-  },
-  {
-   "id": "2026-12-25-loot1",
-   "text": "Ordinary fights now pay pocket money and fewer magic items early on, while bosses, quest finales, caches and loot boxes keep their full treasure. Help the wounded can use healing pills and salves carried in the bag, a successful theft hands over the item you named, and a few Dungeon Dive and town wording fixes."
-  },
-  {
-   "id": "2026-12-27-pp9",
-   "text": "Polish batch 8: the Party tab's rest buttons can't heal everyone mid-fight any more (with the Table DM, rest from the story choices), and boots, gloves or belts no longer count as armor. Found armor goes on only when it beats your hero's own defense, like a Cultivator's Qi armor. Crafting in a Dungeon Dive spends the floor's time: every 4 hours of work is a watch and a torch, made or not. In World and Pantheon, a party earns its next level from deeds (a fight won, a job done, a big moment), and one judgment no longer stops every world; Play all waits for your ruling and carries on. Mode achievements count a run once you have played it. Rice cakes and other food you carry count as rations in the Dive, and eating one feeds a hungry hero. Autoplay asks the Lobby merchant for torches or food when they run low, keeps helping a dying ally, and isn't stopped by 2x battle speed. Auto-assign puts your race's movable bonus on your class's main abilities. In World mode the Judge panel no longer redraws every second, the phone's Judge button keeps its count, and the toolbar says when every party is waiting on you; at the end the campaign waits for your last judgments, settles the finale and the great quest, and closes with how every party ended. A Divine Command mission sticks, and worlds no longer share party names. Continue on Home can show more saves. A bow is a weapon, not ammunition, and the arrows or bolts that came with it are their own item. Raise the Fallen can reach a wiped-out party, and a power on several targets checks you can pay for all of them first. A separate ?profile= save greets you by that profile's name, and Continue labels god worlds as World mode. In a fight, everyone walks in already half in view."
+   "id": "2026-12-29-04",
+   "text": "Table DM variety, batch 5: built lines no longer repeat a sentence already in the reply, and a fight opening gets one built line. Spell lines name the creature, not the spell, and spell misses avoid melee words. Shop buy and sell lines appear only on a real buy or sell, and not after a failed sale. Asking or telling a named person gets that person's reply instead of the town rumor, with one talk beat per reply. A long rest request is a real long rest, and rest sentences vary. Companions speak less often, vary their lines, and sometimes say a short line. The Decay Aura log reads clearly. A word after a closing quote is capitalized. Lines that say a foe stays standing are not used when it is down, and weather lines that can clash are left out."
   }
  ],
  "ids": [
@@ -322,6 +283,11 @@
   "2026-12-27-02",
   "2026-12-27-01",
   "2026-12-25-loot1",
-  "2026-12-27-pp9"
+  "2026-12-27-pp9",
+  "2026-12-29-14",
+  "2026-12-29-13",
+  "2026-12-29-12",
+  "2026-12-29-05",
+  "2026-12-29-04"
  ]
 }
