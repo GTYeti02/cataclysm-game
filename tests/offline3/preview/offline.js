@@ -1,14 +1,13 @@
 /* Offline play (Claude Duet, 2026-12-31, Jonathan: "Make it work offline"). Registers sw.js for this build folder, then
-   has it save every picture and the fonts in small batches while the game is open online, with a small progress note.
+   has it save every picture in small batches while the game is open online, with a small progress note.
    The core game (page, scripts, book data) is saved by the worker itself before it takes over.
    AI settings shows the state (window.gocOfflineText). ?offlinetest=1 / ?offlinetest=0 turns the worker's network-off
    test mode on or off (see standalone-src/sw.js). */
 (function(){
 if(!('serviceWorker' in navigator))return;
 if(!(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))return;
-const FONT_CSS=(document.querySelector('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]')||{}).href;
 const ST={state:'starting',done:0,total:0,left:0};window.gocOffline=ST;
-window.gocOfflineText=()=>ST.sim?`Offline test mode is on: the game acts as if there were no internet. Saved: ${ST.done} of ${ST.total} pictures, ${ST.fonts||0} font files.`:
+window.gocOfflineText=()=>ST.sim?`Offline test mode is on: the game acts as if there were no internet. Saved: ${ST.done} of ${ST.total} pictures.`:
   ST.state==='ready'?'Offline play: ready. Everything is saved on this device.':
   ST.state==='saving'?`Offline play: saving pictures, ${ST.done} of ${ST.total}. Keep the game open on Wi-Fi.`:
   ST.state==='partial'?`Offline play: ${ST.left} pictures still to save. They save next time the game is open online; the game itself already works offline.`:
@@ -22,12 +21,10 @@ const ask=(w,msg,ms)=>new Promise((res,rej)=>{const ch=new MessageChannel();cons
 const worker=async()=>{const r=await navigator.serviceWorker.ready;return r.active};
 async function sync(){
   const w=await worker();if(!w)return;
-  let s=await ask(w,{type:'goc-status'},20000);ST.sim=!!s.sim;ST.fonts=s.fonts;ST.total=s.total;ST.left=s.missing.length;ST.done=s.total-s.missing.length;
+  let s=await ask(w,{type:'goc-status'},20000);ST.sim=!!s.sim;ST.total=s.total;ST.left=s.missing.length;ST.done=s.total-s.missing.length;
   if(ST.sim){ST.state='ready';show('Offline test mode: no internet in this game',true);return}
   if(!s.core){ST.state='nocore';return}
   if(!navigator.onLine){ST.state=s.missing.length?'partial':'ready';if(!s.missing.length)show('Playing offline',true);return}
-  /* the page's Google Fonts: the style sheet and its latin font files (about 10) */
-  if(FONT_CSS&&(s.fonts||0)<6){try{const f=await ask(w,{type:'goc-fonts',css:FONT_CSS},60000);if(f)ST.fonts=f.ok}catch(e){}}
   if(!s.missing.length){ST.state='ready';return}
   ST.state='saving';const list=s.missing.slice();let bad=0;
   while(list.length){
