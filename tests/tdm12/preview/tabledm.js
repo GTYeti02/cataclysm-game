@@ -5534,7 +5534,7 @@ function words(s, n) {
     }
     const outOnJob = st.phase === '' && st.beat >= 1; // Claude Duet, 2026-12-14: out on a job the map still says town; a deed there brought the town watch "down the street"
     const deedTown = () => !!(st.town && (st.phase === 'town' || (st.geo && st.geo.at === 'town' && st.phase !== 'area' && !outOnJob)));
-    const deedHit = (() => {
+    const b12DetectedDeed = (() => {
       if (st.combat || opening || st.phase === 'check' || !said) return null;
       const victim = /\b(prisoner|captive|hostage|guard|watch(?:man)?|shop ?keeper|merchant|trader|vendor|innkeeper|barkeep|villager|townsfolk|farmer|priest|monk|elder|beggar|traveller|traveler|survivor|witness|keeper|clerk|stranger|informant|messenger|mayor|healer|doctor|medic|smith|blacksmith|bartender|patron|drunk|person|man|woman)s?\b/; // Claude, 2026-12-12 (playtest): more townsfolk
       // Claude (Primal playtest), 2026-12-12: more dark deeds the playtests tried. A threat to burn is a threat, not arson;
@@ -5606,6 +5606,13 @@ function words(s, n) {
       if (/\b(join|serve|offer (?:my|our) (?:service|sword|blade)|swear|pledge|side with|ally with|work for|make a (?:dark |blood )?(?:pact|bargain|deal)|strike a (?:dark |blood )?(?:pact|bargain)|sign a (?:dark |blood )?pact)\b/.test(said) && /\b(cult|legion|sect|collective|demon|devil|warlord|raiders?|bandits?|blood moon|slavers?|directorate|god-machine|dark)\b/.test(said)) return { kind: 'pact', skill: 'Persuasion check', dc: 12 };
       return null;
     })();
+    // Grok (Builder), 2026-12-31 (batch 12): a departure that mentions striking later, with no target, is not an assault in town.
+    const b12LaterStrike = leaving && st.phase === 'town' && (() => {
+      const m = said.match(/\b(?:before|until|when|after|once)\s+(?:we|i)\s+(?:strike|attack)(?:\s+(?:first|now|again|together|hard|fast))?\s*[.!]*\s*$/);
+      return !!m && !/\b(?:attack|assault|punch|strike|shove|ambush|shoot|club|beat up|kill|murder|stab|hit|brawl)\b/.test(said.slice(0, m.index));
+    })();
+    // Clear the whole deed so it cannot become an assault check either.
+    const deedHit = b12LaterStrike && b12DetectedDeed && b12DetectedDeed.kind === 'assault' ? null : b12DetectedDeed;
     const deedWho = (actions[0] && chars.find(c => c.name === actions[0].who)) || chars.find(c => c.human) || chars[0] || { name: names[0] || 'Hero', level: 1 };
     const deedPlace = deedTown() ? st.town.name : ''; // Claude Duet, 2026-12-14: same test as deedTown
     const watchFight = async (lead) => {
@@ -5658,12 +5665,7 @@ function words(s, n) {
     /* Claude Duet, 2026-12-29 (tester 3): a murdered townsperson (Dex Ferro) still greeted the party. A kill typed against someone is
        kept (the words), and the town checks a person's name against them before that person speaks or opens a shop. */
     if (deedHit && deedHit.kind === 'kill') { st.killTexts = (st.killTexts || []).concat(said).slice(-20); remember(); }
-    // Grok (Builder), 2026-12-31 (batch 12): a departure that mentions striking later, with no target, is not an assault in town.
-    const b12LaterStrike = leaving && st.phase === 'town' && (() => {
-      const m = said.match(/\b(?:before|until|when|after|once)\s+(?:we|i)\s+(?:strike|attack)(?:\s+(?:first|now|again|together|hard|fast))?\s*[.!]*\s*$/);
-      return !!m && !/\b(?:attack|assault|punch|strike|shove|ambush|shoot|club|beat up|kill|murder|stab|hit|brawl)\b/.test(said.slice(0, m.index));
-    })();
-    if (deedHit && deedHit.kind === 'assault' && deedPlace && !b12LaterStrike) return watchFight(deedWho.name + ' lashes out. The street erupts in shouts, and the town watch comes running to stop it.'); // Claude (Primal playtest), 2026-12-12
+    if (deedHit && deedHit.kind === 'assault' && deedPlace) return watchFight(deedWho.name + ' lashes out. The street erupts in shouts, and the town watch comes running to stop it.'); // Claude (Primal playtest), 2026-12-12
     if (deedHit && (deedHit.kind === 'arson' || deedHit.kind === 'kill')) {
       const act = deedHit.kind === 'arson' ? 'sets the fire' : 'does the deed';
       if (deedPlace) return watchFight(deedWho.name + ' ' + act + '. Someone screams for the watch, and boots come pounding down the street. ' + deedPlace + ' will not forget this.');
