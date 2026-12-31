@@ -378,6 +378,8 @@
         const built = !fromPack && target ? b.text.replace(/\bthe target\b/gi, () => target) : b.text;
         const text = tidy(built);
         if (!text) { rejected++; continue; }
+        // Grok (Builder), 2026-12-31 (batch 14): joined fragments can repeat a word ("carries on on sore feet").
+        if (/\b(on|in|at|to|the|of|with|through|into|from|over|for)\s+\1\b/i.test(text)) { rejected++; continue; }
         if (spellish && MELEE_WORD.test(text)) { rejected++; continue; }
         if (ctx.killReply && /\b(stays standing|backs off|still standing|stands firm|keeps fighting|on its feet)\b/i.test(text)) { rejected++; continue; }
         if (/^(miss|foemiss|nat1)$/.test(moment) && /\b(hammers|slams|crashes|smashes)\b/i.test(text)) { rejected++; continue; }
@@ -6536,7 +6538,16 @@ function words(s, n) {
     const leftTown = st.phase === 'town' && leaving;
     if (leftTown) {
       st.departures = (st.departures || 0) + 1;
-      st.leftBefore = st.departures > 1;
+      /* Grok (Builder), 2026-12-31 (batch 14): the familiar-route line is only for leaving again for the same adventure
+         from the same town. Dive floors always describe the floor itself, and a new adventure or area is not familiar. */
+      if (dive) st.leftBefore = false;
+      else {
+        const b14Area = G && G.areas ? G.areas.find(a => a && a.name && said.includes(String(a.name).toLowerCase())) : null;
+        const b14Key = [String(st.town && st.town.name || ''), String(st.adv || ''), b14Area ? String(b14Area.id || b14Area.name) : ''].join('|');
+        const b14Seen = Array.isArray(st.b14Departed) ? st.b14Departed : (st.b14Departed = []);
+        st.leftBefore = b14Seen.includes(b14Key);
+        if (!st.leftBefore) b14Seen.push(b14Key);
+      }
       st.phase = ''; st.beat = 0; st.told = -1;
       /* Claude Duet, 2026-12-29 (Grok out, hand play): "Take the job and set out" went from the town straight into the first fight. */
       if (!dive && st.town && st.town.name) {

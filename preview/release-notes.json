@@ -1,6 +1,11 @@
 {
   "notes": [
     {
+      "id": "2026-12-31-06",
+      "date": "2026-12-31",
+      "text": "Table DM: Dungeon Dive floors and new adventures now get their own opening description instead of saying the way ahead is already known, and generated travel lines no longer repeat words such as on."
+    },
+    {
       "id": "2026-12-31-05",
       "date": "2026-12-31",
       "text": "Table DM: townspeople speak in consistent first person and are introduced with correct grammar, shops name multiple items in the plural, shooting is described as aiming, sponsor rewards no longer repeat the next room's description, and comparisons such as twice as many keep their original wording."
