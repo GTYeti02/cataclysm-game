@@ -143,7 +143,7 @@ function openSettings(msg){let d=document.getElementById('aiset');if(!d){d=docum
   <label>API key<input id="ai-k" type="password" autocomplete="off" placeholder="${esc(P.keyHint)}" value="${esc(c.key)}"></label><p class="aiset-help">${esc(P.help)}</p>
   <label>Model<input id="ai-m" placeholder="${esc(P.model||'model name')}" value="${esc(c.model)}"></label>
   <details><summary>Advanced</summary><label>Endpoint URL<input id="ai-u" placeholder="${esc(P.url)}" value="${esc(c.url)}"></label></details>
-  <div class="aiset-row"><button id="ai-test">Test</button><button id="ai-save" class="pri">Save</button><button id="ai-close">Close</button></div><p id="ai-out" class="aiset-help"></p></div></div>`;
+  <div class="aiset-row"><button id="ai-test">Test</button><button id="ai-save" class="pri">Save</button><button id="ai-close">Close</button></div><p id="ai-out" class="aiset-help"></p>${window.gocOfflineText?`<p class="aiset-help" id="ai-offline">${esc(window.gocOfflineText())}</p>`:''}</div></div>`;
   d.querySelector('#ai-p').onchange=e=>{const x=cfg();x.p=e.target.value;if(x.p!=='none')x.lastP=x.p;x.model='';x.url='';save(x);openSettings(msg)};
   const read=()=>{const x=cfg();x.key=d.querySelector('#ai-k').value.trim();x.model=d.querySelector('#ai-m').value.trim();x.url=d.querySelector('#ai-u').value.trim();return x};
   d.querySelector('#ai-save').onclick=()=>{save(read());d.innerHTML='';if(window.render)try{render()}catch(e){}else location.reload()};d.querySelector('#ai-close').onclick=()=>{d.innerHTML=''};
@@ -159,5 +159,5 @@ const css=`#aibtn{position:fixed;right:10px;top:calc(6px + env(safe-area-inset-t
 .aiset-help{font-size:12.5px;opacity:.75;margin:4px 0}.aiset-msg{background:#3b2a12;border-radius:8px;padding:8px}`;
 function boot(){const s=document.createElement('style');s.textContent=css;document.head.appendChild(s)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!/\/preview\//.test(location.pathname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* The offline worker is registered by offline.js (Claude Duet, 2026-12-31). */
 })();
