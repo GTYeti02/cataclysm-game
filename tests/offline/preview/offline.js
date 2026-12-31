@@ -39,6 +39,12 @@ async function sync(){
   if(!ST.left){ST.state='ready';show('✓ Ready to play offline',true)}
   else{ST.state='partial';show(`Offline save paused with ${ST.left} pictures left. It finishes next time the game is open online.`,false)}
 }
+/* A line in the ⚙️ Settings sheet, added here like sound.js does, so the page's own files stay as they are. */
+let hookQ=false;
+function hook(){hookQ=false;const ss=document.querySelector('#setPop .setSheet');if(!ss)return;let p=ss.querySelector('#gocOffSet');
+  if(!p){ss.insertAdjacentHTML('beforeend','<h4 class="setH">Offline play</h4><p class="muted" id="gocOffSet" style="margin:4px 0 0"></p>');p=ss.querySelector('#gocOffSet')}
+  const t=window.gocOfflineText();if(p.textContent!==t)p.textContent=t}
+try{new MutationObserver(()=>{if(!hookQ){hookQ=true;requestAnimationFrame(hook)}}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
 function start(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
   const q=new URLSearchParams(location.search),sim=q.get('offlinetest');
