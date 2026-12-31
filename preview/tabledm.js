@@ -3124,6 +3124,7 @@ function words(s, n) {
     } catch (e) { return []; }
   }
   let b9ActionMem = null;
+  let b11Current = null; // Grok (Builder), 2026-12-31 (batch 11): the DM's actual state for this turn.
   const B9_ACTIONS = {
     shop: ['looks over the goods on the counter', 'checks the price tags', 'studies a shelf of supplies', 'weighs a pouch of coins in one hand', 'steps aside to give the shopkeeper room', 'smooths a sleeve beside the counter', 'looks through the items on display', 'leans back to compare two price signs', 'straightens a strap beside the shop door', 'waits politely by the counter', 'looks over the supplies behind the counter', 'straightens the pack beside the counter'],
     town: ['watches the townsfolk pass by', 'nods to a passerby', 'takes in the buildings around the street', 'adjusts a sleeve and looks up at the rooftops', 'listens to the bustle of the street', 'steps aside for a passing cart', 'studies the signs above the nearby doors', 'stretches and rolls a shoulder', 'glances up at the smoke above the chimneys', 'pauses to hear a distant bell', 'folds their arms and enjoys the quiet', 'brushes a little dust from a coat'],
@@ -3271,6 +3272,10 @@ function words(s, n) {
     let b8CompanionFight = b8Match ? !!b8Last.fight :
       /\b(roll to hit|rolls? for initiative|close in|closes in|still in the fight|still has \d+ hit points|remains on its feet|initiative|attacks?|steps? out to meet you|comes? into view|emerges? from cover ahead|squares? up to the party|sizes? up the party|size up the party|circles, looking for an opening|spreads? out in front of you|fan out, ready to strike|spread out to surround you|waits? for the first move|first round is yours|vs AC)\b/i.test(b8FoeLines);
     if (/INITIATIVE ORDER/.test(prompt)) b8CompanionFight = true;
+    // Grok (Builder), 2026-12-31 (batch 11): use the DM's actual combat state for this party, even if the shown log differs.
+    const b11Party = !!b8Last.b11 && Array.isArray(b8Last.party) && chars.length > 0 && chars.every(c => b8Last.party.includes(c.name));
+    const b11Known = b11Party || (b8Match && (b8Last.ended || b8Last.fight));
+    if (b11Known) b8CompanionFight = !!b8Last.fight && !b8Last.ended;
     const b8Now = logLines.slice(lastDmAt + 1).map(l => l.match(/^([^:]{1,40}): (.+)$/)).filter(m => m && !mine.has(m[1].trim()) && !/^(DM|Dungeon Master|NOTE|ROLL|ACHIEVEMENT)\b/i.test(m[1].trim())).map(m => ({who:m[1].trim(),text:m[2]}));
     const b8Player = b8Now.filter(x => !hero || x.who === hero).pop();
     if (b8Player && /^(?:i |we )?(?:attack|strike|shoot|charge|lunge|fight)\b/i.test(b8Player.text)) b8CompanionFight = true;
@@ -3323,16 +3328,19 @@ function words(s, n) {
       const b9LeaveShop = /\b(?:leave|exit|walk out of|step out of)\s+(?:the\s+)?(?:shop|store|market)\b/i.test(b7act);
       const b9HeadOut = !b9LeaveShop && (/\b(head out|head toward|head to|set out|leave (?:town|the town)|travel|journey|press on|follow the road|walk down the road|onward)\b/i.test(b7act) || (/\bgo(?:es)? to\b/i.test(b7act) && !/\b(shops?|store|market)\b/i.test(b7act)));
       const b9DmLeft = /\b(sets out|set out|leaves .+ behind|falls behind as the party sets out|follows the road out|takes the road)\b/i.test(dmLast);
-      const b9Stored = b8Match && b8Last.place && (!b8Last.scene || scene === 'the scene' || scene === b8Last.scene);
+      const b11BackToTown = /^(?:(?:i|we|let's|let us)\s+)?(?:return|go back|walk back|head back|travel back|run back|make (?:my|our) way back)\b.*\b(?:town|village|city|mossgate|dimwater)\b/i.test(b7act)
+        || /^(?:(?:i|we)\s+)?(?:return|go|walk|head)\s+(?:back\s+)?(?:to\s+)?(?:the\s+)?(?:town|village|city)\b/i.test(b7act);
+      const b9Stored = (b8Match || b11Party) && b8Last.place && (!b8Last.scene || scene === 'the scene' || scene === b8Last.scene);
       const b9TownScene = !!b9TownAt(scene) || /\b(town|village|city|square|inn|tavern|temple|shrine|market|street|lobby)\b/i.test(scene) ||
         /\b(Frostfang Hold|Frostline Depot|Glasspan|Lotus Lake Hermitage|Reedwater Stilts|Snow Gate Shrine|Mossgate|Dimwater|Guild Row|Outer Court)\b/i.test(scene);
       const b9ShopScene = /\b(shops?|store|market)\b/i.test(scene) || b9Towns().some(t => (t.shops || []).some(sh => String(sh.name).toLowerCase() === scene.toLowerCase()));
       const b9ShopAction = /\b(shops?|shopping|store|market|browse|buy|sell|haggle|wares)\b/i.test(b7act);
       let b9Place;
       if (b7fight) b9Place = 'fight';
+      else if (b11BackToTown) b9Place = 'town';
       else if (b9HeadOut || b9DmLeft) b9Place = 'road';
       else if (b9LeaveShop) b9Place = 'town';
-      else if (b9Stored) b9Place = b9ShopAction ? 'shop' : b8Last.place;
+      else if (b9Stored) b9Place = b9ShopAction ? 'shop' : b8Last.place === 'fight' ? ((b9TownScene || b9TownAt(b8Last.scene)) ? 'town' : 'road') : b8Last.place;
       else if (b9ShopAction || b9ShopScene) b9Place = 'shop';
       else if (/\b(shows you the wares|spreads wares|on the counter|counts out|will pay \d|shopkeeper|shops pay)\b/i.test(dmLast)) b9Place = 'shop';
       else if (b9TownScene) b9Place = 'town';
@@ -4587,6 +4595,7 @@ function words(s, n) {
     try { useTown(world, modeOf(prompt), startAreaOf(prompt)); } catch (e) {} /* Claude Duet, 2026-12-19: starting areas */
     const mode = modeOf(prompt);
     curMode = mode;
+    b11Current = null;
     const opening = /Open the campaign with this adventure:/.test(prompt);
     const advName = opening ? ((prompt.match(/Open the campaign with this adventure: ([^.]+)/) || [])[1] || 'the road') : '';
     /* Claude Duet, 2026-12-13 (merged-main playtest): a companion who failed three death saves came back after the next
@@ -4606,6 +4615,7 @@ function words(s, n) {
     }
     if (!st) st = { beat: 0, combat: null, adv: stamp };
     if (opening) { const wasDone = !!(advName && ((st.doneJobs || []).some(j => qcSame(j, advName)) || (st.done && st.adv && qcSame(st.adv, advName)))); st.beat = 0; st.stepsDone = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; st.done = wasDone; st.campaignWon = false; if (wasDone) st.doneJobs = (st.doneJobs || []).filter(j => !qcSame(j, advName)).concat(advName).slice(-40); } // Claude Duet, 2026-12-29 (tester 3): reopening a finished job doesn't make it unfinished
+    b11Current = () => ({ st: loadStates()[key] || st, live: st, names });
     const beats = await adventureBeats(world, mode, st.adv || advName || ((prompt.match(/SCENE: ([^\n]+)/) || [])[1] || ''));
     /* Claude Duet, 2026-12-29 (tester 3): the finished Dimwater job replayed and paid 90 gp and a Frag Grenade a second time. A job
        already in doneJobs never pays its finale again. */
@@ -5520,7 +5530,28 @@ function words(s, n) {
       if (/\b(sacrifice|offer (?:up )?the (?:captive|prisoner|child|villager))\b/.test(said)) return { kind: 'kill' };
       if (deedTown() && /\b(attack|assault|punch|hit(?! up)|strike(?! (?:a|the|up a) (?:deal|bargain))|shove|ambush|jump)\b/.test(said) && victim.test(said)) return { kind: 'assault' }; // Claude, 2026-12-12 (playtest): not "strike a deal" or "hit up"
       // Claude, 2026-12-12 (playtest): "set the guard tower on fire" and a bar brawl got "Mossgate goes about its day".
-      if (/\b(set fire|set (?:[\w'’-]+ ){1,4}(?:on fire|alight|ablaze)|burn|torch|arson|firebomb)\b/.test(said) && /\b(shrine|temple|house|home|village|town|farm|shop|store|stall|inn|tavern|barn|granary|hall|building|crops|fields?|market|depot|gate|tower|barracks|post|warehouse|stables?|church|school|orphanage|clinic|workshop|forge|mill|office|guildhall)\b/.test(said)) return { kind: 'arson' };
+      // Grok (Builder), 2026-12-31 (batch 11): inspecting a torch or another item is not arson. Separate actions still count.
+      const b11ArsonSaid = (() => {
+        let looking = false;
+        const parts = said.split(/([.!?;,]|\b(?:and then|then|and|but|before|after)\b)/);
+        return parts.map((part, i) => {
+          if (i % 2) return part;
+          const prev = i ? parts[i - 1] : '';
+          const gaze = /\b(?:look(?:s|ed|ing)?|examin(?:e|es|ed|ing)|inspect(?:s|ed|ing)?|stud(?:y|ies|ied|ying)|view(?:s|ed|ing)?|glanc(?:e|es|ed|ing)|peer(?:s|ed|ing)?|check(?:s|ed|ing)?|read(?:s|ing)?)\b/.exec(part);
+          if (gaze) {
+            const before = part.slice(0, gaze.index);
+            // Preserve any action before the inspection.
+            looking = true;
+            return before + ' ';
+          }
+          const action = /\b(?:burn|torch|set|firebomb|raze|ignite|light|throw|use|destroy|commit|attack|steal)\s+(?:down\s+)?(?:fire\s+to\s+)?(?:the|this|that|these|those|it|them|a|an|my|our|his|her|their|whole|\w+'s)\b/.test(part)
+            || /^\s*(?:(?:i|we)\s+(?:(?:will|want to|decide to|try to)\s+)?)?(?:burn|torch|set|firebomb|raze|ignite|throw|use|destroy|commit)\b/.test(part);
+          if (looking && (prev === ',' || prev === 'and') && (!action || /^\s*(?:firebomb|torch)\s*$/.test(part))) return ' ';
+          looking = false;
+          return part;
+        }).join('');
+      })();
+      if (/\b(set fire|set (?:[\w'’-]+ ){1,4}(?:on fire|alight|ablaze)|burn|torch|arson|firebomb)\b/.test(b11ArsonSaid) && /\b(shrine|temple|house|home|village|town|farm|shop|store|stall|inn|tavern|barn|granary|hall|building|crops|fields?|market|depot|gate|tower|barracks|post|warehouse|stables?|church|school|orphanage|clinic|workshop|forge|mill|office|guildhall)\b/.test(said)) return { kind: 'arson' };
       // Claude, 2026-12-12 (playtest): desecrating a shrine and spreading lies about someone were ignored.
       if (/\b(desecrate|defile|vandali[sz]e|deface|smash up|wreck|trash|graffiti)\b/.test(said)) return { kind: 'vandal', skill: 'Stealth check', dc: 12 };
       if (/\b(spread (?:a |the )?(?:rumou?rs?|lies|word|story|gossip)|slander|smear|start a rumou?r)\b/.test(said)) return { kind: 'slander', skill: 'Deception check', dc: 12 };
@@ -9116,13 +9147,22 @@ function words(s, n) {
       const b9Town = b9TownAt(obj.scene);
       const b9Place = b9Town || /\b(town|village|city|square|inn|tavern|lobby)\b/i.test(String(obj.scene || '')) ? 'town' : 'road';
       const b9PersistentShop = !fight && !!localStorage.getItem('goc-tdm-b8-shop');
+      const b11 = b11Current ? b11Current() : null;
+      const b11St = b11 ? b11.live : null;
+      // Some combat replies omit combatants, and the final reply of a fight still included its combat context.
+      const b11Fight = !obj.endCombat && (b11St ? !!b11St.combat || !!(obj.combatants && obj.combatants.length) :
+        !!((obj.combatants && obj.combatants.length) || /\b(roll to hit|still in the fight)\b/i.test(obj.narration)));
+      const b11Town = !!(b9Town || /\b(town|village|city|square|inn|tavern|lobby)\b/i.test(String(obj.scene || '')) ||
+        (b11St && (b11St.phase === 'town' || (b11St.geo && b11St.geo.at === 'town'))));
       localStorage.setItem('goc-tdm-b8-last', JSON.stringify({
-        fight: !obj.endCombat && !!((obj.combatants && obj.combatants.length) || /\b(roll to hit|still in the fight)\b/i.test(obj.narration)),
+        fight: b11Fight,
+        b11: !!b11,
+        party: b11 ? b11.names : undefined,
         ended: !!obj.endCombat,
         text: obj.narration.replace(/\s*\n+\s*/g, ' · ').slice(0, 160),
         shop: !fight && !!(obj.trade || /shows you the wares|spreads wares|on the counter and waits for|counts out/.test(raw)),
         scene: String(obj.scene || ''),
-        place: /\b(sets out|set out|leaves .+ behind|falls behind as the party sets out|follows the road out|takes the road)\b/i.test(obj.narration) || fight ? (fight ? 'fight' : 'road') : (b9Place !== 'road' || b9ShopText ? (b9Place === 'road' && !b9Town ? 'shop' : (b9ShopText || b9PersistentShop ? 'shop' : 'town')) : 'road')
+        place: b11Fight ? 'fight' : (obj.endCombat || (b11 && fight)) ? (b11Town ? 'town' : 'road') : /\b(sets out|set out|leaves .+ behind|falls behind as the party sets out|follows the road out|takes the road)\b/i.test(obj.narration) ? 'road' : (b9Place !== 'road' || b9ShopText ? (b9Place === 'road' && !b9Town ? 'shop' : (b9ShopText || b9PersistentShop ? 'shop' : 'town')) : 'road')
       }));
     } catch (e) {}
   }
