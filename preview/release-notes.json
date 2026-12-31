@@ -1,6 +1,11 @@
 {
   "notes": [
     {
+      "id": "2026-12-31-05",
+      "date": "2026-12-31",
+      "text": "Table DM: townspeople speak in consistent first person and are introduced with correct grammar, shops name multiple items in the plural, shooting is described as aiming, sponsor rewards no longer repeat the next room's description, and comparisons such as twice as many keep their original wording."
+    },
+    {
       "id": "2026-12-31-04",
       "date": "2026-12-31",
       "text": "The game now works with no internet. Open it once on Wi-Fi and it saves itself to your device, pictures and all, with a small note while it saves (Settings shows Offline play: ready when it is done). After that it opens and plays in airplane mode. Only the optional AI Dungeon Master needs a connection; the Table DM works offline. On iPhone, add it to your Home Screen from Safari's Share menu and play from that icon, because iPhone can clear the saved copy of websites that sit unused for a few weeks."

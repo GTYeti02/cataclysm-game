@@ -3371,6 +3371,11 @@ function words(s, n) {
       else if (b7act && shape === 1) text = 'While ' + w + ' ' + (b7rest ? 'rests' : b7talk ? 'speaks' : 'is busy') + ', ' + c.name + ' ' + b7bit + '.';
       else if (shape === 2) { const b10v = x => (String(x).trim().split(/\s+/)[0] || '').toLowerCase(); text = c.name + ' ' + b7bit + (b7bit.includes(' and ') || /\bwait/.test(b7bit) || (b7tail && b10v(b7bit) === b10v(b7tail)) ? '' : ', and ' + b7tail.trim()) + '.'; }
       else text = c.name + ' ' + b7bit + '.';
+      /* Grok (Builder), 2026-12-31 (batch 13): avoid repeating the same look or watch in one companion line. */
+      if (b7bit && b7tail && (text === c.name + ' ' + b7bit + b7tail + '.' || text === c.name + ' ' + b7bit + ', and ' + b7tail.trim() + '.')) {
+        const look = x => /\b(watch\w*|guard\w*|looks?|scans?|studies|checks the horizon|keeps an eye)\b/i.test(x);
+        if ((look(b7bit) && look(b7tail))) text = c.name + ' ' + b7bit + '.';
+      }
       text = text.replace(/\.\./g, '.');
       /* Grok (Builder), 2026-12-30 (batch 8): quotes fit the place, and no companion repeats a quote used earlier in this game. */
       const Q8 = {
@@ -5844,7 +5849,7 @@ function words(s, n) {
         /* Grok (Builder), 2026-12-26 (hand-played run 3): a buy that named two items quoted only the first. The page's trade moves one
            item per "Buy it", so the rest wait in st.quoteNext and the next one is priced once this one is bought. */
         if (!sell && Array.isArray(q.next) && q.next.length) st.quoteNext = q.next;
-        return say({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? q.qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
+        return say({ narration: sell ? q.keeper + ' looks the ' + q.item.toLowerCase() + ' over and counts out ' + fmtGp(q.totalGp) + '.' : q.keeper + ' sets ' + (q.qty > 1 ? b8Item(q) : withArticle(q.item.toLowerCase())) + ' on the counter and waits for ' + fmtGp(q.totalGp) + '.', scene: st.town.name, summary: (sell ? 'Sold ' : 'Bought ') + q.item + ' in ' + st.town.name + '.', options: ['Buy something else', 'Look at the local map', 'Head out: ' + advChip(st.adv)], trade: Object.assign({}, q, { done: true, who: q.who || deedWho.name }) });
       }
       if (!st.quote && st.quoteNext && st.quoteNext.length && /^\s*(buy it|yes|yeah|deal|i'?ll take it|take it|pay|pay (?:for )?it|purchase it|done)\b/.test(said)) {
         const nx = st.quoteNext[0]; st.quoteNext = st.quoteNext.slice(1);
@@ -5854,7 +5859,7 @@ function words(s, n) {
           st.quoteNext = null;
           st.quote = Object.assign({}, qn, { who: deedWho.name });
           const rest = (qn.next || []).map(x => (x.qty > 1 ? x.qty + ' ' : '') + x.text).join(' and ');
-          return say({ narration: 'Next, ' + qn.keeper + ' at ' + qn.shop + ' asks ' + fmtGp(qn.totalGp) + ' for ' + (qn.qty > 1 ? qn.qty + ' ' + qn.item.toLowerCase() : withArticle(qn.item.toLowerCase())) + (qn.qty > 1 ? ' (' + fmtGp(qn.unitGp) + ' each)' : '') + '.' + (rest ? ' After that: ' + rest + '.' : '') + ' Pay from the party purse.', scene: st.town.name, summary: 'Priced ' + qn.item + ' in ' + st.town.name + '.', options: ['Buy it', 'Buy something else', 'Head out: ' + advChip(st.adv)], trade: qn });
+          return say({ narration: 'Next, ' + qn.keeper + ' at ' + qn.shop + ' asks ' + fmtGp(qn.totalGp) + ' for ' + (qn.qty > 1 ? b8Item(qn) : withArticle(qn.item.toLowerCase())) + (qn.qty > 1 ? ' (' + fmtGp(qn.unitGp) + ' each)' : '') + '.' + (rest ? ' After that: ' + rest + '.' : '') + ' Pay from the party purse.', scene: st.town.name, summary: 'Priced ' + qn.item + ' in ' + st.town.name + '.', options: ['Buy it', 'Buy something else', 'Head out: ' + advChip(st.adv)], trade: qn });
         }
         st.quoteNext = null;
       }
@@ -5893,22 +5898,56 @@ function words(s, n) {
             const stem6 = w => w.slice(0, 6);
             const tw = new Set(normName(trouble).split(' ').filter(w => w.length >= 6).map(stem6));
             const aboutTrouble = /\b(trouble|worry|worried|happening|going on|wrong)\b/.test(said) || normName(said).split(' ').some(w => w.length >= 6 && tw.has(stem6(w)));
-            const roleArt = r => { const x = String(r || '').trim().replace(/\.$/, ''); return (/^(the|a|an|one|his|her|their)\b/i.test(x) ? x.replace(/^\w/, c => c.toLowerCase()) : 'the ' + x.replace(/^\w/, c => c.toLowerCase())) + '.'; };
+            // Grok (Builder), 2026-12-31 (batch 13): some book roles are verbs ("Runs the Hunters' Guild") or titles.
+            const roleArt = r => {
+              const x = String(r || '').trim().replace(/\.$/, '');
+              if (/^(runs|chairs|commands|keeps|has|dresses|hands out|sets|leads|sells|builds)\b/i.test(x)) return x[0].toLowerCase() + x.slice(1) + '.';
+              const lw = /^[A-Z](?:-[A-Z]|\w*-[A-Z])/.test(x) ? x : x.replace(/^\w/, c => c.toLowerCase());
+              if (/^(the|a|an|one|his|her|their)\s/i.test(x)) return lw + '.';
+              if (/^[A-Z](?:-[A-Z]|-Rank)/i.test(x) || /^(retired|elderly|twelve-year-old)\b/i.test(x)) return (/^[aeiou]/i.test(x) ? 'an ' : 'a ') + lw + '.';
+              return 'the ' + lw + '.';
+            };
+            const b13Role = (name, r) => {
+              const first = String(r || '').trim().split(/(?<=\.)\s/)[0];
+              return name + (/^(runs|chairs|commands|keeps|has|dresses|hands out|sets|leads|sells|builds)\b/i.test(first) ? ' ' : ' is ') + roleArt(first) + ' ';
+            };
             const listen = pick([' listens, then answers.', ' thinks it over before answering.', ' looks you over, then answers.', ' lowers their voice to answer.', ' answers without hurrying.']);
             let body;
             if (asksJob && job) body = 'About ' + job + ': ' + (bq && bq.pitch ? words(bq.pitch, 30) : 'the notice on the Council Board still stands, and whoever sees it through is paid when they come back with proof.') + (/\bpay|paid|reward|coin|gold\b/.test(said) ? ' The pay is set on the notice and paid on your return.' : '');
             /* Claude Duet, 2026-12-29 (tester 1): asked about his sister, Wren answered in a book note ("Wren Ashby is the general store
                owner...") instead of speaking. A hook that starts with He/She/They is turned into the person's own words. */
             const voiced = h => { let x = String(h || '').trim(); if (!/^(he|she|they)\b/i.test(x)) return '';
+              const subj = (x.match(/^(he|she|they)\b/i) || [''])[0].toLowerCase();
+              const firstPerson = (adv, v) => {
+                const low = v.toLowerCase();
+                const irr = { is: 'am', was: 'was', has: 'have', does: 'do' };
+                if (irr[low]) return 'I ' + adv + irr[low];
+                if (/^(can|could|will|would|may|might|must|should|shall|did|had)$/.test(low)) return 'I ' + adv + v;
+                if (/[^aeiou]ies$/.test(low)) return 'I ' + adv + low.slice(0, -3) + 'y';
+                if (/(ss|sh|ch|x|z|o)es$/.test(low)) return 'I ' + adv + low.slice(0, -2);
+                if (/[^s]s$/.test(low) && !/(us|is)$/.test(low)) return 'I ' + adv + low.slice(0, -1);
+                return 'I ' + adv + v;
+              };
               x = x.replace(/^(?:he|she|they)(?:'ll| will)\b/i, "I'll").replace(/^(?:he|she|they)(?:'s| is)\b/i, "I'm").replace(/^(?:he|she|they) (\w+?)s\b/i, 'I $1').replace(/^(?:he|she|they)\b/i, 'I')
-                .replace(/\bthe party\b/gi, 'you').replace(/\b(?:they|the heroes) (promise|agree|swear|bring|help|find|pay)\b/gi, 'you $1').replace(/\b(?:his|her|their)\b/gi, 'my').replace(/\b(?:him|her|them)self\b/gi, 'myself')
-                .replace(/\b(and|but|or) (want|need|know|keep|ask|hope|blame|fear|say|think|believe|pay|offer|trade|sell|run|wait|watch)s\b/g, '$1 $2');
+                .replace(/^I (ha)\b/, 'I have')
+                .replace(/\bthe party\b/gi, 'you').replace(/\b(?:they|the heroes) (promise|agree|swear|bring|help|find|pay)\b/gi, 'you $1');
+              /* Grok (Builder), 2026-12-31 (batch 13): keep the same first-person voice through the rest of the line. */
+              if (subj === 'he' || subj === 'she') {
+                x = x.replace(new RegExp('\\b' + subj + '\\s+((?:never|always|still|already|also|only)\\s+)?([a-z]+)\\b', 'g'), (_, adv, v) => firstPerson(adv || '', v));
+                x = x.replace(/\bI already ([a-z]+)\b/g, (m, v) => firstPerson('already ', v));
+                if (subj === 'she') x = x.replace(/\b(bring|tell|with|to|for|from|near|help|save|protect|escort|meet|give|owe|owes|pay|see|saw|follow|stop|attack|hurt|kill)\s+her\b(?=\s*(?:[.,!?;]|$)|(?=\s+(?:to|in|at|on|from|with|by|for|and|or|who|what|where|when|why|how|if|before|after)\b))/g, '$1 me');
+                if (subj === 'he') x = x.replace(/\bhim\b/g, 'me');
+              }
+              x = x.replace(/\b(?:his|her|their)\b/gi, 'my').replace(/\b(?:him|her|them)self\b/gi, 'myself')
+                .replace(/\b(and|but|or) (want|need|know|keep|ask|hope|blame|fear|say|think|believe|pay|offer|trade|sell|run|wait|watch|write|test|pay)s\b/g, '$1 $2')
+                .replace(/\b(and|but|or) (ha)s\b/g, '$1 have')
+                .replace(/\b(and|but|or) is (afraid|looking|waiting|watching|willing|trying|searching)\b/g, (m, c, v) => subj === 'he' || subj === 'she' ? c + ' am ' + v : m);
               return '"' + x.replace(/\s*$/, '') + '"'; };
             const vh = npc && npc.hook ? voiced(npc.hook) : '';
             const greetOnly = !/\b(about|why|what|where|who|how|when|sister|brother|son|daughter|wife|husband|missing|help)\b/.test(said);
             if (asksJob && job) {}
-            else if (vh && !aboutTrouble) body = (greetOnly && npc.role ? npc.name + ' is ' + roleArt(String(npc.role).split(/(?<=\.)\s/)[0]) + ' ' : '') + vh;
-            else if (npc && npc.hook && !aboutTrouble) body = (npc.role ? npc.name + ' is ' + roleArt(String(npc.role).split(/(?<=\.)\s/)[0]) + ' ' : '') + String(npc.hook).trim();
+            else if (vh && !aboutTrouble) body = (greetOnly && npc.role ? b13Role(npc.name, npc.role) : '') + vh;
+            else if (npc && npc.hook && !aboutTrouble) body = (npc.role ? b13Role(npc.name, npc.role) : '') + String(npc.hook).trim();
             else if (aboutTrouble && trouble) body = '"It\u2019s what everyone here is afraid of." ' + trouble + (npc && npc.hook ? ' ' + String(npc.hook).trim() : '');
             else body = trouble ? 'The worry here is the same as everywhere in ' + st.town.name + ': ' + trouble : 'Nothing much has changed in ' + st.town.name + ' lately.';
             remember();
@@ -5996,13 +6035,13 @@ function words(s, n) {
               const others = quotes.map((o, i) => i === firstIdx ? null : o).filter(Boolean);
               const missing = parsed.filter((pt, i) => !quotes[i] && !parsed.some((o, k) => k !== i && quotes[k] && quotes[k].pt === pt));
               st.quote.next = others.map(o => o.pt);
-              alsoTxt = others.map(o => ' ' + o.q.keeper + ' asks ' + fmtGp(o.q.totalGp) + ' for ' + (o.q.qty > 1 ? o.q.qty + ' ' + o.q.item.toLowerCase() : withArticle(o.q.item.toLowerCase())) + '.').join('') + ' Say "Buy it" for each.';
+              alsoTxt = others.map(o => ' ' + o.q.keeper + ' asks ' + fmtGp(o.q.totalGp) + ' for ' + (o.q.qty > 1 ? b8Item(o.q) : withArticle(o.q.item.toLowerCase())) + '.').join('') + ' Say "Buy it" for each.';
               const miss = parts.filter((pt, i) => false);
               void miss;
             }
           }
         }
-        if (q) return say({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + fmtGp(q.totalGp) + ' for ' + (qty > 1 ? qty + ' ' + q.item.toLowerCase() : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + fmtGp(q.unitGp) + ' each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.') + alsoTxt, scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
+        if (q) return say({ narration: q.keeper + ' at ' + q.shop + ' ' + (act === 'sell' ? 'will pay ' : 'asks ') + fmtGp(q.totalGp) + ' for ' + (qty > 1 ? b8Item(Object.assign({}, q, { qty })) : withArticle(q.item.toLowerCase())) + (qty > 1 ? ' (' + fmtGp(q.unitGp) + ' each)' : '') + '. ' + (act === 'sell' ? 'Shops pay half the listed price.' : 'Pay from the party purse.') + alsoTxt, scene: st.town.name, summary: (act === 'sell' ? 'Sold ' : 'Priced ') + q.item + ' in ' + st.town.name + '.', options: [act === 'sell' ? 'Sell it' : 'Buy it', 'Sell something', 'Head out: ' + advChip(st.adv)], trade: q });
         /* Claude Duet, 2026-12-19 (playtest): "Sell something" listed what the shops sell, with buy chips. Now it names what
            the party carries that a shop here will buy, and at what price, with a sell chip for each. */
         if (act === 'sell' && !/\b(gear|wares|stock)\b/.test(said)) {
@@ -6739,9 +6778,8 @@ function words(s, n) {
         if (dive) watches = Math.max(0, watches - 1);
         st.watches = watches;
         remember();
-        const nb = beats[Math.min(st.beat, Math.max(0, beats.length - 1))];
         return finishTable({
-          narration: (sings ? 'You sing for the camera, and the sponsor booth lights up and pays out ' : 'You dance in the paddy before the altar, and the patron\u2019s offering appears: ') + pt.n + ' ' + pt.coin + '.' + (nb && nb.text && nb !== beat ? ' ' + blurb(nb.text, 1) : ''),
+          narration: (sings ? 'You sing for the camera, and the sponsor booth lights up and pays out ' : 'You dance before the altar, and the patron\u2019s offering appears: ') + pt.n + ' ' + pt.coin + '.', // Grok (Builder), 2026-12-31 (batch 13): the next turn describes the next room; don't print it twice
           scene: pt.scene, summary: (sings ? 'Sang for ' : 'Danced for ') + pt.n + ' ' + pt.coin + '.',
           options: ['Press on', 'Search the area', 'Bind wounds'],
           loot: who ? [{ who, item: pt.n + ' ' + pt.coin }] : [], chars, hero, dive, watches
@@ -6985,7 +7023,9 @@ function words(s, n) {
         st.asked = asks.map(q => ({ who: q.who, roll: q.roll }));
         remember();
         const pray = /\b(pray(?:s|ing|ers?)?|prayer|give thanks)\b/.test(said);
-        return finishTable({ narration: (pray ? pick([me.name + ' mutters a prayer and goes for ' + tgt.name + '.', me.name + ' says the words under their breath and closes on ' + tgt.name + '.']) : pick([me.name + ' goes for ' + tgt.name + '.', me.name + ' closes on ' + tgt.name + '.'])) + ' Roll to hit.', scene: sceneName, summary: me.name + ' attacks ' + tgt.name + '.', options: ['Press the attack', 'Fall back', chars.length < 2 ? null : 'Protect an ally'].filter(Boolean), requests: asks, combatants: liveH.map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac })), chars, hero, dive, watches });
+        return finishTable({ narration: (pray ? pick([me.name + ' mutters a prayer and goes for ' + tgt.name + '.', me.name + ' says the words under their breath and closes on ' + tgt.name + '.']) : (!pray && /\b(shoot|shoots|shooting|fire at|fires at|longbow|shortbow|bow|crossbow|arrow|arrows)\b/.test(said) && /\b(shoot|shoots|shooting|fire at|fires at|loose|aim|aims)\b/.test(said)
+          ? pick([me.name + ' takes aim at ' + tgt.name + '.', me.name + ' lines up a shot at ' + tgt.name + '.'])
+          : pick([me.name + ' goes for ' + tgt.name + '.', me.name + ' closes on ' + tgt.name + '.']))) + ' Roll to hit.', scene: sceneName, summary: me.name + ' attacks ' + tgt.name + '.', options: ['Press the attack', 'Fall back', chars.length < 2 ? null : 'Protect an ally'].filter(Boolean), requests: asks, combatants: liveH.map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac })), chars, hero, dive, watches });
       }
     }
     if (st.combat && st.combat.heldRolls && rolls.length) { // the companions' rolls held above join the hero's roll
@@ -8776,7 +8816,7 @@ function words(s, n) {
     const low = last.toLowerCase();
     const unchanged = 'gp sp cp pp gold silver copper platinum xp ore ichor moss chitin resin dust paper cloth silk ash sap marrow iron jade armor armour leather gear equipment mail scrap wood water oil food salt meat blood powder essence lacquer ginseng weave static ammo ammunition grass honey wax tar coal fuel sand clay wool fur fiber fibre hemp stone fish deer sheep';
     if (unchanged.split(' ').includes(low)) return '';
-    const odd = { tooth: 'teeth', foot: 'feet', mouse: 'mice', goose: 'geese', child: 'children', man: 'men', woman: 'women', wolf: 'wolves', knife: 'knives', leaf: 'leaves', hoof: 'hooves' };
+    const odd = { lens: 'lenses', tooth: 'teeth', foot: 'feet', mouse: 'mice', goose: 'geese', child: 'children', man: 'men', woman: 'women', wolf: 'wolves', knife: 'knives', leaf: 'leaves', hoof: 'hooves' };
     let pl;
     if (odd[low]) pl = odd[low];
     else if (/(s|x|z|ch|sh)$/.test(low)) {
@@ -8877,7 +8917,7 @@ function words(s, n) {
     return String(text).split(/(["“][^"”]*["”])/).map((part, i) => {
       if (i % 2) return part;
       return part.replace(/[^.!?]+[.!?]*/g, sentence => {
-        const masked = sentence.replace(/\b(?:such\s+as|as\s+(?:if|though)|as\s+well\s+as|as\s+(?:soon|long|far|much|many|fast|quick|quickly|hard|loud|quietly|best|good|strong)\s+as)\b/gi, m => 'x'.repeat(m.length));
+        const masked = sentence.replace(/\b(?:such\s+as|as\s+(?:if|though)|as\s+well\s+as|as\s+(?:soon|long|far|much|many|fast|quick|quickly|hard|loud|quietly|best|good|strong)\s+as|twice\s+as\s+(?:many|much)(?:\s+[\w'-]+){0,4}?\s+as|as\s+(?:many|much)\s+(?:[\w'-]+\s+){1,4}?as)\b/gi, m => 'x'.repeat(m.length));
         const hits = [...masked.matchAll(/\bas\b/gi)];
         if (hits.length < 2) return sentence;
         let out = sentence;
