@@ -1,0 +1,10 @@
+Fonts saved with the phone version so it looks the same offline (Claude Duet, 2026-12-31).
+Latin and Latin Extended sets only, as served by Google Fonts.
+
+- Chakra Petch: Copyright 2018 The Chakra Petch Project Authors
+- Cinzel: Copyright 2020 The Cinzel Project Authors
+- Inter: Copyright 2020 The Inter Project Authors
+- Noto Serif: Copyright 2022 The Noto Project Authors
+
+All four are licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+Before a store release, add the full OFL 1.1 text next to these files.
