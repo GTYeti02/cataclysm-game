@@ -7164,6 +7164,30 @@ function words(s, n) {
       }
     }
 
+    /* Grok (Builder), 2026-12-31 (batch 15): the page sends companions' rolls with a typed spell. Hold them until the caster rolls,
+       so the named spell is not lost and replaced by an automatic one. */
+    if (st.combat && rolls.length) {
+      const waiting = chars.find(c => c.hp > 0 && typedCastNow[c.name] && !rolls.some(r => r.startsWith(c.name + ': ')));
+      if (waiting) {
+        const liveW = (st.combat.pack || []).filter(m => m.hp > 0);
+        if (liveW.length) {
+          const previous = st.combat.heldRolls || [];
+          st.combat.heldRolls = previous.filter(r => !rolls.some(x => x.split(':')[0] === r.split(':')[0])).concat(rolls);
+          st.combat.typedCast = Object.assign({}, st.combat.typedCast || {}, typedCastNow);
+          const sp = typedCastNow[waiting.name].spell;
+          const asks = attackAsks([waiting], liveW[0].ac, waiting.name + ' casts ' + sp + '. Against ' + liveW.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
+          st.asked = asks.map(q => ({ who: q.who, roll: q.roll }));
+          remember();
+          return finishTable({
+            narration: waiting.name + ' prepares ' + sp + '. Roll for the spell.',
+            scene: sceneName, summary: waiting.name + ' prepares ' + sp + '.',
+            options: ['Press the attack', 'Fall back', chars.length < 2 ? null : 'Protect an ally'].filter(Boolean),
+            requests: asks, combatants: liveW.map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac })),
+            chars, hero, dive, watches
+          });
+        }
+      }
+    }
     /* Claude Duet, 2026-12-30 (tester 3): "a quick prayer, then stab at the Wire Wraith" sent the companions' rolls with no roll
        for the player's hero, so the round ran without the hero's attack and the foes got a free round. A typed attack with no
        roll of the hero's own now holds the round: the companions' rolls wait, and the hero rolls to hit first. */
