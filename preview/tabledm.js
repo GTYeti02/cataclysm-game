@@ -625,6 +625,7 @@
         out.push(s);
         // Grok (Builder), 2026-12-30: departure flavor after "sets out" described leaving a place the party had already left.
         if (moment === 'depart') return;
+
         if (budget > 0) { const l = line(moment, extra); if (l) { out.push(l); budget--; } }
       };
       const bossy = /\b(boss|tyrant|dragon|wyrm|lich|matriarch|patriarch|warlord|overlord|colossus|behemoth|leviathan|sovereign|king|queen|lord)\b/i;
@@ -5351,7 +5352,21 @@ function words(s, n) {
        order. Words aimed at someone else ("you", "your", "them", "tell X to") are not the party leaving. */
     const toOthers = /\b(?:you|your|yourselves|them|they|y'all)\b[^.!?]{0,40}\b(?:leave|go|get out|clear out|move on|walk away|run)\b/.test(said)
       || /\b(?:tell|order|warn)\s+(?:the\s+)?[\w' -]{1,30}?\s+to\s+(?:leave|go|get out|clear out)\b/.test(said) || /\b(?:make|let)\s+(?:the\s+)?[\w'-]{1,20}\s+(?:leave|go)\b/.test(said);
-    const leaving = !toOthers && /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward|head (?:deeper|in|into|off|on|onward|for|toward|towards)|press on|push on|go deeper|deeper in)\b/.test(said);
+    // Grok (Builder), 2026-12-31 (batch 12): returning out of town is a departure too; going back to a place inside town is not.
+    const b12BackOut = (() => {
+      if (st.phase !== 'town' || !st.town || opening) return false;
+      const m = said.replace(/’/g, "'").match(/^\s*(?:(?:i|we|let's|let us|the party)\s+)?(?:(go|head|walk|set|venture)\s+back\s+out\b|(go|head|walk|set off)\s+back\s+(?:to|toward|towards)\s+(.+))/);
+      if (!m) return false;
+      const dest = (m[3] || said.replace(/’/g, "'").slice(m[0].length).replace(/^\s+(?:to|toward|towards|into)\s+/, '')).trim();
+      const firstDest = dest.split(/\s+(?:to|for|before|after|and|so|because)\s+|[.,;!?]/)[0].trim();
+      const bare = firstDest.replace(/^the\s+/, '');
+      const current = String(st.town.name || '').toLowerCase();
+      if (bare === current || bare.startsWith(current + ' ')) return false;
+      if (/\b(?:shops?|store|market|merchants?|traders?|blacksmiths?|smith|inn|tavern|healer|temple|shrine|square|town|village|city|home|base|safety|lobby|sleep|bed|rest|quest board|job board|council board|board|counter|work here|talking|talk|ashby's?|thirteen's?|greenhouse)\b/.test(firstDest)) return false;
+      if (/\b(?:buy|purchase|sell)\b/.test(said)) return false;
+      return true;
+    })();
+    const leaving = !toOthers && (b12BackOut || /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward|head (?:deeper|in|into|off|on|onward|for|toward|towards)|press on|push on|go deeper|deeper in)\b/.test(said));
     /* Claude Duet, 2026-12-30 (tester 3): "head back to Glasspan and take a long rest" travelled and skipped the rest. When the
        line also asks for a night's rest, the party rests once it is in town. */
     const restAtTown = r => {
@@ -5520,7 +5535,7 @@ function words(s, n) {
     }
     const outOnJob = st.phase === '' && st.beat >= 1; // Claude Duet, 2026-12-14: out on a job the map still says town; a deed there brought the town watch "down the street"
     const deedTown = () => !!(st.town && (st.phase === 'town' || (st.geo && st.geo.at === 'town' && st.phase !== 'area' && !outOnJob)));
-    const deedHit = (() => {
+    const b12DetectedDeed = (() => {
       if (st.combat || opening || st.phase === 'check' || !said) return null;
       const victim = /\b(prisoner|captive|hostage|guard|watch(?:man)?|shop ?keeper|merchant|trader|vendor|innkeeper|barkeep|villager|townsfolk|farmer|priest|monk|elder|beggar|traveller|traveler|survivor|witness|keeper|clerk|stranger|informant|messenger|mayor|healer|doctor|medic|smith|blacksmith|bartender|patron|drunk|person|man|woman)s?\b/; // Claude, 2026-12-12 (playtest): more townsfolk
       // Claude (Primal playtest), 2026-12-12: more dark deeds the playtests tried. A threat to burn is a threat, not arson;
@@ -5592,6 +5607,13 @@ function words(s, n) {
       if (/\b(join|serve|offer (?:my|our) (?:service|sword|blade)|swear|pledge|side with|ally with|work for|make a (?:dark |blood )?(?:pact|bargain|deal)|strike a (?:dark |blood )?(?:pact|bargain)|sign a (?:dark |blood )?pact)\b/.test(said) && /\b(cult|legion|sect|collective|demon|devil|warlord|raiders?|bandits?|blood moon|slavers?|directorate|god-machine|dark)\b/.test(said)) return { kind: 'pact', skill: 'Persuasion check', dc: 12 };
       return null;
     })();
+    // Grok (Builder), 2026-12-31 (batch 12): a departure that mentions striking later, with no target, is not an assault in town.
+    const b12LaterStrike = leaving && st.phase === 'town' && (() => {
+      const m = said.match(/\b(?:before|until|when|after|once)\s+(?:we|i)\s+(?:strike|attack)(?:\s+(?:first|now|again|together|hard|fast))?\s*[.!]*\s*$/);
+      return !!m && !/\b(?:attack|assault|punch|strike|shove|ambush|shoot|club|beat up|kill|murder|stab|hit|brawl)\b/.test(said.slice(0, m.index));
+    })();
+    // Clear the whole deed so it cannot become an assault check either.
+    const deedHit = b12LaterStrike && b12DetectedDeed && b12DetectedDeed.kind === 'assault' ? null : b12DetectedDeed;
     const deedWho = (actions[0] && chars.find(c => c.name === actions[0].who)) || chars.find(c => c.human) || chars[0] || { name: names[0] || 'Hero', level: 1 };
     const deedPlace = deedTown() ? st.town.name : ''; // Claude Duet, 2026-12-14: same test as deedTown
     const watchFight = async (lead) => {
@@ -5840,7 +5862,7 @@ function words(s, n) {
       if (st.quote && !/\b(buy|sell)\b/.test(said)) st.quote = null;
       /* Claude, 2026-12-12 (playtest): "Head out: Floor 3: The Department Store" matched "store" and listed the shops, so a
          Dive party could never leave for Floor 3. A head-out line is never a shopping trip unless it says buy or sell. */
-      const headingOut = /^\s*(?:(?:i|we|let's|let us)\s+)?(?:head out|head off|set out|set off|take the job|travel|go to|leave town|hit the road|make for|start (?:out|off))\b/.test(said) && !/\b(buy|purchase|sell)\b/.test(said); // Claude Duet, 2026-12-29 (tester 3): "I head out toward Dimwater" opened a shop
+      const headingOut = (b12BackOut || (/^\s*(?:(?:i|we|let's|let us)\s+)?(?:head out|head off|set out|set off|take the job|travel|go to|leave town|hit the road|make for|start (?:out|off))\b/.test(said) && !/\b(buy|purchase|sell)\b/.test(said))); // Claude Duet, 2026-12-29 (tester 3): "I head out toward Dimwater" opened a shop
       /* Claude Duet, 2026-12-29 (Grok out; hand play and tester 3): asking a named person something got their shop wares, the
          whole quest board, or nothing ("Hat Kid, shrine keeper, Marla Dent never answer"). A question put to someone now gets
          that person's answer: the book's hook for them, the job they are asked about, or what the town is worried about. */
@@ -6282,9 +6304,9 @@ function words(s, n) {
             : 'The quest board in ' + st.town.name + ' is clear, and every regional boss has fallen. The holdfast bells ring out across the wastes; your campaign in the Machine Age ends in triumph — Campaign Complete!';
           return finishTable({ narration: endTxt, scene: st.town.name, summary: 'Campaign complete.', options: ['Celebrate your victory', 'Review the journey'], achievement: winAch, chars, hero, dive, watches });
         }
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && tn.board.length && !fresh.length)
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && tn.board.length && !fresh.length)
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' has nothing new on it. Every job posted here is one you already finished. New work may come in after a night\'s rest, or you can try the roads on the local map.', scene: st.town.name, summary: 'Read the quest board: nothing new.', options: ['Look at the local map', 'Rest for the night', 'Visit the shops'] });
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && fresh.length) {
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && fresh.length) {
           /* Claude Duet, 2026-12-29 (tester 3): sixteen titles with no level or pay, and only the first had a chip. The board now shows
              the jobs nearest the party's level with level and giver, says how many more there are, and gives a chip for the top three. */
           const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
@@ -6486,7 +6508,13 @@ function words(s, n) {
 
     if (opening || leftTown || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
       const again = leftTown && !opening && st.leftBefore;
-      const narration = again ? 'The party is back on the road, and the way ahead is already known.' : (blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.');
+      let narration = again ? 'The party is back on the road, and the way ahead is already known.' : (blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.');
+      // Grok (Builder), 2026-12-31 (batch 12): one departure sentence when the player says the party is going back out.
+      if (leftTown && !opening && b12BackOut && PENDING_LEAD && again) {
+        PENDING_LEAD = 'The party sets out from ' + st.town.name + ' again by a familiar route. ';
+        if (style !== 'story') narration = '';
+        else { narration = PENDING_LEAD.trim(); PENDING_LEAD = ''; }
+      }
       delete st.leftBefore;
       st.beat = Math.max(st.beat, 1);
       st.phase = '';
