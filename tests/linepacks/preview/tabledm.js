@@ -6672,7 +6672,7 @@ function words(s, n) {
     globalThis.GOC_TDM_FIGHT = !!st.combat;
     const fleeMe = (leadAct && leadAct.who) || (actions[0] && actions[0].who); // Claude Duet, 2026-12-29: the player's own line, not the first companion's
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r) && (!/^[^:]{1,40}: /.test(r) || (fleeMe && r.startsWith(fleeMe + ': '))))) {
-      const gn = (st.combat.pack || []).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
+      const gn = (st.combat.pack || []).filter(m => m.hp > 0).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
       const fgeo = st.combat.geo;
       st.fled = { pack: (st.combat.pack || []).filter(m => m.hp > 0).map(m => Object.assign({}, m)), geo: fgeo || null, scene: sceneName }; // Claude Duet, 2026-12-22 (playtest round 8): "Circle back" finds them again
       st.combat = null;
@@ -6680,7 +6680,7 @@ function words(s, n) {
       if (fgeo && st.geo) { st.geo.dest = null; st.phase = st.geo.at === 'town' ? 'town' : 'area'; }
       remember();
       return finishTable({
-        narration: 'You break off. ' + gone + (gn.length > 1 ? ' do not follow far.' : ' does not follow far.'), // Claude Duet, 2026-12-19: one foe "does"
+        narration: 'You break off. ' + gone + (gn.length > 1 ? ' do not follow far.' : ' does not follow far.'), // Claude Duet, 2026-12-19: one foe "does"; 2026-12-31 (tester 3, entry 87): only foes still standing
         scene: sceneName, summary: 'Fled a fight at ' + sceneName + '.',
         options: ['Catch your breath', 'Look for another way', 'Circle back'],
         endCombat: true, chars, hero, dive, watches

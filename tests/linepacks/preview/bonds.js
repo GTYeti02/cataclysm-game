@@ -267,7 +267,7 @@
         if (sw) {
           bd(sw, g).s = day(g); h.hp = 1; h.conds = (h.conds || []).filter(k => !/unconscious|stable|dying|down/i.test(k));
           if (h.ds) h.ds = { s: 0, f: 0 };
-          lines.push(`${sw.name} will not let go of you and keeps working at the wound until you come round: "Not today." You are up with 1 HP.`); changed = true;
+          lines.push(`${sw.name} will not give up, keeps working at the wound after the first try fails, and brings ${h.name} round: "Not today." ${h.name} is up with 1 HP.`); changed = true; // Claude Duet, 2026-12-31 (tester 3, entry 87): the story is told by name, not "you"
           /* Claude Duet, 2026-12-30 (tester 3): the old line read as a contradiction right after a failed try to stop the bleeding.
              Claude Duet, 2026-12-30 (tester 3, entries 67-68): an earlier edit left this comment on the same line as "changed = true",
              so the rescue was never saved: the line showed every turn while the hero stayed at 0 HP. */
