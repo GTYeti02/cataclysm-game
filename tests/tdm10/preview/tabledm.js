@@ -3321,7 +3321,7 @@ function words(s, n) {
       const b7pick = arr => { const f = arr.filter(x => !b7recent.includes(x.replace(/^[\s,"]+|["\s]+$/g, '').slice(0, 28))); return pick(f.length ? f : arr); };
       /* Grok (Builder), 2026-12-30 (batch 9): actions and quotes both follow the actual place. */
       const b9LeaveShop = /\b(?:leave|exit|walk out of|step out of)\s+(?:the\s+)?(?:shop|store|market)\b/i.test(b7act);
-      const b9HeadOut = !b9LeaveShop && (/\b(head out|head toward|head to|set out|leave (?:town|the town)|travel|journey|press on|follow the road|walk down the road|onward)\b/i.test(b7act) || (/\bgo(?:es)? to\b/i.test(b7act) && !/\b(shops?|store|market|blacksmith|smith|merchant|trader|inn|tavern|healer)\b/i.test(b7act)));
+      const b9HeadOut = !b9LeaveShop && (/\b(head out|head toward|head to|set out|leave (?:town|the town)|travel|journey|press on|follow the road|walk down the road|onward)\b/i.test(b7act) || (/\bgo(?:es)? to\b/i.test(b7act) && !/\b(shops?|store|market)\b/i.test(b7act)));
       const b9DmLeft = /\b(sets out|set out|leaves .+ behind|falls behind as the party sets out|follows the road out|takes the road)\b/i.test(dmLast);
       const b9Stored = b8Match && b8Last.place && (!b8Last.scene || scene === 'the scene' || scene === b8Last.scene);
       const b9TownScene = !!b9TownAt(scene) || /\b(town|village|city|square|inn|tavern|temple|shrine|market|street|lobby)\b/i.test(scene) ||
