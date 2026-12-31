@@ -36,10 +36,12 @@
   function add(c, n, why) {
     if (!c || !n) return [];
     if ((c.conds || []).some(k => /^dead$/i.test(k))) return [];   // Claude Duet, 2026-12-25 (polish pass, fresh tester Run 11): a dead companion's stress kept rising
+    if (n > 0 && why !== 'knocked out' && isDown(c)) return [];   // Claude Duet, 2026-12-30 (tester 3): stress went 57, 60, 80 while the hero lay at 0 HP
     if (n > 0) { try { if (W.gocLadder) n = Math.round(n * W.gocLadder.stressMul()); } catch (e) {} } // Spotlight 3 (app/ladder.js)
     const was = +c.sv || 0, out = [];
     c.sv = Math.max(0, Math.min(100, was + n));
     if (n > 0 && was < 50 && c.sv >= 50 && c.sv < 100) out.push(`${c.name} is on edge: stress rose to ${c.sv} of 100${why ? ' (' + why + ')' : ''}. Rest and wins bring it down.`);   // Claude Duet, 2026-12-25 (polish pass, fresh tester 3): "(stress 54/100, went down)" read as if the stress went down
+    else if (n >= 5 && why && was >= 50 && c.sv < 100 && c.sv > was) out.push(`${c.name}'s stress rises to ${c.sv} of 100 (${why}).`); // Claude Duet, 2026-12-30 (tester 3, entry 69): 50 to 60 showed no line
     if (n > 0 && c.sv >= 100 && was < 100 && !c.sx) { // one break until a rest in town
       if (rnd(4) === 1) { c.sx = 'steeled'; c.sv = 50; out.push(`${c.name} reaches the breaking point and comes out Steeled: +1 to checks until a rest in town.`); }
       else { c.sx = 'shaken'; c.sv = 85; out.push(`${c.name} reaches the breaking point and is Shaken: -1 to checks until a rest in town.`); }
@@ -83,7 +85,7 @@
       const say = a => { for (const l of a) lines.push(l); };
       const fight = (g.init || []).length > 0;
       // a hero going down, and friends seeing it
-      if (!fight && !wasFight) downSeen = new Set();
+      // Claude Duet, 2026-12-30 (tester 3): a hero still down after the fight was counted as knocked out again (+20); only a hero back up is cleared below
       for (const c of hs) if (isDown(c) && !downSeen.has(c.name)) {
         downSeen.add(c.name);
         say(add(c, 20, 'knocked out'));

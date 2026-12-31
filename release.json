@@ -1,27 +1,46 @@
 {
- "version": "20261230015235",
- "date": "2026-12-30T01:52:35Z",
+ "version": "20261231173335",
+ "date": "2026-12-31T17:33:35Z",
  "notes": [
   {
-   "id": "2026-12-29-14",
+   "id": "2026-12-31-02",
+   "date": "2026-12-31",
+   "text": "Table DM: looking at or over an item no longer counts as setting a fire, and companions give calm lines when returning to town after a fight and stay in combat during a fight, even if the player mentions a store."
+  },
+  {
+   "id": "2026-12-31-01",
+   "date": "2026-12-31",
+   "text": "Table DM: fight openings read as full sentences and use plural foes when several attack, companions stop bringing shop actions onto the road and into fights, a second departure does not repeat the adventure opening, waiting until night no longer starts a fight, the local map stays a map, shop companions do not say looks over twice, and a barbarian's rage line varies from fight to fight."
+  },
+  {
+   "id": "2026-12-30-05",
+   "date": "2026-12-30",
+   "text": "After you finish a job, Check the quest board (or typing that you check it) opens the board instead of repeating that you are back in town. The board marks the job you already hold as your current job and offers Head out for it, not Take the job. When stress climbs past 50, the story now says how high it went and why."
+  },
+  {
+   "id": "2026-12-30-04",
+   "date": "2026-12-30",
+   "text": "Table DM: saying a prayer and then attacking waits for your own roll, a foe's natural 20 no longer reads as your triumph, and a knocked-out hero gains no stress. Heading out with a hero at a third of their hit points or less warns once first. Hunts finish when their quarry falls and pay the notice's gold once, and asking for that pay later says it was paid. A companion's rescue really leaves you on 1 hit point. Naming a job on the road points you back to the board, and \"head back to town and rest\" rests."
+  },
+  {
+   "id": "2026-12-30-03",
+   "date": "2026-12-30",
+   "text": "Table DM: town rests follow the night into morning, companions act and speak according to where they are, and shops, sales, corpse searches, and combat narration read more naturally. Companions answer when you ask their opinion, shop prices are written in gold and silver, and silent companions no longer leave empty cards."
+  },
+  {
+   "id": "2026-12-30-02",
+   "date": "2026-12-30",
+   "text": "Table DM: people give one clear reply, stray townsfolk chatter stays out of shops and fights, and shop and rest scenes read more smoothly. Companions say things that fit where you are without repeating themselves, and loot counts use plural names."
+  },
+  {
+   "id": "2026-12-30-01",
+   "date": "2026-12-30",
+   "text": "Table DM: townsfolk answer in their own words and stay on the topic you ask about, and they thank you when you offer help. Shopkeepers are named when they speak, and item names read correctly. Companions chatter less often and keep their weapons down in safe places. Fight openings announce the foe once, and long rests are described in different ways."
+  },
+  {
+   "id": "2026-12-29-15",
    "date": "2026-12-29",
-   "text": "Table DM: what you type now moves your hero's alignment (helping, sparing, stealing, killing and more, with \"don't kill\" read as mercy), and the alignment drift shows in the story and on the Me tab. Townsfolk greet your lead hero by reputation, from warm thanks to open fear."
-  },
-  {
-   "id": "2026-12-29-13",
-   "text": "Table DM fight openings no longer say the foe's name twice: after the foe closes in, the line is about the party getting ready."
-  },
-  {
-   "id": "2026-12-29-12",
-   "text": "Table DM fight lines are shorter: a hit or miss now gets one or two sentences instead of a pile of scenery, and a few odd lines are gone (\"The swing tells dead center\", a Machine Age line in the Primal Age). Shop lines always say who is speaking, and arrival lines no longer end on \"What now?\"."
-  },
-  {
-   "id": "2026-12-29-05",
-   "text": "Table DM variety, batch 6: offering help gets a warm reply, and refusals come only from an actual refusal. Long rests work in town and on the map, even at full hit points. Fight introductions and dice details are no longer cut off mid-sentence, and foe names lose a capital article in the middle of a sentence. Typed cantrips cast the spell you name at the foe you choose. Killing a named towns person brings the town watch."
-  },
-  {
-   "id": "2026-12-29-04",
-   "text": "Table DM variety, batch 5: built lines no longer repeat a sentence already in the reply, and a fight opening gets one built line. Spell lines name the creature, not the spell, and spell misses avoid melee words. Shop buy and sell lines appear only on a real buy or sell, and not after a failed sale. Asking or telling a named person gets that person's reply instead of the town rumor, with one talk beat per reply. A long rest request is a real long rest, and rest sentences vary. Companions speak less often, vary their lines, and sometimes say a short line. The Decay Aura log reads clearly. A word after a closing quote is capitalized. Lines that say a foe stays standing are not used when it is down, and weather lines that can clash are left out."
+   "text": "Table DM: telling your hero to spare a foe (\"let them go\", \"hold your blows\") now ends the fight as mercy instead of running away. Asking a named townsperson something gets their own answer instead of their shop list. Leaving town for a job gets a line on the road before the first fight, and \"I head out toward...\" no longer opens a shop. In a fight, typed words that aren't attacks (talking, surrendering, taking cover) now get an answer, and talk and job quotes always say who is speaking."
   }
  ],
  "ids": [
@@ -288,6 +307,14 @@
   "2026-12-29-13",
   "2026-12-29-12",
   "2026-12-29-05",
-  "2026-12-29-04"
+  "2026-12-29-04",
+  "2026-12-31-02",
+  "2026-12-31-01",
+  "2026-12-30-05",
+  "2026-12-30-04",
+  "2026-12-30-03",
+  "2026-12-30-02",
+  "2026-12-30-01",
+  "2026-12-29-15"
  ]
 }
