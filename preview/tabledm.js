@@ -64,7 +64,7 @@
   const VL = (() => {
     const P = {
       open: {
-        a: ['Steel comes out', 'Weapons come up', 'The air goes tight', 'Dust kicks up', 'Everyone tenses', 'Hands find hilts', 'The ground crunches underfoot', 'A hush falls', 'Breath catches', 'Eyes narrow', 'Shoulders square', 'Feet shift into stance', 'The moment snaps', 'Nobody speaks', 'Jaws set', 'Cloaks are thrown back', 'Knuckles crack', 'The first step lands hard', 'Shadows shift', 'Hearts hammer', 'Grips tighten', 'The distance closes fast', 'A low growl rolls out', 'Boots scrape stone'],
+        a: ['Steel comes out', 'Weapons come up', 'The air goes tight', 'Dust kicks up', 'Everyone tenses', 'Hands find hilts', 'The ground crunches underfoot', 'A hush falls', 'Breath catches', 'Eyes narrow', 'Shoulders square', 'Feet shift into stance', 'The moment snaps', 'Nobody speaks', 'Jaws clench', 'Cloaks are thrown back', 'Knuckles crack', 'The first step lands hard', 'Shadows shift', 'Hearts hammer', 'Grips tighten', 'The distance closes fast', 'A low growl rolls out', 'Boots scrape stone'],
         b: ['as the foe sizes up the party', 'while the party spreads out', 'as both sides take measure', 'with no room left to talk', 'as the trap springs shut', 'while weapons are weighed', 'as the first threat shows itself', 'with every exit watched', 'as the foe bares its teeth', 'while the party holds its ground', 'as the hunters become the hunted', 'with the way back cut off', 'as a challenge hangs in the air', 'while the foe circles wide', 'as the party forms a line', 'with blades catching the light', 'as the foe lunges forward', 'while shields lock together', 'as the quiet breaks', 'with danger on every side', 'as the foe rears up', 'while the party braces', 'as old grudges surface', 'with the fight now unavoidable'],
         c: ['There is no backing down now.', 'The fight is on.', 'Someone will bleed for this ground.', 'The first blow will tell.', 'Nobody plans to give an inch.', 'This ends one way or another.', 'The odds are about to be tested.', 'Every breath counts from here.', 'The party stands ready.', 'Let the dice decide.', 'Courage is about to be spent.', 'The reckoning begins.', 'No one looks away.', 'The stakes are plain.', 'Fortune favors the bold.', 'Now it comes down to nerve.', 'The next heartbeat brings violence.', 'Whoever hesitates pays.', 'The clash is seconds away.', 'All talk is finished.'],
         ageT: ['Rust drifts on the hot wind.', 'A generator coughs somewhere nearby.', 'Static prickles across the skin.', 'Old neon flickers overhead.', 'Scrap metal rattles underfoot.', 'The smell of oil hangs heavy.', 'A siren wails far off.', 'Cracked screens blink in the ruins.', 'Ash falls like gray snow.', 'Pipes groan in the walls.', 'A loose wire spits sparks.', 'The ground hums with buried machines.'],
@@ -606,6 +606,8 @@
     }
     function decorate(text, o) {
       if (!text || typeof text !== 'string') return text;
+      // Grok (Builder), 2026-12-31 (batch 10): the local map reply mentions the road, which drew travel lines, greetings and songs.
+      if (/^The local map shows:/.test(text)) return text;
       const heroes = (((o && o.chars) || []).map(c => c && c.name).filter(Boolean)).concat(ctx.heroes || []);
       text = text.replace(/\. Natural (20|1)\./g, ', a natural $1.');
       ctx.replyText = text;
@@ -707,7 +709,20 @@
         }
       }
       save();
-      return out.join(' ');
+      let joined = out.join(' ');
+      // Grok (Builder), 2026-12-31 (batch 10): "the foe" is wrong when two or more foes open the fight.
+      const foesHere = Array.isArray(o && o.combatants) ? o.combatants.length : 0;
+      const manyFoes = foesHere >= 2 || /\bclose in\.$/m.test(text) || /\b(?:and|,)\s+[^.]{0,40}\bclose in\b/.test(text);
+      if (manyFoes && /\bthe foe\b/i.test(joined)) {
+        joined = joined
+          .replace(/\bas the foe lunges forward\b/gi, 'as the foes lunge forward')
+          .replace(/\bas the foe sizes up the party\b/gi, 'as the foes size up the party')
+          .replace(/\bas the foe bares its teeth\b/gi, 'as the foes bare their teeth')
+          .replace(/\bwhile the foe circles wide\b/gi, 'while the foes circle wide')
+          .replace(/\bas the foe rears up\b/gi, 'as the foes rear up')
+          .replace(/\bthe foe\b/gi, 'the foes');
+      }
+      return joined;
     }
     function begin(prompt, o) {
       const p = String(prompt || '');
@@ -3306,7 +3321,8 @@ function words(s, n) {
       const b7pick = arr => { const f = arr.filter(x => !b7recent.includes(x.replace(/^[\s,"]+|["\s]+$/g, '').slice(0, 28))); return pick(f.length ? f : arr); };
       /* Grok (Builder), 2026-12-30 (batch 9): actions and quotes both follow the actual place. */
       const b9LeaveShop = /\b(?:leave|exit|walk out of|step out of)\s+(?:the\s+)?(?:shop|store|market)\b/i.test(b7act);
-      const b9HeadOut = !b9LeaveShop && /\b(head out|head toward|head to|set out|leave (?:town|the town)|travel|journey|press on|follow the road|walk down the road|onward)\b/i.test(b7act);
+      const b9HeadOut = !b9LeaveShop && (/\b(head out|head toward|head to|set out|leave (?:town|the town)|travel|journey|press on|follow the road|walk down the road|onward)\b/i.test(b7act) || (/\bgo(?:es)? to\b/i.test(b7act) && !/\b(shops?|store|market)\b/i.test(b7act)));
+      const b9DmLeft = /\b(sets out|set out|leaves .+ behind|falls behind as the party sets out|follows the road out|takes the road)\b/i.test(dmLast);
       const b9Stored = b8Match && b8Last.place && (!b8Last.scene || scene === 'the scene' || scene === b8Last.scene);
       const b9TownScene = !!b9TownAt(scene) || /\b(town|village|city|square|inn|tavern|temple|shrine|market|street|lobby)\b/i.test(scene) ||
         /\b(Frostfang Hold|Frostline Depot|Glasspan|Lotus Lake Hermitage|Reedwater Stilts|Snow Gate Shrine|Mossgate|Dimwater|Guild Row|Outer Court)\b/i.test(scene);
@@ -3314,7 +3330,7 @@ function words(s, n) {
       const b9ShopAction = /\b(shops?|shopping|store|market|browse|buy|sell|haggle|wares)\b/i.test(b7act);
       let b9Place;
       if (b7fight) b9Place = 'fight';
-      else if (b9HeadOut) b9Place = 'road';
+      else if (b9HeadOut || b9DmLeft) b9Place = 'road';
       else if (b9LeaveShop) b9Place = 'town';
       else if (b9Stored) b9Place = b9ShopAction ? 'shop' : b8Last.place;
       else if (b9ShopAction || b9ShopScene) b9Place = 'shop';
@@ -3344,7 +3360,7 @@ function words(s, n) {
        else if (b7fight) text = c.name + ' ' + b7bit + (b7tail || '') + '.';
       else if (b7act && shape === 0) text = c.name + ' ' + b7bit + ', while ' + w + ' ' + (b7talk ? 'does the talking' : b7rest ? 'settles down to rest' : 'gets on with it') + '.';
       else if (b7act && shape === 1) text = 'While ' + w + ' ' + (b7rest ? 'rests' : b7talk ? 'speaks' : 'is busy') + ', ' + c.name + ' ' + b7bit + '.';
-      else if (shape === 2) text = c.name + ' ' + b7bit + (b7bit.includes(' and ') || /\bwait/.test(b7bit) ? '' : ', and ' + b7tail.trim()) + '.';
+      else if (shape === 2) { const b10v = x => (String(x).trim().split(/\s+/)[0] || '').toLowerCase(); text = c.name + ' ' + b7bit + (b7bit.includes(' and ') || /\bwait/.test(b7bit) || (b7tail && b10v(b7bit) === b10v(b7tail)) ? '' : ', and ' + b7tail.trim()) + '.'; }
       else text = c.name + ' ' + b7bit + '.';
       text = text.replace(/\.\./g, '.');
       /* Grok (Builder), 2026-12-30 (batch 8): quotes fit the place, and no companion repeats a quote used earlier in this game. */
@@ -6427,6 +6443,8 @@ function words(s, n) {
     }
     const leftTown = st.phase === 'town' && leaving;
     if (leftTown) {
+      st.departures = (st.departures || 0) + 1;
+      st.leftBefore = st.departures > 1;
       st.phase = ''; st.beat = 0; st.told = -1;
       /* Claude Duet, 2026-12-29 (Grok out, hand play): "Take the job and set out" went from the town straight into the first fight. */
       if (!dive && st.town && st.town.name) {
@@ -6436,7 +6454,9 @@ function words(s, n) {
     }
 
     if (opening || leftTown || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
-      const narration = blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.';
+      const again = leftTown && !opening && st.leftBefore;
+      const narration = again ? 'The party is back on the road, and the way ahead is already known.' : (blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.');
+      delete st.leftBefore;
       st.beat = Math.max(st.beat, 1);
       st.phase = '';
       remember();
@@ -7027,7 +7047,12 @@ function words(s, n) {
         if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd, reach: t => window.gocRows && foe.rows ? gocRows.heroReach(foe, c, living(), !!(t && t.spell), cantripOf(c)) : living() /* Claude Duet, 2026-12-21 (rows) */ }); if (!living().length) break; }
         if (isK(c, /barbarian/i) && !fx[n + ':rage'] && useCount(c, 'rage') < rageMax(c)) {
           fx[n + ':rage'] = true; useOne(c, 'rage');
-          lines.push(n + ' flies into a Rage: weapon blows do half damage to them this fight.');
+          const rageLines = [
+            n + ' flies into a Rage: weapon blows do half damage to them this fight.',
+            n + ' flies into a Rage, and weapon blows do half damage to them until this fight ends.',
+            n + ' flies into a Rage. For this fight, weapon blows do half damage to them.'
+          ];
+          lines.push(rageLines[b7Count('rage') % rageLines.length]);
         }
         if (isK(c, /sinful/i) && lv >= 2 && !fx[n + ':indulge'] && useCount(c, 'indulge') < indulgeMax(c)) {
           fx[n + ':indulge'] = true; useOne(c, 'indulge');
@@ -8349,6 +8374,19 @@ function words(s, n) {
       });
     }
 
+    // Grok (Builder), 2026-12-31 (batch 10): "wait here until night falls" is not an attack, but unmatched actions started a fight.
+    if (!st.combat && /\bwait(?:s|ing)?\b/.test(said) && /\b(night|nightfall|dark|dusk|evening)\b/.test(said) && !attackSaid) {
+      const nightNow = b9AlreadyNight(prompt);
+      remember();
+      return finishTable({
+        narration: nightNow ? 'The party waits here. It is already night, and nothing comes looking.' : 'The party waits here until night falls. The dark settles in, and nothing comes looking.',
+        scene: sceneName,
+        summary: nightNow ? 'Waited; it is already night.' : 'Waited until nightfall.',
+        options: ['Press on', 'Search the area', 'Look around'],
+        chars, hero, dive, watches
+      });
+    }
+
     // Claude (Primal playtest), 2026-12-12: in a story-style game "I attack the closest enemy" moved the story on with no fight.
     if ((style !== 'story' && !(dive && beat && beat.room && beat.room !== 'fight')) || attackSaid) { // Grok, 2026-12-12 (Dive rooms): a scene room moves on instead
       let bridge = blurb(String(beat.text || '').replace(/^\s*\d+[.)]\s+/, ''), 1); // Claude Duet, 2026-12-30 (tester 3): a numbered beat gave the stray line "1."
@@ -9084,7 +9122,7 @@ function words(s, n) {
         text: obj.narration.replace(/\s*\n+\s*/g, ' · ').slice(0, 160),
         shop: !fight && !!(obj.trade || /shows you the wares|spreads wares|on the counter and waits for|counts out/.test(raw)),
         scene: String(obj.scene || ''),
-        place: b9Place !== 'road' || b9ShopText ? (b9Place === 'road' && !b9Town ? 'shop' : (b9ShopText || b9PersistentShop ? 'shop' : 'town')) : 'road'
+        place: /\b(sets out|set out|leaves .+ behind|falls behind as the party sets out|follows the road out|takes the road)\b/i.test(obj.narration) || fight ? (fight ? 'fight' : 'road') : (b9Place !== 'road' || b9ShopText ? (b9Place === 'road' && !b9Town ? 'shop' : (b9ShopText || b9PersistentShop ? 'shop' : 'town')) : 'road')
       }));
     } catch (e) {}
   }
