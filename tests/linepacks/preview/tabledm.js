@@ -5363,6 +5363,19 @@ function words(s, n) {
        pay of a finished job now says it was paid, and how much. */
     /* Claude Duet, 2026-12-30 (tester 3, entry 71): asking for pay out on a job answered about an old job and showed town
        buttons. Out in the field, the pay waits for the job's end; in town, a paid job says it was paid. */
+    /* Claude Duet, 2026-12-30 (tester 3, entry 85): "How much does this job pay?" and "ask Old Penny Valve how much it pays" went to
+       the shop price list. A question about a job's pay now answers from its board notice. */
+    const jobPayQ = /\bhow much\b[^.?!]*\bpays?\b|\bwhat (?:does|will|would) (?:it|this|that|the job|this job|that job|the work)(?: job)? pay\b|\bwhat'?s the pay\b|\bwhat is the pay\b/.test(said) && !/\b(?:i|we) pay\b/.test(said);
+    if (jobPayQ && st.town && !st.combat && !opening && !dive && !rolls.length) {
+      let jb = []; try { const gq = await geo(world, mode); jb = (gq && gq.town && gq.town.board) || []; } catch (e) {}
+      const bare = t => String(t || '').replace(/\s*\(level[^)]*\)/i, '');
+      const named = jb.find(b => said.includes(bare(b.title).toLowerCase())) || jb.find(b => b.giver && said.includes(String(b.giver).split(/,| who\b|\(/)[0].trim().toLowerCase())) || (st.adv && jb.find(b => bare(b.title) === bare(st.adv)));
+      if (named) {
+        const paid = st.paidJobs && st.paidJobs[named.title];
+        const amt = +named.pay > 0 ? named.pay + ' gp' : '';
+        return finishTable({ narration: paid ? bare(named.title) + ' is already paid out.' : (amt ? bare(named.title) + ' pays ' + amt + ', counted out on your return with proof the work is done.' : 'The notice for ' + bare(named.title) + ' names no sum. The pay is settled on your return, with proof the work is done.'), scene: st.phase === 'town' ? st.town.name : sceneName, summary: 'Asked what ' + bare(named.title) + ' pays.', options: st.phase === 'town' ? [st.adv && bare(st.adv) === bare(named.title) ? 'Head out: ' + advChip(st.adv) : 'Take the job: ' + named.title, 'Check the quest board', 'Visit the shops'] : ['Press on', 'Search the area', 'Return to ' + st.town.name], chars, hero, dive, watches });
+      }
+    }
     const payAsk = /\b(collect|payment|reward|get paid|paid|pay (?:us|me)|my pay|our pay|the pay|owed|owe (?:us|me))\b/.test(said);
     if (payAsk && st.town && st.phase !== 'town' && !st.combat && !opening && !dive && !rolls.length && st.adv && !st.done)
       return finishTable({ narration: 'No coin out here: the pay for ' + String(st.adv).replace(/\s*\(level[^)]*\)/, '') + ' waits in ' + st.town.name + ' until the work is finished. ' + pick(['There is still work out here first.', 'The road ahead comes first.', 'Out here, only the work counts.']), scene: sceneName, summary: 'Asked about pay mid-job.', options: ['Press on', 'Search the area', 'Return to ' + st.town.name], chars, hero, dive, watches });

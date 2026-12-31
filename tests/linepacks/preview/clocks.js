@@ -162,7 +162,11 @@
       }
       // a full clock stays on view for a day, then goes
       const keep = list(g).filter(c => !(c.fill >= c.size && c.full >= 0 && day(g) > c.full + 1));
-      if (keep.length !== list(g).length) { g.clocks = keep; changed = true; }
+      if (keep.length !== list(g).length) {
+        /* Claude Duet, 2026-12-30 (tester 3, entry 86): a full clock vanished after a rest with no word. Now it says why it went. */
+        for (const c of list(g)) if (!keep.includes(c)) say(c.kind === 'wanted' ? `⏳ A day on, ${c.name}'s watch has other worries and stops looking for your faces.` : c.kind === 'danger' ? `⏳ The worst of the trouble at ${c.name} has struck and passed. The clock is cleared.` : `⏳ ${c.name} has run its course.`);
+        g.clocks = keep; changed = true;
+      }
       if (changed) { try { await H().saveGame({ clocks: g.clocks, ckDay: g.ckDay || 0 }); } catch (e) {} }
       if (lines.length) { try { await H().post('sys', '⏳ Clocks', lines.join('\n')); } catch (e) {} }
       strip();

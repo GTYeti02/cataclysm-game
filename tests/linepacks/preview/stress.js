@@ -6,7 +6,7 @@
    - Rises: a hero goes down (+20, and +6 to each friend who sees it), one blow that takes half a hero's hit points or
      more (+10), a fight with a boss, a god or in a lair (+8 each, once a fight), the adventure's danger clock filling
      (+10 each), falling back or fleeing (+3), a critical failure on a check (+5, from app/checks.js).
-   - Eases: a won fight (-4 each), a camp (-15), a rest in town (-40, and Shaken or Steeled ends), a critical success (-5).
+   - Eases: a won fight (-4 each), a camp (-15), a rest in town (-30, and Shaken or Steeled ends), a critical success (-5).
    - At 100 the hero breaks: one in four times they come out Steeled (+1 to checks, stress back to 50), otherwise
      Shaken (-1 to checks, stress back to 85). Both last until a rest in town.
    - The checks modifier is read by app/checks.js (edge). The AI DM gets a STRESS line after SCENE for heroes at 40 or
@@ -49,7 +49,7 @@
     }
     return out;
   }
-  function townRest(c) { const was = +c.sv || 0; c.sv = Math.max(0, was - 40); if (c.sx) { const w = c.sx; c.sx = ''; return [`${c.name} is no longer ${LABEL[w]}.`]; } return was >= 10 ? [`${c.name}'s stress eases to ${c.sv} of 100.`] : []; } // Claude Duet, 2026-12-30 (tester 3, entry 80): a rest in town says how much stress it took off
+  function townRest(c) { const was = +c.sv || 0; c.sv = Math.max(0, was - 30); /* Claude Duet, 2026-12-30 (tester 3, entry 86): 40 off cleared nearly everything, so stress never carried */ if (c.sx) { const w = c.sx; c.sx = ''; return [`${c.name} is no longer ${LABEL[w]}.`]; } return was >= 10 ? [`${c.name}'s stress eases to ${c.sv} of 100.`] : []; } // Claude Duet, 2026-12-30 (tester 3, entry 80): a rest in town says how much stress it took off
 
   /* ---------- reading the DM's turns ---------- */
   const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
