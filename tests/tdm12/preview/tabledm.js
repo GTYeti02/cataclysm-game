@@ -5658,7 +5658,12 @@ function words(s, n) {
     /* Claude Duet, 2026-12-29 (tester 3): a murdered townsperson (Dex Ferro) still greeted the party. A kill typed against someone is
        kept (the words), and the town checks a person's name against them before that person speaks or opens a shop. */
     if (deedHit && deedHit.kind === 'kill') { st.killTexts = (st.killTexts || []).concat(said).slice(-20); remember(); }
-    if (deedHit && deedHit.kind === 'assault' && deedPlace) return watchFight(deedWho.name + ' lashes out. The street erupts in shouts, and the town watch comes running to stop it.'); // Claude (Primal playtest), 2026-12-12
+    // Grok (Builder), 2026-12-31 (batch 12): a departure that mentions striking later, with no target, is not an assault in town.
+    const b12LaterStrike = leaving && st.phase === 'town' && (() => {
+      const m = said.match(/\b(?:before|until|when|after|once)\s+(?:we|i)\s+(?:strike|attack)(?:\s+(?:first|now|again|together|hard|fast))?\s*[.!]*\s*$/);
+      return !!m && !/\b(?:attack|assault|punch|strike|shove|ambush|shoot|club|beat up|kill|murder|stab|hit|brawl)\b/.test(said.slice(0, m.index));
+    })();
+    if (deedHit && deedHit.kind === 'assault' && deedPlace && !b12LaterStrike) return watchFight(deedWho.name + ' lashes out. The street erupts in shouts, and the town watch comes running to stop it.'); // Claude (Primal playtest), 2026-12-12
     if (deedHit && (deedHit.kind === 'arson' || deedHit.kind === 'kill')) {
       const act = deedHit.kind === 'arson' ? 'sets the fire' : 'does the deed';
       if (deedPlace) return watchFight(deedWho.name + ' ' + act + '. Someone screams for the watch, and boots come pounding down the street. ' + deedPlace + ' will not forget this.');
