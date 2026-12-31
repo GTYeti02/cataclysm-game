@@ -1,6 +1,11 @@
 {
   "notes": [
     {
+      "id": "2026-12-31-07",
+      "date": "2026-12-31",
+      "text": "Table DM: typing a spell your hero knows now casts that spell, in and out of combat, and finished quests are no longer offered as places to head out to."
+    },
+    {
       "id": "2026-12-31-06",
       "date": "2026-12-31",
       "text": "Table DM: Dungeon Dive floors and new adventures now get their own opening description instead of saying the way ahead is already known, and generated travel lines no longer repeat words such as on."

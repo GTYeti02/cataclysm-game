@@ -3702,6 +3702,94 @@ function words(s, n) {
     const m = String((c && c.notes) || '').match(/(?:Fighting Style|Hunter's Style):\s*([A-Za-z][A-Za-z ]*?)\s*(?:\(|;|\.|,|$)/i);
     return m ? m[1].trim() : '';
   }
+  /* Grok (Builder), 2026-12-31 (batch 15): the page passes a hero's chosen spells in the sheet's notes, not as rc. */
+  const B15_CANT = ['Acid Splash', 'Chill Touch', 'Dancing Lights', 'Druidcraft', 'Eldritch Blast', 'Fire Bolt', 'Guidance', 'Light', 'Mage Hand', 'Mending', 'Message', 'Minor Illusion', 'Poison Spray', 'Prestidigitation', 'Produce Flame', 'Ray of Frost', 'Resistance', 'Sacred Flame', 'Shillelagh', 'Shocking Grasp', 'Spare the Dying', 'Thaumaturgy', 'Thorn Whip', 'True Strike', 'Vicious Mockery', 'Arcane Spark', 'Chilling Breath', 'Flicker', 'Soothe', 'Static Touch', 'Ping', 'Qi Bolt', 'Lotus Step'];
+  const B15_ATK = { 'Eldritch Blast': ['d10', 'force'], 'Fire Bolt': ['d10', 'fire'], 'Static Touch': ['d10', 'lightning'], 'Qi Bolt': ['d10', 'force'], 'Poison Spray': ['d12', 'poison'], 'Ray of Frost': ['d8', 'cold'], 'Chill Touch': ['d8', 'necrotic'], 'Shocking Grasp': ['d8', 'lightning'], 'Sacred Flame': ['d8', 'radiant'], 'Produce Flame': ['d8', 'fire'], 'Arcane Spark': ['d8', 'lightning'], 'Acid Splash': ['d6', 'acid'], 'Thorn Whip': ['d6', 'piercing'], 'Chilling Breath': ['d6', 'cold'], 'Vicious Mockery': ['d4', 'psychic'] };
+  // [dice, damage type, saving throw, targets, half damage on a successful save]
+  const B15_DMG = {
+    'Acid Splash': ['1d6', 'acid', 'dex', 2, false], 'Poison Spray': ['1d12', 'poison', 'con', 1, false],
+    'Sacred Flame': ['1d8', 'radiant', 'dex', 1, false], 'Vicious Mockery': ['1d4', 'psychic', 'wis', 1, false],
+    'Chilling Breath': ['1d6', 'cold', 'con', 99, false],
+    'Burning Hands': ['3d6', 'fire', 'dex', 99, true], 'Thunderwave': ['2d8', 'thunder', 'con', 99, true],
+    'Magic Missile': ['3d4+3', 'force', 'auto', 1, false], 'Chromatic Orb': ['3d8', 'fire', '', 1, false],
+    'Water Whip': ['3d6', 'bludgeoning', 'str', 1, false], 'Witch Bolt': ['1d12', 'lightning', '', 1, false],
+    'Dissonant Whispers': ['3d6', 'psychic', 'wis', 1, true], 'Hellish Rebuke': ['2d10', 'fire', 'dex', 1, true],
+    'Earthen Grasp': ['1d6', 'bludgeoning', 'str', 1, false],
+    'Fireball': ['8d6', 'fire', 'dex', 99, true], 'Shatter': ['3d8', 'thunder', 'con', 99, true],
+    'Chain Lightning': ['10d8', 'lightning', 'dex', 99, true], 'Disintegrate': ['10d6+40', 'force', 'dex', 1, false]
+  };
+  function b15Known(c) {
+    const C = CH(), rc = (c && c.rc) || {}, notes = String((c && c.notes) || '');
+    const cantrips = [], spells = [];
+    let explicit = false;
+    const add = (arr, list) => { for (const x of list || []) { const v = String(x || '').trim(); if (v && !arr.includes(v)) arr.push(v); } };
+    if (Array.isArray(rc.cantrips)) { explicit = true; add(cantrips, rc.cantrips); }
+    if (Array.isArray(rc.cantripsR)) add(cantrips, rc.cantripsR);
+    if (Array.isArray(rc.spells1)) { explicit = true; add(spells, rc.spells1); }
+    const group = label => {
+      const re = new RegExp('(?:^|[^A-Za-z])' + label + ' \\(', 'ig');
+      let m;
+      while ((m = re.exec(notes))) {
+        let i = re.lastIndex, depth = 1;
+        const start = i;
+        for (; i < notes.length && depth; i++) { if (notes[i] === '(') depth++; else if (notes[i] === ')') depth--; }
+        if (!depth) return notes.slice(start, i - 1);
+      }
+      return null;
+    };
+    const listOf = v => v.split(/\.\s*/)[0].split(/,\s*/).map(x => x.replace(/\.\s*$/, '').trim()).filter(Boolean);
+    const nc = group('Cantrips'), ns = group('(?:Spellbook \\(1st level\\)|1st-level spells)'), nr = group('Mystic cantrips');
+    if (nc != null) { explicit = true; add(cantrips, listOf(nc)); }
+    if (ns != null) { explicit = true; add(spells, listOf(ns)); }
+    if (nr != null) add(cantrips, listOf(nr));
+    const k = String((c && c.cls) || '');
+    if (!explicit && /wizard|sorcerer|warlock|cleric|druid|bard|artificer/i.test(k)) {
+      const cls = (k.match(/wizard|sorcerer|warlock|cleric|druid|bard|artificer/i) || [''])[0].toLowerCase();
+      const name = cls ? cls[0].toUpperCase() + cls.slice(1) : '';
+      if (C && C.SP) for (const [sp, d] of Object.entries(C.SP)) if (String(d[1] || '').split(' ').includes(name)) (B15_CANT.includes(sp) ? cantrips : spells).push(sp);
+      add(cantrips, [cantripOf(c)].filter(Boolean));
+      if (/wizard|sorcerer/i.test(k)) add(spells, ['Chromatic Orb', 'Magic Missile', 'Burning Hands', 'Thunderwave', 'Mage Armor', 'Sleep']);
+      if (/bard|druid/i.test(k)) add(spells, ['Thunderwave']);
+    }
+    if (/wizard|sorcerer/i.test(k)) {
+      const lv = +(c && c.level) || 1;
+      if (lv >= 5) add(spells, ['Fireball']);
+      if (lv >= 11) add(spells, ['Chain Lightning', 'Disintegrate']);
+    }
+    if (/bard/i.test(k) && (+(c && c.level) || 1) >= 3) add(spells, ['Shatter']);
+    return { cantrips, spells, explicit };
+  }
+  function b15Cast(c, text) {
+    if (!c) return null;
+    const tx = String(text || '').toLowerCase().replace(/’/g, "'");
+    const re = /\b(cast(?:s|ing)?|use[sd]?|using|hurl(?:s|ing)?|launch(?:es|ing)?|unleash(?:es|ing)?)\s+(?:(?:my|his|her|their|your|our|a|an|the)\s+)?(?:(?:spell|cantrip)\s+)?/g;
+    const known = b15Known(c);
+    const all = known.cantrips.map(x => [x, true]).concat(known.spells.map(x => [x, false])).sort((a, b) => b[0].length - a[0].length);
+    let m;
+    while ((m = re.exec(tx))) {
+      const before = tx.slice(0, m.index).split(/[.!?;]/).pop();
+      if (/\b(?:don't|do not|won't|will not|never|not|can't|cannot|didn't|did not|without|instead of)\s+(?:\w+\s+)?$/.test(before)) continue;
+      const rest = tx.slice(re.lastIndex).replace(/\s+/g, ' ').replace(/^tasha's /, '');
+      for (const [sp, cant] of all) {
+        const low = sp.toLowerCase();
+        if (rest.startsWith(low) && !/[a-z0-9]/.test(rest.charAt(low.length))) return { spell: sp, text: tx, b15: true, cantrip: cant, explicit: known.explicit };
+      }
+    }
+    return null;
+  }
+  const B15_VIS = {
+    'Acid Splash': 'Acid splashes across the ground and hisses as it eats into the dirt.',
+    'Burning Hands': 'A fan of flame bursts from outstretched hands and dies away.',
+    'Thunderwave': 'A thunderous wave of force rolls outward and stirs up the dust.',
+    'Magic Missile': 'Three glowing darts of force streak through the air and vanish.',
+    'Fire Bolt': 'A mote of fire flies out and fades.',
+    'Ray of Frost': 'A blue-white ray of cold leaves frost where it lands.',
+    'Shocking Grasp': 'Lightning crackles between the fingers.',
+    'Sleep': 'Soft magical haze settles, but there is no foe here to put to sleep.',
+    'Grease': 'A patch of ground becomes slick with grease.',
+    'Hideous Laughter': 'The magic fades without finding a creature to affect.'
+  };
+
   const RANGED_W = /bow|gun|pistol|rifle|crossbow|sling|blaster|bolt-thrower/i;
   function rangedWield(c) {
     const w = String((c && c.wield) || '').replace(/\s*\(.*$/, '');
@@ -5622,6 +5710,51 @@ function words(s, n) {
     // Clear the whole deed so it cannot become an assault check either.
     const deedHit = b12LaterStrike && b12DetectedDeed && b12DetectedDeed.kind === 'assault' ? null : b12DetectedDeed;
     const deedWho = (actions[0] && chars.find(c => c.name === actions[0].who)) || chars.find(c => c.human) || chars[0] || { name: names[0] || 'Hero', level: 1 };
+    /* Grok (Builder), 2026-12-31 (batch 15): a known spell typed outside a fight is cast and described without advancing the journey. */
+    if (!st.combat && !opening && !rolls.length && leadAct && st.phase !== 'check' && !b12DetectedDeed) {
+      const bc = chars.find(x => x.name === leadAct.who) || ((leadAct.who && !chars.some(x => x.name === leadAct.who)) ? (chars.find(x => x.human) || chars[0]) : null);
+      const bt = bc && bc.hp > 0 ? b15Cast(bc, leadAct.text) : null;
+      if (bt && !leaving && !/\b(?:and then|then|and)\s+(?:i\s+)?(?:attack|kill|fight|press on|search|leave|go)\b/i.test(bt.text) && !/\b(?:attack|kill|fight)\b/i.test(bt.text)) {
+        const sp = bt.spell;
+        let narration = '';
+        const changesB = [];
+        if (!bt.cantrip && slotsLeft(bc) < 1) narration = bc.name + ' tries to cast ' + sp + ', but has no spell slots left.';
+        else {
+          if (!bt.cantrip) spendSlot(bc);
+          let effect = B15_VIS[sp] || '';
+          if (sp === 'Mage Armor') {
+            useOne(bc, 'armor');
+            effect = 'A protective magical force surrounds ' + bc.name + ' (AC ' + Math.max(+bc.ac || 10, 13 + mod((bc.stats || {}).dex)) + ').';
+          } else if (sp === 'Cure Wounds' || sp === 'Healing Word') {
+            const named = chars.find(x => x !== bc && bt.text.includes(x.name.toLowerCase()));
+            const target = named || (/\bmyself\b|\bself\b/.test(bt.text) ? bc : chars.filter(x => !x.dead).sort((a, b) => a.hp / (a.max || 1) - b.hp / (b.max || 1))[0] || bc);
+            const ab = /wizard/i.test(bc.cls) ? 'int' : /cleric|druid|artificer|ranger|paladin/i.test(bc.cls) ? 'wis' : 'cha';
+            const hr = await dice(tools, sp === 'Cure Wounds' ? '1d8' : '1d4', bc.name + ' ' + sp);
+            const amount = Math.min(Math.max(0, (+target.max || 0) - Math.max(0, +target.hp || 0)), Math.max(1, hr.total + mod((bc.stats || {})[ab])));
+            if (amount > 0) {
+              const wasDown = target.hp <= 0;
+              target.hp = Math.max(0, target.hp) + amount;
+              changesB.push({ who: target.name, hp: amount, ...(wasDown ? { removeCondition: 'unconscious' } : {}) });
+              effect = target.name + ' regains ' + amount + ' hit points (' + target.hp + '/' + target.max + ').';
+            } else effect = target.name + ' is already at full health.';
+          } else if (!effect) {
+            const d = CH() && CH().SP && CH().SP[sp];
+            if (B15_ATK[sp] || B15_DMG[sp]) effect = 'The ' + (B15_ATK[sp] ? B15_ATK[sp][1] : B15_DMG[sp][1]) + ' magic flares up and fades without harming anyone.';
+            else effect = d ? String(d[0]) : 'The magic takes hold.';
+            if (d && !B15_ATK[sp] && !B15_DMG[sp]) effect = 'The spell takes effect: ' + String(d[0]).replace(/^./, x => x.toLowerCase());
+          }
+          narration = bc.name + ' casts ' + sp + (bt.cantrip ? ' (cantrip). ' : ' (1 spell slot used; ' + slotsLeft(bc) + ' left). ') + effect;
+        }
+        remember();
+        const inT = deedTown();
+        return finishTable({
+          narration, scene: inT ? st.town.name : ((prompt.match(/^SCENE: ([^\n]+)$/m) || [])[1] || sceneName),
+          summary: bc.name + ' casts ' + sp + '.',
+          options: inT ? [st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv), 'Visit the shops', 'Look at the local map'] : ['Look around', 'Press on', 'Search the area'],
+          changes: changesB, chars, hero, dive, watches
+        });
+      }
+    }
     const deedPlace = deedTown() ? st.town.name : ''; // Claude Duet, 2026-12-14: same test as deedTown
     const watchFight = async (lead) => {
       const lv = level, n = Math.min(4, Math.max(2, chars.length));
@@ -6632,7 +6765,16 @@ function words(s, n) {
           const def = /cleric/i.test(k) ? 'Sacred Flame' : /wizard|sorcerer/i.test(k) ? 'Fire Bolt' : /warlock/i.test(k) ? 'Eldritch Blast' : /druid/i.test(k) ? 'Produce Flame' : /bard/i.test(k) ? 'Vicious Mockery' : '';
           const known = [cantripOf(c), def, pickedCantrip(c)].filter(Boolean);
           const spell = known.find(x => x.toLowerCase() === m[1].trim().replace(/\s+/g, ' '));
-          if (spell) typedCastNow[c.name] = { spell, text: tx };
+          if (spell && !(b15Known(c).explicit)) typedCastNow[c.name] = { spell, text: tx };
+        }
+        const b15 = b15Cast(c, tx);
+        if (b15) {
+          // Keep the existing resolution for a legacy hero's default cantrips.
+          if (b15.explicit || !typedCastNow[c.name]) typedCastNow[c.name] = b15;
+        } else if (b15Known(c).explicit) {
+          const bk = b15Known(c);
+          const old = typedCastNow[c.name];
+          if (old && !bk.cantrips.concat(bk.spells).includes(old.spell)) delete typedCastNow[c.name];
         }
       }
       if (rolls.length) {
@@ -6715,6 +6857,9 @@ function words(s, n) {
     }
     const fightAck = (() => {
       if (!st.combat || !leadAct || !said || rolls.some(r => r.startsWith(leadAct.who + ': '))) return '';
+      const bcAck = chars.find(x => x.name === leadAct.who);
+      const btAck = typedCastNow[leadAct.who] || (bcAck ? b15Cast(bcAck, leadAct.text) : null);
+      if (btAck && btAck.b15) return leadAct.who + ' prepares ' + btAck.spell + '.';
       if (/^(press the attack|fall back|protect an ally|help the wounded|roll it|attack)\b/.test(said)) return '';
       const fn0 = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe';
       if (threatLine) return threatLine;
@@ -7019,6 +7164,30 @@ function words(s, n) {
       }
     }
 
+    /* Grok (Builder), 2026-12-31 (batch 15): the page sends companions' rolls with a typed spell. Hold them until the caster rolls,
+       so the named spell is not lost and replaced by an automatic one. */
+    if (st.combat && rolls.length) {
+      const waiting = chars.find(c => c.hp > 0 && typedCastNow[c.name] && !rolls.some(r => r.startsWith(c.name + ': ')));
+      if (waiting) {
+        const liveW = (st.combat.pack || []).filter(m => m.hp > 0);
+        if (liveW.length) {
+          const previous = st.combat.heldRolls || [];
+          st.combat.heldRolls = previous.filter(r => !rolls.some(x => x.split(':')[0] === r.split(':')[0])).concat(rolls);
+          st.combat.typedCast = Object.assign({}, st.combat.typedCast || {}, typedCastNow);
+          const sp = typedCastNow[waiting.name].spell;
+          const asks = attackAsks([waiting], liveW[0].ac, waiting.name + ' casts ' + sp + '. Against ' + liveW.map(m => m.name + ' (AC ' + m.ac + ')').join(', ') + '.');
+          st.asked = asks.map(q => ({ who: q.who, roll: q.roll }));
+          remember();
+          return finishTable({
+            narration: waiting.name + ' prepares ' + sp + '. Roll for the spell.',
+            scene: sceneName, summary: waiting.name + ' prepares ' + sp + '.',
+            options: ['Press the attack', 'Fall back', chars.length < 2 ? null : 'Protect an ally'].filter(Boolean),
+            requests: asks, combatants: liveW.map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac })),
+            chars, hero, dive, watches
+          });
+        }
+      }
+    }
     /* Claude Duet, 2026-12-30 (tester 3): "a quick prayer, then stab at the Wire Wraith" sent the companions' rolls with no roll
        for the player's hero, so the round ran without the hero's attack and the foes got a free round. A typed attack with no
        roll of the hero's own now holds the round: the companions' rolls wait, and the hero rolls to hit first. */
@@ -7152,6 +7321,124 @@ function words(s, n) {
         if (c.hp <= 0 || !attackRolls.some(r => r.who === c.name)) continue;
         const n = c.name, lv = lvOf(c), s = c.stats || {};
         const living = () => pack.filter(m => m.hp > 0);
+        /* Grok (Builder), 2026-12-31 (batch 15): resolve the spell the player named, before any automatic spell. */
+        const b15t = typedCastNow[n];
+        if (b15t && b15t.b15) {
+          const sp = b15t.spell, tx = String(b15t.text || ''), dc = spellDC(c);
+          const br = attackRolls.find(r => r.who === n && !r.power) || attackRolls.find(r => r.who === n);
+          for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
+          if (fx[n + ':beast'] > 0) { lines.push(n + ' cannot cast ' + sp + ' while in beast form.'); continue; }
+          if (!b15t.cantrip && slotsLeft(c) < 1) { lines.push(n + ' tries to cast ' + sp + ', but has no spell slots left.'); continue; }
+          if (!b15t.cantrip) { spendSlot(c); rnd[n + ':spell'] = true; }
+          if (/^(Fireball|Chain Lightning|Disintegrate|Shatter)$/.test(sp)) { useOne(c, 'big'); if (/^(Chain Lightning|Disintegrate)$/.test(sp)) useOne(c, 'six'); }
+          const normB = x => ' ' + String(x || '').toLowerCase().replace(/[^\w]+/g, ' ').trim() + ' ';
+          const ntx = normB(tx);
+          let btgt = living().slice().sort((a, b) => String(b.name).length - String(a.name).length).find(m => ntx.includes(normB(m.name)));
+          if (!btgt) {
+            const want = normB((tx.match(/\s(?:at|on|upon|toward|towards|against)\s+(?:(?:the|a|an)\s+)?([^,.!?;]+)/i) || [])[1] || '').trim();
+            if (want) btgt = living().find(m => normB(m.name).includes(' ' + want + ' '));
+          }
+          if (!btgt) btgt = living().slice().sort((a, b) => a.hp - b.hp)[0];
+          if (window.gocRows && foe.rows && btgt) { const rt = gocRows.heroTarget(foe, c, pack, tx + ' ' + String(btgt.name).toLowerCase(), sp, lines); if (rt) btgt = rt; }
+          const ordered = [btgt].filter(Boolean).concat(living().filter(m => m !== btgt));
+          const saveNames = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+          const saveB = async (m, ab) => await dice(tools, '1d20' + sg(mod(m[ab] || 10)), m.name + ' ' + saveNames[ab] + ' save');
+          let def = B15_DMG[sp];
+          if (!def && B15_ATK[sp]) def = ['1' + B15_ATK[sp][0], B15_ATK[sp][1], '', 1, false];
+          const tierB = lv >= 17 ? 4 : lv >= 11 ? 3 : lv >= 5 ? 2 : 1;
+          const hitB = [];
+          if (def && btgt) {
+            let typeB = def[1];
+            if (sp === 'Chromatic Orb') { const chosen = tx.match(/\b(acid|cold|fire|lightning|poison|thunder)\b/); if (chosen) typeB = chosen[1]; }
+            const damageB = (m, amount) => {
+              const dealt = Math.max(0, amount);
+              m.hp -= dealt;
+              if (dealt > 0 && (fx.asleep || {})[m.name]) delete fx.asleep[m.name];
+              return dealt;
+            };
+            if (sp === 'Magic Missile') {
+              const darts = 3;
+              const dm = await dice(tools, '3d4+3', n + ' Magic Missile');
+              const dealt = damageB(btgt, dm.total);
+              hitB.push(darts + ' darts strike ' + btgt.name + ' for ' + dealt + ' force damage' + (btgt.hp <= 0 ? ', and it drops' : ''));
+              lines.push(n + ' casts Magic Missile: ' + hitB.join('; ') + '.');
+            } else if (def[2]) {
+              let expr = def[0];
+              if (b15t.cantrip) expr = expr.replace(/^\d+d/, tierB + 'd');
+              if (sp === 'Fireball' && lv >= 7) expr = (lv >= 9 ? 10 : 9) + 'd6';
+              const dm = await dice(tools, expr, n + ' ' + sp);
+              for (const m of ordered.slice(0, def[3])) {
+                const sv = await saveB(m, def[2]);
+                const saved = sv.total >= dc;
+                const dealt = damageB(m, saved ? (def[4] ? Math.floor(dm.total / 2) : 0) : dm.total);
+                hitB.push(m.name + ' takes ' + dealt + ' ' + typeB + ' damage (' + saveNames[def[2]] + ' save ' + sv.total + ' vs DC ' + dc + (saved ? (def[4] ? ', saved for half' : ', saved') : '') + ')' + (m.hp <= 0 ? ', and it drops' : (!saved && sp === 'Thunderwave' ? ' and is pushed back 10 feet' : '')));
+                if (m.hp > 0 && !saved) {
+                  if (sp === 'Vicious Mockery') (rnd.mocked || (rnd.mocked = {}))[m.name] = true;
+                  if (sp === 'Dissonant Whispers') (rnd.fled || (rnd.fled = {}))[m.name] = true;
+                  if (sp === 'Earthen Grasp') (rnd.stunned || (rnd.stunned = {}))[m.name] = true;
+                }
+              }
+              lines.push(n + ' casts ' + sp + ': ' + hitB.join('; ') + '.');
+            } else {
+              const beams = sp === 'Eldritch Blast' ? tierB : 1;
+              for (let bi = 0; bi < beams && living().length; bi++) {
+                const m = btgt.hp > 0 ? btgt : living()[0];
+                const ar = bi === 0 && br ? br : await dice(tools, '1d20' + sg(attackBonus(c)), n + ' ' + sp);
+                const crit = !!ar.crit;
+                if (!ar.fumble && (crit || ar.total >= m.ac)) {
+                  let expr = def[0];
+                  if (b15t.cantrip && sp !== 'Eldritch Blast') expr = expr.replace(/^\d+d/, tierB + 'd');
+                  if (crit) expr = expr.replace(/(\d+)d(\d+)/g, (_, a, b) => (2 * a) + 'd' + b);
+                  const dm = await dice(tools, expr, n + ' ' + sp);
+                  const extraB = sp === 'Eldritch Blast' && lv >= 2 ? mod(s.cha || 10) : 0;
+                  const dealt = damageB(m, Math.max(1, dm.total + extraB));
+                  hitB.push((crit ? 'critical hit on ' : 'hits ') + m.name + ' for ' + dealt + ' ' + typeB + ' damage (' + ar.total + ' vs AC ' + m.ac + ')' + (m.hp <= 0 ? ', and it drops' : ''));
+                } else hitB.push('misses ' + m.name + ' (' + ar.total + ' vs AC ' + m.ac + ')');
+              }
+              lines.push(n + ' casts ' + sp + ': ' + hitB.join('; ') + '.');
+            }
+          } else if (sp === 'Mage Armor') {
+            if (!useCount(c, 'armor')) useOne(c, 'armor');
+            lines.push(n + ' casts Mage Armor (AC ' + heroAC(c, fx) + ').');
+          } else if (sp === 'Sleep') {
+            const dm = await dice(tools, '5d8', n + ' Sleep');
+            let left = dm.total; const slept = [];
+            const awake = [btgt].filter(Boolean).concat(living().filter(m => m !== btgt).sort((a, b) => a.hp - b.hp))
+              .filter(m => !(fx.asleep || {})[m.name] && !/\b(undead|construct)/i.test(String(m.kind || (String(m.raw || '').match(/^SUB[^\n]*/m) || [''])[0])));
+            for (const m of awake) {
+              if (m.hp > left) continue;
+              left -= m.hp; (fx.asleep || (fx.asleep = {}))[m.name] = true; slept.push(m.name);
+            }
+            lines.push(n + ' casts Sleep (' + dm.total + ' hit points): ' + (slept.length ? slept.join(', ') + (slept.length > 1 ? ' fall' : ' falls') + ' asleep.' : 'nobody nods off.'));
+          } else if (/^(Hideous Laughter|Grease|Color Spray|Faerie Fire|Bane|Charm Person|Animal Friendship|Fog Cloud)$/.test(sp)) {
+            const area = /^(Grease|Color Spray|Fog Cloud)$/.test(sp);
+            const ab = sp === 'Grease' ? 'dex' : 'wis';
+            for (const m of ordered.slice(0, area ? 99 : 1)) {
+              const sv = await saveB(m, ab);
+              if (sv.total < dc) {
+                (rnd.stunned || (rnd.stunned = {}))[m.name] = true;
+                hitB.push(m.name + ' fails a ' + saveNames[ab] + ' save (' + sv.total + ' vs DC ' + dc + ') and loses its attacks this round');
+              } else hitB.push(m.name + ' makes a ' + saveNames[ab] + ' save (' + sv.total + ' vs DC ' + dc + ')');
+            }
+            lines.push(n + ' casts ' + sp + ': ' + hitB.join('; ') + '.');
+          } else if (sp === 'Cure Wounds' || sp === 'Healing Word') {
+            const named = chars.find(x => x !== c && ntx.includes(normB(x.name)));
+            const target = named || (/\bmyself\b/.test(tx) ? c : chars.filter(x => !x.dead).sort((a, b) => a.hp / (a.max || 1) - b.hp / (b.max || 1))[0] || c);
+            const ab = /wizard/i.test(c.cls) ? 'int' : /cleric|druid|artificer|ranger|paladin/i.test(c.cls) ? 'wis' : 'cha';
+            const hr = await dice(tools, sp === 'Cure Wounds' ? '1d8' : '1d4', n + ' ' + sp);
+            const amount = Math.min(Math.max(0, (+target.max || 0) - Math.max(0, +target.hp || 0)), Math.max(1, hr.total + mod(s[ab] || 10)));
+            if (amount > 0) {
+              const wasDown = target.hp <= 0;
+              target.hp = Math.max(0, target.hp) + amount;
+              changes.push({ who: target.name, hp: amount, ...(wasDown ? { removeCondition: 'unconscious' } : {}) });
+            }
+            lines.push(n + ' casts Healing Word'.replace('Healing Word', sp) + ': ' + target.name + ' regains ' + amount + ' hit points (' + target.hp + '/' + target.max + ').');
+          } else {
+            const d = CH() && CH().SP && CH().SP[sp];
+            lines.push(n + ' casts ' + sp + '.' + (d ? ' ' + d[0] : ''));
+          }
+          continue;
+        }
         /* Claude Duet, 2026-12-20 (skill fusion, app/fusion.js): a slotted technique or woven spell, once a fight, one a turn.
            It only adds lines, hit point changes and foe damage; it never removes an attack. */
         if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd, reach: t => window.gocRows && foe.rows ? gocRows.heroReach(foe, c, living(), !!(t && t.spell), cantripOf(c)) : living() /* Claude Duet, 2026-12-21 (rows) */ }); if (!living().length) break; }
@@ -9431,7 +9718,33 @@ function words(s, n) {
           q.step = step;
         }
       }
-      if (Object.keys(q).length) obj.quest = q;
+        if (Object.keys(q).length) obj.quest = q;
+        /* Grok (Builder), 2026-12-31 (batch 15): finished quests are no longer offered as a place to head out to. */
+        const b15cur = b11Current ? b11Current() : null;
+        const qs15 = (b15cur && (b15cur.live || b15cur.st)) || st;
+        if (qs15 && Array.isArray(obj.options) && modeOf(prompt) !== 'DIVE') {
+          const finished15 = (qs15.doneJobs || []).concat(qs15.done && qs15.adv ? [qs15.adv] : []).filter(Boolean);
+          if (q.done) finished15.push(q.done);
+          const exact15 = (a, b) => {
+            const x = String(a || '').trim(), y = String(b || '').trim();
+            return !!x && !!y && (qcBare(x.replace(/…$/, '')) === qcBare(y.replace(/…$/, '')) || qcBare(advChip(x)) === qcBare(advChip(y)));
+          };
+          if (finished15.length) {
+            const active15 = qs15.adv && !qs15.done && !finished15.some(j => exact15(j, qs15.adv));
+            const replacement15 = active15 ? 'Head out: ' + advChip(qs15.adv) : (!qs15.town && qs15.phase !== 'town' ? 'Press on' : 'Check the quest board');
+            const isDone15 = x => {
+              const mm = String(x || '').match(/^(?:Head out|Take the job):\s*(.+)$/i);
+              if (!mm) return false;
+              const title = mm[1].trim();
+              if (active15 && exact15(qs15.adv, title)) return false;
+              return finished15.some(j => exact15(j, title));
+            };
+            if (obj.options.some(isDone15)) {
+              obj.options = obj.options.map(x => isDone15(x) ? replacement15 : x).filter((x, i, arr) => arr.indexOf(x) === i);
+              if (b15cur && qs15.town && !qs15.combat && obj.options.length < 2 && !obj.options.includes('Look at the local map')) obj.options.push('Look at the local map');
+            }
+          }
+        }
       /* Grok (Builder), 2026-12-24 (polish): stopped prepending "The danger in ... has come to a head" because stale
          danger clocks in app/clocks.js re-triggered it on later scenes (clocks.js cleanup listed for Claude). */
       if (!danger && st && st.qcTold && pick) { delete after[pick.key].qcTold; delete after[pick.key].qcHard; qcSave(after); }
