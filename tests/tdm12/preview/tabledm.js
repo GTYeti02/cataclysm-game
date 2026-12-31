@@ -625,6 +625,7 @@
         out.push(s);
         // Grok (Builder), 2026-12-30: departure flavor after "sets out" described leaving a place the party had already left.
         if (moment === 'depart') return;
+
         if (budget > 0) { const l = line(moment, extra); if (l) { out.push(l); budget--; } }
       };
       const bossy = /\b(boss|tyrant|dragon|wyrm|lich|matriarch|patriarch|warlord|overlord|colossus|behemoth|leviathan|sovereign|king|queen|lord)\b/i;
@@ -6507,7 +6508,13 @@ function words(s, n) {
 
     if (opening || leftTown || (!st.combat && st.phase !== 'check' && !actions.length && st.beat === 0 && !rolls.length)) {
       const again = leftTown && !opening && st.leftBefore;
-      const narration = again ? 'The party is back on the road, and the way ahead is already known.' : (blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.');
+      let narration = again ? 'The party is back on the road, and the way ahead is already known.' : (blurb(flavorBeat && flavorBeat.text, 2) || 'You arrive as the light fails, and something in the dark is already moving.');
+      // Grok (Builder), 2026-12-31 (batch 12): one departure sentence when the player says the party is going back out.
+      if (leftTown && !opening && b12BackOut && PENDING_LEAD && again) {
+        PENDING_LEAD = 'The party sets out from ' + st.town.name + ' again by a familiar route. ';
+        if (style !== 'story') narration = '';
+        else { narration = PENDING_LEAD.trim(); PENDING_LEAD = ''; }
+      }
       delete st.leftBefore;
       st.beat = Math.max(st.beat, 1);
       st.phase = '';
