@@ -127,9 +127,28 @@
         if (townRest.eased.length) say([`Stress eases after the rest: ${townRest.eased.length > 1 ? townRest.eased.slice(0, -1).join(', ') + ' and ' + townRest.eased[townRest.eased.length - 1] : townRest.eased[0]} (of 100).`]);
       }
       try { await H().saveGame({ chars: g.chars }); } catch (e) {}
-      if (lines.length) { try { await H().post('sys', '😰 Stress', lines.join(' ')); } catch (e) {} }
+      /* Claude Duet, 2027-01-01 (hand play): a lost fight listed the same hero three times ("rises to 10 ... rises to 20 ... rises
+         to 28"). Each hero's rises in one turn now make one line with the last value and every reason. */
+      const merged = mergeRises(lines);
+      if (merged.length) { try { await H().post('sys', '😰 Stress', merged.join(' ')); } catch (e) {} }
       deco();
     })();
+  }
+
+  function mergeRises(lines) {
+    const rx = /^(.+?)'s stress rises to (\d+) of 100 \((.+)\)\.$/, out = [], at = {};
+    for (const l of lines) {
+      const m = typeof l === 'string' && l.match(rx);
+      if (!m) { out.push(l); continue; }
+      const e = at[m[1]] || { n: m[1], w: [] };
+      if (at[m[1]]) out.splice(out.indexOf(e), 1);
+      e.v = m[2]; e.w.push(m[3]); at[m[1]] = e; out.push(e);
+    }
+    const NUM = ['', '', 'two', 'three', 'four', 'five'];
+    const why = w => { const c = {}; for (const x of w) c[x] = (c[x] || 0) + 1;
+      const parts = Object.keys(c).map(x => c[x] > 1 && /^a /.test(x) ? (NUM[c[x]] || c[x]) + ' ' + x.slice(2).replace(/^(\w+) (\w+)$/, '$1 $2s').replace(/^(\w+)$/, '$1s') : x);
+      return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]; };
+    return out.map(e => typeof e === 'string' ? e : `${e.n}'s stress rises to ${e.v} of 100 (${why(e.w)}).`);
   }
 
   /* ---------- the prompt line ---------- */

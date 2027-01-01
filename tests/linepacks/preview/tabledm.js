@@ -4924,7 +4924,7 @@ function words(s, n) {
         const bits = [];
         if (robbed.length) bits.push('When they come to, their purses are lighter: ' + robbed.join('; ') + '.');
         if (empty.length) bits.push((empty.length > 1 ? empty.slice(0, -1).join(', ') + ' and ' + empty[empty.length - 1] : empty[0]) + (empty.length > 1 ? ' find their purses' : ' finds their purse') + ' empty: the foes rummaged through and found no coin.');
-        lines.push((captured ? 'A bent bar and a bored guard give them a way out in the night, and they limp back to ' + place + '. They wake there at dawn, stiff and sore, with 1 hit point each.' /* Claude Duet, 2027-01-01 (tester 3, entry 91): the way out went missing from the capture text; it now rides with the wake line */ : 'They wake at dawn with 1 hit point each, no fight left in them.') + (bits.length ? ' ' + bits.join(' ') : ''));
+        lines.push((captured ? 'A bent bar and a bored guard give them a way out in the night, and they limp back to ' + place + '. They wake at dawn, stiff and sore, with 1 hit point each.' /* Claude Duet, 2027-01-01 (tester 3, entry 91): the way out went missing from the capture text; it now rides with the wake line */ : 'They wake at dawn with 1 hit point each, no fight left in them.') + (bits.length ? ' ' + bits.join(' ') : ''));
       }
       for (const c of alive) {
         c.hp = 1;
