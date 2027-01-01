@@ -6557,7 +6557,7 @@ function words(s, n) {
     if (leftTown) {
       st.departures = (st.departures || 0) + 1;
       st.leftBefore = st.departures > 1;
-      st.phase = ''; st.beat = 0; st.told = -1;
+      st.phase = ''; st.beat = (!dive && st.adv && !st.done && st.jobBeats && st.jobBeats[st.adv]) | 0; st.told = -1; // Claude Duet, 2027-01-01: resume the job where the last trip left it
       /* Claude Duet, 2026-12-29 (Grok out, hand play): "Take the job and set out" went from the town straight into the first fight. */
       if (!dive && st.town && st.town.name) {
         const tw = st.town.name;
@@ -8063,6 +8063,9 @@ function words(s, n) {
           }
         }
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
+        /* Claude Duet, 2027-01-01 (tester 3, entry 94): every trip out restarted the job at its first fight (the Glowtusk fight of
+           Sleep of the Neon Towers looped). A won fight now keeps the job's place, and the next trip out picks up from there. */
+        if (!dive && st.adv && !st.done && !finale) { st.jobBeats = st.jobBeats || {}; st.jobBeats[st.adv] = Math.max(st.jobBeats[st.adv] | 0, st.beat); }
         // Claude (Primal playtest), 2026-12-12: was "Town Watch 1, Town Watch 2, Town Watch 3 drops."
         const fallen = pack.map(m => m.name);
         if (!(fallen.length === 1 && lines.some(l => typeof l === 'string' && l.includes(fallen[0] + ' drops')))) lines.push(fallen.length > 1 ? fallen.slice(0, -1).join(', ') + ' and ' + fallen[fallen.length - 1] + (fallen.length === 2 ? ' are both down.' : ' are all down.') : (fallen[0] || 'The foe') + ' drops.'); // Claude Duet, 2027-01-01 (hand play): a lone foe got "X drops." twice
@@ -9035,7 +9038,18 @@ function words(s, n) {
           greeting = who + (/A neighbor/.test(who) ? ' nods to you in the doorway. ' : ' waves to you from the street. ') + q;
           if (n % 3 === 2) greeting = '';
         }
-        obj.narration = raw.slice(0, rm.index) + [open, nights[n % nights.length], mornings[n % mornings.length], greeting].filter(Boolean).join(' ') + raw.slice(rm.index + rm[0].length);
+        /* Claude Duet, 2027-01-01 (tester 3, entry 94): "rest for two more days" passed one night. A rest that names days now
+           passes them: the story says so, and the extra days ride on a travel note that app/daynight.js and app/clocks.js read. */
+        let stay = '';
+        try {
+          const act = String(b7PlayerLine(prompt) || '').toLowerCase();
+          const W2N = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, few: 3, couple: 2 };
+          const dm = act.match(/\b(?:for\s+)?(?:a\s+)?(\d|one|two|three|four|five|six|seven|few|couple(?:\s+of)?)\s+(?:more\s+)?days?\b/) || (/\b(?:a|one)\s+week\b/.test(act) ? [null, '7'] : null);
+          let nd = dm ? (+dm[1] || W2N[String(dm[1]).replace(/\s+of$/, '')] || 0) : 0;
+          nd = Math.min(7, nd);
+          if (nd > 1) { stay = 'The party stays ' + nd + ' days in all, resting and mending.'; obj.travel = { hours: 24 * (nd - 1), fast: true }; }
+        } catch (e) {}
+        obj.narration = raw.slice(0, rm.index) + [open, nights[n % nights.length], stay, mornings[n % mornings.length], greeting].filter(Boolean).join(' ') + raw.slice(rm.index + rm[0].length);
       } else obj.narration = raw;
     } else if (!fight && obj.trade && obj.trade.keeper) {
       const t = obj.trade, k = String(t.keeper), item = b8Item(t);
@@ -9446,7 +9460,7 @@ function words(s, n) {
           q.done = live.title;
         } else if (st.done && !was.done) {
           q.done = live.title;
-        } else if ((st.beat | 0) > (was.beat | 0) && !st.done && st.phase !== 'town') {
+        } else if ((st.beat | 0) > (was.beat | 0) && !st.done && st.phase !== 'town' && was.phase !== 'town') { // Claude Duet, 2027-01-01: setting out (or picking the job back up) is not a part done
           /* Claude Duet, 2026-12-23 (playtest round 9): the first beat ticked "See Salt and Oil, Part 1: Nets through" (the step for
              finishing the job) and added "Press on with Salt and Oil, Part 1: Nets (part 3)". The finishing step now waits for the end,
              and each beat adds one ticked line: "Part 2 done". */

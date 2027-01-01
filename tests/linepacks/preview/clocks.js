@@ -65,7 +65,7 @@
   /* ---------- reading the DM's turns ---------- */
   // Claude Duet, 2026-12-22 (playtest round 6): a bare "at dawn" or "next morning" in quest text ("You meet on the stair at dawn") passed a day
   // and filled the danger clock. Now only waking, setting out or a new sentence that starts with the next morning counts.
-  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|(?:wake|wakes|woke|rise|rises|rose|set out|sets out|break camp|breaks camp|let out) at dawn|(?:^|[.!?]\s+)(?:the )?next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on|You rest in|the night passes)\b/i; // Claude Duet, 2027-01-01 (tester 3, entry 93): "You rest in X. The night passes..." moved the day with no Trouble step
+  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|(?:wake|wakes|woke|rise|rises|rose|set out|sets out|break camp|breaks camp|let out) at dawn|(?:^|[.!?]\s+)(?:the )?next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on|You rest in|the night passes|until morning|wakes? with full hit points|wakes? fully healed)\b/i; // Claude Duet, 2027-01-01 (tester 3, entry 93): "You rest in X. The night passes..." moved the day with no Trouble step
   const CRIME = { steal: 1, con: 1, threat: 1, slander: 1, assault: 2, vandal: 2, arson: 2, sabotage: 2, betray: 2, kill: 3, slaver: 3 };
   let pend = null, fled = false, downSeen = new Set(), wasFight = false, fightTurns = 0;
   function saw(o) {
@@ -74,6 +74,7 @@
     if (typeof o.narration === 'string' && REST.test(o.narration)) p.rest = true;
     if (o.deed && o.deed.kind && CRIME[o.deed.kind] && !/\bgot away with it\b/i.test(String(o.summary || ''))) p.deeds.push(o.deed.kind);   // Claude Duet, 2026-12-26 (fresh tester 4, Grok's note): a theft nobody saw no longer fills the watch clock
     if (o.clock && o.clock.name) p.clocks.push(o.clock);
+    if (o.travel && +o.travel.hours >= 24) p.extraDays = (p.extraDays | 0) + Math.floor(+o.travel.hours / 24); // Claude Duet, 2027-01-01: a rest of several days
     if (o.xp && o.xp.total) p.won = true; // Claude Duet, 2026-12-22 (playtest round 6): see the fall-back tick below
     pend = p; afterTurn();
   }
@@ -142,8 +143,9 @@
       if (adv && !advDone && !(g.ckStruck || []).includes('adv:' + slug(adv)) && !(diveFloor(g) > 0 || /^Floor \d+:/.test(adv)) && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
       const dc = list(g).find(c => c.kind === 'danger' && c.fill < c.size);
       if (p.rest) {
-        g.ckDay = day(g) + 1; changed = true;
-        if (dc) say(tick(g, dc, 1, 'a day went by'));
+        const nd = 1 + Math.min(6, p.extraDays | 0);
+        g.ckDay = day(g) + nd; changed = true;
+        if (dc) say(tick(g, dc, nd, nd > 1 ? nd + ' days went by' : 'a day went by'));
         for (const c of list(g)) if (c.kind === 'wanted' && c.fill > 0 && c.fill < c.size) { c.fill--; changed = true; }
         g.clocks = list(g).filter(c => !(c.kind === 'wanted' && c.fill <= 0));
       }
