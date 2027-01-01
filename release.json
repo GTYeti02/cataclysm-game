@@ -1,46 +1,31 @@
 {
- "version": "20261231173335",
- "date": "2026-12-31T17:33:35Z",
+ "version": "20270101101110",
+ "date": "2027-01-01T10:11:10Z",
  "notes": [
   {
-   "id": "2026-12-31-02",
+   "id": "2026-12-31-07",
    "date": "2026-12-31",
-   "text": "Table DM: looking at or over an item no longer counts as setting a fire, and companions give calm lines when returning to town after a fight and stay in combat during a fight, even if the player mentions a store."
+   "text": "Table DM: typing a spell your hero knows now casts that spell, in and out of combat, and finished quests are no longer offered as places to head out to."
   },
   {
-   "id": "2026-12-31-01",
+   "id": "2026-12-31-06",
    "date": "2026-12-31",
-   "text": "Table DM: fight openings read as full sentences and use plural foes when several attack, companions stop bringing shop actions onto the road and into fights, a second departure does not repeat the adventure opening, waiting until night no longer starts a fight, the local map stays a map, shop companions do not say looks over twice, and a barbarian's rage line varies from fight to fight."
+   "text": "Table DM: Dungeon Dive floors and new adventures now get their own opening description instead of saying the way ahead is already known, and generated travel lines no longer repeat words such as on."
   },
   {
-   "id": "2026-12-30-05",
-   "date": "2026-12-30",
-   "text": "After you finish a job, Check the quest board (or typing that you check it) opens the board instead of repeating that you are back in town. The board marks the job you already hold as your current job and offers Head out for it, not Take the job. When stress climbs past 50, the story now says how high it went and why."
+   "id": "2026-12-31-05",
+   "date": "2026-12-31",
+   "text": "Table DM: townspeople speak in consistent first person and are introduced with correct grammar, shops name multiple items in the plural, shooting is described as aiming, sponsor rewards no longer repeat the next room's description, and comparisons such as twice as many keep their original wording."
   },
   {
-   "id": "2026-12-30-04",
-   "date": "2026-12-30",
-   "text": "Table DM: saying a prayer and then attacking waits for your own roll, a foe's natural 20 no longer reads as your triumph, and a knocked-out hero gains no stress. Heading out with a hero at a third of their hit points or less warns once first. Hunts finish when their quarry falls and pay the notice's gold once, and asking for that pay later says it was paid. A companion's rescue really leaves you on 1 hit point. Naming a job on the road points you back to the board, and \"head back to town and rest\" rests."
+   "id": "2026-12-31-04",
+   "date": "2026-12-31",
+   "text": "The game now works with no internet. Open it once on Wi-Fi and it saves itself to your device, pictures and all, with a small note while it saves (Settings shows Offline play: ready when it is done). After that it opens and plays in airplane mode. Only the optional AI Dungeon Master needs a connection; the Table DM works offline. On iPhone, add it to your Home Screen from Safari's Share menu and play from that icon, because iPhone can clear the saved copy of websites that sit unused for a few weeks."
   },
   {
-   "id": "2026-12-30-03",
-   "date": "2026-12-30",
-   "text": "Table DM: town rests follow the night into morning, companions act and speak according to where they are, and shops, sales, corpse searches, and combat narration read more naturally. Companions answer when you ask their opinion, shop prices are written in gold and silver, and silent companions no longer leave empty cards."
-  },
-  {
-   "id": "2026-12-30-02",
-   "date": "2026-12-30",
-   "text": "Table DM: people give one clear reply, stray townsfolk chatter stays out of shops and fights, and shop and rest scenes read more smoothly. Companions say things that fit where you are without repeating themselves, and loot counts use plural names."
-  },
-  {
-   "id": "2026-12-30-01",
-   "date": "2026-12-30",
-   "text": "Table DM: townsfolk answer in their own words and stay on the topic you ask about, and they thank you when you offer help. Shopkeepers are named when they speak, and item names read correctly. Companions chatter less often and keep their weapons down in safe places. Fight openings announce the foe once, and long rests are described in different ways."
-  },
-  {
-   "id": "2026-12-29-15",
-   "date": "2026-12-29",
-   "text": "Table DM: telling your hero to spare a foe (\"let them go\", \"hold your blows\") now ends the fight as mercy instead of running away. Asking a named townsperson something gets their own answer instead of their shop list. Leaving town for a job gets a line on the road before the first fight, and \"I head out toward...\" no longer opens a shop. In a fight, typed words that aren't attacks (talking, surrendering, taking cover) now get an answer, and talk and job quotes always say who is speaking."
+   "id": "2026-12-31-03",
+   "date": "2026-12-31",
+   "text": "Table DM: telling the party to go back out, head back out, or go back to a place outside town now actually takes the party out of town."
   }
  ],
  "ids": [
@@ -315,6 +300,11 @@
   "2026-12-30-03",
   "2026-12-30-02",
   "2026-12-30-01",
-  "2026-12-29-15"
+  "2026-12-29-15",
+  "2026-12-31-07",
+  "2026-12-31-06",
+  "2026-12-31-05",
+  "2026-12-31-04",
+  "2026-12-31-03"
  ]
 }
