@@ -6561,7 +6561,7 @@ function words(s, n) {
       /* Claude Duet, 2026-12-29 (Grok out, hand play): "Take the job and set out" went from the town straight into the first fight. */
       if (!dive && st.town && st.town.name) {
         const tw = st.town.name;
-        PENDING_LEAD = pick(['The party sets out from ' + tw + ' and follows the road out.', 'The party leaves ' + tw + ' behind and takes the road.', tw + ' falls behind as the party sets out.', 'The party sets out from ' + tw + '. The road is quiet for a while.']) + ' ';
+        PENDING_LEAD = (PENDING_LEAD || '') + pick(['The party sets out from ' + tw + ' and follows the road out.', 'The party leaves ' + tw + ' behind and takes the road.', tw + ' falls behind as the party sets out.', 'The party sets out from ' + tw + '. The road is quiet for a while.']) + ' '; // Claude Duet, 2027-01-01 (hand play): keeps the job-taken and set-aside lines ahead of the leaving line
       }
     }
 
