@@ -7061,6 +7061,7 @@ function words(s, n) {
         const tgt = liveH.find(m => said.includes(String(m.name).toLowerCase())) || liveH.find(m => said.includes(String(m.base || '').toLowerCase())) || liveH[0];
         const asks = attackAsks([me], tgt.ac, 'Against ' + tgt.name + ' (AC ' + tgt.ac + '). On a hit, the DM rolls the damage.');
         st.asked = asks.map(q => ({ who: q.who, roll: q.roll }));
+        st.combat.heldTarget = { who: me.name, name: tgt.name }; // Claude Duet, 2027-01-01 (tester 3 entry 97): the roll asked "against Smog Hulk" must land on Smog Hulk, not the weakest foe
         remember();
         const pray = /\b(pray(?:s|ing|ers?)?|prayer|give thanks)\b/.test(said);
         return finishTable({ narration: (pray ? pick([me.name + ' mutters a prayer and goes for ' + tgt.name + '.', me.name + ' says the words under their breath and closes on ' + tgt.name + '.']) : pick([me.name + ' goes for ' + tgt.name + '.', me.name + ' closes on ' + tgt.name + '.'])) + ' Roll to hit.', scene: sceneName, summary: me.name + ' attacks ' + tgt.name + '.', options: ['Press the attack', 'Fall back', chars.length < 2 ? null : 'Protect an ally'].filter(Boolean), requests: asks, combatants: liveH.map(m => ({ name: m.name, hp: m.hp, max: m.max, ac: m.ac })), chars, hero, dive, watches });
@@ -7080,6 +7081,7 @@ function words(s, n) {
       const attackRolls = [];
       const stealthRolls = [];
       const ds = foe.ds || (foe.ds = {});
+      const heldTgt = foe.heldTarget; delete foe.heldTarget; // Claude Duet, 2027-01-01: one round only
       if (foe.savedLines) { lines.push(...foe.savedLines); changes.push(...foe.savedChanges); delete foe.savedLines; delete foe.savedChanges; }
       if (typedAct) { lines.push(...typedAct.lines); changes.push(...typedAct.changes); typedAct = null; }
       else if (fightAck) lines.push(fightAck); // Claude Duet, 2026-12-29 (testers 1 and 3)
@@ -7534,6 +7536,9 @@ function words(s, n) {
           const want = ((actText.match(/\bcast(?:s|ing)?\b.*?\s(?:at|on|upon|toward|towards|against)\s+(?:(?:the|a|an)\s+)?([^,.!?;]+)/i) || [])[1] || '').trim();
           if (want) tgt = pack.find(m => m.hp > 0 && (' ' + String(m.name).toLowerCase().replace(/[^\w]+/g, ' ') + ' ').includes(' ' + want.replace(/[^\w]+/g, ' ') + ' '));
         }
+        /* Claude Duet, 2027-01-01 (tester 3 entry 97): a held round told the hero "goes for Smog Hulk. Roll to hit." and asked the roll
+           against Smog Hulk, but the roll then landed on the weakest foe (Wire Wraith 2). The named foe stays the target. */
+        if (!tgt && heldTgt && heldTgt.who === r.who) tgt = pack.find(m => m.hp > 0 && m.name === heldTgt.name);
         if (!tgt) tgt = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
         if (window.gocRows && foe.rows && c) { const rt = gocRows.heroTarget(foe, c, pack, chosenCast && tgt ? actText + ' ' + String(tgt.name).toLowerCase() : actText, chosenCast ? chosenCast.spell : cantripOf(c), lines); if (rt) tgt = rt; } // Claude Duet, 2026-12-21 (rows): melee reaches the front row only
         if (!tgt) continue;
