@@ -5233,7 +5233,7 @@ function words(s, n) {
       const lairHay = scn + ' ' + (enc[0].base || enc[0].name);
       const lair = lairFor(cat, enc[0], lairHay, level);
       const pack = enc.map(m => ({
-        name: m.name, base: m.base || m.name, hp: m.hp, max: m.hp, ac: m.ac, atk: m.atk,
+        name: m.name, base: m.base || m.name, hp: m.hp, max: Math.max(m.hp, +m.max || 0), ac: m.ac, atk: m.atk, // Claude Duet, 2027-01-01: a foe left hurt keeps its full max (12 of 18, not 12 of 12)
         dmg: m.dmg, dt: m.dt || '', attacks: m.attacks || 1, dex: m.dex || 10, con: m.con || 10, cr: m.cr, // Claude Duet, 2026-12-16: dt = damage type
         kind: (String(m.raw || '').match(/^SUB[^\n]*/m) || [''])[0].slice(4, 90), // Claude Duet, 2026-12-25: the stat block's type line (the pack keeps no raw text), for Sleep and Kill Code
         eff: m.eff != null ? m.eff : m.rated,
@@ -5752,7 +5752,7 @@ function words(s, n) {
     }
     if (deedHit) {
       /* Grok (Builder), 2026-12-25: "Steal the fur-lined boots" gave a purse. Remember the named thing so a success hands it over. */
-      const stolenM = deedHit.kind === 'steal' ? said.match(/\b(?:steal|swipe|pilfer|take|snatch|lift)\s+(?:the|a|an|some|those|these)?\s*([a-z][a-z' -]{1,40}?)(?:\s+(?:from|off|out of|belonging)\b.*)?$/) : null;
+      const stolenM = deedHit.kind === 'steal' ? said.match(/\b(?:steal|swipe|pilfer|take|snatch|lift|pocket|grab|nick|filch|pinch|palm)\s+(?:the|a|an|some|those|these)?\s*([a-z][a-z' -]{1,40}?)(?:\s+(?:from|off|out of|belonging)\b.*)?$/) : null;
       const stolen = stolenM && !/\b(purse|coin|coins|money|gold|silver|pouch|pocket|pockets|gp|scrip|something|anything|whatever)\b/.test(stolenM[1]) ? stolenM[1].trim() : '';
       st.check = { skill: deedHit.skill, dc: deedHit.dc, deed: deedHit.kind, who: deedWho.name, back: st.phase, place: deedPlace, stolen };
       st.phase = 'check';
