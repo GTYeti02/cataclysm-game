@@ -29,11 +29,12 @@
 
   /* ---------- the skill ---------- */
   const MAXLV = 20;
-  const GRIDS = [[18, 6, 6], [15, 5, 6], [12, 5, 5], [9, 4, 5], [6, 4, 4], [3, 3, 4], [1, 3, 3]];   // [from level, columns, rows]
-  const gridOf = lv => { for (const [l, c, r] of GRIDS) if (lv >= l) return { cols: c, rows: r, n: c * r }; return { cols: 3, rows: 3, n: 9 }; };
+  /* Grok (Builder), 2027-01-01: component table. Crafting level 1 holds 2 components. Milestones 3/6/9/12/15/18 each add one slot. */
+  const SLOTS = [[18, 8], [15, 7], [12, 6], [9, 5], [6, 4], [3, 3], [1, 2]];
+  const gridOf = lv => { for (const [l, n] of SLOTS) if (lv >= l) return { cols: 1, rows: n, n }; return { cols: 1, rows: 2, n: 2 }; };
   const xpAt = L => 20 * L * (L - 1);                     // crafting XP needed to reach level L (book: 40, 120, ... 7,600)
-  const nextGridLv = lv => { for (const [l] of GRIDS.slice().reverse()) if (l > lv) return l; return 0; };
-  const lvForUnits = n => { for (const [l, c, r] of GRIDS.slice().reverse()) if (c * r >= n) return l; return 99; };
+  const nextGridLv = lv => { for (const [l] of SLOTS.slice().reverse()) if (l > lv) return l; return 0; };
+  const lvForUnits = n => { for (const [l, slots] of SLOTS.slice().reverse()) if (slots >= n) return l; return 99; };
   const isArt = c => /artificer/i.test((c && c.cls) || '');
   function skill(c) {
     const k = c.craft && typeof c.craft === 'object' ? c.craft : (c.craft = { lv: 1, xp: 0, known: [], tried: [] });
@@ -260,7 +261,7 @@
   async function makeOnce(c, r, where, opts) {
     opts = opts || {};
     const k = skill(c), grid = gridOf(k.lv);
-    if (r.units > grid.n) return { stop: r.name + ' needs ' + r.units + ' squares; your grid has ' + grid.n + '. Crafting level ' + lvForUnits(r.units) + ' unlocks it.' };
+    if (r.units > grid.n) return { stop: r.name + ' needs ' + r.units + ' components; your table holds ' + grid.n + '. Crafting level ' + lvForUnits(r.units) + ' unlocks it.' };
     if (makeable(c, r) <= 0) return { stop: 'Out of materials for ' + r.name + ' (needs ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' };
     if (r.refine && k.lv < QLV[r.qTier]) return { stop: 'Reforging into ' + QN[r.qTier] + ' quality needs crafting level ' + QLV[r.qTier] + '.' };
     const exp = !!opts.experiment, inv = !!opts.invent, R = roll(c, r, { experiment: exp, adv: exp && isArt(c), dis: where && where.dis }); // Claude Duet, 2026-12-26 (polish, fresh tester 4: free mixes were near-automatic): an artificer's advantage is on experiments, as the book says, not on inventions
@@ -308,7 +309,7 @@
         ? c.name + ' works the mix for ' + r.hours + ' h. It almost holds, and then it doesn\'t (' + R.txt + '). That mix is something real: try it again. The materials are kept. +2 crafting XP.'
         : c.name + ' works on ' + r.name + ' for ' + r.hours + ' h, but it does not come together (' + R.txt + '). The materials are kept. +2 crafting XP.';
     }
-    if (up) line += '\n⬆️ Crafting level ' + up + '!' + (gridOf(up).n > grid.n ? ' The grid grows to ' + gridOf(up).cols + ' × ' + gridOf(up).rows + '.' : '') + (checkBonus(up) > checkBonus(up - 1) ? ' +' + checkBonus(up) + ' to crafting checks.' : '');
+    if (up) line += '\n⬆️ Crafting level ' + up + '!' + (gridOf(up).n > grid.n ? ' The table holds ' + gridOf(up).n + ' components now.' : '') + (checkBonus(up) > checkBonus(up - 1) ? ' +' + checkBonus(up) + ' to crafting checks.' : '');
     await saveHero(c);
     /* Claude Duet, 2026-12-26 (fresh tester 4: a failed combine cost nothing and 8 hours of crafting moved no time): every attempt,
        made or not, spends its hours, as the book says ("On a failure, the time passes but nothing is lost"). In the Dive that is the
@@ -339,7 +340,7 @@
       'Monster trophies and fusions are high-DC recipes: good XP once you have the parts.',
     ];
     if (need > 0) tips.unshift('Next level in ' + need + ' XP' + (best ? ', about ' + Math.ceil(need / best.xp) + ' × ' + esc(best.r.name) + ' (' + best.xp + ' XP each)' : '') + '.');
-    const gets = [ng ? 'a ' + gridOf(ng).cols + ' × ' + gridOf(ng).rows + ' grid at level ' + ng : '', nb ? '+' + checkBonus(nb) + ' to checks at level ' + nb : '', k.lv < 8 ? 'Masterwork at level 8' : k.lv < 14 ? 'Exquisite at level 14' : ''].filter(Boolean);
+    const gets = [ng ? gridOf(ng).n + ' components at level ' + ng : '', nb ? '+' + checkBonus(nb) + ' to checks at level ' + nb : '', k.lv < 8 ? 'Masterwork at level 8' : k.lv < 14 ? 'Exquisite at level 14' : ''].filter(Boolean);
     return `<div class="bnqual"><span class="muted">Quality:</span> ${tiers}</div><div class="bnsub muted">${esc(Qy.nextHint(k.lv))}</div>
       <details class="skhint"><summary><b>💡 How to raise crafting</b>${gets.length ? ' <span class="muted">· next: ' + esc(gets.join(', ')) + '</span>' : ''}</summary><ul>${tips.map(t => '<li>' + t + '</li>').join('')}</ul></details>`;
   }
@@ -366,7 +367,7 @@
       if (needsLearn(r) && !k.known.some(n => nn(n) === nn(r.name))) k.known.push(r.name);
       const xp = 10 + r.dc, up = addXP(c, xp);
       line = c.name + ' studies the ' + (sealed ? 'sealed ' : '') + (/scroll/i.test(p.name) ? 'scroll' : 'blueprint') + ' for an hour and learns ' + r.name + ' (' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' +
-        (r.units > grid.n ? ' It needs ' + r.units + ' squares, so it waits for crafting level ' + lvForUnits(r.units) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '');
+        (r.units > grid.n ? ' It needs ' + r.units + ' components, so it waits for crafting level ' + lvForUnits(r.units) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '');
     }
     await saveHero(c);
     try { await post('sys', '🛠️ Crafting', line); } catch (e) {}
@@ -385,7 +386,7 @@
     const xp = 10 + r.dc, up = addXP(c, xp), grid = gridOf(k.lv);
     await saveHero(c);
     return { learned: true, up, line: '📜 ' + c.name + ' learns the recipe for ' + r.name + ': ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + '. It is in the crafting list now.' +
-      (r.units > grid.n ? ' It needs ' + r.units + ' squares, so it waits for crafting level ' + lvForUnits(r.units) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '') };
+      (r.units > grid.n ? ' It needs ' + r.units + ' components, so it waits for crafting level ' + lvForUnits(r.units) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '') };
   }
   // Material tag and recipe for one item, for the item sheet: { god, recipe, known, uses:[names], n }
   const GODRE = /divine relic|\bgod'?s?\s+(relic|drop)|godslay|dropped by (?:a |the )?god|slain god/i;
@@ -755,7 +756,14 @@
     let p = document.getElementById('benchPop');
     if (!p) { p = document.createElement('div'); p.id = 'benchPop'; document.body.appendChild(p); }
     // Claude Duet, 2026-12-14 (phone test): a second Close at the bottom, so the sheet can always be shut on a phone
+    const prevSheet = p.querySelector('.bnsheet');
+    const sheetTop = prevSheet ? prevSheet.scrollTop : 0;
+    const feed = document.querySelector('#pb-story');
+    if (html && feed && !document.body.classList.contains('bnopen')) window.__gocCraftFeed = feed.scrollTop;
     p.innerHTML = html ? `<div class="bnback" data-bn="close"></div><div class="invsheet bnsheet" role="dialog" aria-label="Crafting table">${html}<div class="bnbot"><button class="chip" data-bn="close">Close the crafting table</button></div></div>` : '';
+    const nextSheet = p.querySelector('.bnsheet');
+    if (nextSheet && sheetTop) nextSheet.scrollTop = sheetTop;
+    if (feed && window.__gocCraftFeed != null) feed.scrollTop = window.__gocCraftFeed;
     try { document.body.classList.toggle('bnopen', !!html); } catch (e) {}
   }
   function icon(name, sz) { try { return invIcon(W.invPic ? W.invPic(name) : invCat(name), 0, sz || 22); } catch (e) { return ''; } }
@@ -801,10 +809,10 @@
       if (alt) { tab = alt; UI.tab = alt; }
     }
     let status;
-    if (!placed) status = '<span class="muted">Pick a recipe below to fill the grid, or tap your materials to try your own mix.</span>';
+    if (!placed) status = '<span class="muted">Tap materials below to add them to the table, or pick a recipe to fill it.</span>';
     else if (match && knows(c, match)) status = `<b>${esc(match.name)}</b> <span class="muted">· ${esc(match.ability)} DC ${match.dc} · ${match.hours} h · ${esc(match.value)}</span>`;
     else if (match && match.kind === 'workshop') status = '<b>Artificer work.</b> <span class="muted">Only an artificer knows how to put this together.</span>';
-    else status = placed < 2 ? '<b>One thing on the grid.</b> <span class="muted">Add another to combine them.</span>' : `<b>New mix</b> <span class="muted">· ${placed} units. Combine them and see what you make${art ? ' (advantage)' : ''}. A mix close to a hidden recipe may teach it instead.</span>`;
+    else status = placed < 2 ? '<b>One component on the table.</b> <span class="muted">Add another to combine them.</span>' : `<b>New mix</b> <span class="muted">· ${placed} units. Combine them and see what you make${art ? ' (advantage)' : ''}. A mix close to a hidden recipe may teach it instead.</span>`;
     const canGo = where.ok && placed && (match || placed >= 2) && !(match && match.kind === 'workshop' && !art) && !busy;
     // Claude Duet, 2026-12-14 (phone test): a blocked button looked live in dark theme and did nothing. Now it looks greyed out,
     // a tap says why, and the reason shows right under it.
@@ -816,10 +824,10 @@
       return `<button class="bnrec ${x.have > 0 && x.fit ? 'ok' : ''}" data-bn="pick" data-name="${esc(r.name)}" ${x.fit ? '' : 'aria-disabled="true"'}>
         <span class="bnrn">${icon(r.name, 22)} <b>${esc(r.name)}</b>${tg ? ' <span class="bntag">' + tg + '</span>' : ''}${x.fit && x.have > 0 ? ` <span class="bnhave">×${x.have}</span>` : ''}${(k.made[r.name] || 0) ? ` <span class="bntag">made ${k.made[r.name]}</span>` : ''}</span>
         <span class="bnmats">${r.mats.map(m => { const h = haveFor(P2, m); return `<span class="${h >= m.qty ? 'g' : 'b'}">${m.qty} ${esc(m.name)}${h < m.qty ? ' (' + h + ')' : ''}</span>`; }).join(' · ')}</span>
-        <span class="bnmeta">${esc(r.cat || '')} · ${esc(r.ability)} DC ${r.dc} · ${r.hours} h · ${esc(r.value)}${x.fit ? '' : ' · needs crafting level ' + lvForUnits(r.units) + ' (' + r.units + ' squares)'}</span>
+        <span class="bnmeta">${esc(r.cat || '')} · ${esc(r.ability)} DC ${r.dc} · ${r.hours} h · ${esc(r.value)}${x.fit ? '' : ' · needs ' + r.units + ' components, crafting level ' + lvForUnits(r.units)}</span>
         ${r.note ? `<span class="bnnote">${esc(r.note)}</span>` : ''}</button>`;
     };
-    const tabs = [['ready', 'Ready', ready.length], ['missing', 'Missing parts', missing.length], ['locked', 'Bigger grid', locked.length + workshopLocked.length]];
+    const tabs = [['ready', 'Ready', ready.length], ['missing', 'Missing parts', missing.length], ['locked', 'Needs more slots', locked.length + workshopLocked.length]];
     const shown = tab === 'missing' ? missing : tab === 'locked' ? locked : ready;
     const cap = Math.max(30, +UI.cap || 30);
     const view = UI.view || 'craft';
@@ -828,7 +836,7 @@
       <div class="bnwho">${g.chars.filter(x => x.ctrl === S.uid || x.ctrl === 'ai').length > 1 ? `<select data-bn="who" aria-label="Who crafts">${g.chars.filter(x => x.ctrl === S.uid || x.ctrl === 'ai').map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)}${isArt(x) ? ' (Artificer)' : ''}</option>`).join('')}</select>` : `<b>${esc(c.name)}</b>${art ? ' <span class="bntag">Artificer</span>' : ''}`}
         <span class="bnlv">Crafting level ${k.lv}${checkBonus(k.lv) ? ' · +' + checkBonus(k.lv) + ' to checks' : ''}</span></div>
       <div class="bnxp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Crafting experience"><i style="width:${pct}%"></i></div>
-      <div class="bnsub muted">${k.lv >= MAXLV ? 'Master crafter' : (k.xp - lo) + ' / ' + (hi - lo) + ' XP to level ' + (k.lv + 1)}${ng ? ' · ' + gridOf(ng).cols + ' × ' + gridOf(ng).rows + ' grid at level ' + ng : ''}${W.gocGather ? ' · Scavenging level ' + W.gocGather.skill(c).lv : ''}</div>
+      <div class="bnsub muted">${k.lv >= MAXLV ? 'Master crafter' : (k.xp - lo) + ' / ' + (hi - lo) + ' XP to level ' + (k.lv + 1)}${ng ? ' · ' + gridOf(ng).n + ' components at level ' + ng : ''}${W.gocGather ? ' · Scavenging level ' + W.gocGather.skill(c).lv : ''}</div>
       ${skillHints(c, k, ready)}
       <div class="bnwhere ${where.ok ? '' : 'bad'}">${esc(where.ok ? where.where : where.why)}</div>
       <div class="bntabs bnviews" role="tablist">${views.map(([v, n]) => `<button class="chip ${view === v ? 'pri' : ''}" role="tab" aria-selected="${view === v}" data-bn="view" data-v="${v}">${n}</button>`).join('')}</div>
@@ -837,16 +845,17 @@
     if (view === 'journal') return pop(head + journalHTML(c, k, list));
     if (view === 'orders' && where.table) return pop(head + await ordersHTML(g, c, where, list));
     pop(`${head}
-      <div class="bngrid" style="grid-template-columns:repeat(${grid.cols},1fr);max-width:${grid.cols * 74}px" aria-label="Crafting grid, ${grid.cols} by ${grid.rows}">${UI.cells.map((key, i) => key
-        ? `<button class="bncell on" data-bn="cell" data-i="${i}" aria-label="${esc(nm[key] || key)}, tap to take out">${icon(nm[key] || key, 26)}<span>${esc(short(nm[key] || key))}</span></button>`
-        : `<button class="bncell" data-bn="cell" data-i="${i}" aria-label="Empty square"></button>`).join('')}</div>
+      <div class="bncount" aria-live="polite"><b>${placed} / ${grid.n}</b> components${(() => { const nx = nextGridLv(k.lv); if (placed >= grid.n && nx) return ' <span class="muted">· Table full. The next component slot unlocks at crafting level ' + nx + '.</span>'; if (nx) return ' <span class="muted">· Next unlock: ' + gridOf(nx).n + ' components at crafting level ' + nx + '.</span>'; return ''; })()}</div>
+      <div class="bntable" aria-label="Components on the table, ${placed} of ${grid.n}">${UI.cells.map((key, i) => key
+        ? `<button class="bncomp" data-bn="cell" data-i="${i}" aria-label="${esc(nm[key] || key)}, tap to take off the table">${icon(nm[key] || key, 26)}<span>${esc(nm[key] || key)}</span><span class="bnxout">Remove</span></button>`
+        : '').join('')}${Array(Math.max(0, grid.n - placed)).fill('<div class="bnslot" aria-hidden="true">Empty slot</div>').join('')}</div>
       <div class="bnstat">${status}</div>
       <div class="bnacts"><button class="pri ${canGo ? '' : 'bnoff'}" data-bn="go" ${placed ? '' : 'disabled'} ${canGo ? '' : 'aria-disabled="true"'}>${goLabel}</button>
         ${match && knows(c, match) && makeable(c, match, P) > 1 ? `<select data-bn="qty" aria-label="How many">${[1, 2, 3, 5, 10, 20].filter(n => n <= makeable(c, match, P) || n === 1).map(n => `<option ${n === UI.qty ? 'selected' : ''}>${n}</option>`).join('')}</select>` : ''}
         <button class="chip" data-bn="clear" ${placed ? '' : 'disabled'}>Clear</button></div>
       ${goWhy ? `<div class="bnwhy">${esc(goWhy)}</div>` : ''}
       <h4>Your materials</h4>
-      <div class="bnpal">${P.length ? P.map(x => { const inG = UI.cells.filter(k2 => k2 === x.key).length, rem = x.q - inG; return `<button class="chip bnmat" data-bn="add" data-key="${esc(x.key)}" ${rem > 0 && placed < grid.n ? '' : 'disabled'} aria-label="Add one ${esc(x.name)}, ${rem} left">${icon(x.name, 18)} ${esc(x.name)} <b>${rem}</b></button>`; }).join('') : '<span class="muted">Nothing in the pack to work with. Monsters leave parts after a fight, Gather materials searches the ground out in the map areas, and the Salvage tab takes old gear apart.</span>'}</div>
+      <div class="bnpal">${P.length ? P.map(x => { const inG = UI.cells.filter(k2 => k2 === x.key).length, rem = x.q - inG; return `<button class="chip bnmat" data-bn="add" data-key="${esc(x.key)}" ${rem > 0 ? '' : 'disabled'} aria-label="Add one ${esc(x.name)}, ${rem} left">${icon(x.name, 18)} ${esc(x.name)} <b>${rem}</b></button>`; }).join('') : '<span class="muted">Nothing in the pack to work with. Monsters leave parts after a fight, Gather materials searches the ground out in the map areas, and the Salvage tab takes old gear apart.</span>'}</div>
       ${bps.length ? `<h4>Blueprints in your pack</h4><div class="bnpal">${bps.map(t => `<button class="chip pri" data-bn="study" data-item="${esc(t)}" ${where.ok && !busy ? '' : 'disabled'}>📜 Study: ${esc(invParse(t).name)}</button>`).join('')}</div>` : ''}
       <h4>Recipes</h4>
       <div class="bnfind"><input id="bnq" type="search" data-bn="q" placeholder="Search recipes or materials" value="${esc(UI.q || '')}" aria-label="Search recipes">
@@ -855,7 +864,7 @@
       <div class="bnrecs">${shown.slice(0, cap).map(recRow).join('') || `<p class="muted">${qf || catF ? (() => { const o = tabs.filter(t => t[0] !== tab && t[2] > 0).map(t => t[2] + ' under ' + t[1]); return o.length ? 'None here. ' + o.join(', ') + '.' : 'No recipe matches that search.'; })() /* Claude Duet, 2026-12-14 (crafting everything): point to the tab that has the matches */ : tab === 'ready' ? 'Your materials don\'t cover any recipe yet. Check Missing parts to see what to gather.' : tab === 'missing' ? 'Nothing here.' : ''}</p>`}
         ${shown.length > cap ? `<button class="chip" data-bn="more">Show ${Math.min(30, shown.length - cap)} more (${shown.length - cap} left)</button>` : ''}
         ${tab === 'locked' ? workshopLocked.map(r => `<div class="bnrec dim"><span class="bnrn">${icon(r.name, 22)} <b>${esc(r.name)}</b> <span class="bntag">artificers only</span></span><span class="bnmeta">${esc(r.note)}</span></div>`).join('') : ''}</div>
-      <p class="muted bnfoot">${known.length} recipes known. Any two or more things on the grid can be combined into something new. Hidden recipes found: ${found} of ${hiddenAll.length}. Try new mixes to find more, or find blueprints after fights and bosses.${art ? ' As an artificer you use Intelligence when it beats the recipe’s ability, add double proficiency, and have advantage on experiments.' : ''}</p>`);
+      <p class="muted bnfoot">${known.length} recipes known. Any two or more things on the table can be combined into something new. Hidden recipes found: ${found} of ${hiddenAll.length}. Try new mixes to find more, or find blueprints after fights and bosses.${art ? ' As an artificer you use Intelligence when it beats the recipe’s ability, add double proficiency, and have advantage on experiments.' : ''}</p>`);
   }
   async function open(c, opts) {
     if (!bind()) return;
@@ -870,7 +879,7 @@
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), r = list.find(x => x.name === name); if (!r) return;
     UI.picked = r.name;
     const k = skill(c), grid = gridOf(k.lv), P = pantry(c);
-    if (r.units > grid.n) { UI.msg = r.name + ' needs ' + r.units + ' squares. Crafting level ' + lvForUnits(r.units) + ' unlocks a big enough grid.'; return draw(); }
+    if (r.units > grid.n) { UI.msg = r.name + ' needs ' + r.units + ' components. Crafting level ' + lvForUnits(r.units) + ' unlocks a bigger table.'; return draw(); }
     const cells = []; let short2 = [];
     for (const m of r.mats) {
       let need = m.qty;
@@ -891,7 +900,7 @@
     if (busy) return;
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), P = pantry(c), where = await place(g, c);
     if (!where.ok) { UI.msg = where.why; return draw(); }
-    const mix = mixOf(UI.cells); if (!Object.keys(mix).length) { UI.msg = 'Put some materials on the grid first.'; return draw(); }
+    const mix = mixOf(UI.cells); if (!Object.keys(mix).length) { UI.msg = 'Put some materials on the table first.'; return draw(); }
     /* Claude Duet, 2026-12-28 (polish, tester 4: picking Longsword made 5 Sickles): several recipes can share the same parts (Scrap bundle +
        Tough hide makes a Longsword, a Battleaxe, a Shortsword, a Handaxe or a Sickle), so the recipe you picked wins when the grid still fits it */
     const r = (UI.picked && list.find(x => x.name === UI.picked && matches(mix, x, P))) || list.find(x => matches(mix, x, P));
@@ -916,10 +925,10 @@
         /* Claude Duet, 2026-12-27 (polish, fresh tester 4: Combine used up a Holo-Projector with no warning, while Salvage asks first): a mix
            with a magic item in it asks once; pressing Combine again goes ahead */
         const magicIn = Object.keys(mix).map(k => P.find(p => p.key === k)).filter(p => p && /\b(uncommon|rare|very rare|legendary|artifact|relic|magic|attunement)\b|\+\d\b/i.test(String(p.raw || p.name))).map(p => p.name);
-        if (magicIn.length && UI.combConfirm !== mixSig(mix)) { UI.combConfirm = mixSig(mix); UI.msg = '⚠️ This mix uses up ' + magicIn.join(' and ') + ' (magic). Press Combine again to go ahead, or take it off the grid.'; busy = false; return draw(); }
+        if (magicIn.length && UI.combConfirm !== mixSig(mix)) { UI.combConfirm = mixSig(mix); UI.msg = '⚠️ This mix uses up ' + magicIn.join(' and ') + ' (magic). Press Combine again to go ahead, or take it off the table.'; busy = false; return draw(); }
         UI.combConfirm = null;
         const inv = invent(g, mix, P, list, D);
-        if (!inv) UI.msg = 'Put at least two things on the grid to combine them.';
+        if (!inv) UI.msg = 'Put at least two things on the table to combine them.';
         else {
           const res = await makeOnce(c, inv, where, { invent: true });
           if (res.made) UI.justMade = true; if (res.made && W.heroEmote) W.heroEmote(c, 'craft');
@@ -967,8 +976,20 @@
       try { render(); } catch (e) {}
       return draw();
     }
-    if (a === 'pick') { if (t.getAttribute('aria-disabled') === 'true') { UI.msg = 'Your grid is too small for that one yet.'; return draw(); } return fillFor(t.dataset.name); }
-    if (a === 'add') { const i = UI.cells.indexOf(null); if (i >= 0) UI.cells[i] = t.dataset.key; UI.msg = ''; return draw(); }
+    if (a === 'pick') { if (t.getAttribute('aria-disabled') === 'true') { UI.msg = 'Your table does not have enough component slots for that one yet.'; return draw(); } return fillFor(t.dataset.name); }
+    if (a === 'add') {
+      const g = G(), c = g && (g.chars.find(x => x.id === UI.cid) || heroOf(g));
+      const cap = c ? gridOf(skill(c).lv).n : 2;
+      const used = UI.cells.filter(Boolean).length;
+      if (used >= cap) {
+        const nx = nextGridLv(c ? skill(c).lv : 1);
+        UI.msg = 'The table holds ' + cap + ' component' + (cap === 1 ? '' : 's') + '.' + (nx ? ' The next slot unlocks at crafting level ' + nx + '.' : '');
+        return draw();
+      }
+      const i = UI.cells.indexOf(null);
+      if (i >= 0) UI.cells[i] = t.dataset.key; else UI.cells.push(t.dataset.key);
+      UI.msg = ''; return draw();
+    }
     if (a === 'cell') { const i = +t.dataset.i; if (UI.cells[i]) { UI.cells[i] = null; UI.msg = ''; return draw(); } return; }
     if (a === 'clear') { UI.picked = ''; UI.cells = UI.cells.map(() => null); UI.msg = ''; return draw(); }
     if (a === 'go') return go();
@@ -1112,7 +1133,7 @@ body.bnopen{overflow:hidden}
 .bnwho{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.bnwho select{width:auto;min-height:40px}.bnlv{margin-left:auto;font-weight:600}
 .bnxp{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 2px}.bnxp i{display:block;height:100%;background:var(--acc2)}
 .bnsub{font-size:12px}.bnwhere{font-size:13px;margin:6px 0;padding:6px 8px;border-radius:8px;border:1px dashed var(--line)}.bnwhere.bad{border-color:var(--bad,#c0392b);color:var(--bad,#c0392b)}
-.bngrid{display:grid;gap:6px;max-width:420px;margin:8px auto}
+.bngrid{display:grid;gap:6px;max-width:420px;margin:8px auto}.bncount{margin:8px 0 6px;font-size:14px}.bntable{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}.bncomp{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:6px 10px;border-radius:10px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--ink);text-align:left}.bncomp span{flex:1}.bnxout{flex:0 0 auto;font-size:12px;color:var(--mute)}.bnslot{min-height:44px;border:2px dashed var(--line);border-radius:10px;display:flex;align-items:center;padding:0 10px;color:var(--mute);font-size:13px}
 .bncell{aspect-ratio:1;min-height:44px;min-width:0;padding:2px;border-radius:10px;border:2px dashed var(--line);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;color:var(--ink)}
 .bncell.on{border-style:solid;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}.bncell span{font-size:10px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bnstat{font-size:14px;margin:4px 0;min-height:20px}.bnmsg{font-size:13px;margin:4px 0;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--acc2) 15%,transparent)}
