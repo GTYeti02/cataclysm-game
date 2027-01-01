@@ -98,23 +98,27 @@
     const k = kindOf(el);
     return { el, nodes, text, who, kind: k, voice: voiceOf(k === 'dm' ? 'dm' : 'npc', who), shown: 0, credit: 0, pause: 0 };
   }
+  let seenCounts = new Map();
   function scan() {
     const el = document.getElementById('log');
     if (!el) { logEl = null; return; }
     logEl = el;
     const list = entries();
-    if (!primed) { for (const e of list) seen.add(keyOf(e)); primed = true; return; }
+    // identical lines can repeat (the same shop list twice), so key each entry by its text and which repeat it is
+    const nth = new Map();
+    for (const e of list) { const b = keyOf(e); const n = (nth.get(b) || 0) + 1; nth.set(b, n); e.__ffxOcc = b + '#' + n; }
+    if (!primed) { seenCounts = new Map(nth); primed = true; return; }
     let playerActed = false;
     const fresh = [];
+    const left = new Map(seenCounts);
     for (const e of list) {
-      const k = keyOf(e);
-      if (seen.has(k)) continue;
-      seen.add(k);
+      const b = keyOf(e);
+      if ((left.get(b) || 0) > 0) { left.set(b, left.get(b) - 1); continue; }
       if (e.classList.contains('act')) playerActed = true;
       const kind = kindOf(e);
       if ((kind === 'dm' || kind === 'party') && !isSys(e)) fresh.push(e);
     }
-    if (seen.size > 3000) { seen.clear(); for (const e of list) seen.add(keyOf(e)); }
+    seenCounts = new Map(nth);
     if (playerActed) finishAll();
     if (!fresh.length) { reapply(); return; }
     if (!SPEEDS[cfg.speed]) { for (const e of fresh) typed.push({ who: kindOf(e), instant: true }); return; }
@@ -125,13 +129,13 @@
   function reapply() {
     // renderLog rebuilds the feed, so put the typing state back on the new elements
     if (cur) {
-      const match = entries().find(e => keyOf(e) === cur.key);
+      const match = entries().find(e => e.__ffxOcc === cur.key);
       if (match && match !== cur.el) { cur.el = match; cur.nodes = textNodes(match); for (const t of cur.nodes) if (t.__ffxFull == null) t.__ffxFull = t.nodeValue; }
       if (match) hideFrom(cur, cur.shown);
     }
     for (const q of queue) {
-      const k = keyOf(q);
-      const m = q.isConnected && logEl.contains(q) ? q : entries().find(e => keyOf(e) === k);
+      const k = q.__ffxOcc;
+      const m = q.isConnected && logEl.contains(q) ? q : entries().find(e => e.__ffxOcc === k);
       if (m) { const it = prepare(m); hideFrom(it, 0); }
     }
   }
@@ -139,10 +143,10 @@
     cur = null;
     while (queue.length) {
       const e = queue.shift();
-      const k = keyOf(e);
-      const m = e.isConnected && logEl && logEl.contains(e) ? e : entries().find(x => keyOf(x) === k);
+      const k = e.__ffxOcc;
+      const m = e.isConnected && logEl && logEl.contains(e) ? e : entries().find(x => x.__ffxOcc === k);
       if (!m) continue;
-      cur = prepare(m); cur.key = k;
+      cur = prepare(m); cur.key = m.__ffxOcc;
       if (!cur.text.trim()) { showAll(cur); cur = null; continue; }
       hideFrom(cur, 0);
       cur.cps = Math.max(SPEEDS[cfg.speed] || 48, cur.text.length / LONG_MAX_S);
@@ -180,7 +184,7 @@
   }
   function finishAll() {
     const q = queue; queue = [];
-    for (const e of q) { const m = e.isConnected && logEl && logEl.contains(e) ? e : entries().find(x => keyOf(x) === keyOf(e)); if (m) showAll(prepare(m)); }
+    for (const e of q) { const m = e.isConnected && logEl && logEl.contains(e) ? e : entries().find(x => x.__ffxOcc === e.__ffxOcc); if (m) showAll(prepare(m)); }
     if (cur) { showAll(cur); cur = null; }
   }
   const busy = () => !!cur || queue.length > 0;
