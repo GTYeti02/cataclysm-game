@@ -208,7 +208,6 @@
     if (el && el !== logEl) { mo.disconnect(); mo.observe(el, { childList: true, subtree: true }); logEl = el; scan(); }
     else if (!el) logEl = null;
     try { settings(); } catch (e) {}
-    try { hookTTS(); } catch (e) {}
   }
   setInterval(watch, 250);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
@@ -315,58 +314,60 @@
     if (last < text.length) pushSentences(text.slice(last), false);
     return out;
   }
-  let speakGen = 0;
-  const spoken = [];
-  function speakNatural(text, o) {
-    return new Promise(res => {
-      if (!('speechSynthesis' in window)) { res(); return; }
-      const my = ++speakGen;
-      try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
-      const run = () => {
-        if (my !== speakGen) { res(); return; }
-        const clean = cleanForSpeech(text);
-        const segs = segments(clean);
-        if (!segs.length) { res(); return; }
-        const v = pickVoices();
-        let i = 0;
-        const say = () => {
-          if (my !== speakGen) { res(); return; }
-          if (i >= segs.length) { res(); return; }
-          const sg = segs[i++];
-          const u = new SpeechSynthesisUtterance(sg.text);
-          const voice = sg.quote ? v.npc : v.dm;
-          if (voice) { u.voice = voice; u.lang = voice.lang || 'en-US'; } else u.lang = 'en-US';
-          const h = hash(sg.text.slice(0, 24));
-          u.rate = (sg.quote ? 1.0 : 0.96) + ((h % 5) - 2) * 0.015;
-          u.pitch = (sg.quote ? 1.06 : 0.98) + (((h >>> 5) % 5) - 2) * 0.02;
-          u.volume = 1;
-          spoken.push({ text: sg.text, quote: sg.quote, voice: voice ? voice.name : null, rate: +u.rate.toFixed(3), pitch: +u.pitch.toFixed(3) });
-          if (spoken.length > 200) spoken.splice(0, 100);
-          const pause = /[,;:]$/.test(sg.text) ? 120 : sg.quote ? 160 : 230;
-          let advanced = false;
-          const go = () => { if (advanced) return; advanced = true; setTimeout(say, pause); };
-          u.onend = go; u.onerror = go;
-          try { speechSynthesis.speak(u); } catch (e) { go(); }
-        };
-        say();
-      };
-      let have = false; try { have = (speechSynthesis.getVoices() || []).length > 0; } catch (e) {}
-      if (have) run(); else { let done = false; const once = () => { if (!done) { done = true; run(); } }; try { speechSynthesis.addEventListener('voiceschanged', once, { once: true }); } catch (e) {} setTimeout(once, 700); }
-    });
-  }
   function stopNatural() { speakGen++; try { speechSynthesis.cancel(); } catch (e) {} }
-  let hooked = null;
-  function hookTTS() {
-    const S = window.S;
-    if (!S || !S.tts || S.tts === hooked || !('speechSynthesis' in window)) return;
-    const orig = S.tts;
-    const wrapped = {
-      speak: (text, o) => speakNatural(text, o),
-      stop: () => { stopNatural(); try { orig.stop && orig.stop(); } catch (e) {} },
-      original: orig
+  /* The page keeps its state S private, so the read-aloud is improved where every utterance passes: speechSynthesis.speak.
+     Utterances queued together by the page's voice code are collected, cleaned, re-split into narration and quoted speech,
+     and spoken sentence by sentence with natural voices and short pauses. */
+  let installed = false, batch = [], batchTimer = 0, gen = 0;
+  const spoken = [];
+  function installSpeech() {
+    if (installed || !('speechSynthesis' in window)) return;
+    installed = true;
+    const synth = window.speechSynthesis;
+    const origSpeak = synth.speak.bind(synth);
+    const origCancel = synth.cancel.bind(synth);
+    synth.speak = function (u) {
+      if (!u || u.__ffx) return origSpeak(u);
+      batch.push(u);
+      clearTimeout(batchTimer);
+      batchTimer = setTimeout(flush, 40);
     };
-    S.tts = wrapped; hooked = wrapped;
+    synth.cancel = function () { gen++; batch = []; clearTimeout(batchTimer); return origCancel(); };
+    function flush() {
+      const items = batch; batch = [];
+      if (!items.length) return;
+      const text = items.map(u => String(u.text || '')).join(' ');
+      const last = items[items.length - 1];
+      const my = ++gen;
+      try { origCancel(); } catch (e) {}
+      const segs = segments(cleanForSpeech(text));
+      const finish = () => { try { if (typeof last.onend === 'function') last.onend(new Event('end')); } catch (e) {} };
+      if (!segs.length) { finish(); return; }
+      const v = pickVoices();
+      let i = 0;
+      const say = () => {
+        if (my !== gen) return;
+        if (i >= segs.length) { finish(); return; }
+        const sg = segs[i++];
+        const nu = new SpeechSynthesisUtterance(sg.text);
+        nu.__ffx = true;
+        const voice = sg.quote ? v.npc : v.dm;
+        if (voice) { nu.voice = voice; nu.lang = voice.lang || 'en-US'; } else nu.lang = items[0].lang || 'en-US';
+        const h = hash(sg.text.slice(0, 24));
+        nu.rate = (sg.quote ? 1.0 : 0.96) + ((h % 5) - 2) * 0.015;
+        nu.pitch = (sg.quote ? 1.06 : 0.98) + (((h >>> 5) % 5) - 2) * 0.02;
+        nu.volume = items[0].volume == null ? 1 : items[0].volume;
+        spoken.push({ text: sg.text, quote: sg.quote, voice: voice ? voice.name : null, rate: +nu.rate.toFixed(3), pitch: +nu.pitch.toFixed(3) });
+        if (spoken.length > 200) spoken.splice(0, 100);
+        let advanced = false;
+        const go = () => { if (advanced) return; advanced = true; setTimeout(say, /[,;:]$/.test(sg.text) ? 120 : sg.quote ? 160 : 230); };
+        nu.onend = go; nu.onerror = go;
+        try { origSpeak(nu); } catch (e) { go(); }
+      };
+      say();
+    }
   }
+  installSpeech();
 
   window.gocFeedFX = {
     get cfg() { return Object.assign({}, cfg); },
