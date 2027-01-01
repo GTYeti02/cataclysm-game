@@ -1,6 +1,11 @@
 {
   "notes": [
     {
+      "id": "2027-01-01-01",
+      "date": "2027-01-01",
+      "text": "Table DM: clearer combat narration, Druid and Cleric healing outside combat, Entangle, better conversations with party members, and fixes for accepting and turning in quests."
+    },
+    {
       "id": "2026-12-31-07",
       "date": "2026-12-31",
       "text": "Table DM: typing a spell your hero knows now casts that spell, in and out of combat, and finished quests are no longer offered as places to head out to."

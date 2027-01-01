@@ -653,7 +653,21 @@
         if ((moment === 'nat20' || moment === 'nat1') && !heroes.some(h => s.startsWith(h)) && heroes.some(h => s.includes(h))) moment = moment === 'nat20' ? 'foehit' : 'foemiss';
         if (moment === 'rumor' && /["”]/.test(text) && /\b(none of your business|refuses?|won't|will not|says no)\b/i.test(text)) moment = null;
         if (replyFailed && /^(shopBuy|shopSell|shopGreet)$/.test(moment || '')) moment = /can't afford|cannot afford|not enough|purse is short/i.test(text) ? 'shopNoMoney' : null;
-        if (/^(hit|nat20|spell|foehit)$/.test(moment || '') && /\b(drops|dies|is down|falls|slain|killed)\b/i.test(s) && hasMoment('boss')) moment = 'boss';
+        /* Grok (Builder), 2027-01-01 (batch 16): a foe that "hits" a hero got the hero's hit flavor, reversing who struck whom. */
+        if (moment === 'hit' && !heroes.some(h => s.startsWith(h))) {
+          const hm16 = s.match(/\b(?:hits|strikes)\s+(.+)/i);
+          if (hm16 && heroes.some(h => hm16[1].startsWith(h))) moment = hasMoment('foehit') ? 'foehit' : null;
+        }
+        /* Grok (Builder), 2027-01-01 (batch 16): dropping an ordinary foe with a spell read as a boss victory while other foes still stood. */
+        if (/^(hit|nat20|spell|foehit)$/.test(moment || '') && /\b(drops|dies|is down|falls|slain|killed)\b/i.test(s) && hasMoment('boss')) {
+          const cs16 = Array.isArray(o && o.combatants) ? o.combatants : [];
+          const bosses16 = cs16.filter(m => m && (m.boss || m.rankUp));
+          const isBoss16 = bossy.test(s) || bosses16.some(m => m.name && (s.includes(m.name) || (m.base && s.includes(m.base)))) || /\bThe boss is down\.|\bThe boss drops\./.test(text);
+          if (isBoss16) moment = 'boss';
+          else if (moment === 'spell') moment = null;
+        }
+        // Grok (Builder), 2027-01-01 (batch 16): healing an ally who was still standing said "Bandages hold. Welcome back."
+        if (moment === 'heal' && /\b(?:Healing Word|Cure Wounds)\b/i.test(s)) moment = null;
         if (moment === 'open' && opened) moment = null;
         if (moment === 'open') opened = true;
         if (moment === 'foehit' && !hasMoment('foehit')) moment = 'hit';
@@ -3751,6 +3765,13 @@ function words(s, n) {
       if (/wizard|sorcerer/i.test(k)) add(spells, ['Chromatic Orb', 'Magic Missile', 'Burning Hands', 'Thunderwave', 'Mage Armor', 'Sleep']);
       if (/bard|druid/i.test(k)) add(spells, ['Thunderwave']);
     }
+    /* Grok (Builder), 2027-01-01 (batch 16): ready-made Clerics and Druids record only their cantrips, but already heal automatically
+       in combat. Their typed healing spells now work too, and a Druid can cast Entangle. */
+    if (!Array.isArray(rc.spells1) && ns == null) {
+      if (/cleric|druid/i.test(k)) add(spells, ['Cure Wounds', 'Healing Word']);
+      if (/druid/i.test(k)) add(spells, ['Entangle', 'Thunderwave']);
+      if (/paladin/i.test(k)) add(spells, ['Cure Wounds']);
+    }
     if (/wizard|sorcerer/i.test(k)) {
       const lv = +(c && c.level) || 1;
       if (lv >= 5) add(spells, ['Fireball']);
@@ -3774,6 +3795,13 @@ function words(s, n) {
         const low = sp.toLowerCase();
         if (rest.startsWith(low) && !/[a-z0-9]/.test(rest.charAt(low.length))) return { spell: sp, text: tx, b15: true, cantrip: cant, explicit: known.explicit };
       }
+    }
+    // Grok (Builder), 2027-01-01 (batch 16): "casts healing on Bai Ling" uses the healer's healing spell.
+    const generic = tx.match(/\bcast(?:s|ing)?\s+(?:(?:a|an|my|his|her|their|some)\s+)?(?:healing|heal)\b(?!\s+word)/);
+    if (generic) {
+      const before = tx.slice(0, generic.index).split(/[.!?;]/).pop();
+      const heal = ['Cure Wounds', 'Healing Word'].find(x => known.spells.includes(x));
+      if (heal && !/\b(?:don't|do not|won't|will not|never|not|can't|cannot)\s+$/.test(before)) return { spell: heal, text: tx, b15: true, cantrip: false, explicit: known.explicit };
     }
     return null;
   }
@@ -5710,6 +5738,64 @@ function words(s, n) {
     // Clear the whole deed so it cannot become an assault check either.
     const deedHit = b12LaterStrike && b12DetectedDeed && b12DetectedDeed.kind === 'assault' ? null : b12DetectedDeed;
     const deedWho = (actions[0] && chars.find(c => c.name === actions[0].who)) || chars.find(c => c.human) || chars[0] || { name: names[0] || 'Hero', level: 1 };
+    /* Grok (Builder), 2027-01-01 (batch 16): conversations within the party, and turning in a finished job in town.
+       Talking to a party member used to become an unrelated check, a new fight, or a reply from a stranger. */
+    if (!st.combat && !opening && !rolls.length && leadAct && st.phase !== 'check' && !b12DetectedDeed && !leaving) {
+      const actor16 = chars.find(x => x.name === leadAct.who) || chars.find(x => x.human) || chars[0];
+      const raw16 = String(leadAct.text || '').replace(/’/g, "'");
+      const inT16 = deedTown();
+      const opts16 = inT16 ? [st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv), 'Look at the local map', 'Check the quest board'].filter((x, i, a) => a.indexOf(x) === i)
+        : st.done && st.town ? ['Return to ' + st.town.name, 'Look around', 'Search the area'] : ['Press on', 'Search the area', 'Look around'];
+      const scene16 = inT16 ? st.town.name : ((prompt.match(/^SCENE: ([^\n]+)$/m) || [])[1] || sceneName);
+      const doneName16 = String(st.adv || '').replace(/\s*\(levels?[^)]*\)/gi, '').trim();
+      if (inT16 && st.done && doneName16 && /\b(?:turn(?:s|ed|ing)?\s+in|hand(?:s|ed|ing)?\s+in|report(?:s|ed|ing)?\s+back)\b/i.test(raw16) && !/\b(?:don't|do not|won't|never)\b/i.test(raw16)) {
+        const paid16 = (st.paidJobs || {})[st.adv];
+        remember();
+        return finishTable({
+          narration: 'You report back in ' + st.town.name + ' that ' + doneName16 + ' is finished. ' + (paid16 ? 'The ' + paid16 + ' gp reward for it has already been paid.' : 'The job is marked as complete.') + ' The quest board has other work if you want another job.',
+          scene: scene16, summary: 'Reported ' + doneName16 + ' as finished.',
+          options: ['Check the quest board', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches, b16Talk: true
+        });
+      }
+      if (actor16 && actor16.hp > 0) {
+        let target16 = null;
+        for (const c of chars) {
+          if (!c || c === actor16 || c.dead || !(c.hp > 0) || !c.name) continue;
+          const first16 = c.name.split(/\s+/)[0];
+          const unique16 = chars.filter(x => x && x.name && x.name.split(/\s+/)[0] === first16).length === 1;
+          const nm16 = '(?:' + b8Esc(c.name) + (unique16 ? '|' + b8Esc(first16) : '') + ')';
+          const direct16 = new RegExp('\\b(?:(?:talk|talks|talked|talking|speak|speaks|spoke|speaking)\\s+(?:to|with)|(?:chat|chats|chatted|chatting|converse|converses)\\s+with|ask|asks|asked|asking|greet|greets|greeted|consult|consults)\\s+(?:(?:my|our|his|her|their)\\s+(?:companion|friend)\\s+)?' + nm16 + '(?![\\w-])', 'i');
+          const quote16 = new RegExp('\\b(?:takes?|took|pulls?|turns?|sits?\\s+down\\s+beside|sits?\\s+beside|walks?\\s+with|says?\\s+to|tells?)\\s+' + nm16 + '(?![\\w-])', 'i');
+          if (direct16.test(raw16) || ((/["“]|\bsays?\b/i.test(raw16)) && quote16.test(raw16))) { target16 = c; break; }
+        }
+        const otherAct16 = /\b(?:then|afterwards)\b|\band\s+(?:(?:i|we|he|she|they)\s+)?(?:head|heads|go|goes|return|returns|leave|leaves|attack|attacks|search|searches|rest|rests|buy|buys|sell|sells|press|presses|cast|casts|heal|heals)\b/i.test(raw16);
+        const topicTown16 = /\b(?:rumou?rs?|news|gossip|quest|quests|job|jobs|board|shop|shops|buy|sell|price|give|trade)\b/i.test(raw16);
+        if (target16 && !otherAct16 && !topicTown16 && !/\b(?:don't|do not|won't|never)\s+(?:talk|speak|ask)/i.test(raw16)) {
+          const personal16 = /\b(?:childhood|past|family|yourself|himself|herself|themselves|grew up|grow up|grows up|home|hometown|where .* (?:from|come)|why .* (?:became|become|started)|life story|miss(?:es)?|upbringing|parents)\b/i.test(raw16);
+          const cls16 = String(target16.cls || '').trim();
+          const bg16 = String(target16.bg || ((String(target16.notes || '').match(/Background:\s*([^(.|]+)/i) || [])[1]) || '').trim();
+          const art16 = x => (/^[aeiou]/i.test(x) ? 'an ' : 'a ') + x;
+          const k16 = (st.b16Talk = (st.b16Talk || 0) + 1) - 1;
+          const personalReplies16 = [
+            (bg16 ? 'Before I took to the road, I was ' + art16(bg16) + '. ' : 'I grew up a long way from the roads we travel now. ') + 'I still miss the people I left behind. Having friends beside me makes the journey easier.',
+            'I did not always expect to become ' + (cls16 ? art16(cls16.toLowerCase()) : 'a traveler') + '. What I miss most about home is having somewhere familiar to return to, and a warm meal waiting for me.',
+            'Growing up, I learned that nobody gets far alone. ' + (cls16 ? 'Now, as ' + art16(cls16.toLowerCase()) + ', I' : 'I') + ' travel because there is still plenty in this world worth saving. One day I hope to tell everyone back home about our journeys.'
+          ];
+          const generalReplies16 = [
+            'I am glad we have a moment to talk. Whatever comes next, I will stay with the party.',
+            'It helps to talk like this between one trouble and the next. How are you holding up?',
+            'I have been thinking about how far we have come together. I am glad we are on this road side by side.'
+          ];
+          const gestures16 = ['turns to', 'smiles at', 'gives a small nod to'];
+          remember();
+          return finishTable({
+            narration: target16.name + ' ' + gestures16[k16 % 3] + ' ' + actor16.name + '. "' + (personal16 ? personalReplies16 : generalReplies16)[k16 % 3] + '"',
+            scene: scene16, summary: 'Talked with ' + target16.name + '.',
+            options: opts16, chars, hero, dive, watches, b16Talk: true
+          });
+        }
+      }
+    }
     /* Grok (Builder), 2026-12-31 (batch 15): a known spell typed outside a fight is cast and described without advancing the journey. */
     if (!st.combat && !opening && !rolls.length && leadAct && st.phase !== 'check' && !b12DetectedDeed) {
       const bc = chars.find(x => x.name === leadAct.who) || ((leadAct.who && !chars.some(x => x.name === leadAct.who)) ? (chars.find(x => x.human) || chars[0]) : null);
@@ -5750,7 +5836,7 @@ function words(s, n) {
         return finishTable({
           narration, scene: inT ? st.town.name : ((prompt.match(/^SCENE: ([^\n]+)$/m) || [])[1] || sceneName),
           summary: bc.name + ' casts ' + sp + '.',
-          options: inT ? [st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv), 'Visit the shops', 'Look at the local map'] : ['Look around', 'Press on', 'Search the area'],
+          options: inT ? [st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv), 'Visit the shops', 'Look at the local map'] : st.done && st.town ? ['Return to ' + st.town.name, 'Look around', 'Search the area'] : ['Look around', 'Press on', 'Search the area'],
           changes: changesB, chars, hero, dive, watches
         });
       }
@@ -5963,7 +6049,7 @@ function words(s, n) {
     /* Claude Duet, 2026-12-30 (tester 3): "I'll take False Maps at Bonefire" opened a shop (it says "maps"), so the typed job was
        never read. A sentence that takes a job and names a notice on the board is a job, checked before the shops. */
     const typedBoardJob = (anyPhase) => {
-      if ((st.phase !== 'town' && !anyPhase) || opening || !G || !G.town || !/\b(take|accept|do|sign up for|go for|pick|choose|want)\b/.test(said)) return null;
+      if ((st.phase !== 'town' && !anyPhase) || opening || !G || !G.town || !/\b(take|takes|accept|accepts|do|sign up for|go for|pick|choose|want)\b/.test(said)) return null;
       const sn = ' ' + normName(said) + ' ';
       const score = b => { const t = normName(String(b.title || '').replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => w.length > 1 && !/^(the|a|an|of|in|at|on|to|and|for|job|run|part)$/.test(w) && !/^\d+$/.test(w)); const hit = t.filter(w => sn.includes(' ' + w + ' ')).length; return t.length && hit >= Math.min(2, t.length) ? hit / t.length + hit : 0; };
       return (G.town.board || []).map(b => [b, score(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0] || null;
@@ -6478,9 +6564,9 @@ function words(s, n) {
             : 'The quest board in ' + st.town.name + ' is clear, and every regional boss has fallen. The holdfast bells ring out across the wastes; your campaign in the Machine Age ends in triumph — Campaign Complete!';
           return finishTable({ narration: endTxt, scene: st.town.name, summary: 'Campaign complete.', options: ['Celebrate your victory', 'Review the journey'], achievement: winAch, chars, hero, dive, watches });
         }
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && tn.board.length && !fresh.length)
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(?:(?:take|takes|accept|accepts) the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && tn.board.length && !fresh.length)
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' has nothing new on it. Every job posted here is one you already finished. New work may come in after a night\'s rest, or you can try the roads on the local map.', scene: st.town.name, summary: 'Read the quest board: nothing new.', options: ['Look at the local map', 'Rest for the night', 'Visit the shops'] });
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && fresh.length) {
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(?:(?:take|takes|accept|accepts) the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && fresh.length) {
           /* Claude Duet, 2026-12-29 (tester 3): sixteen titles with no level or pay, and only the first had a chip. The board now shows
              the jobs nearest the party's level with level and giver, says how many more there are, and gives a chip for the top three. */
           const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
@@ -6541,7 +6627,7 @@ function words(s, n) {
       else if (/\bstay (?:in|here|put|a while)\b/.test(said)) narration = `You stay in ${T.name} for now. ` + pick([T.desc, `The talk in town: ${T.trouble}`, `The shops are open, and the road to ${st.adv || 'the wastes'} will keep.`]); // Claude (Primal playtest), 2026-12-12: the map's own "Stay in" chip was ignored
       else if (SNEAK_RE.test(said)) narration = `You keep to the shadows of ${T.name} for a while. Nobody here is hunting you: it is a safe haven. Out on the road, sneaking lets you strike first or slip past trouble.`; // Claude Duet, 2026-12-18 (tester bug)
       else if (/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?!around\b|about\b|why\b|what\b|how\b|where\b|when\b|who\b|if\b|whether\b|for\b|them\b|him\b|her\b)(?:the\s+)?[a-z]/.test(said) && !/\bask around\b/.test(said) && !/\b(pray|prayer|praise|worship|offering)\b/.test(said)) { /* Claude Duet, 2026-12-29 (tester 1): "You turn to Why" */ const asked0 = (said.match(/\b(?:talk to|speak (?:to|with)|ask|tell)\s+(?:the\s+)?([a-z][\w'-]*(?:\s+[a-z][\w'-]*)?)/) || [])[1] || 'them'; const whoAsked = asked0.replace(/\s+(?:we|i|you|they|he|she|that|about|if|whether|what|where|who|why|how|yes|no|to|and|for|of|our|my|it)$/, '') || 'them'; const topic = (said.match(/\babout\s+(.+)$/) || [])[1]; narration = 'You turn to ' + whoAsked.replace(/\b\w/g, ch => ch.toUpperCase()) + (topic ? ' and ask about ' + topic.replace(/[.!?]+$/, '') : '') + '.'; }
-      else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said) && !/\b(pray|praise|worship)\b/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} Someone points you toward ${st.adv || 'the road out of town'} if you want paying work.`;
+      else if (/rumou?r|trouble|ask|talk|listen|news|job|work|quest/.test(said) && !/\b(pray|praise|worship)\b/.test(said)) narration = `The locals keep coming back to the same worry: ${T.trouble} ${st.done ? 'The quest board has other work if you want paying work.' : 'Someone points you toward ' + (st.adv || 'the road out of town') + ' if you want paying work.'}`;
       // Claude (Primal playtest), 2026-12-12: praying, meditating and "what do we know about this place?" in town were ignored.
       else if (/\b(pray|shrine|temple|worship|offering|altar)\b/.test(said)) narration = `You find the shrine in ${T.name} and pray for a while. The keeper there is worried about the same thing as everyone else: ${T.trouble}`;
       else if (/\b(climb|lookout|better view|high ground|rooftop)\b/.test(said)) narration = `From up high you can see the roads leading out of ${T.name}. The local map shows where each one goes and what waits there.`;
@@ -6626,7 +6712,7 @@ function words(s, n) {
     }
     /* Claude, 2026-12-12 (playtest): "Take the job: False Maps at Bonefire" from the quest board still led into the opening
        adventure (Dimwater). Taking a board job now makes it the party's adventure, then leaves town as usual. */
-    let jobPick = st.phase === 'town' && !opening && (said.match(/\btake the job:?\s*(.+)$/) || [])[1];
+    let jobPick = st.phase === 'town' && !opening && (said.match(/\b(?:take|takes|accept|accepts) the job:?\s*(.+?)[.!]*\s*$/) || [])[1];
     /* Claude Duet, 2026-12-29 (tester 3): typing a job's name ("we'll take Rust in the Wells") didn't take it; only the chip did. */
     if (!jobPick && st.phase === 'town' && !opening && G && G.town && /\b(take|accept|do|sign up for|go for|pick|choose)\b/.test(said)) {
       const bj = typedBoardJob();
@@ -7410,6 +7496,15 @@ function words(s, n) {
               left -= m.hp; (fx.asleep || (fx.asleep = {}))[m.name] = true; slept.push(m.name);
             }
             lines.push(n + ' casts Sleep (' + dm.total + ' hit points): ' + (slept.length ? slept.join(', ') + (slept.length > 1 ? ' fall' : ' falls') + ' asleep.' : 'nobody nods off.'));
+          } else if (sp === 'Entangle') { // Grok (Builder), 2027-01-01 (batch 16)
+            for (const m of ordered) {
+              const sv = await saveB(m, 'str');
+              if (sv.total < dc) {
+                (rnd.stunned || (rnd.stunned = {}))[m.name] = true;
+                hitB.push(m.name + ' fails a Strength save (' + sv.total + ' vs DC ' + dc + ') and is held by the vines');
+              } else hitB.push(m.name + ' makes a Strength save (' + sv.total + ' vs DC ' + dc + ')');
+            }
+            lines.push(n + ' casts Entangle: ' + hitB.join('; ') + '.');
           } else if (/^(Hideous Laughter|Grease|Color Spray|Faerie Fire|Bane|Charm Person|Animal Friendship|Fog Cloud)$/.test(sp)) {
             const area = /^(Grease|Color Spray|Fog Cloud)$/.test(sp);
             const ab = sp === 'Grease' ? 'dex' : 'wis';
@@ -8410,7 +8505,7 @@ function words(s, n) {
               st.paidJobs[st.adv] = bq.pay;
               loot.push({ who: payTo.name, item: bq.pay + ' gp' });
               const giverN = String(bq.giver || '').split(/,| who\b| that\b|\(/)[0].trim();
-              lines.push((giverN ? giverN + ' pays' : 'The job pays') + ' ' + bq.pay + ' gp for it, and ' + payTo.name + ' takes the coin.');
+              lines.push((giverN ? giverN + (/(?:^|\s)(?:people|villagers|hunters|farmers|locals|merchants|elders)$/i.test(giverN) ? ' pay' : ' pays') : 'The job pays') + ' ' + bq.pay + ' gp for it, and ' + payTo.name + ' takes the coin.');
             }
           }
           /* Grok (Builder), 2026-12-25 (polish): after "Proof for E" nothing said where or how to rank up to E-Rank. */
@@ -8543,9 +8638,18 @@ function words(s, n) {
            with no rolls, so the page never heard the hero was up but got an attack prompt for them. Carry the lines and changes. */
         const svL = st.combat.savedLines || [], svC = st.combat.savedChanges || [];
         delete st.combat.savedLines; delete st.combat.savedChanges;
+        // Grok (Builder), 2027-01-01 (batch 16): a healing spell that already took effect must not be cast again on the next roll.
+        let healed16 = false;
+        for (const [who, pc] of Object.entries(Object.assign({}, st.combat.typedCast || {}, typedCastNow))) {
+          if (pc && /^(Cure Wounds|Healing Word)$/.test(pc.spell) && healL.some(l => l.startsWith(who + ' uses '))) {
+            delete typedCastNow[who];
+            if (st.combat.typedCast) delete st.combat.typedCast[who];
+            healed16 = true;
+          }
+        }
         remember();
         return finishTable({
-          narration: (fightAck ? fightAck + ' ' : '') + (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (itemHeal && itemHeal.lines.length ? itemHeal.lines.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
+          narration: (fightAck && !healed16 ? fightAck + ' ' : '') + (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (itemHeal && itemHeal.lines.length ? itemHeal.lines.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', chars.length < 2 ? null : canHelp(chars) ? 'Help the wounded' : 'Protect an ally'].filter(Boolean), // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
@@ -9595,6 +9699,7 @@ function words(s, n) {
          Floor 1's adventure), "Head out" there named Floor 1's adventure. In a later floor's Lobby it names that floor. */
       if (Array.isArray(body.options)) body.options = body.options.map(x => /^Head out:/i.test(String(x)) && !/^Head out:\s*Floor \d/i.test(String(x)) ? 'Head out: ' + curDive.floorName : x).filter((x, i, arr) => arr.indexOf(x) === i);
     }
+    if (o.b16Talk) body.b7Talk = true; // Grok (Builder), 2027-01-01 (batch 16)
     if (o.rows) body.rows = o.rows; if (o.intents) body.intents = o.intents; // Claude Duet, 2026-12-21 (rows): front and back rows and each foe's next move (app/rows.js)
     if (o.positions) body.positions = o.positions;
     else if ((o.chars || []).length && o.combatants) {
@@ -9677,7 +9782,7 @@ function words(s, n) {
       const recent = section(prompt, 'RECENT LOG:', '') || section(prompt, 'RECENT EVENTS:', '');
       const tail = recent.slice(Math.max(0, recent.lastIndexOf('\nDM:')));
       const saidRaw = ((tail.match(/^(?!DM:|ROLL:|NOTE:|ACHIEVEMENT:)[^:\n]{1,40}: ([^\n]+)/m) || [])[1] || '');
-      const jobWant = (saidRaw.match(/\btake the job:?\s*(.+)$/i) || [])[1];
+      const jobWant = (saidRaw.replace(/[.!]+\s*$/, '').match(/\b(?:take|takes|accept|accepts) the job:?\s*(.+)$/i) || [])[1];
       let tookJob = false;
       /* Grok (Builder), 2026-12-24 (polish): never re-offer or re-add a quest/clock for a job already completed. */
       const doneJobsNow = (st && st.doneJobs ? st.doneJobs : []).concat(st && st.done && st.adv ? [st.adv] : []);
@@ -9839,6 +9944,8 @@ function words(s, n) {
         }
       }
     } catch (e) {}
+    // Grok (Builder), 2027-01-01 (batch 16): remove stray punctuation left at the start of a reply.
+    if (obj && /You are the Dungeon Master/.test(prompt) && typeof obj.narration === 'string') obj.narration = obj.narration.replace(/^\s*(?:["”’']\s*[.,;:!?]+|[.,;:]+)\s*(?=\S)/, '');
     return { text: JSON.stringify(obj) };
   }
 
