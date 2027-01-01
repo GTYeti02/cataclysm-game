@@ -6049,7 +6049,7 @@ function words(s, n) {
     /* Claude Duet, 2026-12-30 (tester 3): "I'll take False Maps at Bonefire" opened a shop (it says "maps"), so the typed job was
        never read. A sentence that takes a job and names a notice on the board is a job, checked before the shops. */
     const typedBoardJob = (anyPhase) => {
-      if ((st.phase !== 'town' && !anyPhase) || opening || !G || !G.town || !/\b(take|accept|do|sign up for|go for|pick|choose|want)\b/.test(said)) return null;
+      if ((st.phase !== 'town' && !anyPhase) || opening || !G || !G.town || !/\b(take|takes|accept|accepts|do|sign up for|go for|pick|choose|want)\b/.test(said)) return null;
       const sn = ' ' + normName(said) + ' ';
       const score = b => { const t = normName(String(b.title || '').replace(/\s*\(level[^)]*\)/i, '')).split(' ').filter(w => w.length > 1 && !/^(the|a|an|of|in|at|on|to|and|for|job|run|part)$/.test(w) && !/^\d+$/.test(w)); const hit = t.filter(w => sn.includes(' ' + w + ' ')).length; return t.length && hit >= Math.min(2, t.length) ? hit / t.length + hit : 0; };
       return (G.town.board || []).map(b => [b, score(b)]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]).map(x => x[0])[0] || null;
@@ -6564,9 +6564,9 @@ function words(s, n) {
             : 'The quest board in ' + st.town.name + ' is clear, and every regional boss has fallen. The holdfast bells ring out across the wastes; your campaign in the Machine Age ends in triumph — Campaign Complete!';
           return finishTable({ narration: endTxt, scene: st.town.name, summary: 'Campaign complete.', options: ['Celebrate your victory', 'Review the journey'], achievement: winAch, chars, hero, dive, watches });
         }
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && tn.board.length && !fresh.length)
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(?:(?:take|takes|accept|accepts) the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && tn.board.length && !fresh.length)
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' has nothing new on it. Every job posted here is one you already finished. New work may come in after a night\'s rest, or you can try the roads on the local map.', scene: st.town.name, summary: 'Read the quest board: nothing new.', options: ['Look at the local map', 'Rest for the night', 'Visit the shops'] });
-        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(take the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && fresh.length) {
+        if (/\b(board|jobs?|quests?|work|contracts?)\b/.test(said) && !b12BackOut && !/\b(?:(?:take|takes|accept|accepts) the job|accept|head out|set out)\b/.test(said) && !typedBoardJob() && fresh.length) {
           /* Claude Duet, 2026-12-29 (tester 3): sixteen titles with no level or pay, and only the first had a chip. The board now shows
              the jobs nearest the party's level with level and giver, says how many more there are, and gives a chip for the top three. */
           const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
@@ -9773,7 +9773,7 @@ function words(s, n) {
       const recent = section(prompt, 'RECENT LOG:', '') || section(prompt, 'RECENT EVENTS:', '');
       const tail = recent.slice(Math.max(0, recent.lastIndexOf('\nDM:')));
       const saidRaw = ((tail.match(/^(?!DM:|ROLL:|NOTE:|ACHIEVEMENT:)[^:\n]{1,40}: ([^\n]+)/m) || [])[1] || '');
-      const jobWant = (saidRaw.match(/\btake the job:?\s*(.+)$/i) || [])[1];
+      const jobWant = (saidRaw.replace(/[.!]+\s*$/, '').match(/\b(?:take|takes|accept|accepts) the job:?\s*(.+)$/i) || [])[1];
       let tookJob = false;
       /* Grok (Builder), 2026-12-24 (polish): never re-offer or re-add a quest/clock for a job already completed. */
       const doneJobsNow = (st && st.doneJobs ? st.doneJobs : []).concat(st && st.done && st.adv ? [st.adv] : []);
