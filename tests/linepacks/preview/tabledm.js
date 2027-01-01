@@ -658,6 +658,7 @@
         /* Claude Duet, 2027-01-01 (tester 3, entry 95): "Every hero is down. Darkness closes in." read "closes in." as a fight opening
            and added "No more waiting. Roll for it." A turn where the party went down, or darkness and the like "close in", opens nothing. */
         if (moment === 'open' && (/\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text) || /^(?:The )?(?:darkness|dark|night|shadows?|silence|cold|the world|the edges?|everything)\b/i.test(s))) moment = null;
+        if (moment === 'down' && /\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text)) moment = null; // Claude Duet, 2027-01-01 (tester 3 entry 98)
         if (moment === 'open' && opened) moment = null;
         if (moment === 'open') opened = true;
         if (moment === 'foehit' && !hasMoment('foehit')) moment = 'hit';
@@ -715,7 +716,7 @@
            the hero, never one the hero strikes. */
         if ((moment === 'hit' || moment === 'foehit') && o && Array.isArray(o.changes)) {
           const down = o.changes.find(c => c && c.addCondition === 'unconscious' && heroes.includes(c.who) && s.includes(c.who) && !s.startsWith(c.who) && !out.includes(c.who + ' falls.'));
-          if (down && budget > 0 && !/\bdowned-said\b/.test(s)) { out.push(down.who + ' falls.'); const l = line('down'); if (l) out.push(l.replace(/^(?:The (?:wounded |stricken |fallen |dying |downed |brave |lost |valiant )?(?:hero|fighter|one)|The hero on the ground)(?= )/, down.who)); budget--; }
+          if (down && budget > 0 && !/\bdowned-said\b/.test(s)) { out.push(down.who + ' falls.'); const l = /\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text) ? '' : line('down'); /* Claude Duet, 2027-01-01 (tester 3 entry 98): no "Allies, now is the time." when nobody is left standing */ if (l) out.push(l.replace(/^(?:The (?:wounded |stricken |fallen |dying |downed |brave |lost |valiant )?(?:hero|fighter|one)|The hero on the ground)(?= )/, down.who)); budget--; }
         }
       }
       save();
@@ -4962,6 +4963,13 @@ function words(s, n) {
 
     async function startFight(bridge, opts) {
       opts = opts || {};
+      if (st.fledJob && (st.fledJob.adv !== st.adv || st.fledJob.beat !== st.beat)) delete st.fledJob;
+      if (st.fledJob && !dive && !opts.watch && !(opts.pack && opts.pack.length) && !((beats[Math.min(st.beat, beats.length - 1)] || {}).boss) && st.fledJob.pack.length) { // Claude Duet, 2027-01-01 (tester 3 entry 98)
+        const fj = st.fledJob.pack; delete st.fledJob;
+        opts = Object.assign({}, opts, { pack: fj });
+        const nm = fj.map(m => m.name), hurtAny = fj.some(m => m.max && m.hp < m.max);
+        bridge = (bridge ? bridge + ' ' : '') + (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] + ' are' : nm[0] + ' is') + ' still here' + (hurtAny ? ', still carrying the wounds from last time.' : '.');
+      }
       const scn = opts.scene || sceneName;
       if (chars.length && chars.every(downNow)) {
         const ds0 = {}, l0 = [], c0 = [];
@@ -6769,7 +6777,10 @@ function words(s, n) {
     if (st.combat && /fall back|flee|retreat|run away/.test(said) && !rolls.some(r => /attack|save/i.test(r) && (!/^[^:]{1,40}: /.test(r) || (fleeMe && r.startsWith(fleeMe + ': '))))) {
       const gn = (st.combat.pack || []).filter(m => m.hp > 0).map(m => m.name), gone = gn.length > 1 ? gn.slice(0, -1).join(', ') + ' and ' + gn[gn.length - 1] : gn[0] || 'The foe';
       const fgeo = st.combat.geo;
-      st.fled = { pack: (st.combat.pack || []).filter(m => m.hp > 0).map(m => Object.assign({}, m)), geo: fgeo || null, scene: sceneName }; // Claude Duet, 2026-12-22 (playtest round 8): "Circle back" finds them again
+      st.fled = { pack: (st.combat.pack || []).filter(m => m.hp > 0).map(m => Object.assign({}, m)), geo: fgeo || null, scene: sceneName };
+      /* Claude Duet, 2027-01-01 (tester 3 entry 98): after a retreat and a trip to town, the refinery foes came back at full HP and the
+         dead Wire Wraiths stood up again. The job's fight remembers who was left and how hurt they were (non-boss fights). */
+      if (!dive && st.adv && !st.done) st.fledJob = { adv: st.adv, beat: st.beat, pack: st.fled.pack.map(m => Object.assign({}, m)) }; // Claude Duet, 2026-12-22 (playtest round 8): "Circle back" finds them again
       st.combat = null;
       st.phase = '';
       if (fgeo && st.geo) { st.geo.dest = null; st.phase = st.geo.at === 'town' ? 'town' : 'area'; }
