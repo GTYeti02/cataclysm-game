@@ -43,7 +43,7 @@
     return c;
   }
   // returns a line for the story when something worth saying happened
-  function tick(g, c, n, why) {
+  function tick(g, c, n, why, quiet) { // quiet: the caller writes its own line (checks, journey), so no "grows" line
     if (!c || !n) return '';
     const was = c.fill; c.fill = Math.max(0, Math.min(c.size, c.fill + n));
     if (c.fill === was) return '';
@@ -57,19 +57,20 @@
     if (n > 0 && c.fill === c.size - 1) return `⏳ ${c.name} is one step from full (${c.fill}/${c.size})${why ? ': ' + why : ''}.`;
     /* Claude Duet, 2027-01-01 (tester 3, entry 92): the Trouble clock went 1 to 2 with no line saying why. A danger clock now says
        each step and the reason. */
-    if (n > 0 && c.kind === 'danger' && why) return `⏳ Trouble at ${c.name} grows (${c.fill}/${c.size}): ${why}.`;
+    if (n > 0 && c.kind === 'danger' && why && !quiet) return `⏳ Trouble at ${c.name} grows (${c.fill}/${c.size}): ${why}.`;
+    if (n > 0 && c.kind === 'wanted' && why && !quiet) return `⏳ ${c.name}'s watch is warier of you (${c.fill}/${c.size}): ${why}.`;
     return '';
   }
 
   /* ---------- reading the DM's turns ---------- */
   // Claude Duet, 2026-12-22 (playtest round 6): a bare "at dawn" or "next morning" in quest text ("You meet on the stair at dawn") passed a day
   // and filled the danger clock. Now only waking, setting out or a new sentence that starts with the next morning counts.
-  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|(?:wake|wakes|woke|rise|rises|rose|set out|sets out|break camp|breaks camp|let out) at dawn|(?:^|[.!?]\s+)(?:the )?next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
+  const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|(?:wake|wakes|woke|rise|rises|rose|set out|sets out|break camp|breaks camp|let out) at dawn|(?:^|[.!?]\s+)(?:the )?next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on|You rest in|the night passes)\b/i; // Claude Duet, 2027-01-01 (tester 3, entry 93): "You rest in X. The night passes..." moved the day with no Trouble step
   const CRIME = { steal: 1, con: 1, threat: 1, slander: 1, assault: 2, vandal: 2, arson: 2, sabotage: 2, betray: 2, kill: 3, slaver: 3 };
   let pend = null, fled = false, downSeen = new Set(), wasFight = false, fightTurns = 0;
   function saw(o) {
     if (!o || typeof o !== 'object') return;
-    const p = pend || { rest: false, deeds: [], clocks: [] };
+    const p = pend || { rest: false, deeds: [], clocks: [], wasInTown: (() => { try { const g0 = G(); return !!(g0 && inTown(g0)); } catch (e) { return false; } })() };
     if (typeof o.narration === 'string' && REST.test(o.narration)) p.rest = true;
     if (o.deed && o.deed.kind && CRIME[o.deed.kind] && !/\bgot away with it\b/i.test(String(o.summary || ''))) p.deeds.push(o.deed.kind);   // Claude Duet, 2026-12-26 (fresh tester 4, Grok's note): a theft nobody saw no longer fills the watch clock
     if (o.clock && o.clock.name) p.clocks.push(o.clock);
@@ -158,7 +159,9 @@
       if (f && dc) { const down = g.chars.filter(c => isDown(c) && !downSeen.has(c.name)); if (down.length && !downSeen.size) say(tick(g, dc, 1, down[0].name + ' went down')); down.forEach(c => downSeen.add(c.name)); }
       if (p.deeds.length) {
         const t = townName(g);
-        if (t && inTown(g)) { const wc = make(g, 'wanted:' + slug(t), t, 6, 'wanted'); for (const k of p.deeds) say(tick(g, wc, CRIME[k], 'a crime in town')); }
+        /* Claude Duet, 2027-01-01 (tester 3, entry 93): a fight lost out on the road dragged the party back to town, and that turn's deed
+           counted as a crime in town (the watch clock jumped 1 to 4 with no line). Only a deed done while already in town counts. */
+        if (t && inTown(g) && p.wasInTown) { const wc = make(g, 'wanted:' + slug(t), t, 6, 'wanted'); for (const k of p.deeds) say(tick(g, wc, CRIME[k], 'a crime in town')); }
       }
       for (const x of p.clocks) {
         const size = [4, 6, 8].includes(+x.size) ? +x.size : 6, id = 'dm:' + slug(x.name);
@@ -237,5 +240,5 @@
 @media (prefers-reduced-motion: reduce){.ckFull{animation:none}}`;
   document.head.appendChild(css);
 
-  W.gocClocks = { line, saw, list: () => list(G() || {}), tick: (id, n, why) => { const g = G(); const c = g && get(g, id); const l = c ? tick(g, c, n, why) : ''; strip(); return l; }, make: (id, name, size, kind) => make(G(), id, name, size || 6, kind || 'dm') };
+  W.gocClocks = { line, saw, list: () => list(G() || {}), tick: (id, n, why) => { const g = G(); const c = g && get(g, id); const l = c ? tick(g, c, n, why, true) : ''; strip(); return l; }, make: (id, name, size, kind) => make(G(), id, name, size || 6, kind || 'dm') };
 })();
