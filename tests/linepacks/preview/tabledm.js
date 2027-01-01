@@ -716,7 +716,7 @@
            the hero, never one the hero strikes. */
         if ((moment === 'hit' || moment === 'foehit') && o && Array.isArray(o.changes)) {
           const down = o.changes.find(c => c && c.addCondition === 'unconscious' && heroes.includes(c.who) && s.includes(c.who) && !s.startsWith(c.who) && !out.includes(c.who + ' falls.'));
-          if (down && budget > 0 && !/\bdowned-said\b/.test(s)) { out.push(down.who + ' falls.'); const l = /\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text) ? '' : line('down'); /* Claude Duet, 2027-01-01 (tester 3 entry 98): no "Allies, now is the time." when nobody is left standing */ if (l) out.push(l.replace(/^(?:The (?:wounded |stricken |fallen |dying |downed |brave |lost |valiant )?(?:hero|fighter|one)|The hero on the ground)(?= )/, down.who)); budget--; }
+          if (down && budget > 0 && !/\bdowned-said\b/.test(s)) { const l0 = /\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text) ? '' : line('down'); /* Claude Duet, 2027-01-01 (tester 3 entries 98, 99): no ally call when nobody is left standing, and no "falls" twice */ const l = l0 ? l0.replace(/^(?:The (?:wounded |stricken |fallen |dying |downed |brave |lost |valiant )?(?:hero|fighter|one)|The hero on the ground)(?= )/, down.who) : ''; if (!/\bfalls\b|\bdrops\b|\bgoes down\b|\bcollapses\b/.test(l)) out.push(down.who + ' falls.'); if (l) out.push(l); budget--; }
         }
       }
       save();
@@ -4850,7 +4850,7 @@ function words(s, n) {
           const down = force ? [force.target] : chars.filter(c => c.hp <= 0 && !isDead(dsH, c) && !(dsH[c.name] && dsH[c.name].stable));
           // Claude Duet, 2026-12-13: Medicine adds proficiency for a hero trained in it (from the sheet's skills).
           const medBonus = c => mod(c.stats.wis) + (/medicine/.test(c.skills || '') ? prof(c.level) : 0);
-          const medic = force ? actor : up.slice().sort((a, b) => medBonus(b) - medBonus(a))[0];
+          const medic = force ? (actor && actor.hp > 0 ? actor : null) : up.slice().sort((a, b) => medBonus(b) - medBonus(a))[0]; // Claude Duet, 2027-01-01 (tester 3 entry 99): a hero who is down binds nobody's wounds
           if (down.length && medic) {
             const r = await dice(tools, '1d20' + sg(medBonus(medic)), medic.name + ' Medicine (DC 10)');
             const t = dsH[down[0].name] || (dsH[down[0].name] = { s: 0, f: 0, stable: false, dead: false });
@@ -4961,14 +4961,25 @@ function words(s, n) {
       });
     }
 
+    function fledKey(geo, watch) { // Claude Duet, 2027-01-01: where a retreat left foes behind
+      if (watch || dive) return '';
+      if (geo && geo.area) return 'area:' + geo.area + (geo.boss ? ':boss' : '');
+      if (geo && geo.travelTo) return '';
+      return st.adv && !st.done ? 'job:' + st.adv + '#' + st.beat : '';
+    }
     async function startFight(bridge, opts) {
       opts = opts || {};
-      if (st.fledJob && (st.fledJob.adv !== st.adv || st.fledJob.beat !== st.beat)) delete st.fledJob;
-      if (st.fledJob && !dive && !opts.watch && !(opts.pack && opts.pack.length) && !((beats[Math.min(st.beat, beats.length - 1)] || {}).boss) && st.fledJob.pack.length) { // Claude Duet, 2027-01-01 (tester 3 entry 98)
-        const fj = st.fledJob.pack; delete st.fledJob;
-        opts = Object.assign({}, opts, { pack: fj });
-        const nm = fj.map(m => m.name), hurtAny = fj.some(m => m.max && m.hp < m.max);
-        bridge = (bridge ? bridge + ' ' : '') + (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] + ' are' : nm[0] + ' is') + ' still here' + (hurtAny ? ', still carrying the wounds from last time.' : '.');
+      /* Claude Duet, 2027-01-01 (tester 3 entries 98, 99): after a retreat and a trip to town, the foes came back at full HP and the
+         dead ones stood up again (the refinery's Wire Wraiths, a Hive Mind Drone at 2 of 25). The fight at the same place (a map
+         area, or the job's same non-boss part) brings back only who was left, as hurt as they were. */
+      { const fk = opts.watch || (opts.geo && opts.geo.travelTo) ? '' : fledKey(opts.geo || null, false);
+        const fj = fk && st.fledAt && st.fledAt[fk];
+        if (fj && fj.length && !(opts.geo && opts.geo.boss) && !(!opts.geo && ((beats[Math.min(st.beat, beats.length - 1)] || {}).boss))) {
+          delete st.fledAt[fk];
+          opts = Object.assign({}, opts, { pack: fj.map(m => Object.assign({}, m)) });
+          const nm = fj.map(m => m.name), hurtAny = fj.some(m => m.max && m.hp < m.max);
+          bridge = (bridge ? bridge + ' ' : '') + (nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] + ' are' : nm[0] + ' is') + ' still here' + (hurtAny ? ', still carrying the wounds from last time.' : '.');
+        } else if (fj) delete st.fledAt[fk];
       }
       const scn = opts.scene || sceneName;
       if (chars.length && chars.every(downNow)) {
@@ -6783,7 +6794,7 @@ function words(s, n) {
       st.fled = { pack: (st.combat.pack || []).filter(m => m.hp > 0).map(m => Object.assign({}, m)), geo: fgeo || null, scene: sceneName };
       /* Claude Duet, 2027-01-01 (tester 3 entry 98): after a retreat and a trip to town, the refinery foes came back at full HP and the
          dead Wire Wraiths stood up again. The job's fight remembers who was left and how hurt they were (non-boss fights). */
-      if (!dive && st.adv && !st.done) st.fledJob = { adv: st.adv, beat: st.beat, pack: st.fled.pack.map(m => Object.assign({}, m)) }; // Claude Duet, 2026-12-22 (playtest round 8): "Circle back" finds them again
+      { const fk = fledKey(fgeo, st.combat && st.combat.watch); if (fk && st.fled.pack.length) (st.fledAt || (st.fledAt = {}))[fk] = st.fled.pack.map(m => Object.assign({}, m)); } // 2027-01-01 (tester 3 entry 99): area fights too // Claude Duet, 2026-12-22 (playtest round 8): "Circle back" finds them again
       st.combat = null;
       st.phase = '';
       if (fgeo && st.geo) { st.geo.dest = null; st.phase = st.geo.at === 'town' ? 'town' : 'area'; }
@@ -7072,7 +7083,11 @@ function words(s, n) {
       const liveH = (st.combat.pack || []).filter(m => m.hp > 0);
       if (me && me.hp > 0 && liveH.length) {
         st.combat.heldRolls = rolls.filter(r => !r.startsWith(leadAct.who + ': '));
-        const tgt = liveH.find(m => said.includes(String(m.name).toLowerCase())) || liveH.find(m => said.includes(String(m.base || '').toLowerCase())) || liveH[0];
+        /* Claude Duet, 2027-01-01 (tester 3 entry 99): with no foe named, pick the foe the round will really strike (the weakest one the
+           hero can reach past the front line), not the first in the list, so "goes for X" and the blow agree. */
+        let tgt = liveH.find(m => said.includes(String(m.name).toLowerCase())) || liveH.find(m => m.base && said.includes(String(m.base).toLowerCase()));
+        if (!tgt) { try { if (window.gocRows && st.combat.rows) tgt = gocRows.heroTarget(st.combat, me, liveH, said, cantripOf(me), []); } catch (e) {} }
+        if (!tgt) tgt = liveH.slice().sort((a, b) => a.hp - b.hp)[0];
         const asks = attackAsks([me], tgt.ac, 'Against ' + tgt.name + ' (AC ' + tgt.ac + '). On a hit, the DM rolls the damage.');
         st.asked = asks.map(q => ({ who: q.who, roll: q.roll }));
         st.combat.heldTarget = { who: me.name, name: tgt.name }; // Claude Duet, 2027-01-01 (tester 3 entry 97): the roll asked "against Smog Hulk" must land on Smog Hulk, not the weakest foe
@@ -7554,7 +7569,7 @@ function words(s, n) {
            against Smog Hulk, but the roll then landed on the weakest foe (Wire Wraith 2). The named foe stays the target. */
         if (!tgt && heldTgt && heldTgt.who === r.who) tgt = pack.find(m => m.hp > 0 && m.name === heldTgt.name);
         if (!tgt) tgt = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
-        if (window.gocRows && foe.rows && c) { const rt = gocRows.heroTarget(foe, c, pack, chosenCast && tgt ? actText + ' ' + String(tgt.name).toLowerCase() : actText, chosenCast ? chosenCast.spell : cantripOf(c), lines); if (rt) tgt = rt; } // Claude Duet, 2026-12-21 (rows): melee reaches the front row only
+        if (window.gocRows && foe.rows && c) { const rt = gocRows.heroTarget(foe, c, pack, (chosenCast || (heldTgt && heldTgt.who === r.who)) && tgt ? actText + ' ' + String(tgt.name).toLowerCase() : actText, /* Claude Duet, 2027-01-01 (tester 3 entry 99): the held target reaches the rows check too */ chosenCast ? chosenCast.spell : cantripOf(c), lines); if (rt) tgt = rt; } // Claude Duet, 2026-12-21 (rows): melee reaches the front row only
         if (!tgt) continue;
         /* Grok (Builder), 2026-12-28 (tester 4): stop empty bows/crossbows from firing; apply and consume crafted ammunition. */
         const aKind = (c && !cantripOf(c)) ? weaponAmmoKind(c) : '';
@@ -7929,8 +7944,9 @@ function words(s, n) {
               }
               const delta = -raw;
               if (raw > 0) {
+                const wasUp = tgt.hp > 0; // Claude Duet, 2027-01-01 (tester 3 entry 99): a hero already down is not told to fall again
                 tgt.hp += delta;
-                changes.push({ who: tgt.name, hp: delta, addCondition: tgt.hp <= 0 ? 'unconscious' : '' });
+                changes.push({ who: tgt.name, hp: delta, addCondition: tgt.hp <= 0 && wasUp ? 'unconscious' : '' });
               }
               lines.push(m.name + ' strikes ' + tgt.name + ' for ' + (raw + soak) + why + '.' + (vlNat(atk) === 20 ? ' Natural 20.' : ''));
               /* Grok, 2026-12-12 (class powers): Sinful One Hellish Rebuke (a reaction and a slot, once a fight): 2d10 fire back
