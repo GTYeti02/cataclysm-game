@@ -73,7 +73,8 @@
     else { const g = G(); const inT = !!(g && g.town && g.town.name && String(o.scene || '') === String(g.town.name));
       /* Claude Duet, 2027-01-01 (tester 3, entry 89): walking back to town from the field passed no time (08:00 stayed 08:00). Coming
          back into town from somewhere else now takes two hours on the road. */
-      const walkedBack = inT && lastScene && lastScene !== String(o.scene || '') && !REST.test(t) && /\b(?:head(?:s)? back to|back (?:in|to|inside)|return(?:s|ed)? to|limp(?:s)? back|walk(?:s)? back|make (?:their|your|its) way back)\b/i.test(t);
+      const prevS = (g && g.scene && g.scene !== '—' ? String(g.scene) : '') || lastScene; // the story has not moved on yet when this runs, so g.scene is where they were
+      const walkedBack = inT && prevS && prevS !== String(o.scene || '') && !REST.test(t) && /\b(?:head(?:s)? back to|back (?:in|to|inside)|return(?:s|ed)? to|limp(?:s)? back|walk(?:s)? back|make (?:their|your|its) way back)\b/i.test(t);
       if (!(g && (g.init || []).length) && !o.endCombat) p.hours += walkedBack ? 2 : inT ? 0.25 : 1; }
     if (o.scene) lastScene = String(o.scene); // fight rounds don't pass the hours. Claude Duet, 2026-12-30 (tester 3, entry 76): a quick turn in town (shop, board, talk) passes a quarter hour, not a full one
     if (REST.test(t)) p.rest = true;
