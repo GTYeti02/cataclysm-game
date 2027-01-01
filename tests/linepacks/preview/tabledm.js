@@ -8049,7 +8049,7 @@ function words(s, n) {
         st.beat = Math.min((beats.length || 1) - 1, st.beat + 1);
         // Claude (Primal playtest), 2026-12-12: was "Town Watch 1, Town Watch 2, Town Watch 3 drops."
         const fallen = pack.map(m => m.name);
-        lines.push(fallen.length > 1 ? fallen.slice(0, -1).join(', ') + ' and ' + fallen[fallen.length - 1] + (fallen.length === 2 ? ' are both down.' : ' are all down.') : (fallen[0] || 'The foe') + ' drops.');
+        if (!(fallen.length === 1 && lines.some(l => typeof l === 'string' && l.includes(fallen[0] + ' drops')))) lines.push(fallen.length > 1 ? fallen.slice(0, -1).join(', ') + ' and ' + fallen[fallen.length - 1] + (fallen.length === 2 ? ' are both down.' : ' are all down.') : (fallen[0] || 'The foe') + ' drops.'); // Claude Duet, 2027-01-01 (hand play): a lone foe got "X drops." twice
         if ((foe.geo && foe.geo.boss) || (dive && st.combat && st.combat.floorBoss) || foe.rankUp || pack.some(m => m && m.boss) || (!dive && beat && beat.boss)) lines.push('The boss is down.'); /* Grok (Builder), 2026-12-28: variety batch 1, marks a boss kill for its line */
         lines.push(...cameTo);
         /* Claude Duet, 2026-12-14 (crafting everything): monster parts (GM's guides, Monster Drops). Each kind of fallen foe leaves
