@@ -598,7 +598,11 @@
       /* Claude Duet, 2026-12-29 (tester 3): "Dex Ferro beams. Folk crowd the door" played at a boss out in the wastes. Town
          reputation lines need a town scene with no fight in it. */
       const wild = /\b(roll to hit|close in|closes in|boss|lair|attacks?|strikes?|tunnels?|wastes?|ruins?|dungeon|floor \d|the road|on the road|camp)\b/i.test(s);
-      if (sl.rep != null && sl.rep !== '' && townish && !wild) {
+      /* Claude Duet, 2027-01-01 (tester 3, entry 96): "We camp for the night" out on the road brought Dex Ferro of Glasspan to ask for a
+         blessing. A rest line counted as a town turn. Townsfolk greet the party only when the scene is the town itself. */
+      const cs = ctx.slots || {}, tnm = String(cs.town || '').toLowerCase(), pnm = String(cs.place || '').toLowerCase();
+      const inTownNow = !tnm || !pnm || pnm === tnm || pnm.startsWith(tnm) || tnm.startsWith(pnm) || moment === 'arrive';
+      if (sl.rep != null && sl.rep !== '' && townish && !wild && inTownNow) {
         const key = place || 'town';
         if (g.repAt !== key) { if (push('repGreet')) g.repAt = key; }
         else if (/\b(walk|wander|through|street|square|stroll)\b/i.test(act + ' ' + s)) push('repReact');
@@ -6292,14 +6296,14 @@ function words(s, n) {
            a map area all got "The party holds at ..." back, word for word, every time. */
         const foesHere = (here.enemies || []).map(x => x.name).filter(Boolean);
         /* Grok (Builder), 2026-12-29 (batch 6): an explicit long rest in a map area restores everyone and passes the night. */
-        if (/\b(long rest|rest for the night|sleep for the night|night's rest|make camp for the night)\b/.test(said)) {
+        if (/\b(long rest|rest for the night|sleep for the night|night's rest|make camp for the night|(?:make|set up|pitch) (?:a |our |the )?camp|camps? (?:for|through) the night|bed down|sleep (?:until|till) (?:morning|dawn)|rest (?:until|till) (?:morning|dawn))\b/.test(said)) {
           const back = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
           st.healUse = {}; st.essence = {};
           watches = Math.max(0, watches - 2);
           return geoSay({ narration: longRestLine(st, here.name), scene: here.name, summary: 'Long rest at ' + here.name + '.', options: st.fled && st.fled.pack && st.fled.pack.length ? ['Circle back', 'Look for another way', 'Return to ' + st.town.name] : areaOpts(here), changes: back });
         }
         /* Grok (Builder), 2026-12-29 (batch 6): otherwise, binding wounds and shorter rests stay as they were. */
-        if (!/\b(long rest|rest for the night|sleep for the night|night's rest|make camp for the night)\b/.test(said) && /\b(bind|bandage|tend|patch|first aid|heal|rest|camp|catch (?:your|our|my) breath|short rest)\b/.test(said)) {
+        if (!/\b(long rest|rest for the night|sleep for the night|night's rest|make camp for the night|(?:make|set up|pitch) (?:a |our |the )?camp|camps? (?:for|through) the night|bed down|sleep (?:until|till) (?:morning|dawn)|rest (?:until|till) (?:morning|dawn))\b/.test(said) && /\b(bind|bandage|tend|patch|first aid|heal|rest|camp|catch (?:your|our|my) breath|short rest)\b/.test(said)) {
           if (/\b(rest|camp|catch (?:your|our|my) breath|short rest)\b/.test(said)) { st.healUse = {}; st.essence = {}; } // Claude, 2026-12-12 (playtest): healing uses come back on a rest (Claude Duet, 2026-12-22: and Gorger Essence fades back to the proficiency bonus)
           const back = chars.filter(c => c.max && c.hp > 0 && c.hp < c.max).map(c => ({ who: c.name, hp: Math.max(1, Math.ceil((c.max - c.hp) / 2)) }));
           const rOpts = st.fled && st.fled.pack && st.fled.pack.length ? ['Circle back', 'Look for another way', 'Return to ' + st.town.name] : areaOpts(here);
@@ -6367,7 +6371,7 @@ function words(s, n) {
           const lvOf = b => { const m = String(b.level || '').match(/(\d+)/); return m ? +m[1] : level; };
           const near = fresh.slice().sort((a, b) => Math.abs(lvOf(a) - level) - Math.abs(lvOf(b) - level));
           const shown = near.slice(0, 6);
-          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + String(b.giver).split(/,| who\b| that\b| at the\b| in (?=[A-Z])|\(/)[0].trim().split(' ').slice(0, 5).join(' ').replace(/[.…]+$/, '').replace(/\s+(?:in|at|of|on|from|the)$/i, '').replace(/^A /, 'a ').replace(/^The /, 'the ') : '') + (b.hunt ? ', a hunt' : '') + (st.adv && !st.done && qcSame(st.adv, b.title) ? ', your current job' : '') + ')';
+          const rowB = b => b.title.replace(/\s*\(level[^)]*\)/i, '') + ' (level ' + lvOf(b) + (b.giver ? ', from ' + String(b.giver).split(/,| who\b| that\b| at the\b| in (?=[A-Z])|\(/)[0].trim().replace(/[.…]+$/, '').split(' ').filter((w, i, a) => a.length <= 7 || i < 5).join(' ').replace(/(?:\s+(?:in|at|of|on|from|the|a|an|and|to))+$/i, '') /* Claude Duet, 2027-01-01 (tester 3, entry 96): "from Forewoman Iza Brack of" */.replace(/^A /, 'a ').replace(/^The /, 'the ') : '') + (b.hunt ? ', a hunt' : '') + (st.adv && !st.done && qcSame(st.adv, b.title) ? ', your current job' : '') + ')';
           const restN = fresh.length - shown.length;
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists, nearest your level first: ' + shown.map(rowB).join('; ') + '.' + (restN > 0 ? ' ' + restN + ' more notices are pinned further down; name one to take it.' : ' Name a job to take it.') + ' Each pays on your return with proof.', scene: st.town.name, summary: 'Read the quest board.', options: shown.slice(0, 3).map(b => (st.adv && !st.done && qcSame(st.adv, b.title)) ? 'Head out: ' + advChip(b.title) : 'Take the job: ' + words(b.title, 6)).concat(['Look at the local map']), town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
         }
@@ -8400,7 +8404,7 @@ function words(s, n) {
       });
     }
 
-    if (/\b(long rest|rest for the night|sleep for the night|night's rest|make camp for the night)\b/.test(said)) {
+    if (/\b(long rest|rest for the night|sleep for the night|night's rest|make camp for the night|(?:make|set up|pitch) (?:a |our |the )?camp|camps? (?:for|through) the night|bed down|sleep (?:until|till) (?:morning|dawn)|rest (?:until|till) (?:morning|dawn))\b/.test(said)) {
       const changes = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
       st.healUse = {}; st.essence = {};
       watches = Math.max(0, watches - 2);
