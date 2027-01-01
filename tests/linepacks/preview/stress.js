@@ -49,7 +49,7 @@
     }
     return out;
   }
-  function townRest(c) { const was = +c.sv || 0; c.sv = Math.max(0, was - 30); /* Claude Duet, 2026-12-30 (tester 3, entry 86): 40 off cleared nearly everything, so stress never carried */ if (c.sx) { const w = c.sx; c.sx = ''; return [`${c.name} is no longer ${LABEL[w]}.`]; } return was >= 10 ? [`${c.name}'s stress eases to ${c.sv} of 100.`] : []; } // Claude Duet, 2026-12-30 (tester 3, entry 80): a rest in town says how much stress it took off
+  function townRest(c) { const was = +c.sv || 0; c.sv = Math.max(0, was - 30); /* Claude Duet, 2026-12-30 (tester 3, entry 86): 40 off cleared nearly everything, so stress never carried */ if (c.sx) { const w = c.sx; c.sx = ''; return [`${c.name} is no longer ${LABEL[w]}.`]; } if (was > 0) (townRest.eased = townRest.eased || []).push(`${c.name} ${was} to ${c.sv}`); return []; } // Claude Duet, 2026-12-30 (tester 3, entry 80): a rest in town says how much stress it took off
 
   /* ---------- reading the DM's turns ---------- */
   const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
@@ -121,7 +121,10 @@
       // rest
       if (!wiped && (REST.test(p.text) || TOWNREST.test(p.text))) {
         const town = TOWNREST.test(p.text) || inTown(g);
+        townRest.eased = [];
         for (const c of hs) { if (town) say(townRest(c)); else add(c, -15, ''); }
+        /* Claude Duet, 2027-01-01 (tester 3, entry 90): only one hero got a stress line after a rest. One line now names everyone whose stress eased. */
+        if (townRest.eased.length) say([`Stress eases after the rest: ${townRest.eased.length > 1 ? townRest.eased.slice(0, -1).join(', ') + ' and ' + townRest.eased[townRest.eased.length - 1] : townRest.eased[0]} (of 100).`]);
       }
       try { await H().saveGame({ chars: g.chars }); } catch (e) {}
       if (lines.length) { try { await H().post('sys', '😰 Stress', lines.join(' ')); } catch (e) {} }

@@ -64,13 +64,18 @@
   // Claude Duet, 2026-12-22 (playtest round 6): a bare "at dawn" or "next morning" in quest text ("You meet on the stair at dawn") passed a day
   // and filled the danger clock. Now only waking, setting out or a new sentence that starts with the next morning counts.
   const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|(?:wake|wakes|woke|rise|rises|rose|set out|sets out|break camp|breaks camp|let out) at dawn|(?:^|[.!?]\s+)(?:the )?next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on|You rest in)\b/i;
-  let pend = null, afterP = null;
+  let pend = null, afterP = null, lastScene = '';
   function saw(o) {
     if (!o || typeof o !== 'object') return;
     const p = pend || { hours: 0, rest: false, hard: 0 };
     const t = typeof o.narration === 'string' ? o.narration : '';
     if (o.travel && (o.travel.hours || o.travel.watches)) { p.hours += +o.travel.hours || 4 * (+o.travel.watches || 1); if (!o.travel.fast) p.hard++; }
-    else { const g = G(); if (!(g && (g.init || []).length) && !o.endCombat) p.hours += (g && g.town && g.town.name && String(o.scene || '') === String(g.town.name)) ? 0.25 : 1; } // fight rounds don't pass the hours. Claude Duet, 2026-12-30 (tester 3, entry 76): a quick turn in town (shop, board, talk) passes a quarter hour, not a full one
+    else { const g = G(); const inT = !!(g && g.town && g.town.name && String(o.scene || '') === String(g.town.name));
+      /* Claude Duet, 2027-01-01 (tester 3, entry 89): walking back to town from the field passed no time (08:00 stayed 08:00). Coming
+         back into town from somewhere else now takes two hours on the road. */
+      const walkedBack = inT && lastScene && lastScene !== String(o.scene || '') && !REST.test(t) && /\b(?:head(?:s)? back to|back (?:in|to|inside)|return(?:s|ed)? to|limp(?:s)? back|walk(?:s)? back|make (?:their|your|its) way back)\b/i.test(t);
+      if (!(g && (g.init || []).length) && !o.endCombat) p.hours += walkedBack ? 2 : inT ? 0.25 : 1; }
+    if (o.scene) lastScene = String(o.scene); // fight rounds don't pass the hours. Claude Duet, 2026-12-30 (tester 3, entry 76): a quick turn in town (shop, board, talk) passes a quarter hour, not a full one
     if (REST.test(t)) p.rest = true;
     // Claude Duet, 2026-12-22 (playtest round 8): the story said "As night falls, ... gathers everyone in the food court" while the
     // pill still showed noon. When the story itself says night is falling, the clock moves on to dusk.

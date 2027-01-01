@@ -63,7 +63,7 @@
   // and filled the danger clock. Now only waking, setting out or a new sentence that starts with the next morning counts.
   const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|(?:wake|wakes|woke|rise|rises|rose|set out|sets out|break camp|breaks camp|let out) at dawn|(?:^|[.!?]\s+)(?:the )?next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
   const CRIME = { steal: 1, con: 1, threat: 1, slander: 1, assault: 2, vandal: 2, arson: 2, sabotage: 2, betray: 2, kill: 3, slaver: 3 };
-  let pend = null, fled = false, downSeen = new Set(), wasFight = false;
+  let pend = null, fled = false, downSeen = new Set(), wasFight = false, fightTurns = 0;
   function saw(o) {
     if (!o || typeof o !== 'object') return;
     const p = pend || { rest: false, deeds: [], clocks: [] };
@@ -135,7 +135,7 @@
          filled again and "struck" after the job was done. Once the quest log shows it done, its clock goes and isn't made again. */
       const advDone = !!adv && (Array.isArray(g.quests) ? g.quests : []).some(q => q && (q.state === 'done' || q.state === 'failed') && slug(String(q.title || '').replace(/\s*\(levels?[^)]*\)\s*$/i, '')) === slug(adv));
       if (advDone && get(g, 'adv:' + slug(adv))) { g.clocks = list(g).filter(c => c.id !== 'adv:' + slug(adv)); changed = true; }
-      if (adv && !advDone && !(diveFloor(g) > 0 || /^Floor \d+:/.test(adv)) && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
+      if (adv && !advDone && !(g.ckStruck || []).includes('adv:' + slug(adv)) && !(diveFloor(g) > 0 || /^Floor \d+:/.test(adv)) && !inTown(g) && !get(g, 'adv:' + slug(adv))) { make(g, 'adv:' + slug(adv), adv, 6, 'danger'); changed = true; }
       const dc = list(g).find(c => c.kind === 'danger' && c.fill < c.size);
       if (p.rest) {
         g.ckDay = day(g) + 1; changed = true;
@@ -145,9 +145,12 @@
       }
       /* Claude Duet, 2026-12-22 (playtest round 6): "Fall back" filled a piece even when the companions killed the last foe that
          same round, so a won fight counted as a retreat. A turn that ends the fight with XP is a win, not a retreat. */
-      if (fled) { fled = false; if (dc && !p.won) say(tick(g, dc, 1, 'you fell back')); }
+      /* Claude Duet, 2027-01-01 (tester 3, entry 90): backing off before any blow was struck filled the clock, so a clock could fill
+         with no fighting. Falling back counts once a round has been fought. */
+      if (fled) { fled = false; if (dc && !p.won && fightTurns > 1) say(tick(g, dc, 1, 'you fell back')); }
       const f = (g.init || []).length > 0;
       if (!f && wasFight) downSeen = new Set();
+      fightTurns = f ? fightTurns + 1 : 0;
       wasFight = f;
       if (f && dc) { const down = g.chars.filter(c => isDown(c) && !downSeen.has(c.name)); if (down.length && !downSeen.size) say(tick(g, dc, 1, down[0].name + ' went down')); down.forEach(c => downSeen.add(c.name)); }
       if (p.deeds.length) {
@@ -161,13 +164,21 @@
         if (+x.tick) say(tick(g, c, +x.tick, 'the DM'));
       }
       // a full clock stays on view for a day, then goes
-      const keep = list(g).filter(c => !(c.fill >= c.size && c.full >= 0 && day(g) > c.full + 1));
+      /* Claude Duet, 2027-01-01 (tester 3, entry 90): a full clock stayed 6/6 after more turns and a night's rest. It now goes on the
+         next turn after it fills, with a line, and a struck adventure clock is not made again at 0/6. */
+      const keep = list(g).filter(c => {
+        if (!(c.fill >= c.size && c.full >= 0)) return true;
+        if (c.kind !== 'danger') return !(day(g) > c.full + 1);
+        if (!c.seenFull) { c.seenFull = true; changed = true; return true; }
+        if (c.kind === 'danger') { g.ckStruck = Array.from(new Set((g.ckStruck || []).concat([c.id]))); }
+        return false;
+      });
       if (keep.length !== list(g).length) {
         /* Claude Duet, 2026-12-30 (tester 3, entry 86): a full clock vanished after a rest with no word. Now it says why it went. */
-        for (const c of list(g)) if (!keep.includes(c)) say(c.kind === 'wanted' ? `⏳ A day on, ${c.name}'s watch has other worries and stops looking for your faces.` : c.kind === 'danger' ? `⏳ The worst of the trouble at ${c.name} has struck and passed. The clock is cleared.` : `⏳ ${c.name} has run its course.`);
+        for (const c of list(g)) if (!keep.includes(c)) say(c.kind === 'wanted' ? `⏳ A day on, ${c.name}'s watch has other worries and stops looking for your faces.` : c.kind === 'danger' ? `⏳ The trouble at ${c.name} has struck. That clock is cleared, and the job there goes on without it.` : `⏳ ${c.name} has run its course.`);
         g.clocks = keep; changed = true;
       }
-      if (changed) { try { await H().saveGame({ clocks: g.clocks, ckDay: g.ckDay || 0 }); } catch (e) {} }
+      if (changed) { try { await H().saveGame({ clocks: g.clocks, ckDay: g.ckDay || 0, ckStruck: g.ckStruck || [] }); } catch (e) {} }
       if (lines.length) { try { await H().post('sys', '⏳ Clocks', lines.join('\n')); } catch (e) {} }
       strip();
     })();
