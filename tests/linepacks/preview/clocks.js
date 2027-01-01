@@ -146,7 +146,11 @@
         const nd = 1 + Math.min(6, p.extraDays | 0);
         g.ckDay = day(g) + nd; changed = true;
         if (dc) say(tick(g, dc, nd, nd > 1 ? nd + ' days went by' : 'a day went by'));
-        for (const c of list(g)) if (c.kind === 'wanted' && c.fill > 0 && c.fill < c.size) { c.fill--; changed = true; }
+        /* Claude Duet, 2027-01-01 (tester 3, entry 95): the watch clock lost a piece each night, and one at 0 went with no word. */
+        for (const c of list(g)) if (c.kind === 'wanted' && c.fill > 0 && c.fill < c.size) {
+          c.fill = Math.max(0, c.fill - nd); changed = true;
+          say(c.fill > 0 ? `⏳ ${c.name}'s watch cools off a little (${c.fill}/${c.size}): ${nd > 1 ? nd + ' quiet days' : 'a quiet night'}.` : `⏳ ${c.name}'s watch has stopped looking for you. That clock is cleared.`);
+        }
         g.clocks = list(g).filter(c => !(c.kind === 'wanted' && c.fill <= 0));
       }
       /* Claude Duet, 2026-12-22 (playtest round 6): "Fall back" filled a piece even when the companions killed the last foe that

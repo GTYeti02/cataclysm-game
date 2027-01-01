@@ -651,6 +651,9 @@
         if (moment === 'rumor' && /["”]/.test(text) && /\b(none of your business|refuses?|won't|will not|says no)\b/i.test(text)) moment = null;
         if (replyFailed && /^(shopBuy|shopSell|shopGreet)$/.test(moment || '')) moment = /can't afford|cannot afford|not enough|purse is short/i.test(text) ? 'shopNoMoney' : null;
         if (/^(hit|nat20|spell|foehit)$/.test(moment || '') && /\b(drops|dies|is down|falls|slain|killed)\b/i.test(s) && hasMoment('boss')) moment = 'boss';
+        /* Claude Duet, 2027-01-01 (tester 3, entry 95): "Every hero is down. Darkness closes in." read "closes in." as a fight opening
+           and added "No more waiting. Roll for it." A turn where the party went down, or darkness and the like "close in", opens nothing. */
+        if (moment === 'open' && (/\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text) || /^(?:The )?(?:darkness|dark|night|shadows?|silence|cold|the world|the edges?|everything)\b/i.test(s))) moment = null;
         if (moment === 'open' && opened) moment = null;
         if (moment === 'open') opened = true;
         if (moment === 'foehit' && !hasMoment('foehit')) moment = 'hit';
@@ -703,8 +706,11 @@
           bud.n = budget; talkAfter(s, null, slotsFrom(s, heroes), heroes, game(), out, bud); budget = bud.n;
         }
         // a hero knocked unconscious by the blow just described
-        if (moment === 'hit' && o && Array.isArray(o.changes)) {
-          const down = o.changes.find(c => c && c.addCondition === 'unconscious' && heroes.includes(c.who) && s.includes(c.who) && !out.includes(c.who + ' falls.'));
+        /* Claude Duet, 2027-01-01 (tester 3, entry 95): "Rix Tallow falls" came after Rix's own attack, before the blow that dropped
+           Rix. A foe's blow is a 'foehit' moment, so only the hero's own attacks matched. The fall now follows a blow that lands on
+           the hero, never one the hero strikes. */
+        if ((moment === 'hit' || moment === 'foehit') && o && Array.isArray(o.changes)) {
+          const down = o.changes.find(c => c && c.addCondition === 'unconscious' && heroes.includes(c.who) && s.includes(c.who) && !s.startsWith(c.who) && !out.includes(c.who + ' falls.'));
           if (down && budget > 0 && !/\bdowned-said\b/.test(s)) { out.push(down.who + ' falls.'); const l = line('down'); if (l) out.push(l.replace(/^(?:The (?:wounded |stricken |fallen |dying |downed |brave |lost |valiant )?(?:hero|fighter|one)|The hero on the ground)(?= )/, down.who)); budget--; }
         }
       }
@@ -5365,6 +5371,12 @@ function words(s, n) {
     const leaving = !toOthers && /\b(leave|head out|set out|move on|take the job|accept|travel|go to|journey|depart|explore|hit the road|get going|let's go|onward|head (?:deeper|in|into|off|on|onward|for|toward|towards)|press on|push on|go deeper|deeper in)\b/.test(said);
     /* Claude Duet, 2026-12-30 (tester 3): "head back to Glasspan and take a long rest" travelled and skipped the rest. When the
        line also asks for a night's rest, the party rests once it is in town. */
+    function restDaysSaid(t) {
+      const act = String(t || '').toLowerCase();
+      const W2N = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, few: 3, couple: 2 };
+      const dm = act.match(/\b(?:for\s+)?(?:a\s+)?(\d|one|two|three|four|five|six|seven|few|couple(?:\s+of)?)\s+(?:more\s+)?days?\b/) || (/\b(?:a|one)\s+week\b/.test(act) ? [null, '7'] : null);
+      return Math.min(7, dm ? (+dm[1] || W2N[String(dm[1]).replace(/\s+of$/, '')] || 0) : 0);
+    }
     const restAtTown = r => {
       if (!r || !st.town || String(r.scene || '') !== String(st.town.name) || !/\b(long rest|rest for the night|sleep|night's rest|bed down|get some rest|take a rest|rest up|turn in|rest(?! of))\b/.test(said) || /\b(?:don't|dont|not|no|without)\b[^.]{0,14}\b(?:rest|sleep)/.test(said)) return r;
       const heal = chars.filter(c => c.max && c.hp < c.max).map(c => ({ who: c.name, hp: c.max - Math.max(0, c.hp), removeCondition: 'unconscious' }));
@@ -5372,6 +5384,13 @@ function words(s, n) {
       r.narration = String(r.narration || '').trim() + ' ' + pick(['That night the party sleeps under a roof and wakes rested, at full hit points.', 'They take rooms at the inn, sleep through the night and rise at full hit points.', 'The party beds down for the night and wakes rested in the morning, back to full hit points.']);
       r.changes = (r.changes || []).concat(heal);
       r.summary = String(r.summary || '') + ' Long rest.';
+      /* Claude Duet, 2027-01-01 (tester 3, entry 95): "walk back to Glasspan and rest at the inn for two days" passed one night.
+         The walk back and the rest now pass the days named, as a rest in town does. */
+      const nd = restDaysSaid(said);
+      if (nd > 1) {
+        r.narration += ' The party stays ' + nd + ' days in all, resting and mending.';
+        r.travel = Object.assign({ fast: true }, r.travel || {}, { hours: (+((r.travel || {}).hours) || 0) + 24 * (nd - 1) });
+      }
       return r;
     };
     /* Claude Duet, 2026-12-30 (tester 3): "Head out: <job>" with a hero at 1 of 15 hit points went straight into the job's first
@@ -8139,7 +8158,8 @@ function words(s, n) {
               loot.push({ who: payTo.name, item: bq.pay + ' gp' });
               let giverN = String(bq.giver || '').split(/,| who\b| that\b|\(/)[0].trim();
               if (!/^[A-Z]/.test(giverN) || giverN.split(/\s+/).length > 4) giverN = ''; // Claude Duet, 2026-12-30 (tester 3, entry 77): a description stood where the payer's name goes
-              lines.push((giverN ? giverN + ' pays' : 'The job pays') + ' ' + bq.pay + ' gp for it, and ' + payTo.name + ' takes the coin.');
+              lines.push((giverN ? giverN + ' pays' : 'The job pays') + ' ' + bq.pay + ' gp for it, and ' + payTo.name + ' takes the coin.'
+                + (hoard && +hoard.coins > 0 ? ' That is on top of the ' + hoard.coins + ' gp the foes were carrying.' : '')); // Claude Duet, 2027-01-01 (tester 3, entry 95): the foes' coins and the pay landed together and read as double pay
             }
           }
           /* Grok (Builder), 2026-12-25 (polish): after "Proof for E" nothing said where or how to rank up to E-Rank. */
@@ -9041,7 +9061,7 @@ function words(s, n) {
         /* Claude Duet, 2027-01-01 (tester 3, entry 94): "rest for two more days" passed one night. A rest that names days now
            passes them: the story says so, and the extra days ride on a travel note that app/daynight.js and app/clocks.js read. */
         let stay = '';
-        try {
+        if (!/ days in all, resting and mending/.test(raw)) try {
           const act = String(b7PlayerLine(prompt) || '').toLowerCase();
           const W2N = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, few: 3, couple: 2 };
           const dm = act.match(/\b(?:for\s+)?(?:a\s+)?(\d|one|two|three|four|five|six|seven|few|couple(?:\s+of)?)\s+(?:more\s+)?days?\b/) || (/\b(?:a|one)\s+week\b/.test(act) ? [null, '7'] : null);
