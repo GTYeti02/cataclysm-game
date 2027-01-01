@@ -8638,9 +8638,18 @@ function words(s, n) {
            with no rolls, so the page never heard the hero was up but got an attack prompt for them. Carry the lines and changes. */
         const svL = st.combat.savedLines || [], svC = st.combat.savedChanges || [];
         delete st.combat.savedLines; delete st.combat.savedChanges;
+        // Grok (Builder), 2027-01-01 (batch 16): a healing spell that already took effect must not be cast again on the next roll.
+        let healed16 = false;
+        for (const [who, pc] of Object.entries(Object.assign({}, st.combat.typedCast || {}, typedCastNow))) {
+          if (pc && /^(Cure Wounds|Healing Word)$/.test(pc.spell) && healL.some(l => l.startsWith(who + ' uses '))) {
+            delete typedCastNow[who];
+            if (st.combat.typedCast) delete st.combat.typedCast[who];
+            healed16 = true;
+          }
+        }
         remember();
         return finishTable({
-          narration: (fightAck ? fightAck + ' ' : '') + (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (itemHeal && itemHeal.lines.length ? itemHeal.lines.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
+          narration: (fightAck && !healed16 ? fightAck + ' ' : '') + (svL.length ? svL.join(' ') + ' ' : '') + (rowL.length ? rowL.join(' ') + ' ' : '') + (healL.length ? healL.join(' ') + ' ' : '') + (itemHeal && itemHeal.lines.length ? itemHeal.lines.join(' ') + ' ' : '') + (pack.length > 1 ? pack.map(m => m.name).slice(0, -1).join(', ') + ' and ' + pack[pack.length - 1].name + ' are' : pack[0].name + ' is') + ' still in the fight. ' + hideLine + (hideLine ? 'Roll Stealth to hide, and the others roll to hit.' : 'Roll to hit.'), // Claude, 2026-12-12: 'A and B are'
           scene: sceneName,
           summary: 'Fighting ' + pack[0].name + ' at ' + sceneName + '.',
           options: ['Press the attack', 'Fall back', chars.length < 2 ? null : canHelp(chars) ? 'Help the wounded' : 'Protect an ally'].filter(Boolean), // Claude Duet, 2026-12-18 (playtest): 'Help the wounded' was offered with everyone at full hit points
