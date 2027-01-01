@@ -3104,6 +3104,9 @@ function words(s, n) {
   function backLine(said, who) {
     const t = String(said || '').toLowerCase();
     const w = who || 'them';
+    /* Claude Duet, 2027-01-01 (tester 3, entry 91): on "I surrender" the companion "follows Rix's lead" and then attacks in the
+       same round. The companion keeps fighting, so the line says so. */
+    if (/\b(?:i|we) (?:surrender|yield|give up)\b/.test(t)) return pick(['keeps a weapon up, not ready to give in yet', 'stays on guard beside ' + w + ' and keeps fighting', 'shakes their head and keeps fighting']);
     /* Claude Duet, 2026-12-29 (Grok out): "I don't kill them, I spare them" got "mutters that this had better be worth it". */
     if (/\b(spare|mercy|let (?:them|him|her|it) (?:go|live|flee)|lower (?:my|our|the) weapons?)\b/.test(t) && !/\b(?:don't|do not|never|won't)\s+spare\b/.test(t))
       return pick(['lowers their own weapon a moment after ' + w, 'steps back to give them room to go', 'nods at ' + w + ' and lets them pass']);
@@ -4886,7 +4889,7 @@ function words(s, n) {
       lines.push('Every hero is down.');
       if (foe && foe.watch) lines.push('The watch hauls the party to the cells in ' + place + '. They wake behind bars with 1 hit point each, sit out a night and a stern lecture, and are let out at dawn with a warning.');
       else lines.push(captured
-        ? (() => { const one = foes !== 'The foes' && ((foe && foe.pack) || []).filter(m => m.hp > 0).length === 1; return foes + (one ? ' strips what it can carry and drags' : ' strip what they can carry and drag') + ' the party off. They are thrown in a cage. A bent bar and a bored guard give them a way out in the night, and they limp back to ' + place + '.'; })()
+        ? (() => { const one = foes !== 'The foes' && ((foe && foe.pack) || []).filter(m => m.hp > 0).length === 1; return foes + (one ? ' strips what it can carry and drags' : ' strip what they can carry and drag') + ' the party off. They are thrown in a cage.'; })()
         : 'Darkness closes in. A passing patrol drives ' + foes + ' off and drags the party back to ' + place + '.');
       /* Grok (Builder), 2026-12-28 (Batch B, lost-fight robbery and clock): the story said the fallen were stripped, but no coin
          was taken, and "before dawn" / "wake there" did not match the page's day clock (app/daynight.js moves to 7 AM only on
@@ -4921,7 +4924,7 @@ function words(s, n) {
         const bits = [];
         if (robbed.length) bits.push('When they come to, their purses are lighter: ' + robbed.join('; ') + '.');
         if (empty.length) bits.push((empty.length > 1 ? empty.slice(0, -1).join(', ') + ' and ' + empty[empty.length - 1] : empty[0]) + (empty.length > 1 ? ' find their purses' : ' finds their purse') + ' empty: the foes rummaged through and found no coin.');
-        lines.push((captured ? 'They wake at dawn, stiff and sore, with 1 hit point each.' : 'They wake at dawn with 1 hit point each, no fight left in them.') + (bits.length ? ' ' + bits.join(' ') : ''));
+        lines.push((captured ? 'A bent bar and a bored guard give them a way out in the night, and they limp back to ' + place + '. They wake there at dawn, stiff and sore, with 1 hit point each.' /* Claude Duet, 2027-01-01 (tester 3, entry 91): the way out went missing from the capture text; it now rides with the wake line */ : 'They wake at dawn with 1 hit point each, no fight left in them.') + (bits.length ? ' ' + bits.join(' ') : ''));
       }
       for (const c of alive) {
         c.hp = 1;
@@ -6361,9 +6364,20 @@ function words(s, n) {
        it has run out. */
     const homeTown = st.town && st.town.name ? normName(st.town.name).split(' ').slice(-2).join(' ') : '';
     if (st.town && !st.combat && !opening && st.phase !== 'town' && st.phase !== 'area' && st.phase !== 'check' && st.phase !== 'attack' && (/\b(back to town|return to (?:town|the town)|head back|go back)\b/.test(said) || (homeTown && /\b(return|back)\b/.test(said) && normName(said).includes(homeTown)))) {
-      st.phase = 'town'; st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; const bAW = st.boardAfterWalk; delete st.boardAfterWalk; remember();
+      st.phase = 'town'; st.beat = 0; const toldBefore = !!st.troubleTold; st.troubleTold = true; let bAW = st.boardAfterWalk; delete st.boardAfterWalk;
+      /* Claude Duet, 2027-01-01 (tester 3, entry 91): "We walk back to Glasspan, take The Riot That Never Ended job from the board..."
+         only walked back and offered the job. When the line says to take it, the party now puts its name to it on arrival. */
+      let bTook = '';
+      if (bAW && /\b(take|accept|sign up for|sign for|grab|pick up)\b/.test(said) && !(st.doneJobs || []).some(j => qcSame(j, bAW))) {
+        if (st.done && st.adv) st.doneJobs = (st.doneJobs || []).filter(t => t !== st.adv).concat(st.adv).slice(-30);
+        else if (st.adv && !/^Free play/i.test(st.adv) && !qcSame(st.adv, bAW)) bTook = 'You set ' + advChip(st.adv) + ' aside for now; it stays on the board. ';
+        st.adv = bAW; st.beat = 0; st.stepsDone = 0; st.done = false;
+        bTook += 'The party puts its name to ' + advChip(bAW) + '.';
+        bAW = '';
+      }
+      remember();
       const upN = chars.filter(c => c && c.hp > 0).map(c => c.name), wN = upN.length && upN.length < names.length ? upN : names; // Claude Duet, 2027-01-01: the ones standing do the carrying
-      return restAtTown(finishTable({ narration: (wN.length ? (wN.length > 1 ? wN.slice(0, -1).join(', ') + ' and ' + wN[wN.length - 1] : wN[0]) : 'The party') + ' head' + (wN.length === 1 ? 's' : '') + ' back to ' + st.town.name + ((() => { const dn = chars.filter(c => c && c.hp <= 0).map(c => c.name); return dn.length ? ', carrying ' + (dn.length > 1 ? dn.slice(0, -1).join(', ') + ' and ' + dn[dn.length - 1] : dn[0]) : ''; })()) + '. It is a safe place to rest and resupply.' /* Claude Duet, 2027-01-01 (tester 3, entry 89): carrying a downed hero back said nothing of it */ + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)) + (bAW ? ' ' + bAW + ' is on the board here, ready to take.' : ''), scene: st.town.name, summary: 'Back in ' + st.town.name + '.', options: bAW ? ['Take the job: ' + bAW, 'Rest for the night', 'Look at the local map'] : ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches })); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
+      return restAtTown(finishTable({ narration: (wN.length ? (wN.length > 1 ? wN.slice(0, -1).join(', ') + ' and ' + wN[wN.length - 1] : wN[0]) : 'The party') + ' head' + (wN.length === 1 ? 's' : '') + ' back to ' + st.town.name + ((() => { const dn = chars.filter(c => c && c.hp <= 0).map(c => c.name); return dn.length ? ', carrying ' + (dn.length > 1 ? dn.slice(0, -1).join(', ') + ' and ' + dn[dn.length - 1] : dn[0]) : ''; })()) + '. It is a safe place to rest and resupply.' /* Claude Duet, 2027-01-01 (tester 3, entry 89): carrying a downed hero back said nothing of it */ + (toldBefore ? '' : ' ' + words(st.town.trouble || '', 24)) + (bAW ? ' ' + bAW + ' is on the board here, ready to take.' : '') + (bTook ? ' ' + bTook : ''), scene: st.town.name, summary: bTook ? 'Back in ' + st.town.name + '. Took the job: ' + advChip(st.adv) + '.' : 'Back in ' + st.town.name + '.', options: bAW ? ['Take the job: ' + bAW, 'Rest for the night', 'Look at the local map'] : bTook ? ['Head out: ' + advChip(st.adv), 'Rest for the night', 'Visit the shops'] : ['Rest for the night', 'Look at the local map', st.done ? 'Check the quest board' : 'Head out: ' + advChip(st.adv)], chars, hero, dive, watches })); // Claude, 2026-12-12 (playtest): 'A and B head back'; no finished job on the chips
     }
     if (st.town && !st.combat && (opening || st.phase === 'town') && !(st.phase === 'town' && leaving && !opening) && !typedBoardJob()) { // Claude Duet, 2026-12-30 (hand play): "I'll take False Maps at Bonefire" got "Mossgate goes about its day"
       const T = st.town, who = names.length ? (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) : 'The party'; // Claude, 2026-12-12: 'A, B and C arrive'
@@ -9440,6 +9454,7 @@ function words(s, n) {
           if (live.next && !/^See .* through$/i.test(live.next) && !/^Press on with /i.test(live.next)) step.done = live.next;
           else step.done = 'Part ' + st.stepsDone + ' done';
           q.step = step;
+          if (pick) qcSave(after); // Claude Duet, 2027-01-01 (tester 3, entry 91): the count was never kept, so "Part 1 done" printed twice
         }
       }
       if (Object.keys(q).length) obj.quest = q;

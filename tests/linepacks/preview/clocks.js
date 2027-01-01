@@ -54,7 +54,10 @@
       if (c.kind === 'wanted') return `⏳ ${c.name}'s watch knows your faces now. Expect guards to stop you on sight.`;
       return `⏳ ${c.name}: the clock is full.`;
     }
-    if (n > 0 && c.fill === c.size - 1) return `⏳ ${c.name} is one step from full (${c.fill}/${c.size}).`;
+    if (n > 0 && c.fill === c.size - 1) return `⏳ ${c.name} is one step from full (${c.fill}/${c.size})${why ? ': ' + why : ''}.`;
+    /* Claude Duet, 2027-01-01 (tester 3, entry 92): the Trouble clock went 1 to 2 with no line saying why. A danger clock now says
+       each step and the reason. */
+    if (n > 0 && c.kind === 'danger' && why) return `⏳ Trouble at ${c.name} grows (${c.fill}/${c.size}): ${why}.`;
     return '';
   }
 

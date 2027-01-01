@@ -94,7 +94,7 @@
       }
       for (const c of hs) if (!isDown(c)) downSeen.delete(c.name);
       // one brutal blow: "X strikes Hero for N" with N at least half the hero's hit points
-      for (const m of p.text.matchAll(/strikes ([^.]+?) for (\d+)/g)) {
+      for (const m of p.text.matchAll(/\b(?:strikes|hits|lands a (?:critical hit|blow) on|catches|drives an attack home against) ([A-Z][^.]*?)(?: with a solid strike)? for (\d+)/g)) { // Claude Duet, 2027-01-01 (tester 3, entry 92): a fall from a blow worded "hits" or "catches" added no stress
         const c = hs.find(h => m[1].startsWith(h.name)); const n = +m[2];
         if (c && n >= Math.max(4, Math.ceil((+c.maxhp || +c.max || 10) / 2))) say(add(c, 10, 'a brutal blow'));
       }
@@ -107,8 +107,8 @@
       if (fled) { fled = false; for (const c of hs) say(add(c, 3, '')); }
       // a danger clock filling
       try {
-        for (const k of (W.gocClocks ? W.gocClocks.list() : [])) if (k.kind === 'danger' && k.fill >= k.size && !fullSeen.has(k.id)) {
-          fullSeen.add(k.id); for (const c of hs) say(add(c, 10, 'the danger has come to a head'));
+        for (const k of (W.gocClocks ? W.gocClocks.list() : [])) if (k.kind === 'danger' && k.fill >= k.size && !fullSeen.has(k.id) && !k.stressed) {
+          fullSeen.add(k.id); k.stressed = true; /* Claude Duet, 2027-01-01 (tester 3, entry 91): kept on the clock, so a reload does not add the stress again */ for (const c of hs) say(add(c, 10, 'the danger has come to a head'));
         }
       } catch (e) {}
       // a won fight
