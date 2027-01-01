@@ -35,6 +35,9 @@
   const xpAt = L => 20 * L * (L - 1);                     // crafting XP needed to reach level L (book: 40, 120, ... 7,600)
   const nextGridLv = lv => { for (const [l] of SLOTS.slice().reverse()) if (l > lv) return l; return 0; };
   const lvForUnits = n => { for (const [l, slots] of SLOTS.slice().reverse()) if (slots >= n) return l; return 99; };
+  /* Grok (Builder), 2027-01-01: a stack of one material is one component slot. The cap counts distinct materials, not units. */
+  const slotNeed = r => new Set((r && r.mats || []).map(m => m.key || m.name)).size;
+  const distinctOn = cells => new Set((cells || []).filter(Boolean)).size;
   const isArt = c => /artificer/i.test((c && c.cls) || '');
   function skill(c) {
     const k = c.craft && typeof c.craft === 'object' ? c.craft : (c.craft = { lv: 1, xp: 0, known: [], tried: [] });
@@ -169,7 +172,7 @@
     const art = isArt(c);
     let best = null;
     for (const r of list) {
-      if (!needsLearn(r) || knows(c, r) || r.units > grid.n) continue;
+      if (!needsLearn(r) || knows(c, r) || slotNeed(r) > grid.n) continue;
       const k = closeness(mix, r, P);
       const score = k.inR / Math.max(k.total, r.units);
       if (!best || score > best.score) best = Object.assign({ score, r }, k);
@@ -183,7 +186,7 @@
 
   // three failed experiments in a row: the bench master points at one material of the closest unknown recipe that fits the grid
   function benchTip(c, mix, list, P, grid) {
-    const pool = list.filter(r => needsLearn(r) && !knows(c, r) && r.units <= grid.n);
+    const pool = list.filter(r => needsLearn(r) && !knows(c, r) && slotNeed(r) <= grid.n);
     if (!pool.length) return '';
     let bestR = null, bs = -1;
     for (const r of pool) { const k = closeness(mix, r, P), sc = k.inR / Math.max(k.total, r.units) + Math.random() * 0.01; if (sc > bs) { bs = sc; bestR = r; } }
@@ -261,7 +264,7 @@
   async function makeOnce(c, r, where, opts) {
     opts = opts || {};
     const k = skill(c), grid = gridOf(k.lv);
-    if (r.units > grid.n) return { stop: r.name + ' needs ' + r.units + ' components; your table holds ' + grid.n + '. Crafting level ' + lvForUnits(r.units) + ' unlocks it.' };
+    if (slotNeed(r) > grid.n) return { stop: r.name + ' needs ' + slotNeed(r) + ' components; your table holds ' + grid.n + '. Crafting level ' + lvForUnits(slotNeed(r)) + ' unlocks it.' };
     if (makeable(c, r) <= 0) return { stop: 'Out of materials for ' + r.name + ' (needs ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' };
     if (r.refine && k.lv < QLV[r.qTier]) return { stop: 'Reforging into ' + QN[r.qTier] + ' quality needs crafting level ' + QLV[r.qTier] + '.' };
     const exp = !!opts.experiment, inv = !!opts.invent, R = roll(c, r, { experiment: exp, adv: exp && isArt(c), dis: where && where.dis }); // Claude Duet, 2026-12-26 (polish, fresh tester 4: free mixes were near-automatic): an artificer's advantage is on experiments, as the book says, not on inventions
@@ -350,7 +353,7 @@
     let r = null;
     if (sealed) {
       const pool = list.filter(x => needsLearn(x) && !knows(c, x));
-      const fit = pool.filter(x => x.units <= grid.n);
+      const fit = pool.filter(x => slotNeed(x) <= grid.n);
       const from = fit.length ? fit : pool;
       r = from.length ? from[Math.floor(Math.random() * from.length)] : null;
     } else {
@@ -367,7 +370,7 @@
       if (needsLearn(r) && !k.known.some(n => nn(n) === nn(r.name))) k.known.push(r.name);
       const xp = 10 + r.dc, up = addXP(c, xp);
       line = c.name + ' studies the ' + (sealed ? 'sealed ' : '') + (/scroll/i.test(p.name) ? 'scroll' : 'blueprint') + ' for an hour and learns ' + r.name + ' (' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + ').' +
-        (r.units > grid.n ? ' It needs ' + r.units + ' components, so it waits for crafting level ' + lvForUnits(r.units) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '');
+        (slotNeed(r) > grid.n ? ' It needs ' + slotNeed(r) + ' components, so it waits for crafting level ' + lvForUnits(slotNeed(r)) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '');
     }
     await saveHero(c);
     try { await post('sys', '🛠️ Crafting', line); } catch (e) {}
@@ -386,7 +389,7 @@
     const xp = 10 + r.dc, up = addXP(c, xp), grid = gridOf(k.lv);
     await saveHero(c);
     return { learned: true, up, line: '📜 ' + c.name + ' learns the recipe for ' + r.name + ': ' + r.mats.map(m => m.qty + ' ' + m.name).join(', ') + '. It is in the crafting list now.' +
-      (r.units > grid.n ? ' It needs ' + r.units + ' components, so it waits for crafting level ' + lvForUnits(r.units) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '') };
+      (slotNeed(r) > grid.n ? ' It needs ' + slotNeed(r) + ' components, so it waits for crafting level ' + lvForUnits(slotNeed(r)) + '.' : '') + ' +' + xp + ' crafting XP.' + (up ? '\n⬆️ Crafting level ' + up + '!' : '') };
   }
   // Material tag and recipe for one item, for the item sheet: { god, recipe, known, uses:[names], n }
   const GODRE = /divine relic|\bgod'?s?\s+(relic|drop)|godslay|dropped by (?:a |the )?god|slain god/i;
@@ -713,7 +716,7 @@
     if (o && !(o.hurt && !hurt)) return o;          // fresh after a long rest: the party was hurt and is whole again
     const lvl = Math.max(1, Math.round(g.chars.reduce((s, x) => s + (+x.level || 1), 0) / Math.max(1, g.chars.length)));
     const bestLv = Math.max(1, ...g.chars.map(x => skill(x).lv)), grid = gridOf(bestLv);
-    const pool = list.filter(r => /^(bench|item|trophy)$/.test(r.kind) && !needsLearn(r) && r.gp > 0 && r.units <= grid.n && r.dc <= 12 + Math.ceil(lvl / 2) + checkBonus(bestLv) && r.gp <= 30 + 70 * lvl);
+    const pool = list.filter(r => /^(bench|item|trophy)$/.test(r.kind) && !needsLearn(r) && r.gp > 0 && slotNeed(r) <= grid.n && r.dc <= 12 + Math.ceil(lvl / 2) + checkBonus(bestLv) && r.gp <= 30 + 70 * lvl);
     const pick3 = [];
     const bag = pool.slice();
     while (pick3.length < 3 && bag.length) pick3.push(bag.splice(Math.floor(Math.random() * bag.length), 1)[0]);
@@ -775,7 +778,8 @@
     UI.cid = c.id;
     const k = skill(c), grid = gridOf(k.lv), list = withCombos(await allRecipes(g), c), P = pantry(c), where = await place(g, c), art = isArt(c);
     try { await markHurt(g); } catch (e) {}
-    if (UI.cells.length !== grid.n) UI.cells = UI.cells.slice(0, grid.n).concat(Array(Math.max(0, grid.n - UI.cells.length)).fill(null));
+    /* Grok (Builder), 2027-01-01: do not trim stacks. Extra copies of one material stay on that component. */
+    UI.cells = UI.cells.filter(Boolean);
     // drop units the hero no longer has
     const left = {}; for (const x of P) left[x.key] = x.q;
     /* Claude Duet, 2026-12-25 (polish pass, fresh tester): after a craft used up most of the mix, one Beast bone stayed on the grid by
@@ -783,7 +787,7 @@
     /* Claude Duet, 2026-12-25 (polish pass, fresh tester Runs 10-11): leaving a mix that could be made again still read as items stuck on the grid. After a craft the grid empties; a recipe tap fills it again. */
     if (UI.justMade) { UI.justMade = false; UI.cells = UI.cells.map(() => null); }
     UI.cells = UI.cells.map(key => key && left[key] > 0 ? (left[key]--, key) : null);
-    const mix = mixOf(UI.cells), placed = UI.cells.filter(Boolean).length;
+    const mix = mixOf(UI.cells), placed = distinctOn(UI.cells);
     const match = placed ? ((UI.picked && list.find(r => r.name === UI.picked && matches(mix, r, P))) || list.find(r => matches(mix, r, P))) : null;
     const nm = {}; for (const x of P) nm[x.key] = x.name;
     const lo = xpAt(k.lv), hi = k.lv >= MAXLV ? lo : xpAt(k.lv + 1), pct = k.lv >= MAXLV ? 100 : Math.round(100 * (k.xp - lo) / Math.max(1, hi - lo));
@@ -793,7 +797,7 @@
     const qf = nn(UI.q || ''), catF = UI.cat || '';
     const cats = Array.from(new Set(known.map(r => r.cat || 'Other'))).sort();
     const pass = r => (!catF || (r.cat || 'Other') === catF) && (!qf || nn(r.name + ' ' + r.note + ' ' + r.mats.map(m => m.name).join(' ')).includes(qf));
-    const rows = known.filter(pass).map(r => ({ r, have: makeable(c, r, P), fit: r.units <= grid.n }));
+    const rows = known.filter(pass).map(r => ({ r, have: makeable(c, r, P), fit: slotNeed(r) <= grid.n }));
     const ready = rows.filter(x => x.fit && x.have > 0).sort((a, b) => b.r.gp - a.r.gp), missing = rows.filter(x => x.fit && x.have <= 0), locked = rows.filter(x => !x.fit);
     // what's closest to makeable first: fewest units short
     const short1 = x => x.r.mats.reduce((s, m) => s + Math.max(0, m.qty - haveFor(P, m)), 0);
@@ -824,7 +828,7 @@
       return `<button class="bnrec ${x.have > 0 && x.fit ? 'ok' : ''}" data-bn="pick" data-name="${esc(r.name)}" ${x.fit ? '' : 'aria-disabled="true"'}>
         <span class="bnrn">${icon(r.name, 22)} <b>${esc(r.name)}</b>${tg ? ' <span class="bntag">' + tg + '</span>' : ''}${x.fit && x.have > 0 ? ` <span class="bnhave">×${x.have}</span>` : ''}${(k.made[r.name] || 0) ? ` <span class="bntag">made ${k.made[r.name]}</span>` : ''}</span>
         <span class="bnmats">${r.mats.map(m => { const h = haveFor(P2, m); return `<span class="${h >= m.qty ? 'g' : 'b'}">${m.qty} ${esc(m.name)}${h < m.qty ? ' (' + h + ')' : ''}</span>`; }).join(' · ')}</span>
-        <span class="bnmeta">${esc(r.cat || '')} · ${esc(r.ability)} DC ${r.dc} · ${r.hours} h · ${esc(r.value)}${x.fit ? '' : ' · needs ' + r.units + ' components, crafting level ' + lvForUnits(r.units)}</span>
+        <span class="bnmeta">${esc(r.cat || '')} · ${esc(r.ability)} DC ${r.dc} · ${r.hours} h · ${esc(r.value)}${x.fit ? '' : ' · needs ' + slotNeed(r) + ' components, crafting level ' + lvForUnits(slotNeed(r))}</span>
         ${r.note ? `<span class="bnnote">${esc(r.note)}</span>` : ''}</button>`;
     };
     const tabs = [['ready', 'Ready', ready.length], ['missing', 'Missing parts', missing.length], ['locked', 'Needs more slots', locked.length + workshopLocked.length]];
@@ -846,9 +850,7 @@
     if (view === 'orders' && where.table) return pop(head + await ordersHTML(g, c, where, list));
     pop(`${head}
       <div class="bncount" aria-live="polite"><b>${placed} / ${grid.n}</b> components${(() => { const nx = nextGridLv(k.lv); if (placed >= grid.n && nx) return ' <span class="muted">· Table full. The next component slot unlocks at crafting level ' + nx + '.</span>'; if (nx) return ' <span class="muted">· Next unlock: ' + gridOf(nx).n + ' components at crafting level ' + nx + '.</span>'; return ''; })()}</div>
-      <div class="bntable" aria-label="Components on the table, ${placed} of ${grid.n}">${UI.cells.map((key, i) => key
-        ? `<button class="bncomp" data-bn="cell" data-i="${i}" aria-label="${esc(nm[key] || key)}, tap to take off the table">${icon(nm[key] || key, 26)}<span>${esc(nm[key] || key)}</span><span class="bnxout">Remove</span></button>`
-        : '').join('')}${Array(Math.max(0, grid.n - placed)).fill('<div class="bnslot" aria-hidden="true">Empty slot</div>').join('')}</div>
+      <div class="bntable" aria-label="Components on the table, ${placed} of ${grid.n}">${(() => { const order = [], qty = {}; for (const key of UI.cells) { if (!key) continue; if (!qty[key]) { qty[key] = 0; order.push(key); } qty[key]++; } return order.map(key => `<div class="bncomp"><span>${icon(nm[key] || key, 26)}</span><span>${esc(nm[key] || key)} <b class="bnqty">×${qty[key]}</b></span><button type="button" class="chip" data-bn="minus" data-key="${esc(key)}" aria-label="One fewer ${esc(nm[key] || key)}">−</button><button type="button" class="chip" data-bn="plus" data-key="${esc(key)}" aria-label="One more ${esc(nm[key] || key)}">+</button><button type="button" class="chip" data-bn="cell" data-key="${esc(key)}" aria-label="Remove ${esc(nm[key] || key)}">Remove</button></div>`).join(''); })()}${Array(Math.max(0, grid.n - placed)).fill('<div class="bnslot" aria-hidden="true">Empty slot</div>').join('')}</div>
       <div class="bnstat">${status}</div>
       <div class="bnacts"><button class="pri ${canGo ? '' : 'bnoff'}" data-bn="go" ${placed ? '' : 'disabled'} ${canGo ? '' : 'aria-disabled="true"'}>${goLabel}</button>
         ${match && knows(c, match) && makeable(c, match, P) > 1 ? `<select data-bn="qty" aria-label="How many">${[1, 2, 3, 5, 10, 20].filter(n => n <= makeable(c, match, P) || n === 1).map(n => `<option ${n === UI.qty ? 'selected' : ''}>${n}</option>`).join('')}</select>` : ''}
@@ -879,7 +881,7 @@
     const g = G(), c = g.chars.find(x => x.id === UI.cid) || heroOf(g), list = withCombos(await allRecipes(g), c), r = list.find(x => x.name === name); if (!r) return;
     UI.picked = r.name;
     const k = skill(c), grid = gridOf(k.lv), P = pantry(c);
-    if (r.units > grid.n) { UI.msg = r.name + ' needs ' + r.units + ' components. Crafting level ' + lvForUnits(r.units) + ' unlocks a bigger table.'; return draw(); }
+    if (slotNeed(r) > grid.n) { UI.msg = r.name + ' needs ' + slotNeed(r) + ' components. Crafting level ' + lvForUnits(slotNeed(r)) + ' unlocks a bigger table.'; return draw(); }
     const cells = []; let short2 = [];
     for (const m of r.mats) {
       let need = m.qty;
@@ -891,7 +893,7 @@
       }
       if (need > 0) short2.push(need + ' ' + m.name);
     }
-    UI.cells = cells.concat(Array(grid.n - cells.length).fill(null));
+    UI.cells = cells;
     UI.qty = 1;
     UI.msg = short2.length ? 'Still missing: ' + short2.join(', ') + '.' : '';
     draw();
@@ -980,17 +982,31 @@
     if (a === 'add') {
       const g = G(), c = g && (g.chars.find(x => x.id === UI.cid) || heroOf(g));
       const cap = c ? gridOf(skill(c).lv).n : 2;
-      const used = UI.cells.filter(Boolean).length;
-      if (used >= cap) {
+      const key = t.dataset.key;
+      const used = distinctOn(UI.cells);
+      const already = UI.cells.includes(key);
+      const have = c ? ((pantry(c).find(x => x.key === key) || {}).q || 0) : 0;
+      if (UI.cells.filter(k => k === key).length >= have) { UI.msg = 'No more of that in the pack.'; return draw(); }
+      if (!already && used >= cap) {
         const nx = nextGridLv(c ? skill(c).lv : 1);
         UI.msg = 'The table holds ' + cap + ' component' + (cap === 1 ? '' : 's') + '.' + (nx ? ' The next slot unlocks at crafting level ' + nx + '.' : '');
         return draw();
       }
-      const i = UI.cells.indexOf(null);
-      if (i >= 0) UI.cells[i] = t.dataset.key; else UI.cells.push(t.dataset.key);
+      UI.cells.push(key);
       UI.msg = ''; return draw();
     }
-    if (a === 'cell') { const i = +t.dataset.i; if (UI.cells[i]) { UI.cells[i] = null; UI.msg = ''; return draw(); } return; }
+    if (a === 'cell') { const key = t.dataset.key; if (key) UI.cells = UI.cells.filter(k => k !== key); UI.msg = ''; return draw(); }
+    if (a === 'minus') { const key = t.dataset.key; const i = UI.cells.lastIndexOf(key); if (i >= 0) UI.cells.splice(i, 1); UI.msg = ''; return draw(); }
+    if (a === 'plus') {
+      const key = t.dataset.key;
+      const g = G(), c = g && (g.chars.find(x => x.id === UI.cid) || heroOf(g));
+      const P = c ? pantry(c) : [];
+      const have = (P.find(x => x.key === key) || {}).q || 0;
+      const on = UI.cells.filter(k => k === key).length;
+      if (on < have) UI.cells.push(key);
+      else UI.msg = 'No more ' + ((P.find(x => x.key === key) || {}).name || key) + ' in the pack.';
+      return draw();
+    }
     if (a === 'clear') { UI.picked = ''; UI.cells = UI.cells.map(() => null); UI.msg = ''; return draw(); }
     if (a === 'go') return go();
     if (a === 'study') {
@@ -1081,7 +1097,7 @@
   // the recipes a hero can make here and now: known, and small enough for their grid
   async function recipesFor(g, c) {
     const list = withCombos(await allRecipes(g), c), grid = gridOf(skill(c).lv), P = pantry(c);
-    return list.filter(r => knows(c, r) && r.units <= grid.n).map(r => Object.assign({}, r, { have: makeable(c, r, P) }));
+    return list.filter(r => knows(c, r) && slotNeed(r) <= grid.n).map(r => Object.assign({}, r, { have: makeable(c, r, P) }));
   }
   // Auto's craftOnce contract: mutate run (crafted, failed, n, loot) and return '' to go on or a reason to stop
   async function autoOnce(run, c, g) {
