@@ -5392,7 +5392,8 @@ function words(s, n) {
          The walk back and the rest now pass the days named, as a rest in town does. */
       const nd = restDaysSaid(said);
       if (nd > 1) {
-        r.narration += ' The party stays ' + nd + ' days in all, resting and mending.';
+        r.narration = String(r.narration).replace(/\s*(?:That night the party sleeps|They take rooms at the inn|The party beds down|[A-Z][^.]*(?:night|inn|rooms?|beds?)[^.]*full hit points)[^.]*\.\s*$/, '')
+          + ' They take rooms at the inn and stay ' + nd + ' days in all, resting and mending. On the last morning everyone wakes rested, at full hit points.';
         r.travel = Object.assign({ fast: true }, r.travel || {}, { hours: (+((r.travel || {}).hours) || 0) + 24 * (nd - 1) });
       }
       return r;
