@@ -106,7 +106,12 @@
   // gear the books name plainly, but the Machine Age kit renames (a dagger is a Shiv, a shield a Stop-sign shield)
   const ALIAS = { dagger: /\b(dagger|shiv)\b/, shield: /\bshield\b/, 'leather armor': /\b(leather armor|biker leathers)\b/, spear: /\bspear\b/ };
   const unQ = ik => ik.replace(/^(fine|masterwork|exquisite) /, '').replace(/ \d+$/, '');   // a Fine or Masterwork item still counts as the plain one
-  const fits = (mk, ik, name) => ik === mk || ik.startsWith(mk + ' ') || unQ(ik) === mk || unQ(ik).startsWith(mk + ' ') || (ALIAS[mk] ? ALIAS[mk].test(String(name || '').toLowerCase()) : false);
+  // Grok (Builder), 2027-01-02 (batch 17): ammunition named after its weapon is a separate item, not the weapon itself.
+  const ammoOnly = (mk, ik) => {
+    const k = String(ik || '').replace(/^(fine|masterwork|exquisite) /, '');
+    return k !== mk && k.startsWith(mk + ' ') && /^(?:needles?|bullets?|bolts?|arrows?|darts?|ammunition|ammo|cartridges?|rounds?|pellets?)(?:\s|$)/i.test(k.slice(mk.length + 1));
+  };
+  const fits = (mk, ik, name) => !ammoOnly(mk, ik) && (ik === mk || ik.startsWith(mk + ' ') || unQ(ik) === mk || unQ(ik).startsWith(mk + ' ') || (ALIAS[mk] ? ALIAS[mk].test(String(name || '').toLowerCase()) : false));
   // what the hero can put on the table: every item but coins, less one of each thing equipped
   function pantry(c) {
     const by = {}, list = [];
@@ -148,13 +153,19 @@
     const names = {}; for (const x of P || []) names[x.key] = x.name;
     const total = Object.values(mix).reduce((s, n) => s + n, 0);
     if (total !== r.units) return false;
-    const used = {};
-    for (const m of r.mats) {
-      let got = 0;
-      for (const k of Object.keys(mix)) if (!used[k] && fits(m.key, k, names[k] || k)) { got += mix[k]; used[k] = 1; }
-      if (got !== m.qty) return false;
+    const used = {}, got = r.mats.map(() => 0);
+    // Grok (Builder), 2027-01-02 (batch 17): reserve exact items before broader matches can take them.
+    for (const pass of [0, 1]) {
+      for (let j = 0; j < r.mats.length; j++) {
+        const m = r.mats[j];
+        for (const k of Object.keys(mix)) {
+          if (used[k]) continue;
+          const exact = k === m.key || unQ(k) === m.key;
+          if (pass === 0 ? exact : fits(m.key, k, names[k] || k)) { got[j] += mix[k]; used[k] = 1; }
+        }
+      }
     }
-    return Object.keys(mix).every(k => used[k]);
+    return r.mats.every((m, j) => got[j] === m.qty) && Object.keys(mix).every(k => used[k]);
   }
   // how a mix compares with a recipe: units that belong, units missing, units extra
   function closeness(mix, r, P) {

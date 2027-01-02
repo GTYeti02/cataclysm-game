@@ -246,6 +246,8 @@
         if (ENGINE_SLOTS.includes(name)) {
           const v = c[name];
           if (v == null || v === '') { missing = true; return ''; }
+          // Grok (Builder), 2027-01-02 (batch 17): "sends radiant flat against..." -> "sends radiant energy at..."
+          if (name === 'el' && /^(radiant|necrotic|force|psychic|thunder)$/i.test(String(v))) return String(v) + ' energy';
           return String(v);
         }
         if (name === 'age' && noAge) return '';
@@ -381,6 +383,8 @@
         // Grok (Builder), 2026-12-31 (batch 14): joined fragments can repeat a word ("carries on on sore feet").
         if (/\b(on|in|at|to|the|of|with|through|into|from|over|for)\s+\1\b/i.test(text)) { rejected++; continue; }
         if (spellish && MELEE_WORD.test(text)) { rejected++; continue; }
+        if (moment === 'spell' && /\b(flat against|in a line to|through the cover of|The working|Felt\.|Spent and felt\.|Raw and real\.|The air smells of it after\.)/i.test(text)) { rejected++; continue; }
+        if (moment === 'spell' && c.saved17) { rejected++; continue; }
         if (ctx.killReply && /\b(stays standing|backs off|still standing|stands firm|keeps fighting|on its feet)\b/i.test(text)) { rejected++; continue; }
         if (/^(miss|foemiss|nat1)$/.test(moment) && /\b(hammers|slams|crashes|smashes)\b/i.test(text)) { rejected++; continue; }
         if (WEATHER_WORD.test(text)) { rejected++; continue; }
@@ -451,6 +455,7 @@
       return (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
     }
     function slotsFrom(s, heroes) {
+      s = String(s || '').replace(/^(?:Bonus move|Reaction):\s*/i, ''); // Grok (Builder), 2027-01-02 (batch 17): "Bonus" was read as the foe's name
       const c = {};
       const hs = heroes.filter(h => s.includes(h)).sort((a, b) => s.indexOf(a) - s.indexOf(b));
       if (hs[0]) c.hero = hs[0];
@@ -624,6 +629,17 @@
       const parts = text.split(/(?<=[.!?])\s+/);
       /* Claude Duet, 2026-12-29 (Jonathan: "Fix them"; agreed in NOTES): a part that is only a dice detail, like "(8 vs AC 12)", stays with the sentence before it, so the built line comes after the numbers. */
       for (let i = parts.length - 1; i > 0; i--) if (/^\([^()]*\)[.!?]?$/.test(parts[i])) { parts[i - 1] += ' ' + parts[i]; parts.splice(i, 1); }
+      /* Grok (Builder), 2027-01-02 (batch 17): "(Bai Ling: 0 successes, 1 failure.)" ends inside the brackets, so it ran into the
+         next hero's attack. The flavor then named Bai Ling and turned the next hero's miss into a foe's miss. */
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const dm17 = parts[i].match(/^(\([^()]*\b\d+ successe?s?, \d+ failures?\.?\))\s+(.+)$/s);
+        if (dm17) {
+          if (i > 0) { parts[i - 1] += ' ' + dm17[1]; parts[i] = dm17[2]; }
+          else parts.splice(i, 1, dm17[1], dm17[2]);
+        } else if (i > 0 && /^\([^()]*\b\d+ successe?s?, \d+ failures?\.?\)$/.test(parts[i])) {
+          parts[i - 1] += ' ' + parts[i]; parts.splice(i, 1);
+        }
+      }
       const out = [];
       const bud = { n: 6 }; // at most six built lines per reply, so replies stay short and under the word caps
       let budget = 6;
@@ -672,6 +688,17 @@
         }
         // Grok (Builder), 2027-01-01 (batch 16): healing an ally who was still standing said "Bandages hold. Welcome back."
         if (moment === 'heal' && /\b(?:Healing Word|Cure Wounds)\b/i.test(s)) moment = null;
+        /* Grok (Builder), 2027-01-02 (batch 17): the same holds when the spell and the regained hit points are separate sentences. */
+        if (moment === 'heal' && i > 0 && /\b(?:Healing Word|Cure Wounds|Mass Cure Wounds|Mass Healing Word|Prayer of Healing|Healing Spirit|Heal)\b/i.test(parts[i - 1]) && /\b(?:casts?|uses?|prepares?|channels?)\b/i.test(parts[i - 1])) moment = null;
+        /* Grok (Builder), 2027-01-02 (batch 17): a spell or technique that missed, or that the foe avoided, gets miss flavor, never hit flavor. */
+        const miss17 = /\bmiss(?:es|ed)?\b|\bfails to (?:hit|land)\b/i.test(s);
+        const none17 = /\b(?:makes?|succeeds? on)\s+(?:an?\s+)?(?:(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+)?(?:saving throw|save)\b.*\b(?:takes? no damage|avoids?|dodges?|unharmed)\b|\bslips it\b/i.test(s);
+        if ((miss17 || none17) && /^(hit|spell|foehit|nat20)?$/.test(String(moment || '')) && !/\b(?:takes?|for)\s+[1-9]\d*\b/i.test(s)) {
+          const prefix17 = s.replace(/^Bonus move:\s*/i, '');
+          const heroStart17 = heroes.some(h => prefix17.startsWith(h));
+          if (!heroStart17 && heroes.some(h => s.includes(h)) && miss17) moment = hasMoment('foemiss') ? 'foemiss' : 'miss';
+          else moment = 'miss';
+        } else if (!moment && i + 0 >= 0 && heroes.some(h => s.startsWith(h)) && /\blands a blow on .+ for \d+|\bcatches .+ with a solid strike for \d+|\bdrives an attack home against .+ for \d+/i.test(s)) moment = 'hit';
         /* Claude Duet, 2027-01-01 (tester 3, entry 95): "Every hero is down. Darkness closes in." read "closes in." as a fight opening
            and added "No more waiting. Roll for it." A turn where the party went down, or darkness and the like "close in", opens nothing. */
         if (moment === 'open' && (/\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text) || /^(?:The )?(?:darkness|dark|night|shadows?|silence|cold|the world|the edges?|everything)\b/i.test(s))) moment = null;
@@ -682,6 +709,15 @@
         if (moment === 'foemiss' && !hasMoment('foemiss')) moment = 'miss';
         if (moment) {
           const sl = slotsFrom(s, heroes);
+          /* Grok (Builder), 2027-01-02 (batch 17): the hero who starts an attack is the one its flavor names. */
+          if (/^(hit|miss|nat20|nat1|spell)$/.test(moment)) {
+            const start17 = s.replace(/^Bonus move:\s*/i, '');
+            const actor17 = heroes.filter(h => start17 === h || start17.startsWith(h + ' ') || start17.startsWith(h + "'")).sort((a, b) => b.length - a.length)[0];
+            if (actor17) sl.hero = actor17;
+          }
+          if (moment === 'spell' && /makes a (?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) save/.test(s) && !/fails a /.test(s)) {
+            out.push(s); continue;
+          }
           const g = game();
           // remember the foe named when the fight opens, for "The boss drops."
           const op = s.match(/\bfights? (?:the )?(.+?) at /);
@@ -732,7 +768,19 @@
            Rix. A foe's blow is a 'foehit' moment, so only the hero's own attacks matched. The fall now follows a blow that lands on
            the hero, never one the hero strikes. */
         if ((moment === 'hit' || moment === 'foehit') && o && Array.isArray(o.changes)) {
-          const down = o.changes.find(c => c && c.addCondition === 'unconscious' && heroes.includes(c.who) && s.includes(c.who) && !s.startsWith(c.who) && !out.includes(c.who + ' falls.'));
+          const down = o.changes.find(c => {
+            if (!(c && c.addCondition === 'unconscious' && heroes.includes(c.who) && s.includes(c.who) && !s.startsWith(c.who) && !out.includes(c.who + ' falls.'))) return false;
+            // Grok (Builder), 2027-01-02 (batch 17): only the blow that actually struck this hero can announce the fall.
+            const blow17 = s.replace(/^Bonus move:\s*/i, '');
+            const target17 = blow17.match(/\b(?:hits|strikes|lands a critical hit on|lands a blow on|catches|drives an attack home against)\s+(.+)/i);
+            const hit17 = t => {
+              const q = String(t || '').replace(/^Bonus move:\s*/i, '');
+              const m = q.match(/\b(?:hits|strikes|lands a critical hit on|lands a blow on|catches|drives an attack home against)\s+(.+)/i);
+              return !heroes.some(h => q.startsWith(h + ' ') || q.startsWith(h + "'")) && !!m && m[1].startsWith(c.who);
+            };
+            // Several blows can land on the same hero; the fall follows the last one.
+            return hit17(s) && !parts.slice(i + 1).some(hit17);
+          });
           if (down && budget > 0 && !/\bdowned-said\b/.test(s)) { const l0 = /\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text) ? '' : line('down'); /* Claude Duet, 2027-01-01 (tester 3 entries 98, 99): no ally call when nobody is left standing, and no "falls" twice */ const l = l0 ? l0.replace(/^(?:The (?:wounded |stricken |fallen |dying |downed |brave |lost |valiant )?(?:hero|fighter|one)|The hero on the ground)(?= )/, down.who) : ''; if (!/\bfalls\b|\bdrops\b|\bgoes down\b|\bcollapses\b/.test(l)) out.push(down.who + ' falls.'); if (l) out.push(l); budget--; }
         }
       }
@@ -759,6 +807,7 @@
       const names = ((o && o.chars) || []).map(c => c && c.name).filter(Boolean).sort().join('|');
       const party = (p.match(/party "([^"]+)"/) || [])[1] || '';
       ctx.heroes = [...p.matchAll(/^(.+?) \([^()]+, level \d+, [^)]+\) HP \d+\/\d+/gm)].map(m => m[1].trim());
+      try { for (const c of parseSheets(section(p, 'PARTY:\n', '\n\nRECENT') || '')) if (c && c.name && !ctx.heroes.includes(c.name)) ctx.heroes.push(c.name); } catch (e) {}
       ctx.game = ctx.world + '|' + (party || names || 'party');
       if (ctx.opening) { fresh(ctx.game); ctx.opening = false; save(); } // a new game gets a new seed even if its opening turn has no fight
       const danger = /DANGER: BRUTAL/.test(p) ? 'brutal' : /DANGER: GENTLE/.test(p) ? 'gentle' : 'deadly';
@@ -3958,7 +4007,8 @@ function words(s, n) {
       const swings = Math.max(1, foe.attacks || 1);
       if (!pos[foe.name]) pos[foe.name] = [7, 2];
       for (let i = 0; i < swings; i++) {
-        const tgt = (rcb && gocRows.clashHero(rcb, foe, chars)) || pickTarget(chars, pos, pos[foe.name]); // Claude Duet, 2026-12-21 (rows)
+        const clash17 = (rcb && gocRows.clashHero(rcb, foe, chars)) || null;
+        const tgt = clash17 && clash17.hp > 0 && !clash17.dead ? clash17 : pickTarget(chars.filter(c => c && c.hp > 0 && !c.dead), pos, pos[foe.name]); // Claude Duet, 2026-12-21 (rows)
         if (!tgt) break;
         if (pos[tgt.name]) pos[foe.name] = stepToward(pos[foe.name], pos[tgt.name], 6);
         const atk = await dice(tools, '1d20' + sg(foe.atk), foe.name + ' attack');
@@ -4768,7 +4818,7 @@ function words(s, n) {
     if (!st) st = { beat: 0, combat: null, adv: stamp };
     LAST_ST = st; // Claude Duet, 2026-12-30: finishTable reads it to drop a Head out chip for a finished job
     if (opening) { const wasDone = !!(advName && ((st.doneJobs || []).some(j => qcSame(j, advName)) || (st.done && st.adv && qcSame(st.adv, advName)))); st.beat = 0; st.stepsDone = 0; st.told = -1; st.combat = null; st.adv = advName; st.phase = ''; st.fought = false; st.done = wasDone; st.campaignWon = false; if (wasDone) st.doneJobs = (st.doneJobs || []).filter(j => !qcSame(j, advName)).concat(advName).slice(-40); } // Claude Duet, 2026-12-29 (tester 3): reopening a finished job doesn't make it unfinished
-    b11Current = () => ({ st: loadStates()[key] || st, live: st, names });
+    b11Current = () => ({ st: loadStates()[key] || st, live: st, names, key, chars });
     const beats = await adventureBeats(world, mode, st.adv || advName || ((prompt.match(/SCENE: ([^\n]+)/) || [])[1] || ''));
     /* Claude Duet, 2026-12-29 (tester 3): the finished Dimwater job replayed and paid 90 gp and a Frag Grenade a second time. A job
        already in doneJobs never pays its finale again. */
@@ -4943,9 +4993,16 @@ function words(s, n) {
         const actor = force ? force.actor : chars.find(c => c.name === (actions[0] && actions[0].who)) || chars.find(c => c.human) || chars[0];
         const up = chars.filter(c => c.hp > 0);
         const healer = (force ? [actor] : [actor, ...up]).find(c => c && c.hp > 0 && kind(c) && (kind(c).pool ? (hu[c.name] || 0) < kind(c).pool : (hu[c.name] || 0) < kind(c).max));
-        const target = force ? force.target : hurt[0];
+        /* Grok (Builder), 2027-01-02 (batch 17): honor the healing spell and the ally the player named. */
+        const named17 = !force && chars.find(c => (!healer || c !== healer) && said.includes(c.name.toLowerCase()) && hurt.includes(c));
+        const self17 = !force && healer && /\b(myself|self|on herself|on himself|on themself)\b/.test(said) && hurt.includes(healer);
+        const target = force ? force.target : (named17 || (self17 ? healer : hurt[0]));
         if (healer && target) {
-          const k = kind(healer);
+          let k = kind(healer);
+          if (!force && /cleric|druid/i.test(String(healer.cls || ''))) {
+            if (/\bcure wounds\b/.test(said)) k = Object.assign({}, k, { sp: 'Cure Wounds', die: '1d8' });
+            else if (/\bhealing word\b/.test(said)) k = Object.assign({}, k, { sp: 'Healing Word', die: '1d4' });
+          }
           let amt;
           if (k.pool) { amt = Math.min(k.pool - (hu[healer.name] || 0), target.max - Math.max(0, target.hp)); hu[healer.name] = (hu[healer.name] || 0) + amt; }
           else { const r = await dice(tools, k.die + sg(k.m), healer.name + ' ' + k.sp); amt = Math.max(1, r.total); hu[healer.name] = (hu[healer.name] || 0) + 1; }
@@ -5598,7 +5655,8 @@ function words(s, n) {
       if (named) {
         const paid = st.paidJobs && st.paidJobs[named.title];
         const amt = +named.pay > 0 ? named.pay + ' gp' : '';
-        return finishTable({ narration: paid ? bare(named.title) + ' is already paid out.' : (amt ? bare(named.title) + ' pays ' + amt + ', counted out on your return with proof the work is done.' : 'The notice for ' + bare(named.title) + ' names no sum. The pay is settled on your return, with proof the work is done.'), scene: st.phase === 'town' ? st.town.name : sceneName, summary: 'Asked what ' + bare(named.title) + ' pays.', options: st.phase === 'town' ? [st.adv && bare(st.adv) === bare(named.title) ? 'Head out: ' + advChip(st.adv) : 'Take the job: ' + named.title, 'Check the quest board', 'Visit the shops'] : ['Press on', 'Search the area', 'Return to ' + st.town.name], chars, hero, dive, watches });
+        const wait17 = (st.pendingPay || []).find(x => qcSame(x.job, named.title));
+        return finishTable({ narration: wait17 ? 'The ' + wait17.pay + ' gp pay for ' + bare(named.title) + ' is waiting for you in ' + st.town.name + '.' : paid ? bare(named.title) + ' is already paid out.' : (amt ? bare(named.title) + ' pays ' + amt + ', counted out on your return with proof the work is done.' : 'The notice for ' + bare(named.title) + ' names no sum. The pay is settled on your return, with proof the work is done.'), scene: st.phase === 'town' ? st.town.name : sceneName, summary: 'Asked what ' + bare(named.title) + ' pays.', options: st.phase === 'town' ? [st.adv && bare(st.adv) === bare(named.title) ? 'Head out: ' + advChip(st.adv) : 'Take the job: ' + named.title, 'Check the quest board', 'Visit the shops'] : ['Press on', 'Search the area', 'Return to ' + st.town.name], chars, hero, dive, watches });
       }
     }
     const payAsk = /\b(collect|payment|reward|get paid|paid|pay (?:us|me)|my pay|our pay|the pay|owed|owe (?:us|me))\b/.test(said);
@@ -5612,7 +5670,8 @@ function words(s, n) {
       const exactJ = pj.find(t => said.includes(String(t).toLowerCase())), preJ = pj.filter(t => said.includes(String(t).toLowerCase().slice(0, 14)));
       const namesOther = !exactJ && (/\bpart\s*\d/.test(said) || payBoard.some(b => !st.paidJobs[b.title] && said.includes(String(b.title).toLowerCase())));
       const one = namesOther ? null : (exactJ || (preJ.length === 1 ? preJ[0] : null) || (st.done && st.adv && st.paidJobs[st.adv] ? st.adv : pj[pj.length - 1]));
-      if (one) return finishTable({ narration: 'The pay for ' + one + ' (' + st.paidJobs[one] + ' gp) was handed over when the job was done. ' + pick(['Nobody owes you anything more for it.', 'That account is settled.', 'There is nothing more to collect on it.']), scene: st.town.name, summary: 'Pay for ' + one + ' already collected.', options: ['Check the quest board', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
+      if (one && (st.pendingPay || []).some(x => x.job === one)) return finishTable({ narration: 'The ' + st.paidJobs[one] + ' gp pay for ' + String(one).replace(/\s*\(levels?[^)]*\)/gi, '') + ' is waiting for you in ' + st.town.name + '.', scene: st.phase === 'town' ? st.town.name : sceneName, summary: 'Pay for ' + one + ' is waiting in town.', options: st.phase === 'town' ? ['Turn in the job', 'Check the quest board', 'Rest for the night'] : ['Return to ' + st.town.name, 'Look around', 'Search the area'], chars, hero, dive, watches });
+      if (one) return finishTable({ narration: 'The pay for ' + one + ' (' + st.paidJobs[one] + ' gp) was ' + (st.paidJobs[one] ? 'handed over for the finished job.' : 'handed over when the job was done.') + ' ' + pick(['Nobody owes you anything more for it.', 'That account is settled.', 'There is nothing more to collect on it.']), scene: st.town.name, summary: 'Pay for ' + one + ' already collected.', options: ['Check the quest board', 'Visit the shops', 'Rest for the night'], chars, hero, dive, watches });
     }
     /* Local map, travel, hidden maps and shopping (Grok, 2026-12-09): builds on the town phase above and on g.town.
        The page keeps the same phases ('town', then 'area' once the party reaches a map area); st.geo holds where they are,
@@ -6995,11 +7054,15 @@ function words(s, n) {
           const spell = known.find(x => x.toLowerCase() === m[1].trim().replace(/\s+/g, ' '));
           if (spell && !(b15Known(c).explicit)) typedCastNow[c.name] = { spell, text: tx };
         }
-        const b15 = b15Cast(c, tx);
+        /* Grok (Builder), 2027-01-02 (batch 17): a Cleric can ask to use Channel Divinity or Turn Undead in combat. */
+        const cd17 = /cleric/i.test(String(c.cls || '')) && /\b(?:channel(?:s|ing)? (?:my |their |his |her |its )?divinity|turn(?:s|ing)? (?:the )?undead)\b|\b(?:uses?|using) (?:overclock|override|shutdown)\b/i.test(tx)
+          && !/\b(?:don't|do not|won't|never)\b/i.test(tx);
+        if (cd17) typedCastNow[c.name] = { spell: 'Channel Divinity', text: tx, b15: true, cantrip: true };
+        const b15 = cd17 ? null : b15Cast(c, tx);
         if (b15) {
           // Keep the existing resolution for a legacy hero's default cantrips.
           if (b15.explicit || !typedCastNow[c.name]) typedCastNow[c.name] = b15;
-        } else if (b15Known(c).explicit) {
+        } else if (!cd17 && b15Known(c).explicit) {
           const bk = b15Known(c);
           const old = typedCastNow[c.name];
           if (old && !bk.cantrips.concat(bk.spells).includes(old.spell)) delete typedCastNow[c.name];
@@ -7226,7 +7289,7 @@ function words(s, n) {
       if (rolls.length) itemHeal = { lines, changes };
       else {
         for (const m of liveFoes) {
-          const ups = chars.filter(c => c.hp > 0);
+          const ups = chars.filter(c => c.hp > 0 && !c.dead);
           if (!ups.length) break;
           const t = ups[Math.floor(Math.random() * ups.length)];
           const ar = await dice(tools, '1d20' + sg(m.atk || 0), m.name + ' attack');
@@ -7265,7 +7328,7 @@ function words(s, n) {
           for (const m of liveFoes) {
             if (m.hp <= 0) continue;
             if (((st.combat.fx || {}).asleep || {})[m.name]) { lines.push(m.name + ' is asleep.'); continue; }
-            const ups = chars.filter(c => c.hp > 0);
+            const ups = chars.filter(c => c.hp > 0 && !c.dead);
             if (!ups.length) break;
             const t = ups[Math.floor(Math.random() * ups.length)];
             const ar = await dice(tools, '1d20' + sg(m.atk || 0), m.name + ' attack');
@@ -7566,6 +7629,79 @@ function words(s, n) {
           const br = attackRolls.find(r => r.who === n && !r.power) || attackRolls.find(r => r.who === n);
           for (let i = attackRolls.length - 1; i >= 0; i--) if (attackRolls[i].who === n) attackRolls.splice(i, 1);
           if (fx[n + ':beast'] > 0) { lines.push(n + ' cannot cast ' + sp + ' while in beast form.'); continue; }
+          if (sp === 'Channel Divinity') {
+            rnd[n + ':spell'] = true;
+            const tx17 = String(b15t.text || ''), sub17 = String(c.sub || '');
+            if (lv < 2) { lines.push(n + ' cannot use Channel Divinity until 2nd level.'); continue; }
+            if (useCount(c, 'cd') >= (lv >= 6 ? 2 : 1)) { lines.push(n + ' has already used Channel Divinity and must rest before using it again.'); continue; }
+            const foes17 = living();
+            const kind17 = m => [m.name, m.base, m.kind, m.type, m.raw].filter(Boolean).join(' ');
+            const undead17 = /\bundead\b|\b(zombie|skeleton|ghoul|wraith|ghost|lich|vampire|revenant|mummy)s?\b/i;
+            const construct17 = /\bconstructs?\b|\b(drone|robot|android|golem|automaton|turret|mech)s?\b/i;
+            const machine17 = /domain of the machine/i.test(sub17);
+            let mode17 = /\b(?:turn(?:s|ing)? (?:the )?undead)\b/.test(tx17) ? 'turn' :
+              machine17 && /\boverride\b/.test(tx17) ? 'override' :
+              machine17 && /\boverclock\b/.test(tx17) ? 'overclock' :
+              /\bshutdown\b/.test(tx17) ? 'shutdown' : '';
+            if (!mode17) {
+              if (machine17) mode17 = foes17.some(m => construct17.test(kind17(m))) ? 'override' : 'overclock';
+              else if (/heavenly dao/i.test(sub17)) mode17 = 'judgment';
+              else mode17 = 'turn';
+            }
+            if (mode17 === 'overclock') {
+              const ally17 = chars.find(h => h !== c && h.hp > 0 && !h.dead && tx17.includes(h.name.toLowerCase())) ||
+                chars.find(h => h !== c && h.hp > 0 && !h.dead && attackRolls.some(r => r.who === h.name && !r.power)) || c;
+              const base17 = ally17 !== c ? attackRolls.find(r => r.who === ally17.name && !r.power) : null;
+              const target17 = foes17.find(m => tx17.includes(m.name.toLowerCase())) || foes17.slice().sort((a, b) => a.hp - b.hp)[0];
+              if (!target17) continue;
+              useOne(c, 'cd');
+              const ar17 = await dice(tools, '1d20' + sg(attackBonus(ally17)), ally17.name + ' Overclock attack');
+              if (ar17.total >= target17.ac) {
+                const dr17 = await dice(tools, ally17.cls && /wizard|sorcerer|cleric|druid|bard|warlock/i.test(ally17.cls) ? '1d8' : '1d8' + sg(Math.max(mod((ally17.stats || {}).str), mod((ally17.stats || {}).dex))), ally17.name + ' Overclock damage');
+                const d17 = Math.max(1, dr17.total);
+                target17.hp -= d17;
+                lines.push(n + ' uses Channel Divinity: Overclock on ' + ally17.name + '.');
+                lines.push(ally17.name + ' hits ' + target17.name + ' for ' + d17 + ' (' + ar17.total + ' vs AC ' + target17.ac + ').');
+                if (target17.hp <= 0) lines.push(target17.name + ' drops.');
+              } else {
+                lines.push(n + ' uses Channel Divinity: Overclock on ' + ally17.name + '.');
+                lines.push(ally17.name + ' misses ' + target17.name + ' (' + ar17.total + ' vs AC ' + target17.ac + ').');
+              }
+              continue;
+            }
+            let targets17 = mode17 === 'turn' ? foes17.filter(m => undead17.test(kind17(m))) :
+              mode17 === 'judgment' ? foes17.slice().sort((a, b) => b.hp - a.hp).slice(0, 1) :
+              foes17.filter(m => construct17.test(kind17(m)));
+            if (mode17 === 'override') {
+              const named17 = targets17.find(m => tx17.includes(m.name.toLowerCase()));
+              targets17 = named17 ? [named17] : targets17.slice(0, 1);
+            }
+            if (!targets17.length) {
+              lines.push(n + ' raises a holy symbol, but there ' + (mode17 === 'turn' ? 'are no undead here to turn.' : 'are no constructs here to affect.') + ' Channel Divinity is still available.');
+              continue;
+            }
+            useOne(c, 'cd');
+            const out17 = [];
+            for (const m17 of targets17) {
+              if (mode17 === 'judgment') {
+                const hj17 = await dice(tools, '2d10+' + lv, n + " Heaven's Judgment");
+                const sv17 = await dice(tools, '1d20' + sg(mod(m17.dex || 10)), m17.name + ' Dexterity save');
+                const saved17 = sv17.total >= dc;
+                const d17 = saved17 ? Math.floor(hj17.total / 2) : hj17.total;
+                m17.hp -= d17;
+                out17.push(m17.name + (saved17 ? ' makes a Dexterity save and takes ' : ' fails a Dexterity save and takes ') + d17 + ' lightning damage' + (m17.hp <= 0 ? ' and drops' : ''));
+              } else {
+                const sv17 = await dice(tools, '1d20' + sg(mod(m17.wis || 10)), m17.name + ' Wisdom save');
+                if (sv17.total < dc) {
+                  (rnd.stunned || (rnd.stunned = {}))[m17.name] = true;
+                  out17.push(m17.name + ' fails a Wisdom save and ' + (mode17 === 'turn' ? 'backs away' : 'stops fighting') + ' for this round');
+                } else out17.push(m17.name + ' makes a Wisdom save and resists');
+              }
+            }
+            const label17 = { turn: 'Turn Undead', override: 'Override', shutdown: 'Shutdown', judgment: "Heaven's Judgment" }[mode17];
+            lines.push(n + ' uses Channel Divinity (' + label17 + '): ' + out17.join('; ') + '.');
+            continue;
+          }
           if (!b15t.cantrip && slotsLeft(c) < 1) { lines.push(n + ' tries to cast ' + sp + ', but has no spell slots left.'); continue; }
           if (!b15t.cantrip) { spendSlot(c); rnd[n + ':spell'] = true; }
           if (/^(Fireball|Chain Lightning|Disintegrate|Shatter)$/.test(sp)) { useOne(c, 'big'); if (/^(Chain Lightning|Disintegrate)$/.test(sp)) useOne(c, 'six'); }
@@ -7609,7 +7745,7 @@ function words(s, n) {
                 const sv = await saveB(m, def[2]);
                 const saved = sv.total >= dc;
                 const dealt = damageB(m, saved ? (def[4] ? Math.floor(dm.total / 2) : 0) : dm.total);
-                hitB.push(m.name + ' takes ' + dealt + ' ' + typeB + ' damage (' + saveNames[def[2]] + ' save ' + sv.total + ' vs DC ' + dc + (saved ? (def[4] ? ', saved for half' : ', saved') : '') + ')' + (m.hp <= 0 ? ', and it drops' : (!saved && sp === 'Thunderwave' ? ' and is pushed back 10 feet' : '')));
+                hitB.push(m.name + (saved && !def[4] ? ' makes a ' + saveNames[def[2]] + ' save and takes no damage' : (saved ? ' makes a ' + saveNames[def[2]] + ' save and takes only ' : ' fails a ' + saveNames[def[2]] + ' save and takes ') + dealt + ' ' + typeB + ' damage') + ' (' + saveNames[def[2]] + ' save ' + sv.total + ' vs DC ' + dc + (saved ? (def[4] ? ', saved for half' : ', saved') : '') + ')' + (m.hp <= 0 ? ', and it drops' : (!saved && sp === 'Thunderwave' ? ' and is pushed back 10 feet' : '')));
                 if (m.hp > 0 && !saved) {
                   if (sp === 'Vicious Mockery') (rnd.mocked || (rnd.mocked = {}))[m.name] = true;
                   if (sp === 'Dissonant Whispers') (rnd.fled || (rnd.fled = {}))[m.name] = true;
@@ -8308,17 +8444,33 @@ function words(s, n) {
       // Claude Duet, 2026-12-18: foes caught by surprise lose their first round; hidden heroes are not their first pick.
       const caught = !!foe.surprise;
       if (caught) { delete foe.surprise; if (living.length && roundHadAttacks) lines.push((living.length > 1 ? 'Caught off guard, ' + living.map(m => m.name).slice(0, -1).join(', ') + ' and ' + living[living.length - 1].name + ' do' : 'Caught off guard, ' + living[0].name + ' does') + ' not strike back this round.'); }
-      const seenChars = () => { const v = chars.filter(c => c.hp > 0 && !(foe.hidden || {})[c.name]); return v.length ? v : chars; };
+      // Grok (Builder), 2027-01-02 (batch 17): when every standing hero is hidden, foes still choose only among heroes who stand.
+      const standing17 = c => {
+        if (!c || !(c.hp > 0) || c.dead) return false;
+        // A recorded unconscious change remains true unless a later change in this round restores the hero.
+        let down = false;
+        for (const ch of changes) if (ch && ch.who === c.name) {
+          if (ch.addCondition === 'unconscious' || ch.addCondition === 'dead') down = true;
+          if (ch.removeCondition === 'unconscious' || (ch.hp > 0 && down)) down = false;
+        }
+        return !down;
+      };
+      const seenChars = () => { const v = chars.filter(c => standing17(c) && !(foe.hidden || {})[c.name]); return v.length ? v : chars.filter(standing17); };
       if (living.length && roundHadAttacks && !caught) {
         for (const m of living) {
           if (!pos[m.name]) pos[m.name] = [7, 2];
-          if ((rnd.stunned || {})[m.name]) { lines.push(m.name + ' is stunned and loses its attacks.'); continue; } // Grok, 2026-12-12 (class powers)
+          if ((rnd.stunned || {})[m.name]) { if (!lines.some(l => typeof l === 'string' && l.includes('Channel Divinity (') && l.includes(m.name + ' fails a Wisdom save'))) lines.push(m.name + ' is stunned and loses its attacks.'); continue; } // Grok, 2026-12-12 (class powers)
           if ((fx.asleep || {})[m.name]) { lines.push(m.name + ' is asleep.'); continue; } // Claude Duet, 2026-12-22: Sleep
           if ((rnd.fled || {})[m.name]) { lines.push(m.name + ' scrambles away and loses its attacks.'); continue; } // Claude (helper), 2026-12-12
           const swings = Math.max(1, m.attacks || 1);
           for (let i = 0; i < swings; i++) {
             const rowsOn = !!(window.gocRows && foe.rows); // Claude Duet, 2026-12-21 (rows): rows decide who a foe can reach; it follows its declared move when it still can
-            const tgt = (rowsOn && gocRows.foeTarget(foe, m, seenChars(), lines)) || pickTarget(seenChars(), pos, pos[m.name]);
+            let tgt = (rowsOn && gocRows.foeTarget(foe, m, seenChars(), lines)) || pickTarget(seenChars(), pos, pos[m.name]);
+            if (tgt && !standing17(tgt)) {
+              const fallen17 = tgt;
+              tgt = pickTarget(chars.filter(standing17), pos, pos[m.name]);
+              if (tgt) lines.push(m.name + ' turns away from ' + fallen17.name + ', who is down, and goes for ' + tgt.name + '.');
+            }
             if (!tgt) break;
             if (!rowsOn && pos[tgt.name]) pos[m.name] = stepToward(pos[m.name], pos[tgt.name], 6);
             const inReach = rowsOn ? gocRows.meleeBlow(m) : !pos[tgt.name] || cheb(pos[m.name], pos[tgt.name]) <= 1;
@@ -8423,7 +8575,7 @@ function words(s, n) {
                 why += ', ' + ag + ' soaked by Armor of Agathys';
                 if (inReach && m.hp > 0) { m.hp -= fx[tgt.name + ':agathysDmg']; why += '; ' + m.name + ' takes ' + fx[tgt.name + ':agathysDmg'] + ' cold from the armor' + (m.hp <= 0 ? ' and drops' : ''); }
               }
-              const delta = -raw;
+            const delta = -raw;
               if (raw > 0) {
                 const wasUp = tgt.hp > 0; // Claude Duet, 2027-01-01 (tester 3 entry 99): a hero already down is not told to fall again
                 tgt.hp += delta;
@@ -8680,11 +8832,18 @@ function words(s, n) {
             if (bqP && payTo && !st.paidJobs[st.adv]) {
               const bq = bqP;
               st.paidJobs[st.adv] = bq.pay;
-              loot.push({ who: payTo.name, item: bq.pay + ' gp' });
               let giverN = String(bq.giver || '').split(/,| who\b| that\b|\(/)[0].trim();
               if (!/^[A-Z]/.test(giverN) || giverN.split(/\s+/).length > 4) giverN = ''; // Claude Duet, 2026-12-30 (tester 3, entry 77): a description stood where the payer's name goes
+              /* Grok (Builder), 2027-01-02 (batch 17): quest pay waits until the party returns to town. paidJobs still records the
+                 job so the same finale cannot queue it twice. Battlefield loot is still handed over where the fight ended. */
+              if (!dive && st.town && st.town.name && st.phase !== 'town') {
+                st.pendingPay = (st.pendingPay || []).concat({ job: st.adv, pay: bq.pay, giver: giverN, who: payTo.name, town: st.town.name });
+                lines.push((hoard && +hoard.coins > 0 ? 'The ' + hoard.coins + ' gp the foes were carrying is yours. ' : '') + 'The ' + bq.pay + ' gp pay for the job is waiting for you in ' + st.town.name + '.');
+              } else {
+              loot.push({ who: payTo.name, item: bq.pay + ' gp' });
               lines.push((giverN ? giverN + (/(?:^|\s)(?:people|villagers|hunters|farmers|locals|merchants|elders)$/i.test(giverN) ? ' pay' : ' pays') : 'The job pays') + ' ' + bq.pay + ' gp for it, and ' + payTo.name + ' takes the coin.'
                 + (hoard && +hoard.coins > 0 ? ' That is on top of the ' + hoard.coins + ' gp the foes were carrying.' : '')); // Claude Duet, 2027-01-01 (tester 3, entry 95): the foes' coins and the pay landed together and read as double pay
+              }
             }
           }
           /* Grok (Builder), 2026-12-25 (polish): after "Proof for E" nothing said where or how to rank up to E-Rank. */
@@ -8779,7 +8938,7 @@ function words(s, n) {
           if (!caughtH) {
             for (const m of pack) {
               if (((st.combat.fx || {}).asleep || {})[m.name]) { healL.push(m.name + ' is asleep.'); continue; }
-              const ups = chars.filter(c => c.hp > 0);
+              const ups = chars.filter(c => c.hp > 0 && !c.dead);
               if (!ups.length) break;
               const t = ups[Math.floor(Math.random() * ups.length)];
               const ar = await dice(tools, '1d20' + sg(m.atk || 0), m.name + ' attack');
@@ -10149,6 +10308,38 @@ function words(s, n) {
         }
       }
     } catch (e) {}
+    /* Grok (Builder), 2027-01-02 (batch 17): settle finished jobs once, when the party is back in town. */
+    if (obj && /You are the Dungeon Master/.test(prompt) && typeof obj.narration === 'string') {
+      const cur17 = b11Current ? b11Current() : null;
+      const st17 = cur17 && cur17.live;
+      if (st17 && Array.isArray(st17.pendingPay) && st17.pendingPay.length && st17.town && st17.phase === 'town' && !st17.combat &&
+          !(obj.combatants && obj.combatants.length && !obj.endCombat)) {
+        const pending17 = st17.pendingPay.slice();
+        const party17 = cur17.chars || [];
+        const standing17 = party17.filter(c => c && c.hp > 0 && !c.dead);
+        for (const pay17 of pending17) {
+          const original17 = standing17.find(c => c.name === pay17.who);
+          const to17 = original17 || standing17[0] || party17.find(c => c && !c.dead);
+          const who17 = to17 ? to17.name : pay17.who;
+          obj.loot = (obj.loot || []).concat({ who: who17, item: pay17.pay + ' gp' });
+          const title17 = String(pay17.job || 'the job').replace(/\s*\(levels?[^)]*\)/gi, '').trim();
+          const old17 = 'The ' + pay17.pay + ' gp reward for it has already been paid.';
+          if (pay17.job === st17.adv) obj.narration = obj.narration.replace(old17, 'The job is turned in.');
+          const stale17 = 'The pay for ' + pay17.job + ' (' + pay17.pay + ' gp) was handed over when the job was done.';
+          if (obj.narration.includes(stale17)) obj.narration = '';
+          const payer17 = pay17.giver || 'The client';
+          const verb17 = /(?:^|\s)(?:people|villagers|hunters|farmers|locals|merchants|elders)$/i.test(payer17) ? 'pay' : 'pays';
+          obj.narration = (obj.narration.trim() + ' ' + payer17 + ' ' + verb17 + ' ' + pay17.pay + ' gp for ' + title17 + ' in ' + st17.town.name + ', and ' + who17 + ' takes the coin.').trim();
+        }
+        delete st17.pendingPay;
+        const saved17 = loadStates();
+        saved17[cur17.key] = Object.assign({}, saved17[cur17.key] || st17);
+        delete saved17[cur17.key].pendingPay;
+        // If the turn changed state without saving, keep the current town state as well.
+        if (!saved17[cur17.key].town) saved17[cur17.key] = st17;
+        saveStates(saved17[cur17.key] ? saved17 : saved17);
+      }
+    }
     // Grok (Builder), 2027-01-01 (batch 16): remove stray punctuation left at the start of a reply.
     if (obj && /You are the Dungeon Master/.test(prompt) && typeof obj.narration === 'string') obj.narration = obj.narration.replace(/^\s*(?:["”’']\s*[.,;:!?]+|[.,;:]+)\s*(?=\S)/, '');
     return { text: JSON.stringify(obj) };
