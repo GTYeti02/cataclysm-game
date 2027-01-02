@@ -493,7 +493,9 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
     while ((F.lv || 1) < lvOf(c)) { F.lv = (F.lv || 1) + 1; const t = learnOne(c, w, r, F.lv % 2 ? 'class' : null); if (t) out.push(t); }
     F.eq = F.eq.filter(id => get(c, id) && !/^x:s:/.test(id));
     for (const t of out) if (!F.eq.includes(t.id) && used(c) + 1 <= slots(c)) F.eq.push(t.id); // a new technique fills a free slot
-    if (!F.eq.length || c.ctrl === 'ai') autoSlot(c);
+    /* Claude Duet, 2027-01-02 (tester 3, entry 102): "Take out" on the only slotted technique did nothing, because an empty slot list
+       was filled again at once. A player who empties the slots on purpose keeps them empty. */
+    if ((!F.eq.length && !F.man) || c.ctrl === 'ai') autoSlot(c);
     if (c.ctrl === 'ai') autoFuse(c, w);
     return out;
   }
@@ -760,11 +762,14 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
     if (a === 'open') return open();
     if (!c) return;
     ensure(c);
-    if (a === 'un') { c.fu.eq = c.fu.eq.filter(x => x !== v); UI.msg = ''; await save(c); return draw(); }
+    if (a === 'un') { c.fu.eq = c.fu.eq.filter(x => x !== v); c.fu.man = 1; UI.msg = ''; await save(c); return draw(); }
     if (a === 'eq') {
       const k = cost(c, v), t = get(c, v);
-      if (used(c) + k > slots(c)) { UI.msg = 'No room: ' + esc(t.n) + ' needs ' + k + ' slot' + (k > 1 ? 's' : '') + '. Take something out first.'; return draw(); }
-      c.fu.eq.push(v); UI.msg = ''; await save(c); return draw();
+      if (k > slots(c)) { UI.msg = 'No room: ' + esc(t.n) + ' needs ' + k + ' slots.'; return draw(); }
+      /* Claude Duet, 2027-01-02 (tester 3, entry 102): with every slot full, Slot it swaps out the last slotted technique. */
+      const out = [];
+      while (used(c) + k > slots(c) && c.fu.eq.length) { const o = get(c, c.fu.eq.pop()); if (o) out.push(o.n); }
+      c.fu.eq.push(v); c.fu.man = 1; UI.msg = out.length ? esc(t.n) + ' is slotted in place of ' + esc(out.join(' and ')) + '.' : ''; await save(c); return draw();
     }
     if (a === 'train') {
       const g = H().G(), tr = trainOffer(c, g); if (!tr || tr.done || !tr.L.some(t => t.id === v)) return;

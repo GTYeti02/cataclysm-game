@@ -8055,7 +8055,7 @@ function words(s, n) {
         if (downTyped && tgt && tgt !== downTyped) { downTyped.toldDown = true; lines.push(downTyped.name + ' drops before ' + r.who + ' can swing, so ' + r.who + ' turns on ' + tgt.name + '.'); }
         /* Claude Duet, 2027-01-02 (tester 3, entry 100): the game asked the player to roll, then the party's bonus moves dropped the last
            foe first and the roll showed nothing. The player's own roll now says what it came to. */
-        if (!tgt && c && c.human && !r.power && !attackRolls.some(o => o !== r && o.who === r.who && o.shown)) { r.shown = true; lines.push(r.who + ' rolls ' + r.total + (r.crit ? ', a natural 20,' : '') + ' to hit, but there is nothing left standing to swing at.'); }
+        if (!tgt && c && c.human && !r.power && !attackRolls.some(o => o !== r && o.who === r.who && o.shown)) { r.shown = true; for (const m of pack) if (m && m.hp <= 0 && !m.toldDown) { m.toldDown = true; if (!lines.some(l => typeof l === 'string' && new RegExp(String(m.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?! \\d)[^.]*\\bdrops\\b').test(l))) lines.push(m.name + ' drops.'); } /* Claude Duet, 2027-01-02 (tester 3, entry 102): the fall shows before the roll that found nothing */ lines.push(r.who + ' rolls ' + r.total + (r.crit ? ', a natural 20,' : '') + ' to hit, but there is nothing left standing to swing at.'); }
         if (!tgt) continue;
         /* Grok (Builder), 2026-12-28 (tester 4): stop empty bows/crossbows from firing; apply and consume crafted ammunition. */
         const aKind = (c && !cantripOf(c)) ? weaponAmmoKind(c) : '';
