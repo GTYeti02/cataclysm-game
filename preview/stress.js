@@ -6,7 +6,7 @@
    - Rises: a hero goes down (+20, and +6 to each friend who sees it), one blow that takes half a hero's hit points or
      more (+10), a fight with a boss, a god or in a lair (+8 each, once a fight), the adventure's danger clock filling
      (+10 each), falling back or fleeing (+3), a critical failure on a check (+5, from app/checks.js).
-   - Eases: a won fight (-4 each), a camp (-15), a rest in town (-40, and Shaken or Steeled ends), a critical success (-5).
+   - Eases: a won fight (-4 each), a camp (-15), a rest in town (-30, and Shaken or Steeled ends), a critical success (-5).
    - At 100 the hero breaks: one in four times they come out Steeled (+1 to checks, stress back to 50), otherwise
      Shaken (-1 to checks, stress back to 85). Both last until a rest in town.
    - The checks modifier is read by app/checks.js (edge). The AI DM gets a STRESS line after SCENE for heroes at 40 or
@@ -41,14 +41,15 @@
     const was = +c.sv || 0, out = [];
     c.sv = Math.max(0, Math.min(100, was + n));
     if (n > 0 && was < 50 && c.sv >= 50 && c.sv < 100) out.push(`${c.name} is on edge: stress rose to ${c.sv} of 100${why ? ' (' + why + ')' : ''}. Rest and wins bring it down.`);   // Claude Duet, 2026-12-25 (polish pass, fresh tester 3): "(stress 54/100, went down)" read as if the stress went down
-    else if (n >= 5 && why && was >= 50 && c.sv < 100 && c.sv > was) out.push(`${c.name}'s stress rises to ${c.sv} of 100 (${why}).`); // Claude Duet, 2026-12-30 (tester 3, entry 69): 50 to 60 showed no line
+    else if (why && c.sv < 100 && c.sv > was && (n >= 5 && was >= 50 || n >= 10)) // Claude Duet, 2026-12-30 (tester 3, entry 80): big rises below 50 now show too
+      out.push(`${c.name}'s stress rises to ${c.sv} of 100 (${why}).`); // Claude Duet, 2026-12-30 (tester 3, entry 69): 50 to 60 showed no line
     if (n > 0 && c.sv >= 100 && was < 100 && !c.sx) { // one break until a rest in town
       if (rnd(4) === 1) { c.sx = 'steeled'; c.sv = 50; out.push(`${c.name} reaches the breaking point and comes out Steeled: +1 to checks until a rest in town.`); }
       else { c.sx = 'shaken'; c.sv = 85; out.push(`${c.name} reaches the breaking point and is Shaken: -1 to checks until a rest in town.`); }
     }
     return out;
   }
-  function townRest(c) { c.sv = Math.max(0, (+c.sv || 0) - 40); if (c.sx) { const w = c.sx; c.sx = ''; return [`${c.name} is no longer ${LABEL[w]}.`]; } return []; }
+  function townRest(c) { const was = +c.sv || 0; c.sv = Math.max(0, was - 30); /* Claude Duet, 2026-12-30 (tester 3, entry 86): 40 off cleared nearly everything, so stress never carried */ if (c.sx) { const w = c.sx; c.sx = ''; return [`${c.name} is no longer ${LABEL[w]}.`]; } if (was > 0) (townRest.eased = townRest.eased || []).push(`${c.name} ${was} to ${c.sv}`); return []; } // Claude Duet, 2026-12-30 (tester 3, entry 80): a rest in town says how much stress it took off
 
   /* ---------- reading the DM's turns ---------- */
   const REST = /\b(long rest|makes? camp|made camp|camp(s|ed)? (for|through) the night|settle[sd]? in for the night|sleep(s)? through the night|bed(s)? down for the night|at dawn|next morning|wake(s)? at first light|wakes? rested|long rest behind|rest(s|ed)? until morning|They camp on)\b/i;
@@ -93,7 +94,7 @@
       }
       for (const c of hs) if (!isDown(c)) downSeen.delete(c.name);
       // one brutal blow: "X strikes Hero for N" with N at least half the hero's hit points
-      for (const m of p.text.matchAll(/strikes ([^.]+?) for (\d+)/g)) {
+      for (const m of p.text.matchAll(/\b(?:strikes|hits|lands a (?:critical hit|blow) on|catches|drives an attack home against) ([A-Z][^.]*?)(?: with a solid strike)? for (\d+)/g)) { // Claude Duet, 2027-01-01 (tester 3, entry 92): a fall from a blow worded "hits" or "catches" added no stress
         const c = hs.find(h => m[1].startsWith(h.name)); const n = +m[2];
         if (c && n >= Math.max(4, Math.ceil((+c.maxhp || +c.max || 10) / 2))) say(add(c, 10, 'a brutal blow'));
       }
@@ -106,22 +107,48 @@
       if (fled) { fled = false; for (const c of hs) say(add(c, 3, '')); }
       // a danger clock filling
       try {
-        for (const k of (W.gocClocks ? W.gocClocks.list() : [])) if (k.kind === 'danger' && k.fill >= k.size && !fullSeen.has(k.id)) {
-          fullSeen.add(k.id); for (const c of hs) say(add(c, 10, 'the danger has come to a head'));
+        for (const k of (W.gocClocks ? W.gocClocks.list() : [])) if (k.kind === 'danger' && k.fill >= k.size && !fullSeen.has(k.id) && !k.stressed) {
+          fullSeen.add(k.id); k.stressed = true; /* Claude Duet, 2027-01-01 (tester 3, entry 91): kept on the clock, so a reload does not add the stress again */ for (const c of hs) say(add(c, 10, 'the danger has come to a head'));
         }
       } catch (e) {}
       // a won fight
       if (p.end && hs.some(c => !isDown(c))) for (const c of hs) if (!isDown(c)) add(c, -4, '');
       wasFight = fight;
+      /* Claude Duet, 2026-12-30 (tester 3, entry 78): stress stayed at 0 through wipes. The wipe text ("wake at dawn ... back to
+         Mossgate") read as a town rest and took 40 off in the same turn. Losing the whole fight now adds stress and is no rest. */
+      const wiped = /\b(?:Every hero is down|The whole (?:band|company|party) is down)\b/.test(p.text);
+      if (wiped) for (const c of hs) say(add(c, 12, 'the whole party went down'));
       // rest
-      if (REST.test(p.text) || TOWNREST.test(p.text)) {
+      if (!wiped && (REST.test(p.text) || TOWNREST.test(p.text))) {
         const town = TOWNREST.test(p.text) || inTown(g);
+        townRest.eased = [];
         for (const c of hs) { if (town) say(townRest(c)); else add(c, -15, ''); }
+        /* Claude Duet, 2027-01-01 (tester 3, entry 90): only one hero got a stress line after a rest. One line now names everyone whose stress eased. */
+        if (townRest.eased.length) say([`Stress eases after the rest: ${townRest.eased.length > 1 ? townRest.eased.slice(0, -1).join(', ') + ' and ' + townRest.eased[townRest.eased.length - 1] : townRest.eased[0]} (of 100).`]);
       }
       try { await H().saveGame({ chars: g.chars }); } catch (e) {}
-      if (lines.length) { try { await H().post('sys', '😰 Stress', lines.join(' ')); } catch (e) {} }
+      /* Claude Duet, 2027-01-01 (hand play): a lost fight listed the same hero three times ("rises to 10 ... rises to 20 ... rises
+         to 28"). Each hero's rises in one turn now make one line with the last value and every reason. */
+      const merged = mergeRises(lines);
+      if (merged.length) { try { await H().post('sys', '😰 Stress', merged.join(' ')); } catch (e) {} }
       deco();
     })();
+  }
+
+  function mergeRises(lines) {
+    const rx = /^(.+?)'s stress rises to (\d+) of 100 \((.+)\)\.$/, out = [], at = {};
+    for (const l of lines) {
+      const m = typeof l === 'string' && l.match(rx);
+      if (!m) { out.push(l); continue; }
+      const e = at[m[1]] || { n: m[1], w: [] };
+      if (at[m[1]]) out.splice(out.indexOf(e), 1);
+      e.v = m[2]; e.w.push(m[3]); at[m[1]] = e; out.push(e);
+    }
+    const NUM = ['', '', 'two', 'three', 'four', 'five'];
+    const why = w => { const c = {}; for (const x of w) c[x] = (c[x] || 0) + 1;
+      const parts = Object.keys(c).map(x => c[x] > 1 && /^a /.test(x) ? (NUM[c[x]] || c[x]) + ' ' + x.slice(2).replace(/^(\w+) (\w+)$/, '$1 $2s').replace(/^(\w+)$/, '$1s') : x);
+      return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]; };
+    return out.map(e => typeof e === 'string' ? e : `${e.n}'s stress rises to ${e.v} of 100 (${why(e.w)}).`);
   }
 
   /* ---------- the prompt line ---------- */

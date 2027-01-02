@@ -254,7 +254,7 @@
       if (p.end && !inFight && g.chars.some(c => !isDown(c))) {
         const up = companions(g).filter(c => !isDown(c));
         for (const c of up) { const l = shift(c, 2, 'won a fight at your side', g); if (l) changed = true; }
-        if (up.length) lines.push(`${up.map(c => c.name).join(', ')} ${up.length > 1 ? 'feel' : 'feels'} closer after the fight (+2).`);
+        if (up.length) lines.push(`${up.length > 1 ? up.slice(0, -1).map(c => c.name).join(', ') + ' and ' + up[up.length - 1].name : up[0].name} ${up.length > 1 ? 'feel' : 'feels'} closer after the fight (+2).`);
         const tender = up.filter(c => bd(c, g).v >= 41).sort((a, b) => bd(b, g).v - bd(a, g).v)[0];
         if (tender && !isDown(h) && h.hp < h.maxhp) {
           const n = Math.min(h.maxhp - h.hp, 1 + Math.floor(Math.random() * 4) + (tierOf(bd(tender, g).v) === 'Sworn' ? 3 : tierOf(bd(tender, g).v) === 'Devoted' ? 2 : 1));
@@ -267,7 +267,7 @@
         if (sw) {
           bd(sw, g).s = day(g); h.hp = 1; h.conds = (h.conds || []).filter(k => !/unconscious|stable|dying|down/i.test(k));
           if (h.ds) h.ds = { s: 0, f: 0 };
-          lines.push(`${sw.name} will not let go of you and keeps working at the wound until you come round: "Not today." You are up with 1 HP.`); changed = true;
+          lines.push(`${sw.name} will not give up, keeps working at the wound after the first try fails, and brings ${h.name} round: "Not today." ${h.name} is up with 1 HP.`); changed = true; // Claude Duet, 2026-12-31 (tester 3, entry 87): the story is told by name, not "you"
           /* Claude Duet, 2026-12-30 (tester 3): the old line read as a contradiction right after a failed try to stop the bleeding.
              Claude Duet, 2026-12-30 (tester 3, entries 67-68): an earlier edit left this comment on the same line as "changed = true",
              so the rescue was never saved: the line showed every turn while the hero stayed at 0 HP. */

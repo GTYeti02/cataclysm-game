@@ -655,7 +655,7 @@ Rain of Arrows|B|ranged swift|aoe:1d6:piercing|Ranger,Fighter
         const hl = and(grp.map(x => x.d > 0 ? and(x.n) + (x.n.length > 1 ? ' take ' + x.d + ' ' + t.type + ' damage each' : ' takes ' + x.d + ' ' + t.type + ' damage') : and(x.n) + (x.n.length > 1 ? ' shrug it off' : ' shrugs it off')));
         ctx.lines.push(pre + n + ' ' + tag + t.n + ': ' + hl + (rid.length && upF.length ? '. It ' + rid.map(x => x.replace(/\bthem\b/, who2)).join(' and ') : '') + '.');
       } else {
-        const m = reach.slice().sort((a, b) => a.hp - b.hp)[0];
+        const m = (ctx.want && reach.find(x => x.name === ctx.want)) || reach.slice().sort((a, b) => a.hp - b.hp)[0]; // Claude Duet, 2027-01-02 (tester 3, entry 100): the foe the player typed
         const atk = await ctx.dice(ctx.tools, '1d20' + ctx.sg(ctx.prof(c.level) + best), label + ' attack');
         if (atk.total >= (+m.ac || 12)) {
           const dmg = await ctx.dice(ctx.tools, dn + ctx.sg(Math.max(0, best)), label); m.hp -= dmg.total;

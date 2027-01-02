@@ -225,7 +225,10 @@
     const a = rnd(20), b = opts.adv ? rnd(20) : a, die = Math.max(a, b), tot = die + m;
     return { ok: tot >= dc, tot, dc };
   }
-  const listTxt = (o, cap) => { const ks = Object.keys(o).sort((a, b) => o[b] - o[a]); const s = ks.slice(0, cap || 8).map(k => o[k] + ' ' + k); if (ks.length > (cap || 8)) s.push('and ' + (ks.length - (cap || 8)) + ' more'); return s.join(', '); };
+  /* Claude Duet, 2026-12-30 (Grok's batch 9 note): "2 Beast bone" reads as "2 Beast bones"; stuff names (moss, dust, ore) stay as they are */
+  const MASS = /(?:^|[\s-])(paper|moss|cloth|thread|ore|powder|sap|lacquer|silk|resin|dust|sand|ginseng|iron|essence|tin|fuel|ichor|alloy|weave|paste|static|chitin|marrow|ash|jade|meat|blood|oil|wax|wool|fur|venom|slime|salt|glass|copper|silver|gold|steel|bronze|clay|grit|rubble|scrap|qi|incense|herbs?|leather|silt|ink|tar|bark)$/i;
+  const many = k => { const m = String(k).match(/^(.*?)([A-Za-z]+)$/); if (!m) return k; const w = m[2]; if (/lens$/i.test(w)) return m[1] + w + 'es'; if (MASS.test(k) || /s$/i.test(w)) return k; return m[1] + (/[^aeiou]y$/i.test(w) ? w.slice(0, -1) + 'ies' : /(x|ch|sh)$/i.test(w) ? w + 'es' : w + 's'); };
+  const listTxt = (o, cap) => { const ks = Object.keys(o).sort((a, b) => o[b] - o[a]); const s = ks.slice(0, cap || 8).map(k => o[k] + ' ' + (o[k] > 1 ? many(k) : k)); if (ks.length > (cap || 8)) s.push('and ' + (ks.length - (cap || 8)) + ' more'); return s.join(', '); };
   // after a won fight: { world, mode, load, pack: fallen foes, chars: the party (living first), floor: Dive floor, floorBoss }
   async function harvest(ctx) {
     const D = await data(ctx.world, ctx.mode, ctx.load);
