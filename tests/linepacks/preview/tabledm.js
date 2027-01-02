@@ -8046,8 +8046,13 @@ function words(s, n) {
         /* Claude Duet, 2027-01-01 (tester 3 entry 97): a held round told the hero "goes for Smog Hulk. Roll to hit." and asked the roll
            against Smog Hulk, but the roll then landed on the weakest foe (Wire Wraith 2). The named foe stays the target. */
         if (!tgt && heldTgt && heldTgt.who === r.who) tgt = pack.find(m => m.hp > 0 && m.name === heldTgt.name);
+        /* Claude Duet, 2027-01-02 (tester 3, entry 101): "I attack Rift Goblin 1", the hero's own bonus move dropped Rift Goblin 1, and the
+           swing quietly moved to Rift Goblin 2; the drop line only came after the foes' turn. The swing now says so, and the drop shows
+           first. */
+        const downTyped = !tgt && c && c.human && !r.power && pack.find(m => m.hp <= 0 && !m.toldDown && actText.includes(String(m.name).toLowerCase()) && !pack.some(o => o !== m && o.hp > 0 && actText.includes(String(o.name).toLowerCase())));
         if (!tgt) tgt = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
         if (window.gocRows && foe.rows && c) { const rt = gocRows.heroTarget(foe, c, pack, (chosenCast || (heldTgt && heldTgt.who === r.who)) && tgt ? actText + ' ' + String(tgt.name).toLowerCase() : actText, /* Claude Duet, 2027-01-01 (tester 3 entry 99): the held target reaches the rows check too */ chosenCast ? chosenCast.spell : cantripOf(c), lines); if (rt) tgt = rt; } // Claude Duet, 2026-12-21 (rows): melee reaches the front row only
+        if (downTyped && tgt && tgt !== downTyped) { downTyped.toldDown = true; lines.push(downTyped.name + ' drops before ' + r.who + ' can swing, so ' + r.who + ' turns on ' + tgt.name + '.'); }
         /* Claude Duet, 2027-01-02 (tester 3, entry 100): the game asked the player to roll, then the party's bonus moves dropped the last
            foe first and the roll showed nothing. The player's own roll now says what it came to. */
         if (!tgt && c && c.human && !r.power && !attackRolls.some(o => o !== r && o.who === r.who && o.shown)) { r.shown = true; lines.push(r.who + ' rolls ' + r.total + (r.crit ? ', a natural 20,' : '') + ' to hit, but there is nothing left standing to swing at.'); }
