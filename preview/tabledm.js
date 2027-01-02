@@ -387,6 +387,14 @@
         if (moment === 'spell' && c.saved17) { rejected++; continue; }
         if (ctx.killReply && /\b(stays standing|backs off|still standing|stands firm|keeps fighting|on its feet)\b/i.test(text)) { rejected++; continue; }
         if (/^(miss|foemiss|nat1)$/.test(moment) && /\b(hammers|slams|crashes|smashes)\b/i.test(text)) { rejected++; continue; }
+        // Grok (Builder), 2027-01-02 (batch 18): reject broken line-pack combinations without changing the packs.
+        if (/\b(?:locks in feet wide|no room left to talk|Weight carries through|It cracks in with a crack|Magic, plainly|Distance shrinks|Arcane, and loud|(?:The low line|The high line|The reach|The snap attack) (?:slides away|goes wide|falls short))\b/i.test(text)
+          || /\bsnakes curving\b|\{[A-Za-z0-9_]+\}|\bundefined\b|\bnull\b/.test(text)) { rejected++; continue; }
+        if (/^(hit|nat20|foehit|spell)$/.test(moment) && /\b(?:The dice say no|No harm done|Nothing lands|Wasted motion|All of that, for nothing|The chance slips away|does not flinch|just leans away)\b/i.test(text)) { rejected++; continue; }
+        if (c.technique18 && text.includes(c.technique18)) { rejected++; continue; }
+        if (spellish && /^(miss|foemiss)$/.test(moment) && /\b(?:The blow|The swing|The lunge|The thrust|The cut|The chop|The jab|swings|lunges|chops down|jabs)\b/.test(text)) { rejected++; continue; }
+        if (moment === 'spell' && c.animalSpell18) { rejected++; continue; }
+        if (c.beast18 && /^(foehit|foemiss)$/.test(moment) && (/\b(?:chops? at|thrusts? at|blade|sword)\b/i.test(text) || (!c.claws18 && /\bclaws? at\b/i.test(text)))) { rejected++; continue; }
         if (WEATHER_WORD.test(text)) { rejected++; continue; }
         if (!/^shop/.test(moment) && /\b(shopkeeper|merchant|keeper)\b|\bSold\b|"/.test(text) && /\bshopkeeper\b|\bSold\b/.test(text)) { rejected++; continue; }
         let score = 0;
@@ -647,6 +655,7 @@
         out.push(s);
         // Grok (Builder), 2026-12-30: departure flavor after "sets out" described leaving a place the party had already left.
         if (moment === 'depart') return;
+        if (/You keep to the shadows of .+ for a while\. Nobody here is hunting you/.test(text) && /^(travel|depart|arrive)$/.test(moment)) return;
 
         if (budget > 0) { const l = line(moment, extra); if (l) { out.push(l); budget--; } }
       };
@@ -671,6 +680,7 @@
         /* Claude Duet, 2026-12-30 (tester 3): a foe's natural 20 on Krait was told as Krait's triumph ("Krait answers every question at
            once, and Wire Wraith is knocked flat"). The crit and fumble packs are written for heroes, so a foe's roll uses the foe lines. */
         if ((moment === 'nat20' || moment === 'nat1') && !heroes.some(h => s.startsWith(h)) && heroes.some(h => s.includes(h))) moment = moment === 'nat20' ? 'foehit' : 'foemiss';
+        if (moment === 'rumor' && / passes on a rumor: /.test(text)) moment = null;
         if (moment === 'rumor' && /["”]/.test(text) && /\b(none of your business|refuses?|won't|will not|says no)\b/i.test(text)) moment = null;
         if (replyFailed && /^(shopBuy|shopSell|shopGreet)$/.test(moment || '')) moment = /can't afford|cannot afford|not enough|purse is short/i.test(text) ? 'shopNoMoney' : null;
         /* Grok (Builder), 2027-01-01 (batch 16): a foe that "hits" a hero got the hero's hit flavor, reversing who struck whom. */
@@ -687,7 +697,7 @@
           else if (moment === 'spell') moment = null;
         }
         // Grok (Builder), 2027-01-01 (batch 16): healing an ally who was still standing said "Bandages hold. Welcome back."
-        if (moment === 'heal' && /\b(?:Healing Word|Cure Wounds)\b/i.test(s)) moment = null;
+        if (moment === 'heal' && /\b(?:Healing Word|Cure Wounds|Lay on Hands)\b/i.test(s)) moment = null;
         /* Grok (Builder), 2027-01-02 (batch 17): the same holds when the spell and the regained hit points are separate sentences. */
         if (moment === 'heal' && i > 0 && /\b(?:Healing Word|Cure Wounds|Mass Cure Wounds|Mass Healing Word|Prayer of Healing|Healing Spirit|Heal)\b/i.test(parts[i - 1]) && /\b(?:casts?|uses?|prepares?|channels?)\b/i.test(parts[i - 1])) moment = null;
         /* Grok (Builder), 2027-01-02 (batch 17): a spell or technique that missed, or that the foe avoided, gets miss flavor, never hit flavor. */
@@ -714,6 +724,24 @@
             const start17 = s.replace(/^Bonus move:\s*/i, '');
             const actor17 = heroes.filter(h => start17 === h || start17.startsWith(h + ' ') || start17.startsWith(h + "'")).sort((a, b) => b.length - a.length)[0];
             if (actor17) sl.hero = actor17;
+          }
+          // Grok (Builder), 2027-01-02 (batch 18): take the dodging foe from "Ye Jun uses Feint, but Iron-Backed Boar 1 slips it."
+          const slip18 = s.match(/\buses? (.+?)(?: on .+?)?, but (.+?) slips it\b/i);
+          if (slip18) {
+            sl.foe = cleanName(slip18[2].replace(/\s+\d+$/, ''));
+            sl.technique18 = slip18[1].trim();
+          }
+          if (moment === 'heal') {
+            const recipient18 = heroes.slice().sort((a, b) => b.length - a.length).find(h => {
+              const at = s.indexOf(h + ' regains ');
+              return at >= 0;
+            });
+            if (recipient18) sl.hero = recipient18;
+          }
+          if (moment === 'spell' && /\b(?:Vicious Mockery|Dissonant Whispers)\b/i.test(s)) sl.animalSpell18 = true;
+          if (/^(foehit|foemiss)$/.test(moment) && /\b(?:boar|rabbit|crow|wolf|wolves|rat|bear|hound|dog|fox|serpent|snake|spider|beast|swarm|deer|hawk|bat)s?\b/i.test(s)) {
+            sl.beast18 = true;
+            sl.claws18 = /\b(?:bear|wolf|wolves|cat|tiger|fox|spider)\b/i.test(s);
           }
           if (moment === 'spell' && /makes a (?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) save/.test(s) && !/fails a /.test(s)) {
             out.push(s); continue;
@@ -1580,6 +1608,11 @@ function words(s, n) {
      "goes about its day", out at a map area it started the fight with no roll, on the road a good Stealth roll still
      started the fight with no edge, and in a fight "I hide" was ignored. These read what the player wants. */
   const SNEAK_RE = /\b(sneak\w*|hid(?:e|es|ing)|stealth\w*|creep\w*|tiptoe\w*|slip (?:past|by|around|away|through|in|up)|stay (?:hidden|out of sight|low)|keep (?:low|out of sight|to the shadows|quiet)|take cover|duck (?:behind|down|out of sight)|ambush|lie in wait|lay in wait|get the drop)\b/;
+  // Grok (Builder), 2027-01-02 (batch 18): "sneak attack" in combat means attack, unless the hero also says they hide first.
+  function hideInFight18(said) {
+    const x = String(said || '').replace(/\bsneak(?:y)?[- ]?attacks?\b/g, ' ');
+    return SNEAK_RE.test(x);
+  }
   function sneakGoal(said) {
     if (/\b(up on|up to|up behind|ambush|surprise|attack|strike|jump|lie in wait|lay in wait|close in|get the drop|take (?:them|it|him|her) out|backstab)\b/.test(said)) return 'ambush';
     if (/\b(past|by|around|through|avoid|away)\b/.test(said)) return 'past';
@@ -5089,7 +5122,8 @@ function words(s, n) {
       /* Grok (Builder), 2026-12-25: after a Dive wipe the party is carried to that floor's Lobby, not back to The Gate. */
       const diveLobby = dive ? ('the Lobby of Floor ' + (+((String(prompt || '').match(/DIVE: floor (\d+)/) || [])[1] || 1))) : '';
       const place = diveLobby || (st.town ? st.town.name : 'the nearest safe camp');
-      const foes = ((foe && foe.pack) || []).filter(m => m.hp > 0).map(m => m.name).join(', ') || 'The foes';
+      const foeNames18 = ((foe && foe.pack) || []).filter(m => m.hp > 0).map(m => m.name);
+      const foes = (foeNames18.length > 1 ? foeNames18.slice(0, -1).join(', ') + ' and ' + foeNames18[foeNames18.length - 1] : foeNames18[0]) || 'The foes';
       lines.push('Every hero is down.');
       if (foe && foe.watch) lines.push('The watch hauls the party to the cells in ' + place + '. They wake behind bars with 1 hit point each, sit out a night and a stern lecture, and are let out at dawn with a warning.');
       else lines.push(captured
@@ -5896,6 +5930,131 @@ function words(s, n) {
     // Clear the whole deed so it cannot become an assault check either.
     const deedHit = b12LaterStrike && b12DetectedDeed && b12DetectedDeed.kind === 'assault' ? null : b12DetectedDeed;
     const deedWho = (actions[0] && chars.find(c => c.name === actions[0].who)) || chars.find(c => c.human) || chars[0] || { name: names[0] || 'Hero', level: 1 };
+    /* Grok (Builder), 2027-01-02 (batch 18): answer town questions and Rogue and Bard actions instead of advancing the
+       adventure or showing unrelated shop wares. */
+    if (!st.combat && !opening && !rolls.length && leadAct && said) {
+      const actor18 = chars.find(x => x.name === leadAct.who) || chars.find(x => x.human) || chars[0];
+      const inTown18 = deedTown();
+      const opts18 = inTown18 ? ['Visit the shops', 'Check the quest board', st.adv && !st.done ? 'Head out: ' + advChip(st.adv) : 'Look at the local map'] : st.done && st.town ? ['Return to ' + st.town.name, 'Look around', 'Search the area'] : ['Press on', 'Search the area', 'Look around'];
+      const scene18 = inTown18 ? st.town.name : ((prompt.match(/^SCENE: ([^\n]+)$/m) || [])[1] || sceneName);
+      const reply18 = (narration, summary, extra) => {
+        remember();
+        return finishTable(Object.assign({ narration, scene: scene18, summary: summary || 'The party pauses.', options: opts18, chars, hero, dive, watches, b16Talk: true }, extra || {}));
+      };
+      const list18 = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+      const mentions18 = name => {
+        const n = ' ' + normName(said) + ' ';
+        const full = normName(name);
+        if (full && n.includes(' ' + full + ' ')) return true;
+        return full.split(' ').some(w => w.length >= 3 && !/^(the|old|elder|hermit|mother|father|master|alchemist|keeper|market|grandmaster)$/.test(w) && n.includes(' ' + w + ' '));
+      };
+      const negative18 = /\b(?:don't|do not|won't|never|without)\b/i.test(said.replace(/’/g, "'"));
+      if (actor18 && actor18.hp > 0 && !negative18) {
+        const skills18 = Array.isArray(actor18.skills) ? actor18.skills.join(' ') : String(actor18.skills || '');
+        const gear18 = String(actor18.gear || actor18.inv || '');
+        const check18 = async (skill, ability) => {
+          const r = await dice(tools, '1d20', actor18.name + ' ' + skill);
+          const bonus = mod((actor18.stats || {})[ability]) + (skills18.toLowerCase().includes(skill.toLowerCase()) ? prof(actor18.level) : 0);
+          return { total: r.total + bonus };
+        };
+        const compound18 = /\b(?:then|and then)\s+(?:head|go|leave|travel|press|attack|return)\b/.test(said);
+        if (!compound18 && /\b(?:craft|crafts|crafting|reforge|reforges)\b/.test(said) && !/\b(?:attack|strike|destroy)\b/.test(said)) {
+          return reply18(inTown18
+            ? 'Open 🛠️ Crafting to see what ' + actor18.name + ' can make. Put materials on the table or choose a recipe.'
+            : 'The party stops while ' + actor18.name + ' goes through the materials at hand. Open 🛠️ Crafting and choose a recipe or put materials on the table. Crafting in the field gives disadvantage on the check.', 'Asked about crafting.');
+        }
+        const lock18 = /\b(?:lockpick\w*|pick(?:s|ing|ed)? (?:the |a |an |this |that )?(?:[\w-]+ )?(?:locks?|padlocks?|locked (?:doors?|chests?|gates?|boxes?)|padlocked (?:doors?|chests?|gates?))\b|(?:use|uses|using) (?:the |my |his |her |their )?(?:lock ?picks|thieves['’]? tools))/.test(said)
+          || /\b(?:looks?|search(?:es)?) for\b.*\b(?:locked|padlocked)\b/.test(said);
+        if (lock18 && !compound18 && st.phase !== 'check') {
+          if (inTown18) return reply18(actor18.name + ' puts the lock picks away. Breaking into a locked home or shop here would bring the watch.', 'Looked for a lock in town.');
+          const hereText18 = beat ? [beat.title, beat.text].filter(Boolean).join(' ') : '';
+          const lm18 = hereText18.match(/\b(?:locked|padlocked)\s+(?:[\w-]+\s+)?(chest|door|gate|box|cabinet|cage|strongbox|cell|trunk|coffer|locker|vault)\b|\b(padlock)\b/i);
+          if (!lm18) return reply18(actor18.name + ' checks nearby with the lock picks ready, but finds no locked door or chest at ' + scene18 + '.', 'Found no lock.');
+          const what18 = String(lm18[1] || 'padlock').toLowerCase();
+          const key18 = String(st.adv || '') + '|' + String(st.beat || 0) + '|' + what18;
+          st.locks18 = st.locks18 || {};
+          if (st.locks18[key18] === 'open') return reply18('The ' + what18 + ' is already open.', 'Checked an open lock.');
+          const hasTools18 = /lock ?picks?|thieves['’]? tools/i.test(gear18) || /rogue/i.test(String(actor18.cls || ''));
+          if (!hasTools18) return reply18(actor18.name + ' examines the ' + what18 + ' but has no thieves’ tools to pick its lock.', 'No tools for the lock.');
+          const r18 = await check18('Sleight of Hand', 'dex');
+          if (r18.total >= 12) {
+            st.locks18[key18] = 'open';
+            return reply18(actor18.name + ' works the lock picks into the ' + what18 + ' (Dexterity ' + r18.total + ' against 12). The lock clicks, and the ' + what18 + ' opens.', 'Picked a lock.');
+          }
+          return reply18(actor18.name + ' tries the lock picks on the ' + what18 + ' (Dexterity ' + r18.total + ' against 12), but the lock holds.', 'Failed to pick a lock.');
+        }
+        if (inTown18 && !compound18) {
+          const dir18 = /\b(?:directions?|where (?:is|are|can (?:i|we) find)|how (?:do|can) (?:i|we) get to|which way|(?:show|tell) (?:me|us) the way|(?:ask|asks|asking)\b.*\bthe way)\b/.test(said);
+          const hag18 = /\b(?:haggle\w*|bargain\w*|discount|lower (?:the |your )?price|sell (?:it|them) for less|any cheaper)\b/.test(said);
+          const perf18 = /\b(?:perform(?:s|ing)? (?:a |some )?(?:song|music|tune|play)|plays? (?:a |some )?(?:song|tune|music)|sings? (?:a song )?(?:for|to) (?:the )?(?:villagers|locals|townsfolk|crowd))\b/.test(said);
+          if (dir18 || hag18 || perf18) {
+            let g18 = null;
+            try { g18 = await geo(world, mode); } catch (e) { g18 = null; }
+            const tn18 = (g18 && g18.town) || {};
+            const npcs18 = tn18.npcs || [];
+            const shops18 = (tn18.shops || []).filter(sh => sh && sh.name);
+            const dead18 = nm => (st.killTexts || []).some(k => (' ' + normName(k) + ' ').includes(' ' + normName(nm) + ' '));
+            const npc18 = npcs18.find(n => n && n.name && mentions18(n.name));
+            const shop18 = shops18.find(sh => mentions18(sh.keeper)) || shops18.find(sh => normName(said).includes(normName(sh.name)));
+            if (!((npc18 && dead18(npc18.name)) || (shop18 && dead18(keeperName(shop18.keeper, true))))) {
+              if (hag18) {
+                const itemIn18 = sh => (sh.items || []).find(it => {
+                  const n = normName(String(it.name || '').split(/[,(]/)[0]);
+                  return n && (' ' + normName(said) + ' ').includes(' ' + n + ' ');
+                });
+                const sh18 = shops18.find(sh => itemIn18(sh) && (!shop18 || sh === shop18)) || shop18 || shops18.find(sh => itemIn18(sh)) || shops18[0];
+                if (sh18) {
+                  const who18 = keeperName(sh18.keeper, true);
+                  const item18 = itemIn18(sh18);
+                  const r18 = await check18('Persuasion', 'cha');
+                  // Listed prices are fixed by the shop, so do not promise a discount the purchase will not give.
+                  const price18 = item18 ? 'Listed price: ' + item18.price + ' (' + String(item18.name).toLowerCase() + ').' : 'The posted prices stay as they are.';
+                  const speech18 = r18.total >= 12
+                    ? who18 + ' smiles at ' + actor18.name + '. "Fair try. I still have to keep to the posted prices."'
+                    : who18 + ' refuses to lower the price. "No discounts today."';
+                  return reply18(speech18 + ' ' + price18 + ' To raise coin, you can sell unwanted goods here for half price.', 'Haggled in ' + st.town.name + '.', { options: item18 ? ['Buy ' + String(item18.name).toLowerCase(), 'Sell something', 'Visit the shops'] : ['Visit the shops', 'Sell something', 'Check the quest board'] });
+                }
+                return reply18('There is no shopkeeper here to haggle with.', 'Haggled in town.');
+              }
+              if (dir18) {
+                const speaker18 = npc18 ? npc18.name : shop18 ? keeperName(shop18.keeper, true) : 'A local';
+                const focus18 = ((said.match(/(?:directions? (?:to|for)|where (?:is|are)|where can (?:i|we) find|how (?:do|can) (?:i|we) get to|which way (?:is|to)|the way to)\s+(?:the\s+)?(.+?)[?.!]*$/) || [])[1] || '').trim();
+                const topic18 = focus18 || said;
+                let answer18;
+                const outside18 = ((g18 && g18.areas) || []).filter(a => a && a.name);
+                const area18 = outside18.find(a => normName(topic18).includes(normName(a.name)));
+                const place18 = focus18 && shops18.find(sh => normName(sh.name).includes(normName(focus18)) || normName(focus18).includes(normName(sh.name)));
+                if (place18) {
+                  answer18 = place18.name + ' is here in ' + st.town.name + '. ' + keeperName(place18.keeper, true) + ' runs it.';
+                } else if (area18) {
+                  answer18 = area18.name + ' is on the local map.' + (area18.desc ? ' ' + words(area18.desc, 22) : '');
+                } else if (/\b(?:market|shops?|stores?|merchants?|traders?|supplies|weapons?|armou?r)\b/.test(topic18)) {
+                  answer18 = shops18.length ? 'You can buy supplies from ' + list18(shops18.slice(0, 3).map(sh => keeperName(sh.keeper, false) + ' at ' + sh.name)) + '.' : 'There are no shops open here.';
+                } else if (/\b(?:healers?|healing|clinic|potions?|medicine|doctor)\b/.test(topic18)) {
+                  const hs18 = shops18.filter(sh => (sh.items || []).some(it => /healing|healer|salve|remed|medicine/i.test(String(it.name))));
+                  answer18 = hs18.length ? 'For healing supplies, go to ' + list18(hs18.slice(0, 2).map(sh => sh.name)) + '.' : 'There is no healer’s shop here, but you can rest safely in ' + st.town.name + '.';
+                } else if (/\b(?:board|jobs?|quests?|work)\b/.test(topic18)) {
+                  answer18 = 'Look for the quest notices here in ' + st.town.name + '.' + (st.adv && !st.done ? ' Your current job is ' + advChip(st.adv) + '.' : '');
+                } else if (/\b(?:inn|tavern|lodging|rest|sleep)\b/.test(topic18)) {
+                  answer18 = st.town.name + ' is safe, so you can rest for the night right here.';
+                } else {
+                  const person18 = focus18 && npcs18.find(n => normName(focus18).split(' ').some(w => w.length > 2 && normName(n.name).split(' ').includes(w)));
+                  if (person18) answer18 = 'You will find ' + person18.name + ' here in ' + st.town.name + '.';
+                  else if (focus18 && /\b(?:out|exit|gate|road|town)\b/.test(focus18)) answer18 = 'Take the road out of ' + st.town.name + (st.adv && !st.done ? ' toward ' + advChip(st.adv) : '') + '.';
+                  else if (focus18) answer18 = 'I can’t point you there, but the local map shows the places around ' + st.town.name + '.';
+                  else answer18 = (shops18.length ? 'For supplies, visit ' + list18(shops18.slice(0, 2).map(sh => sh.name)) + '. ' : '') + (outside18.length ? 'Outside ' + st.town.name + ', the local map shows ' + list18(outside18.slice(0, 3).map(a => a.name)) + '.' : 'The road out of ' + st.town.name + ' leads to ' + (st.adv ? advChip(st.adv) : 'the surrounding land') + '.');
+                }
+                return reply18(speaker18 + ' gives you directions. "' + answer18.replace(/"/g, '') + '"', 'Asked for directions in ' + st.town.name + '.');
+              }
+              const r18 = await check18('Performance', 'cha');
+              return reply18(r18.total >= 12
+                ? actor18.name + ' performs for the people of ' + st.town.name + ' (Performance ' + r18.total + '). A small crowd stops to listen, and several people applaud when the last note fades.'
+                : actor18.name + ' performs for the people of ' + st.town.name + ' (Performance ' + r18.total + '). A few passersby pause, then go back to their errands.', 'Performed in town.');
+            }
+          }
+        }
+      }
+    }
     /* Grok (Builder), 2027-01-01 (batch 16): conversations within the party, and turning in a finished job in town.
        Talking to a party member used to become an unrelated check, a new fight, or a reply from a stranger. */
     if (!st.combat && !opening && !rolls.length && leadAct && st.phase !== 'check' && !b12DetectedDeed && !leaving) {
@@ -6755,9 +6914,25 @@ function words(s, n) {
           return geoSay({ narration: 'The quest board in ' + st.town.name + ' lists, nearest your level first: ' + shown.map(rowB).join('; ') + '.' + (restN > 0 ? ' ' + restN + ' more notices are pinned further down; name one to take it.' : ' Name a job to take it.') + ' Each pays on your return with proof.', scene: st.town.name, summary: 'Read the quest board.', options: shown.slice(0, 3).map(b => (st.adv && !st.done && qcSame(st.adv, b.title)) ? 'Head out: ' + advChip(b.title) : 'Take the job: ' + words(b.title, 6)).concat(['Look at the local map']), town: { board: fresh.map(b => ({ title: b.title, level: b.level })) } });
         }
         if (/\b(rumou?rs?|news|gossip|listen|tavern|ask around|talk)\b/.test(said)) {
-          const ru = await townRumor(world, mode);
-          const npc = tn.npcs && tn.npcs.length ? tn.npcs[Math.floor(Math.random() * tn.npcs.length)] : null;
-          return geoSay({ narration: (ru ? 'Rumor (d20 table): ' + words(ru, 30) + ' ' : '') + (npc ? npc.name + ' (' + words(npc.role || '', 6) + ') says: ' + words(npc.hook || '', 24) : '') + ' The trouble in town: ' + words(st.town.trouble, 24), scene: st.town.name, summary: 'Asked around in ' + st.town.name + '.', options: ['Check the quest board', 'Look at the local map', 'Head out: ' + advChip(st.adv)] });
+          let ru = await townRumor(world, mode);
+          const heard18 = st.rumors18 || (st.rumors18 = []);
+          for (let tries18 = 0; ru && heard18.includes(ru) && tries18 < 5; tries18++) ru = await townRumor(world, mode);
+          const repeated18 = !!ru && heard18.includes(ru);
+          if (ru && !repeated18) { heard18.push(ru); if (heard18.length > 8) heard18.shift(); }
+          const alive18 = (tn.npcs || []).filter(n => n && n.name && !(st.killTexts || []).some(k => (' ' + normName(k) + ' ').includes(' ' + normName(n.name) + ' ')));
+          const asked18 = alive18.find(n => {
+            const t = ' ' + normName(said) + ' ';
+            return normName(n.name).split(' ').some(w => w.length >= 3 && !/^(the|old|elder|hermit|master|alchemist|keeper)$/.test(w) && t.includes(' ' + w + ' '));
+          });
+          const npc = asked18 || (alive18.length ? alive18[Math.floor(Math.random() * alive18.length)] : null);
+          const sentence18 = x => { const y = String(x || '').replace(/\s+/g, ' ').trim(); return y && !/[.!?]["”’]?$/.test(y) ? y + '.' : y; };
+          const trouble18 = sentence18(words(st.town.trouble || '', 24));
+          const troubleKey18 = st.town.name + '|' + trouble18;
+          const tellTrouble18 = !!trouble18 && st.rumorTrouble18 !== troubleKey18;
+          st.rumorTrouble18 = troubleKey18;
+          let rumor18 = ru ? (npc ? npc.name + ' passes on a rumor: ' : 'Rumor: ') + sentence18(words(ru, 30)) : (npc ? npc.name + ' has not heard anything new.' : '');
+          if (npc && npc.hook && (!asked18 || !ru || repeated18)) rumor18 += ' ' + sentence18(words(npc.hook, 40));
+          return geoSay({ narration: (rumor18 + (tellTrouble18 ? ' The trouble in town: ' + trouble18 : '')).trim(), scene: st.town.name, summary: 'Asked around in ' + st.town.name + '.', options: ['Check the quest board', 'Look at the local map', 'Head out: ' + advChip(st.adv)] });
         }
       }
     }
@@ -7132,8 +7307,16 @@ function words(s, n) {
        tripping, a feint) all got "the fight leaves no room for it". A trick is now a Dexterity roll (DC 12, Charisma for a gift or
        a lure); on a success the foe loses its attacks this round. */
     let trickLine = '';
+    // Grok (Builder), 2027-01-02 (batch 18): a foe's name, such as "Ash Crow", is not the hero throwing ash.
+    let trickSaid18 = said;
+    if (st.combat && said) {
+      const names18 = [];
+      for (const m of st.combat.pack || []) for (const nm of [m.name, m.base]) if (nm) names18.push(String(nm).toLowerCase());
+      names18.sort((x, y) => y.length - x.length);
+      for (const nm of names18) trickSaid18 = trickSaid18.split(nm).join(' ');
+    }
     if (st.combat && leadAct && said && !threatSaid && !rolls.some(r => r.startsWith(leadAct.who + ': '))
-      && /\b(grit|sand|dirt|dust|ash|powder|gunpowder|smoke|flash|flare|blind|distract|feint|trip|tangle|lure|bait|startle|decoy|throw (?:food|meat|scraps|a gift)|toss (?:food|meat|scraps|a gift|it)|offer (?:it |them |the \w+ )?(?:food|a gift|meat|scraps)|gift|shout to startle|bang|clang|kick (?:over|up))\b/.test(said)) {
+      && /\b(grit|sand|dirt|dust|ash|powder|gunpowder|smoke|flash|flare|blind|distract|feint|trip|tangle|lure|bait|startle|decoy|throw (?:food|meat|scraps|a gift)|toss (?:food|meat|scraps|a gift|it)|offer (?:it |them |the \w+ )?(?:food|a gift|meat|scraps)|gift|shout to startle|bang|clang|kick (?:over|up))\b/.test(trickSaid18)) {
       const tf = (st.combat.pack || []).find(m => m.hp > 0);
       const tc = chars.find(x => x.name === leadAct.who) || chars[0];
       if (tf && tc) {
@@ -7157,6 +7340,8 @@ function words(s, n) {
       if (trickLine) return trickLine;
       if (/\b(?:i|we) (?:surrender|yield|give up)\b|\bdrop (?:my|our) (?:weapons?|blades?|guns?|swords?)\b/.test(said)) return leadAct.who + ' raises empty hands. ' + fn0 + ' does not take the surrender and keeps coming.'; // Claude Duet, 2026-12-30 (tester 3, entry 78): "I drop my blade and surrender" read as sparing the foe
       if (spareSaid) return pick([leadAct.who + ' offers to let ' + fn0 + ' go. ' + fn0 + ' will not take it. This one fights to the end.', leadAct.who + ' holds back a blow, but ' + fn0 + ' only presses harder. There is no walking away from this fight.']); // Claude Duet, 2026-12-29 (tester 1): a boss or last fight won't take mercy; say so
+      if (/\bbardic inspiration\b/.test(said)) return leadAct.who + ' calls out encouragement. A Bard gives inspiration during the fight when an ally needs help to land a blow.';
+      if (/\b(?:lay(?:s)? on hands|second wind|inspir(?:e|es|ation))\b/.test(said)) return '';
       if (/\b(attack|strike|hit|shoot|stab|slash|swing|smash|charge|fire at|cast|throw|use|drink|heal|help|protect|guard|shield|flee|retreat|run away|fall back|lunge|lunges|rush|go at|cut|bash|punch|kick|thrust|jab|tackle|ram|club|cleave|chop|aim|fire|shove|bite|claw|grapple|engage|go for|take (?:a|my) swing)\b/.test(said)) return ''; // Claude Duet, 2026-12-30 (tester 3): "a quick prayer, then lunge at the Wire Wraith" lost the attack
       const fn = (((st.combat.pack || []).find(m => m.hp > 0) || {}).name) || 'The foe', who = leadAct.who;
       if (toOthers || /\b(or (?:i|we)(?:'ll| will) kill|back off|clear off|get lost|last chance|leave now)\b/.test(said)) return pick([who + ' orders ' + fn + ' to clear off. ' + fn + ' hesitates, weighing it, then comes on anyway.', who + ' tells ' + fn + ' to go while it still can. ' + fn + ' only answers with the next blow.', fn + ' hears the warning from ' + who + ' and wavers. Not enough. It keeps coming, if a little warier.']); // Claude Duet, 2026-12-29 (tester 3): a threat to a foe is not travel
@@ -8881,7 +9066,7 @@ function words(s, n) {
           /* Claude Duet, 2026-12-18 (tester bug: "I hide" typed while the others' attacks were rolled): the hero who said it
              rolls Stealth next instead of attacking. */
           const wantHide = foe.wantHide; delete foe.wantHide;
-          if ((wantHide || (SNEAK_RE.test(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said) && actions[0]))) {
+          if ((wantHide || (hideInFight18(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said) && actions[0]))) {
             const hider = chars.find(c => c.name === (wantHide || actions[0].who) && c.hp > 0);
             if (hider && !attackRolls.concat(stealthRolls).some(r => r.who === hider.name)) {
               const dc = foesSpotDC(pack);
@@ -8893,7 +9078,7 @@ function words(s, n) {
           }
           if (window.gocRows && foe.rows) { try { gocRows.asks(foe, requests, chars, cantripOf, lines); } catch (e) {} } // Claude Duet, 2026-12-21 (rows)
           st.asked = requests.map(q => ({ who: q.who, roll: q.roll }));
-        } else if (SNEAK_RE.test(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said) && actions[0] && chars.some(c => c.name === actions[0].who && c.hp > 0)) {
+         } else if (hideInFight18(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said) && actions[0] && chars.some(c => c.name === actions[0].who && c.hp > 0)) {
           foe.wantHide = actions[0].who; // Claude Duet, 2026-12-18: a save comes first, then the Stealth roll
           lines.push(actions[0].who + ' looks for cover and can roll Stealth once the save is done.');
         }
@@ -8963,7 +9148,7 @@ function words(s, n) {
         /* Claude Duet, 2026-12-18 (tester bug: "I hide" in a fight was ignored): the hero who says it takes the Hide action
            this turn: a Stealth check in place of their attacks. Everyone else still attacks. */
         let hideLine = '';
-        if (SNEAK_RE.test(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said)) {
+        if (hideInFight18(said) && !/\b(fall back|flee|retreat|run away)\b/.test(said)) {
           const hider = chars.find(c => actions[0] && c.name === actions[0].who && c.hp > 0) || chars.find(c => c.human && c.hp > 0) || chars.find(c => c.hp > 0);
           if (hider) {
             const dc = foesSpotDC(pack);
@@ -9309,8 +9494,8 @@ function words(s, n) {
       }
     }
     if (cur.trim()) parts.push(cur.trim());
-    const mechanical = x => (/\d/.test(x) && /\b(?:vs AC|DC|hits?|misses|takes?|regains?|hit points|damage|XP|gp|sp|cp|drops?)\b/i.test(x))
-      || /\b(?:drops|is down|are down|dies|is dead|falls unconscious)\.?$/i.test(x);
+    const mechanical = x => (/\d/.test(x) && /\b(?:vs AC|DC|hits?|strikes?|lands?|catches|uses?|turns aside|misses|takes?|regains?|hit points|damage|XP|gp|sp|cp|drops?)\b/i.test(x))
+      || /\b(?:drops|is down|are down|dies|is dead|falls|falls unconscious|goes down|is knocked unconscious)\.?$/i.test(x);
     const out = [];
     let used = 0, full = false;
     for (const part of parts) {
@@ -10339,6 +10524,66 @@ function words(s, n) {
         if (!saved17[cur17.key].town) saved17[cur17.key] = st17;
         saveStates(saved17[cur17.key] ? saved17 : saved17);
       }
+    }
+    // Grok (Builder), 2027-01-02 (batch 18): final cleanup of repeated combat sentences and spell roll prompts.
+    if (obj && /You are the Dungeon Master/.test(prompt) && typeof obj.narration === 'string') {
+      let t18 = obj.narration;
+      const join18 = a => a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+      const extraRe18 = /([^.]+?) rolls \d+(?:, a natural 20,)? to hit, but there is nothing left standing to swing at\.\s*/g;
+      const extraRolls18 = [...t18.matchAll(extraRe18)];
+      if (extraRolls18.length > 1) {
+        // The first match may include earlier sentences; require the speaker to be a known party member.
+        const party18 = (b11Current && b11Current().names) || ((obj.chars || []).map(c => c && c.name));
+        let combined18 = null;
+        const known18 = party18.filter(Boolean).sort((a, b) => b.length - a.length);
+        for (const firstName18 of known18) {
+          const start18 = t18.indexOf(firstName18 + ' rolls ');
+          if (start18 < 0) continue;
+          let pos18 = start18;
+          const found18 = [];
+          while (pos18 < t18.length) {
+            const who18 = known18.find(n => t18.startsWith(n + ' rolls ', pos18));
+            if (!who18) break;
+            const rest18 = t18.slice(pos18 + who18.length);
+            const m18 = rest18.match(/^ rolls \d+(?:, a natural 20,)? to hit, but there is nothing left standing to swing at\.\s*/);
+            if (!m18) break;
+            found18.push(who18);
+            pos18 += who18.length + m18[0].length;
+          }
+          if (found18.length > 1) { combined18 = { start18, pos18, found18 }; break; }
+        }
+        if (combined18) {
+          const c18 = combined18;
+          t18 = t18.slice(0, c18.start18) + join18(c18.found18) + ' hold back, because no foe is left standing. ' + t18.slice(c18.pos18);
+        }
+      }
+      // Drop consecutive identical sentences only.
+      t18 = t18.replace(/\b([A-Z][^.!?]{8,}[.!?])\s+\1(?=\s|$)/g, '$1');
+      const cur18 = b11Current && b11Current();
+      const pack18 = cur18 && cur18.live && cur18.live.combat && cur18.live.combat.pack;
+      const foes18 = (Array.isArray(obj.combatants) ? obj.combatants : pack18 || []).map(m => m && m.name).filter(Boolean);
+      if (foes18.length > 2) {
+        const run18 = foes18.map(n => n + ' drops.').join(' ');
+        if (t18.includes(run18)) t18 = t18.replace(run18, join18(foes18) + ' all drop.');
+      } else {
+        // A finished fight no longer has live combatants; group a run of numbered foes instead.
+        const runRe18 = /(?:[A-Z][\w’'-]*(?:[ -][A-Z][\w’'-]*)* \d+ drops\.\s*){3,}/g;
+        t18 = t18.replace(runRe18, run => {
+          const ns = [...run.matchAll(/([A-Z][\w’'-]*(?:[ -][A-Z][\w’'-]*)* \d+) drops\./g)].map(m => m[1]);
+          return join18(ns) + ' all drop.' + (/\s$/.test(run) ? ' ' : '');
+        });
+      }
+      const spellPrompt18 = t18.match(/(?:^|[.!?]\s+)([^.!?]+?) prepares ([^.]+?)\./);
+      if (spellPrompt18 && /Roll to hit\.\s*$/.test(t18)) {
+        const sp18 = spellPrompt18[2].trim();
+        const def18 = B15_DMG[sp18];
+        const others18 = Array.isArray(obj.requests) && obj.requests.some(q => q && q.who !== spellPrompt18[1].trim());
+        if (sp18 === 'Channel Divinity') t18 = t18.replace(/Roll to hit\.\s*$/, others18 ? 'Roll to resolve Channel Divinity and the other actions.' : 'Roll to resolve Channel Divinity.');
+        else if ((def18 && def18[2]) || /^(Entangle|Hideous Laughter|Grease|Color Spray|Faerie Fire|Bane|Charm Person|Animal Friendship)$/.test(sp18)) {
+          t18 = t18.replace(/Roll to hit\.\s*$/, others18 ? 'Roll for the spell and the other actions.' : 'Roll for the spell.');
+        }
+      }
+      obj.narration = t18.trim();
     }
     // Grok (Builder), 2027-01-01 (batch 16): remove stray punctuation left at the start of a reply.
     if (obj && /You are the Dungeon Master/.test(prompt) && typeof obj.narration === 'string') obj.narration = obj.narration.replace(/^\s*(?:["”’']\s*[.,;:!?]+|[.,;:]+)\s*(?=\S)/, '');
