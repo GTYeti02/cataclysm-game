@@ -455,6 +455,7 @@
       return (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t;
     }
     function slotsFrom(s, heroes) {
+      s = String(s || '').replace(/^(?:Bonus move|Reaction):\s*/i, ''); // Grok (Builder), 2027-01-02 (batch 17): "Bonus" was read as the foe's name
       const c = {};
       const hs = heroes.filter(h => s.includes(h)).sort((a, b) => s.indexOf(a) - s.indexOf(b));
       if (hs[0]) c.hero = hs[0];
@@ -772,7 +773,13 @@
             // Grok (Builder), 2027-01-02 (batch 17): only the blow that actually struck this hero can announce the fall.
             const blow17 = s.replace(/^Bonus move:\s*/i, '');
             const target17 = blow17.match(/\b(?:hits|strikes|lands a critical hit on|lands a blow on|catches|drives an attack home against)\s+(.+)/i);
-            return !heroes.some(h => blow17.startsWith(h + ' ') || blow17.startsWith(h + "'")) && !!target17 && target17[1].startsWith(c.who);
+            const hit17 = t => {
+              const q = String(t || '').replace(/^Bonus move:\s*/i, '');
+              const m = q.match(/\b(?:hits|strikes|lands a critical hit on|lands a blow on|catches|drives an attack home against)\s+(.+)/i);
+              return !heroes.some(h => q.startsWith(h + ' ') || q.startsWith(h + "'")) && !!m && m[1].startsWith(c.who);
+            };
+            // Several blows can land on the same hero; the fall follows the last one.
+            return hit17(s) && !parts.slice(i + 1).some(hit17);
           });
           if (down && budget > 0 && !/\bdowned-said\b/.test(s)) { const l0 = /\bEvery hero is down\b|\bwhole (?:band|company|party) is down\b/.test(text) ? '' : line('down'); /* Claude Duet, 2027-01-01 (tester 3 entries 98, 99): no ally call when nobody is left standing, and no "falls" twice */ const l = l0 ? l0.replace(/^(?:The (?:wounded |stricken |fallen |dying |downed |brave |lost |valiant )?(?:hero|fighter|one)|The hero on the ground)(?= )/, down.who) : ''; if (!/\bfalls\b|\bdrops\b|\bgoes down\b|\bcollapses\b/.test(l)) out.push(down.who + ' falls.'); if (l) out.push(l); budget--; }
         }
@@ -7048,14 +7055,14 @@ function words(s, n) {
           if (spell && !(b15Known(c).explicit)) typedCastNow[c.name] = { spell, text: tx };
         }
         /* Grok (Builder), 2027-01-02 (batch 17): a Cleric can ask to use Channel Divinity or Turn Undead in combat. */
-        const cd17 = isK(c, /cleric/i) && /\b(channel(?:s|ing)? (?:my |their |his |her |its )?divinity|turn(?:s|ing)? (?:the )?undead|overclock|override|shutdown)\b/.test(tx)
-          && !/\b(don't|do not|won't|never)\b/.test(tx) && (/\b(channel(?:s|ing)?|turn(?:s)? (?:the )?undead|uses?|using|invoke[sd]?)\b/.test(tx));
+        const cd17 = /cleric/i.test(String(c.cls || '')) && /\b(?:channel(?:s|ing)? (?:my |their |his |her |its )?divinity|turn(?:s|ing)? (?:the )?undead)\b|\b(?:uses?|using) (?:overclock|override|shutdown)\b/i.test(tx)
+          && !/\b(?:don't|do not|won't|never)\b/i.test(tx);
         if (cd17) typedCastNow[c.name] = { spell: 'Channel Divinity', text: tx, b15: true, cantrip: true };
         const b15 = cd17 ? null : b15Cast(c, tx);
         if (b15) {
           // Keep the existing resolution for a legacy hero's default cantrips.
           if (b15.explicit || !typedCastNow[c.name]) typedCastNow[c.name] = b15;
-        } else if (b15Known(c).explicit) {
+        } else if (!cd17 && b15Known(c).explicit) {
           const bk = b15Known(c);
           const old = typedCastNow[c.name];
           if (old && !bk.cantrips.concat(bk.spells).includes(old.spell)) delete typedCastNow[c.name];
@@ -8452,7 +8459,7 @@ function words(s, n) {
       if (living.length && roundHadAttacks && !caught) {
         for (const m of living) {
           if (!pos[m.name]) pos[m.name] = [7, 2];
-          if ((rnd.stunned || {})[m.name]) { lines.push(m.name + ' is stunned and loses its attacks.'); continue; } // Grok, 2026-12-12 (class powers)
+          if ((rnd.stunned || {})[m.name]) { if (!lines.some(l => typeof l === 'string' && l.includes('Channel Divinity (') && l.includes(m.name + ' fails a Wisdom save'))) lines.push(m.name + ' is stunned and loses its attacks.'); continue; } // Grok, 2026-12-12 (class powers)
           if ((fx.asleep || {})[m.name]) { lines.push(m.name + ' is asleep.'); continue; } // Claude Duet, 2026-12-22: Sleep
           if ((rnd.fled || {})[m.name]) { lines.push(m.name + ' scrambles away and loses its attacks.'); continue; } // Claude (helper), 2026-12-12
           const swings = Math.max(1, m.attacks || 1);
@@ -8568,7 +8575,7 @@ function words(s, n) {
                 why += ', ' + ag + ' soaked by Armor of Agathys';
                 if (inReach && m.hp > 0) { m.hp -= fx[tgt.name + ':agathysDmg']; why += '; ' + m.name + ' takes ' + fx[tgt.name + ':agathysDmg'] + ' cold from the armor' + (m.hp <= 0 ? ' and drops' : ''); }
               }
-              const delta = -raw;
+            const delta = -raw;
               if (raw > 0) {
                 const wasUp = tgt.hp > 0; // Claude Duet, 2027-01-01 (tester 3 entry 99): a hero already down is not told to fall again
                 tgt.hp += delta;
