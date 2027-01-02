@@ -2875,8 +2875,15 @@ function words(s, n) {
       const out = [{ title: s0.s, chapter: s0.c, text: head }];
       const re = /^\s*\d+\.\s*\*\*([^*]+?)\.?\*\*\s*(.*)$/gm;
       let m;
-      while ((m = re.exec(rest || ''))) out.push({ title: m[1].trim(), chapter: s0.c, text: m[2].trim() });
       const boss = (x.match(/\*\*Boss\.?\*\*\s*([^\n]+)/i) || [])[1];
+      /* Claude Duet, 2027-01-02 (tester 3, entry 100): The Goblin Warrens' last room, "The Boss Room. The exit only opens when the
+         boss falls.", was a beat of its own before the boss, so its fight brought back the Rift Goblin Shaman at full hit points, and
+         the job then ran one beat past the Goblin Chief. A room named for the boss is the boss's own scene now. */
+      let bossRoom = '';
+      while ((m = re.exec(rest || ''))) {
+        if (boss && /\bboss\b/i.test(m[1])) { bossRoom = m[1].trim() + '. ' + m[2].trim() + ' '; continue; }
+        out.push({ title: m[1].trim(), chapter: s0.c, text: m[2].trim() });
+      }
       if (boss) {
         /* Grok (Builder), 2026-12-24 (polish batch 4): preserve boss alias, stat-block creature, and custom HP before stripping the GM note. */
         const bmName = (boss.match(/^(?:The\s+)?([A-Z][^(.,;]+?)(?=\s*\(|\s*,|\s*\.|$)/) || [])[1];
@@ -2885,7 +2892,9 @@ function words(s, n) {
         out.push({
           title: 'The boss',
           chapter: s0.c,
-          text: boss.replace(/\s*\((?:use|see)\b[^)]*\)/gi, ''),
+          text: bossRoom + boss.replace(/\s*\((?:use|see)\b[^)]*\)/gi, ''),
+          /* Claude Duet, 2027-01-02 (tester 3, entry 100): "The Goblin Chief, with two Rift Goblins" put only the Chief on the board. */
+          escort: (() => { const e = boss.match(/\bwith (two|three|four|\d+) ([A-Z][\w' -]+?)s\b/); if (!e) return undefined; const k = { two: 2, three: 3, four: 4 }[e[1].toLowerCase()] || +e[1]; return k > 0 && k <= 6 ? { n: k, name: e[2].trim() } : undefined; })(),
           boss: bmStat ? bmStat.trim() : (bmName ? bmName.trim() : undefined),
           bossAlias: bmName ? bmName.trim() : undefined,
           bossHp: bmHp || undefined
@@ -5285,6 +5294,9 @@ function words(s, n) {
           }
           if (soloFight) b0.hp = Math.min(b0.hp, soloHpCap(level));
           enc = [b0]; bossFight = true;
+          // Claude Duet, 2027-01-02 (tester 3, entry 100): the book's escort ("with two Rift Goblins") stands with the boss
+          const esc = beat.escort && findNamed(mons, beat.escort.name);
+          if (esc && !soloFight) for (let k = 0; k < beat.escort.n; k++) enc.push(Object.assign({}, esc, { eff: esc.eff != null ? esc.eff : effCR(esc) }));
         }
       } else if (dive && !(opts.pack && opts.pack.length) && beat && beat.boss && st.bossDown !== st.adv) { // Claude, 2026-12-12 (overnight playtest): the Dive floor boss
         const bm = findNamed(mons, beat.boss);
@@ -7673,7 +7685,9 @@ function words(s, n) {
         }
         /* Claude Duet, 2026-12-20 (skill fusion, app/fusion.js): a slotted technique or woven spell, once a fight, one a turn.
            It only adds lines, hit point changes and foe damage; it never removes an attack. */
-        if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd, reach: t => window.gocRows && foe.rows ? gocRows.heroReach(foe, c, living(), !!(t && t.spell), cantripOf(c)) : living() /* Claude Duet, 2026-12-21 (rows) */ }); if (!living().length) break; }
+        /* Claude Duet, 2027-01-02 (tester 3, entry 100): a bonus move went at another foe than the one the player typed. It aims at the typed foe when it can reach it. */
+        const fuWant = (() => { const at = ((actions.find(a => a.who === n) || {}).text || (c.human ? said : '') || '').toLowerCase(); const m = living().find(x => at.includes(String(x.name).toLowerCase())) || (heldTgt && heldTgt.who === n ? living().find(x => x.name === heldTgt.name) : null); return m ? m.name : ''; })();
+        if (window.gocFusion) { await window.gocFusion.turn({ c, chars, living, dice, tools, lines, changes, fx, mod, prof, sg, slotsLeft, spendSlot, rnd, want: fuWant, reach: t => window.gocRows && foe.rows ? gocRows.heroReach(foe, c, living(), !!(t && t.spell), cantripOf(c)) : living() /* Claude Duet, 2026-12-21 (rows) */ }); if (!living().length) break; }
         if (isK(c, /barbarian/i) && !fx[n + ':rage'] && useCount(c, 'rage') < rageMax(c)) {
           fx[n + ':rage'] = true; useOne(c, 'rage');
           const rageLines = [
@@ -8031,6 +8045,9 @@ function words(s, n) {
         if (!tgt && heldTgt && heldTgt.who === r.who) tgt = pack.find(m => m.hp > 0 && m.name === heldTgt.name);
         if (!tgt) tgt = pack.filter(m => m.hp > 0).sort((a, b) => a.hp - b.hp)[0];
         if (window.gocRows && foe.rows && c) { const rt = gocRows.heroTarget(foe, c, pack, (chosenCast || (heldTgt && heldTgt.who === r.who)) && tgt ? actText + ' ' + String(tgt.name).toLowerCase() : actText, /* Claude Duet, 2027-01-01 (tester 3 entry 99): the held target reaches the rows check too */ chosenCast ? chosenCast.spell : cantripOf(c), lines); if (rt) tgt = rt; } // Claude Duet, 2026-12-21 (rows): melee reaches the front row only
+        /* Claude Duet, 2027-01-02 (tester 3, entry 100): the game asked the player to roll, then the party's bonus moves dropped the last
+           foe first and the roll showed nothing. The player's own roll now says what it came to. */
+        if (!tgt && c && c.human && !r.power && !attackRolls.some(o => o !== r && o.who === r.who && o.shown)) { r.shown = true; lines.push(r.who + ' rolls ' + r.total + (r.crit ? ', a natural 20,' : '') + ' to hit, but there is nothing left standing to swing at.'); }
         if (!tgt) continue;
         /* Grok (Builder), 2026-12-28 (tester 4): stop empty bows/crossbows from firing; apply and consume crafted ammunition. */
         const aKind = (c && !cantripOf(c)) ? weaponAmmoKind(c) : '';
@@ -8570,7 +8587,7 @@ function words(s, n) {
         else if (!dive && beat && beat.boss && st.combat && st.combat.pack && st.combat.pack.some(m => m && m.boss)) st.bossDown = st.adv + '#' + st.beat;
         st.bodiesSearched = false;
         st.combat = null;
-        finale = huntWon || (!dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next/i.test(beats[beats.length - 1].title) ? 1 : 0));
+        finale = huntWon || (!dive && !geoPhase && beats.length > 1 && !st.done && !jobPaid && st.beat >= beats.length - 1 - (/conclusion|aftermath|epilogue|wrapping up|what'?s next|what comes next/i.test(beats[beats.length - 1].title) ? 1 : 0));
         /* Grok (Builder), 2026-12-24 (polish batch 5): award quest completion story XP on high-tier quest finales (Lv 5+ / Lv 10-15 quests). */
         if (finale && st.town && st.town.board) {
           const bq = st.town.board.find(b => b.title === st.adv);
