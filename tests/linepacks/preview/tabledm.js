@@ -2897,7 +2897,10 @@ function words(s, n) {
           escort: (() => { const e = boss.match(/\bwith (two|three|four|\d+) ([A-Z][\w' -]+?)s\b/); if (!e) return undefined; const k = { two: 2, three: 3, four: 4 }[e[1].toLowerCase()] || +e[1]; return k > 0 && k <= 6 ? { n: k, name: e[2].trim() } : undefined; })(),
           boss: bmStat ? bmStat.trim() : (bmName ? bmName.trim() : undefined),
           bossAlias: bmName ? bmName.trim() : undefined,
-          bossHp: bmHp || undefined
+          bossHp: bmHp || undefined,
+          /* Claude Duet, 2027-01-02 (tester 3, entry 100): the Goblin Warrens job never paid. Its reward is in the dungeon's first
+             hook ("The holdfast's elder offers 100 gp, ..."), not on a board notice, so the boss beat carries it for the finale. */
+          ...(() => { const h = (x.match(/\*\*Hooks?\.?\*\*\s*\n?\s*-\s*([^\n]+)/i) || [])[1] || ''; const pm = h.match(/^(?:The\s+)?(.{2,60}?)\s+offers?\s+([\d,]+)\s*gp\b/i); return pm ? { pay: +pm[2].replace(/,/g, ''), payer: (/^the\b/i.test(h) ? 'The ' : '') + pm[1].trim() } : {}; })()
         });
       }
       const twist = (x.match(/\*\*Twist\.?\*\*\s*([^\n]+)/i) || [])[1];
@@ -5296,7 +5299,7 @@ function words(s, n) {
           enc = [b0]; bossFight = true;
           // Claude Duet, 2027-01-02 (tester 3, entry 100): the book's escort ("with two Rift Goblins") stands with the boss
           const esc = beat.escort && findNamed(mons, beat.escort.name);
-          if (esc && !soloFight) for (let k = 0; k < beat.escort.n; k++) enc.push(Object.assign({}, esc, { eff: esc.eff != null ? esc.eff : effCR(esc) }));
+          if (esc && !soloFight) for (let k = 0; k < beat.escort.n; k++) enc.push(Object.assign({}, esc, { base: esc.name, name: beat.escort.n > 1 ? esc.name + ' ' + (k + 1) : esc.name, eff: esc.eff != null ? esc.eff : effCR(esc) })); // numbered, so "Rift Goblin drops" says which one
         }
       } else if (dive && !(opts.pack && opts.pack.length) && beat && beat.boss && st.bossDown !== st.adv) { // Claude, 2026-12-12 (overnight playtest): the Dive floor boss
         const bm = findNamed(mons, beat.boss);
@@ -8671,7 +8674,11 @@ function words(s, n) {
             const bq = gP && gP.town && (gP.town.board || []).find(b => qcSame(b.title, st.adv));
             const payTo = chars.find(c => c.hp > 0) || chars[0];
             st.paidJobs = st.paidJobs || {};
-            if (bq && bq.pay > 0 && payTo && !st.paidJobs[st.adv]) {
+            /* Claude Duet, 2027-01-02 (tester 3, entry 100): a dungeon job with no board pay pays its hook's reward. */
+            const bkPay = (!bq || !(bq.pay > 0)) && (beats || []).find(b => b && b.pay > 0);
+            const bqP = bq && bq.pay > 0 ? bq : (bkPay ? { pay: bkPay.pay, giver: bkPay.payer } : null);
+            if (bqP && payTo && !st.paidJobs[st.adv]) {
+              const bq = bqP;
               st.paidJobs[st.adv] = bq.pay;
               loot.push({ who: payTo.name, item: bq.pay + ' gp' });
               let giverN = String(bq.giver || '').split(/,| who\b| that\b|\(/)[0].trim();
